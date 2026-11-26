@@ -39,9 +39,11 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
 
 
     // 그 달 REGULAR + CARRYOVER 참여 수 (충족 계산)
+    // 취소된 활동의 응답은 세지 않는다: 보장 횟수(findRegularActivitiesByGroupAndMonth)가 취소된 활동을 이미 빼므로 같은 기준이어야 한다
     @Query("SELECT COUNT(p) FROM Participation p " +
             "WHERE p.user.id = :userId " +
             "AND p.activity.activityDate BETWEEN :start AND :end " +
+            "AND p.activity.isCancelled = false " +
             "AND p.type IN ('REGULAR', 'CARRYOVER')")
     int countFulfilledByUserAndMonth(
             @Param("userId") Long userId,
@@ -49,10 +51,11 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
             @Param("end") LocalDate end);
 
 
-    // 그 달 타조참 목록 (출석 현황)
+    // 그 달 타조참 목록 (출석 현황). 취소된 활동의 타조참은 목록에서 뺀다
     @Query("SELECT p FROM Participation p " +
             "WHERE p.user.id = :userId " +
             "AND p.activity.activityDate BETWEEN :start AND :end " +
+            "AND p.activity.isCancelled = false " +
             "AND p.type = 'OTHER_GROUP'")
     List<Participation> findOtherGroupByUserAndMonth(
             @Param("userId") Long userId,
