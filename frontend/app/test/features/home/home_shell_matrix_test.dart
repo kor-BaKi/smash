@@ -245,6 +245,12 @@ void main() {
                     .toList();
                 expect(labels.length, 10);
                 for (final label in labels) {
+                  // 목록이 화면보다 길어서 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다 (위에서 아래 순서로 본다)
+                  await tester.scrollUntilVisible(
+                    find.text(label),
+                    120,
+                    scrollable: find.byType(Scrollable).first,
+                  );
                   await tester.ensureVisible(find.text(label));
                   await tester.pump();
                   final rect = tester.getRect(find.text(label));

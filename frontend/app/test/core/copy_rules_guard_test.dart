@@ -34,17 +34,10 @@ void main() {
     '붙여 쓴 해주세요': (RegExp('해주(세요|시|실)'), '"해 주세요"로 띄어 쓴다'),
   };
 
-  /// 예외: 파일 → {문자열 일부: 이유}. 오탐은 이유를 적고, 아직 못 고친 곳은 고칠 단계를 적는다
-  const exceptions = <String, Map<String, String>>{
-    'lib/features/home/page/home_page.dart': {
-      '로그인이 필요합니다':
-          '아직 고치지 않음(합쇼체). S3a에서 홈 탭 파일을 다시 쓸 때 "로그인이 필요해요"로 바꾸고 이 예외를 지운다',
-    },
-    'lib/features/home/page/admin_menu_page.dart': {
-      '회원 운영':
-          '아직 고치지 않음(용어 사전은 부원). S3a에서 운영 탭을 다시 쓸 때 "부원 운영"으로 바꾸고 이 예외를 지운다',
-    },
-  };
+  /// 예외: 파일 → {문자열 일부: 이유}. 오탐은 이유를 적는다 (이유가 없는 예외는 허용하지 않는다).
+  /// 지금은 예외가 하나도 없다: S3a-2에서 `home_page.dart`의 "로그인이 필요합니다"를 "로그인이 필요해요"로,
+  /// 운영 탭의 구역 이름 "회원 운영"을 새 5묶음("활동과 사진", "출석", "부원과 조", "모집", "학기와 재정")으로 바꿔 두 예외를 지웠다
+  const exceptions = <String, Map<String, String>>{};
 
   /// 소스에서 문자열 리터럴 내용만 뽑는다 (주석은 건너뛴다). 보간(`$x`, `${...}`)은 그대로 둔다
   List<String> literals(String source) {
@@ -172,6 +165,24 @@ final d = \'\'\'여러 줄
         ),
     ];
     expect(all, isEmpty, reason: '\n${all.join('\n')}');
+  });
+
+  test('S3a-2에서 지운 두 예외가 되살아나지 않았고, 고친 문구가 실제로 쓰인다', () {
+    final keys = [for (final m in exceptions.values) ...m.keys];
+    expect(keys, isNot(contains('로그인이 필요합니다')));
+    expect(keys, isNot(contains('회원 운영')));
+    final home = File(
+      'lib/features/home/page/home_page.dart',
+    ).readAsStringSync();
+    expect(home.contains('로그인이 필요해요'), isTrue);
+    expect(home.contains('로그인이 필요합니다'), isFalse);
+    final admin = File(
+      'lib/features/home/page/admin_menu_page.dart',
+    ).readAsStringSync();
+    expect(admin.contains("title: '회원 운영'"), isFalse);
+    for (final title in ['활동과 사진', '출석', '부원과 조', '모집', '학기와 재정']) {
+      expect(admin.contains("title: '$title'"), isTrue, reason: title);
+    }
   });
 
   test('예외 목록은 이유가 있고 아직 필요한 것만 남아 있다', () {

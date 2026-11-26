@@ -125,6 +125,16 @@ void main() {
   }
 
   Future<void> enterDues(WidgetTester tester) async {
+    // 운영 목록은 화면보다 길어서 "회비 관리" 줄은 스크롤해야 만들어진다
+    await tester.scrollUntilVisible(
+      find.text('회비 관리'),
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(
+      find.text('회비 관리'),
+    ); // 만들어지기만 한 줄이 아니라 눈에 보이는 자리로
+    await tester.pump();
     await tester.tap(find.text('회비 관리'));
     await tester.pump();
     for (var i = 0; i < 30; i++) {

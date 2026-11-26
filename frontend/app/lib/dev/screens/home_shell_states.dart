@@ -105,6 +105,7 @@ final List<AdminMenuSection> _stubAdminSections = [
           AdminMenuItem(
             icon: item.icon,
             label: item.label,
+            description: item.description,
             builder: (_) => _OldStylePage(item.label),
           ),
       ],

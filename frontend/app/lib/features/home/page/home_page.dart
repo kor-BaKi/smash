@@ -86,7 +86,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider.select((state) => state.user));
     if (user == null) {
-      return const SmashScaffold(body: Center(child: SmashLabel('로그인이 필요합니다')));
+      return const SmashScaffold(body: Center(child: SmashLabel('로그인이 필요해요')));
     }
 
     final tabs = homeTabsFor(isAdmin: user.isAdmin);

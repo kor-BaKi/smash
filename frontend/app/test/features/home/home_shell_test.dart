@@ -148,7 +148,7 @@ void main() {
 
     testWidgets('로그인 정보가 없으면 안내만 보인다', (tester) async {
       await open(tester);
-      expect(find.text('로그인이 필요합니다'), findsOneWidget);
+      expect(find.text('로그인이 필요해요'), findsOneWidget);
       expect(find.byType(SmashBottomNav), findsNothing);
     });
   });
@@ -304,7 +304,7 @@ void main() {
       fake.state = const AuthState();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('로그인이 필요합니다'), findsOneWidget);
+      expect(find.text('로그인이 필요해요'), findsOneWidget);
     });
   });
 
