@@ -7,8 +7,11 @@ import com.smash.domain.poll.*;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -19,7 +22,10 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PollService {
+
+    private static final String STATUS_OPEN = "open";
 
     private final PollRepository pollRepository;
     private final PollOptionRepository pollOptionRepository;
@@ -53,14 +59,36 @@ public class PollService {
         }
 
         if (request.isSendNotification()) {
-            fcmService.sendPollNotification(
-                    "새 투표가 등록되었습니다!",
-                    request.getTitle(),
-                    PushData.poll(poll.getId())
-            );
+            sendPollCreatedPush(poll.getId(), request.getTitle());
         }
 
         return getDetail(userId, poll.getId());
+    }
+
+    // 새 투표 알림. 트랜잭션이 커밋된 뒤에 보낸다: 알림을 받은 앱이 바로 투표를 조회했을 때
+    // 아직 커밋 전이라 투표가 안 보이는 일이 없게 하기 위해서다. 롤백되면 알림도 가지 않는다.
+    // 알림 전송이 실패해도 이미 저장된 투표 생성은 성공으로 남긴다.
+    private void sendPollCreatedPush(Long pollId, String title) {
+        Runnable send = () -> {
+            try {
+                fcmService.sendPollNotification(
+                        "새 투표가 열렸어요",
+                        title,
+                        PushData.poll(pollId));
+            } catch (RuntimeException e) {
+                log.error("투표 알림 전송 실패 - pollId: {}", pollId, e);
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    send.run();
+                }
+            });
+        } else {
+            send.run();
+        }
     }
 
     // 마감 시각은 지금보다 이후여야 한다. null이면 수동 종료라서 검증하지 않는다.
@@ -71,10 +99,18 @@ public class PollService {
         }
     }
 
-    // 투표 목록 조회
+    // 투표 목록 조회. status가 없으면 전체, "open"이면 진행 중인 투표만 (최신순)
     @Transactional(readOnly = true)
-    public List<PollResponse> getList(Long userId) {
-        return pollRepository.findAllByOrderByCreatedAtDesc()
+    public List<PollResponse> getList(Long userId, String status) {
+        List<Poll> polls;
+        if (status == null) {
+            polls = pollRepository.findAllByOrderByCreatedAtDesc();
+        } else if (STATUS_OPEN.equals(status)) {
+            polls = pollRepository.findOpenOrderByCreatedAtDesc(LocalDateTime.now());
+        } else {
+            throw new BusinessException("INVALID_REQUEST", "status는 open만 사용할 수 있습니다.");
+        }
+        return polls
                 .stream()
                 .map(poll -> getDetail(userId, poll.getId()))
                 .toList();
