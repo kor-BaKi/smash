@@ -8,11 +8,11 @@ abstract final class SmashRadius {
   /// 버튼, 입력창
   static const double md = 12;
 
-  /// 카드
-  static const double lg = 16;
+  /// 카드, 다이얼로그
+  static const double lg = 26;
 
-  /// 시트 위쪽 모서리
-  static const double xl = 24;
+  /// 시트 위쪽 모서리 (카드보다 바깥이라 더 크다)
+  static const double xl = 32;
 
   /// 배지, 알약형
   static const double full = 999;

@@ -147,7 +147,7 @@ void main() {
       );
     });
 
-    testWidgets('눌린 모양: 배경이 연한 브랜드 색으로 바뀐다', (tester) async {
+    testWidgets('눌린 모양: 배경이 화면 바탕 회색으로 바뀐다', (tester) async {
       Color background() => tester
           .widgetList<Container>(
             find.descendant(of: rowFinder(), matching: find.byType(Container)),
@@ -159,7 +159,7 @@ void main() {
       await pump(tester, row(onSelect: () {}));
       expect(background(), SmashColors.surface);
       await pump(tester, SmashForcePressed(child: row(onSelect: () {})));
-      expect(background(), SmashColors.brandTintSoft);
+      expect(background(), SmashColors.background);
     });
   });
 
@@ -227,7 +227,7 @@ void main() {
     });
 
     testWidgets(
-      '내 선택: 체크 아이콘, 굵은 글자, 브랜드 색 글자, 브랜드 막대 색이다. 다른 선택지는 보통 굵기와 중립 막대다',
+      '내 선택: 체크 아이콘, 굵은 글자, 투표 색 글자, 투표 색 막대다. 다른 선택지는 보통 굵기와 중립 막대다',
       (tester) async {
         await pump(tester, row(isMine: true, result: result6of10));
         expect(iconIn(Icons.check_circle), findsOneWidget);
@@ -237,12 +237,12 @@ void main() {
             )
             .style!;
         expect(style.fontWeight, FontWeight.w600);
-        expect(style.color, SmashColors.brand);
+        expect(style.color, SmashColors.poll);
         expect(
           tester
               .widget<ColoredBox>(find.byKey(const ValueKey('pollBar')))
               .color,
-          SmashColors.brandTint,
+          SmashColors.pollTint,
         );
 
         await pump(tester, row(result: result6of10));
@@ -305,12 +305,12 @@ void main() {
   });
 
   group('테두리와 간격', () {
-    testWidgets('테두리: 내 선택은 브랜드 색 2, 선택 가능은 조작 요소 테두리색 1, 누를 수 없는 줄은 장식선 색 1', (
+    testWidgets('테두리: 내 선택은 투표 색 2, 선택 가능은 조작 요소 테두리색 1, 누를 수 없는 줄은 장식선 색 1', (
       tester,
     ) async {
       await pump(tester, row(isMine: true, result: result6of10));
       expect(border(tester).top.width, 2);
-      expect(border(tester).top.color, SmashColors.brand);
+      expect(border(tester).top.color, SmashColors.poll);
       await pump(tester, row(onSelect: () {}));
       expect(border(tester).top.width, 1);
       expect(border(tester).top.color, SmashColors.border);
@@ -319,13 +319,13 @@ void main() {
       expect(border(tester).top.color, SmashColors.line);
     });
 
-    testWidgets('키보드 포커스가 오면 브랜드 색 굵은 테두리가 보인다', (tester) async {
+    testWidgets('키보드 포커스가 오면 투표 색 굵은 테두리가 보인다', (tester) async {
       await pump(tester, row(onSelect: () {}));
       expect(border(tester).top.color, SmashColors.border);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       expect(border(tester).top.width, 2);
-      expect(border(tester).top.color, SmashColors.brand);
+      expect(border(tester).top.color, SmashColors.poll);
     });
 
     testWidgets('이름은 줄 왼쪽에서 여백 18(16 + 테두리 자리 2) + 아이콘 자리 20 + 간격 8만큼 떨어져 있다', (
@@ -417,9 +417,9 @@ void main() {
     test('글자와 아이콘이 막대와 배경 위에서 읽힌다 (일반 글자 4.5:1, 아이콘 3:1)', () {
       final backgrounds = {
         '배경': SmashColors.surface,
-        '내 막대': SmashColors.brandTint,
+        '내 막대': SmashColors.pollTint,
         '다른 막대': SmashColors.fillDisabled,
-        '눌림': SmashColors.brandTintSoft,
+        '눌림': SmashColors.background,
       };
       for (final entry in backgrounds.entries) {
         expect(
@@ -433,9 +433,9 @@ void main() {
           reason: '보조 글자 ${entry.key}',
         );
         expect(
-          contrastRatio(SmashColors.brand, entry.value),
+          contrastRatio(SmashColors.poll, entry.value),
           greaterThanOrEqualTo(4.5),
-          reason: '브랜드 글자 ${entry.key}',
+          reason: '투표 색 글자 ${entry.key}',
         );
         expect(
           contrastRatio(SmashColors.textSecondary, entry.value),

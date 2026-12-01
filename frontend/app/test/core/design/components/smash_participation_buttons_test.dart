@@ -797,7 +797,7 @@ void main() {
       final wide = await minWidth(24);
       final narrow = await minWidth(8);
       expect(wide - narrow, closeTo(32, 0.01));
-      expect(SmashText.bodyStrong.fontSize, 16);
+      expect(SmashText.bodyStrong.fontSize, 17);
     });
   });
 }

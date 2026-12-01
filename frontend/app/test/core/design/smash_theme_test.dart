@@ -19,10 +19,11 @@ void main() {
       expect(theme.scaffoldBackgroundColor, SmashColors.background);
     });
 
-    test('글꼴은 Pretendard, 굵기는 400과 600만 쓴다', () {
+    test('글꼴은 Pretendard, 굵기는 400과 600이고 가장 큰 제목만 700이다', () {
       expect(theme.textTheme.bodyLarge!.fontFamily, SmashText.family);
+      expect(theme.textTheme.displaySmall!.fontWeight, FontWeight.w700);
+      expect(theme.textTheme.displaySmall!.fontSize, 34);
       final styles = [
-        theme.textTheme.displaySmall,
         theme.textTheme.titleLarge,
         theme.textTheme.titleMedium,
         theme.textTheme.bodyLarge,
@@ -33,7 +34,11 @@ void main() {
         expect(style!.fontWeight, anyOf(FontWeight.w400, FontWeight.w600));
         expect(style.fontSize, greaterThanOrEqualTo(13));
       }
-      expect(theme.textTheme.bodyLarge!.fontSize, 16);
+      expect(theme.textTheme.bodyLarge!.fontSize, 17);
+      expect(theme.colorScheme.tertiary, SmashColors.poll);
+      expect(theme.colorScheme.onTertiary, SmashColors.onPoll);
+      expect(theme.colorScheme.tertiaryContainer, SmashColors.pollTint);
+      expect(theme.colorScheme.onPrimaryContainer, SmashColors.brandDeep);
     });
 
     test('밝은 배경에서 상태 표시줄 아이콘은 어둡게', () {

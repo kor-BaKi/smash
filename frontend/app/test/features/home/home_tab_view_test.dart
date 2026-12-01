@@ -19,6 +19,7 @@ import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:app/features/home/widget/home_activity_card.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,6 +123,37 @@ void main() {
         );
       }
     });
+
+    for (final width in [320.0, 360.0, 390.0]) {
+      testWidgets('긴 이름의 인사말은 폭 $width, 글자 2.0배에서도 잘리지 않고 끝까지 보인다', (tester) async {
+        const name = '아주아주긴이름을가진부원';
+        await open(
+          tester,
+          user: UserInfo(
+            id: 9,
+            name: name,
+            role: 'MEMBER',
+            studentNo: '9',
+            groupId: 1,
+          ),
+          width: width,
+          scale: 2.0,
+        );
+        final greeting = tester.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('안녕하세요, $name 님'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(greeting.didExceedMaxLines, isFalse);
+        expect(
+          tester.widget<Text>(find.text('안녕하세요, $name 님')).maxLines,
+          isNull,
+          reason: '이름은 줄 수를 제한하지 않는다 (홈은 스크롤된다)',
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('이름이 아주 길어도 폭 320, 글자 2.0배에서 넘치지 않는다', (tester) async {
       await open(

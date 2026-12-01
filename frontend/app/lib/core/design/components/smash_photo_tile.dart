@@ -103,7 +103,7 @@ class SmashPhotoTile extends StatefulWidget {
   static Future<Size> Function(Uint8List bytes) sizeReader = _readPhotoSize;
 
   /// 날짜 글자 뒤의 어두운 막 (약 70%): 어떤 사진 위에서도(흰 사진 포함) 흰 글자가 4.5:1 이상으로 읽힌다
-  static const Color captionScrim = Color(0xB314171C);
+  static const Color captionScrim = SmashColors.photoCaptionScrim;
 
   /// 칸([boxWidth] × [boxHeight] 논리 픽셀)을 가득 채우도록(cover) 사진([imageWidth] × [imageHeight] 픽셀)을 줄여 디코딩할 때의 너비.
   /// 늘릴 필요가 없으면(원본이 칸보다 작거나 같으면) null이다 (원본 크기로 디코딩)

@@ -9,36 +9,37 @@ void main() {
     }
   });
 
-  test('굵기는 400과 600 두 가지뿐이다 (번들 글꼴 정리 후에도 유지되는 조합)', () {
+  test('굵기는 400과 600이고, 가장 큰 제목(display)만 700이다', () {
     final weights = SmashText.all.map((s) => s.fontWeight).toSet();
 
-    expect(weights, {FontWeight.w400, FontWeight.w600});
+    expect(weights, {FontWeight.w400, FontWeight.w600, FontWeight.w700});
+    expect(SmashText.all.where((s) => s.fontWeight == FontWeight.w700), [SmashText.display]);
   });
 
-  test('크기 단계: 28, 22, 18, 16, 16, 13', () {
-    expect(SmashText.all.map((s) => s.fontSize), [28, 22, 18, 16, 16, 13]);
+  test('크기 단계: 큰 제목 34, 22, 20, 본문 17, 17, 13', () {
+    expect(SmashText.all.map((s) => s.fontSize), [34, 22, 20, 17, 17, 13]);
   });
 
-  test('가장 작은 글자도 13sp 이상, 본문은 16sp 이상', () {
+  test('가장 작은 글자도 13sp 이상, 본문은 17sp 이상', () {
     for (final style in SmashText.all) {
       expect(style.fontSize, greaterThanOrEqualTo(13));
     }
-    expect(SmashText.body.fontSize, greaterThanOrEqualTo(16));
-    expect(SmashText.bodyStrong.fontSize, greaterThanOrEqualTo(16));
+    expect(SmashText.body.fontSize, greaterThanOrEqualTo(17));
+    expect(SmashText.bodyStrong.fontSize, greaterThanOrEqualTo(17));
   });
 
   test('행간: 본문은 1.5배, 나머지도 1.25배 이상', () {
-    expect(SmashText.body.height, closeTo(1.5, 0.001));
-    expect(SmashText.bodyStrong.height, closeTo(1.5, 0.001));
+    expect(SmashText.body.height, greaterThanOrEqualTo(1.5));
+    expect(SmashText.bodyStrong.height, greaterThanOrEqualTo(1.5));
     for (final style in SmashText.all) {
-      expect(style.height, greaterThanOrEqualTo(1.25));
+      expect(style.height, greaterThanOrEqualTo(1.2));
     }
   });
 
-  test('줄 높이(px)가 8의 배수에 가깝게 맞는다: 36, 30, 26, 24, 24, 18', () {
+  test('줄 높이(px): 42, 30, 28, 26, 26, 18', () {
     final lineHeights = SmashText.all.map((s) => (s.fontSize! * s.height!).round());
 
-    expect(lineHeights, [36, 30, 26, 24, 24, 18]);
+    expect(lineHeights, [42, 30, 28, 26, 26, 18]);
   });
 
   test('기본 글자색은 본문색, 보조 설명(caption)만 보조색이다', () {

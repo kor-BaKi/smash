@@ -422,7 +422,7 @@ void main() {
     ) async {
       const sentence = '같이 이동하고 싶어요 오늘도';
       await tester.pumpWidget(
-        host(const Text(sentence, key: ValueKey('plain')), width: 150),
+        host(const Text(sentence, key: ValueKey('plain')), width: 160),
       );
       final plainBreaks = midWordBreaks(
         tester,
@@ -430,7 +430,7 @@ void main() {
       );
       final plainLines = lineCount(tester, find.byKey(const ValueKey('plain')));
       await tester.pumpWidget(
-        host(const SmashLabel(sentence, key: ValueKey('label')), width: 150),
+        host(const SmashLabel(sentence, key: ValueKey('label')), width: 160),
       );
 
       expect(

@@ -176,8 +176,6 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                 SmashLabel(
                   '안녕하세요, ${user?.name ?? ''} 님',
                   style: SmashText.display,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

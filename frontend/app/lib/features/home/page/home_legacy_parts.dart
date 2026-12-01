@@ -339,6 +339,8 @@ class _LegacyTransportGroupState extends ConsumerState<LegacyTransportGroup> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      // 목록에서 만들어지자마자 화면 밖으로 나가 사라질 수 있다 (사라진 뒤에는 ref를 쓸 수 없다)
+      if (!mounted) return;
       ref
           .read(transportByActivityProvider(widget.activityId).notifier)
           .loadGroups(widget.activityId);

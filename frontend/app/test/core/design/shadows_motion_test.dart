@@ -11,12 +11,14 @@ void main() {
       expect(shadow.color, SmashColors.line);
     });
 
-    test('elevation2는 아래로 8, 번짐 24, 투명도 12%', () {
+    test('elevation2는 아래로 8, 번짐 28, 투명도 12%', () {
       final shadow = SmashShadows.elevation2.single;
 
       expect(shadow.offset.dy, 8);
-      expect(shadow.blurRadius, 24);
+      expect(shadow.blurRadius, 28);
       expect(shadow.color.a, closeTo(0.12, 0.01));
+      expect(shadow.color, SmashColors.shadow);
+      expect(SmashColors.shadow.r + SmashColors.shadow.g + SmashColors.shadow.b, 0, reason: '검정 그림자');
     });
   });
 

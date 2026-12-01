@@ -12,9 +12,9 @@ abstract final class SmashShadows {
   /// 시트, 다이얼로그, 스낵바
   static const List<BoxShadow> elevation2 = [
     BoxShadow(
-      color: Color(0x1F14171C), // 12%
+      color: SmashColors.shadow,
       offset: Offset(0, 8),
-      blurRadius: 24,
+      blurRadius: 28,
     ),
   ];
 }

@@ -29,8 +29,8 @@ void main() {
   });
 
   group('라운드', () {
-    test('값: 8, 12, 16, 24 (오름차순)', () {
-      expect(SmashRadius.all, [8, 12, 16, 24]);
+    test('값: 8, 12, 26, 32 (오름차순)', () {
+      expect(SmashRadius.all, [8, 12, 26, 32]);
     });
 
     test('시트는 위쪽 모서리만 둥글다', () {

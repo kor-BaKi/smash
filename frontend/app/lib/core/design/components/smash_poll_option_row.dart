@@ -123,21 +123,21 @@ class SmashPollOptionRow extends StatelessWidget {
 
   Widget _frame(Widget face, {required bool pressed, required bool focused}) {
     final borderColor = isMine
-        ? SmashColors.brand
+        ? SmashColors.poll
         : _selectable
         ? SmashColors.border
         : SmashColors.line;
     return Container(
       constraints: const BoxConstraints(minHeight: minHeight),
       decoration: BoxDecoration(
-        color: pressed ? SmashColors.brandTintSoft : SmashColors.surface,
+        color: pressed ? SmashColors.background : SmashColors.surface,
         borderRadius: SmashRadius.circular(SmashRadius.md),
       ),
       // 테두리는 위에 그린다: 굵기가 바뀌어도 안쪽 크기가 변하지 않는다
       foregroundDecoration: BoxDecoration(
         borderRadius: SmashRadius.circular(SmashRadius.md),
         border: Border.all(
-          color: focused ? SmashColors.brand : borderColor,
+          color: focused ? SmashColors.poll : borderColor,
           width: (isMine || focused) ? _border : 1,
         ),
       ),
@@ -189,7 +189,7 @@ class SmashPollOptionRow extends StatelessWidget {
         SmashLabel(
           label,
           style: _labelStyle.copyWith(
-            color: isMine ? SmashColors.brand : SmashColors.text,
+            color: isMine ? SmashColors.poll : SmashColors.text,
           ),
         ),
         if (r != null && r.voters.isNotEmpty)
@@ -249,7 +249,7 @@ class SmashPollOptionRow extends StatelessWidget {
             widthFactor: r.ratio,
             child: ColoredBox(
               key: const ValueKey('pollBar'),
-              color: isMine ? SmashColors.brandTint : SmashColors.fillDisabled,
+              color: isMine ? SmashColors.pollTint : SmashColors.fillDisabled,
             ),
           ),
         ),
@@ -265,7 +265,7 @@ class SmashPollOptionRow extends StatelessWidget {
         padding: EdgeInsets.all(2),
         child: CircularProgressIndicator(
           strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation(SmashColors.brand),
+          valueColor: AlwaysStoppedAnimation(SmashColors.poll),
         ),
       );
     }
@@ -273,7 +273,7 @@ class SmashPollOptionRow extends StatelessWidget {
       return const Icon(
         Icons.check_circle,
         size: _markSize,
-        color: SmashColors.brand,
+        color: SmashColors.poll,
       );
     }
     if (_selectable) {

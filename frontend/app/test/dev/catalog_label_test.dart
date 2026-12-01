@@ -61,13 +61,13 @@ void main() {
     );
   });
 
-  testWidgets('좁은 상자(폭 150) 상태에서 SmashLabel은 낱말 중간에서 끊기지 않고 일반 Text는 끊긴다', (
+  testWidgets('좁은 상자(폭 160) 상태에서 SmashLabel은 낱말 중간에서 끊기지 않고 일반 Text는 끊긴다', (
     tester,
   ) async {
     await open(tester);
     const sentence = '같이 이동하고 싶어요 오늘도 함께 가요';
     final staticBlock = find.byKey(
-      const ValueKey('SmashLabel|1.0|좁은 상자 (폭 150)'),
+      const ValueKey('SmashLabel|1.0|좁은 상자 (폭 160)'),
     );
     // 캡션도 일반 Text이므로 같은 문장을 가진 것만 고른다 (SmashLabel도 Text라서 하위 클래스는 제외)
     final plain = find.descendant(

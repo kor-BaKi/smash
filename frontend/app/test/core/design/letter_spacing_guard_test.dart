@@ -36,14 +36,14 @@ void main() {
     });
 
     test(
-      '본문, 강조 본문, 캡션은 0이고 제목 토큰은 그대로다 (heading -0.2, title -0.3, display -0.4)',
+      '본문, 강조 본문, 캡션은 0이고 제목 토큰은 그대로다 (heading -0.2, title -0.3, display -0.5)',
       () {
         expect(SmashText.body.letterSpacing, 0);
         expect(SmashText.bodyStrong.letterSpacing, 0);
         expect(SmashText.caption.letterSpacing, 0);
         expect(SmashText.heading.letterSpacing, -0.2);
         expect(SmashText.title.letterSpacing, -0.3);
-        expect(SmashText.display.letterSpacing, -0.4);
+        expect(SmashText.display.letterSpacing, -0.5);
       },
     );
 

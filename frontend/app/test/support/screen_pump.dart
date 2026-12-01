@@ -11,7 +11,8 @@ Future<void> loadPretendard() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final loader = FontLoader('Pretendard')
     ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-    ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
+    ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'))
+    ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
   await loader.load();
 }
 

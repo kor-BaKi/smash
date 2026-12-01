@@ -115,7 +115,26 @@ void main() {
               expect(notice, findsOneWidget);
               await tester.ensureVisible(notice);
               await tester.pump();
-              expectInside(notice, '오류 안내');
+              if (tester.getSize(notice).height <= viewBottom - viewTop) {
+                expectInside(notice, '오류 안내');
+              } else {
+                // 큰 글자에서 안내가 보이는 영역보다 길면 한 번에 다 보일 수 없다: 위쪽 끝과 아래쪽 끝이 각각 스크롤로 보인다
+                final element = tester.element(notice);
+                await Scrollable.ensureVisible(element, alignment: 0);
+                await tester.pump();
+                expect(
+                  tester.getRect(notice).top,
+                  greaterThanOrEqualTo(viewTop - 0.5),
+                  reason: '오류 안내의 위쪽',
+                );
+                await Scrollable.ensureVisible(element, alignment: 1);
+                await tester.pump();
+                expect(
+                  tester.getRect(notice).bottom,
+                  lessThanOrEqualTo(viewBottom + 0.5),
+                  reason: '오류 안내의 아래쪽',
+                );
+              }
             } else {
               expect(notice, findsNothing);
             }

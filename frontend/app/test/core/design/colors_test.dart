@@ -1,44 +1,141 @@
 import 'package:app/core/design/colors.dart';
+import 'package:app/core/design/components/components.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/color_vision.dart';
 import '../../support/contrast.dart';
 
 String hex(Color c) =>
     '#${c.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
 
-void main() {
-  group('브랜드 색은 한 곳에서 정해진다', () {
-    test('브랜드 기준값', () {
-      expect(SmashColors.brand, const Color(0xFF1F4FD8));
-    });
+double hueGap(Color a, Color b) {
+  final d = (HSLColor.fromColor(a).hue - HSLColor.fromColor(b).hue).abs();
+  return d > 180 ? 360 - d : d;
+}
 
+void main() {
+  group('확정한 색 값', () {
+    final pinned = <String, (Color, int)>{
+      '활동(브랜드) 청록': (SmashColors.brand, 0xFF0B6E69),
+      '연한 청록': (SmashColors.brandTint, 0xFFDCF1EF),
+      '더 연한 청록': (SmashColors.brandTintSoft, 0xFFEDF8F7),
+      '진한 청록': (SmashColors.brandDeep, 0xFF07504C),
+      '청록 위 글자': (SmashColors.onBrand, 0xFFFFFFFF),
+      '투표 남보라': (SmashColors.poll, 0xFF4B3FC4),
+      '연한 남보라': (SmashColors.pollTint, 0xFFE0DDFB),
+      '남보라 위 글자': (SmashColors.onPoll, 0xFFFFFFFF),
+      '화면 바탕 회색': (SmashColors.background, 0xFFF2F2F7),
+      '표면': (SmashColors.surface, 0xFFFFFFFF),
+      '조작 요소 테두리': (SmashColors.border, 0xFF808899),
+      '비활성 채움': (SmashColors.fillDisabled, 0xFFE8E9EF),
+      '그림자': (SmashColors.shadow, 0x1F000000),
+      '사진 설명 막': (SmashColors.photoCaptionScrim, 0xB314171C),
+    };
+    pinned.forEach((name, pair) {
+      test(name, () => expect(pair.$1, Color(pair.$2)));
+    });
+  });
+
+  group('색 사이의 관계', () {
     test('눌림 색은 브랜드보다 어둡고 같은 색조다', () {
       final base = HSLColor.fromColor(SmashColors.brand);
       final pressed = HSLColor.fromColor(SmashColors.brandPressed);
 
       expect(pressed.lightness, lessThan(base.lightness));
-      expect((pressed.hue - base.hue).abs(), lessThan(2));
+      expect(hueGap(SmashColors.brandPressed, SmashColors.brand), lessThan(2));
     });
 
-    test('연한 배경 두 가지는 브랜드와 같은 색조이고 서로 다르며 흰색보다 어둡다', () {
-      final base = HSLColor.fromColor(SmashColors.brand);
-      final tint = HSLColor.fromColor(SmashColors.brandTint);
-      final soft = HSLColor.fromColor(SmashColors.brandTintSoft);
+    test('연한 배경과 진한 글자색은 브랜드와 같은 색조다', () {
+      for (final c in [
+        SmashColors.brandTint,
+        SmashColors.brandTintSoft,
+        SmashColors.brandDeep,
+      ]) {
+        expect(hueGap(c, SmashColors.brand), lessThan(5), reason: hex(c));
+      }
+    });
 
-      // 거의 흰색에 가까운 색은 8비트 반올림 때문에 색조가 몇 도 흔들리므로 허용 오차를 둔다
-      expect((tint.hue - base.hue).abs(), lessThan(4));
-      expect((soft.hue - base.hue).abs(), lessThan(4));
-      expect(tint.lightness, lessThan(soft.lightness));
-      expect(soft.lightness, lessThan(1.0));
+    test('밝기 순서: 진한 청록 < 청록 < 연한 청록 < 더 연한 청록 < 흰색', () {
+      double l(Color c) => HSLColor.fromColor(c).lightness;
+      expect(l(SmashColors.brandDeep), lessThan(l(SmashColors.brand)));
+      expect(l(SmashColors.brand), lessThan(l(SmashColors.brandTint)));
+      expect(l(SmashColors.brandTint), lessThan(l(SmashColors.brandTintSoft)));
+      expect(l(SmashColors.brandTintSoft), lessThan(1.0));
+    });
+
+    test('연한 남보라는 남보라와 같은 색조이고 더 밝다', () {
+      expect(hueGap(SmashColors.pollTint, SmashColors.poll), lessThan(8));
+      expect(
+        HSLColor.fromColor(SmashColors.pollTint).lightness,
+        greaterThan(HSLColor.fromColor(SmashColors.poll).lightness),
+      );
+    });
+
+    test('활동(청록)과 투표(남보라)는 정상 시각에서 색차 20 이상이다', () {
+      expect(
+        visionDelta(SmashColors.brand, SmashColors.poll, ColorVision.normal),
+        greaterThanOrEqualTo(20.0),
+      );
+    });
+
+    test('투표 결과의 내 막대(연한 남보라)와 다른 막대(중립)는 구분된다', () {
+      expect(
+        visionDelta(
+          SmashColors.pollTint,
+          SmashColors.fillDisabled,
+          ColorVision.normal,
+        ),
+        greaterThanOrEqualTo(5.0),
+      );
+    });
+
+    test('중립 채움(비활성, 배지)은 화면 바탕과 표면 위에서 보인다', () {
+      for (final bg in [SmashColors.background, SmashColors.surface]) {
+        expect(
+          contrastRatio(SmashColors.fillDisabled, bg),
+          greaterThanOrEqualTo(1.08),
+          reason: hex(bg),
+        );
+      }
+    });
+  });
+
+  test('사진 위 설명 막은 색 토큰을 쓴다 (컴포넌트에 색 값을 직접 적지 않는다)', () {
+    expect(SmashPhotoTile.captionScrim, SmashColors.photoCaptionScrim);
+  });
+
+  group('청록과 성공 초록은 비슷하다: 색만으로 구분하지 않는다', () {
+    test('색차가 20 미만이라 아이콘과 문구로 구분해야 한다', () {
+      expect(
+        visionDelta(SmashColors.brand, SmashColors.success, ColorVision.normal),
+        lessThan(20.0),
+        reason: '색차가 커지면 이 규칙의 근거를 다시 본다',
+      );
+    });
+
+    test('성공을 알리는 배지와 안내 줄에는 아이콘이 있고 브랜드 안내와 모양이 다르다', () {
+      expect(SmashBadge.iconFor(SmashBadgeTone.success), isNotNull);
+      expect(
+        SmashBadge.iconFor(SmashBadgeTone.success),
+        isNot(SmashBadge.iconFor(SmashBadgeTone.info)),
+      );
+      expect(
+        SmashInlineNotice.iconFor(SmashNoticeTone.success),
+        isNot(SmashInlineNotice.iconFor(SmashNoticeTone.info)),
+      );
     });
   });
 
   group('글자 대비 (WCAG AA 4.5:1)', () {
     void expectText(String name, Color fg, Color bg) {
       test(name, () {
-        expect(contrastRatio(fg, bg), greaterThanOrEqualTo(4.5),
-            reason: '${hex(fg)} on ${hex(bg)} = ${contrastRatio(fg, bg).toStringAsFixed(2)}');
+        expect(
+          contrastRatio(fg, bg),
+          greaterThanOrEqualTo(4.5),
+          reason:
+              '${hex(fg)} on ${hex(bg)} = ${contrastRatio(fg, bg).toStringAsFixed(2)}',
+        );
       });
     }
 
@@ -51,13 +148,21 @@ void main() {
     backgrounds.forEach((name, bg) {
       expectText('본문 글자 / $name', SmashColors.text, bg);
       expectText('브랜드 글자 / $name', SmashColors.brand, bg);
+      expectText('진한 청록 글자 / $name', SmashColors.brandDeep, bg);
+      expectText('보조 글자 / $name', SmashColors.textSecondary, bg);
     });
-    expectText('보조 글자 / 화면 배경', SmashColors.textSecondary, SmashColors.background);
-    expectText('보조 글자 / 표면', SmashColors.textSecondary, SmashColors.surface);
     expectText('보조 글자 / 비활성 배경', SmashColors.textSecondary, SmashColors.fillDisabled);
+    expectText('보조 글자 / 연한 남보라', SmashColors.textSecondary, SmashColors.pollTint);
+    expectText('본문 글자 / 연한 남보라', SmashColors.text, SmashColors.pollTint);
 
     expectText('브랜드 위 글자', SmashColors.onBrand, SmashColors.brand);
     expectText('눌린 브랜드 위 글자', SmashColors.onBrand, SmashColors.brandPressed);
+    expectText('진한 청록 위 흰 글자', SmashColors.onBrand, SmashColors.brandDeep);
+
+    expectText('투표 색 위 글자', SmashColors.onPoll, SmashColors.poll);
+    expectText('투표 색 글자 / 표면', SmashColors.poll, SmashColors.surface);
+    expectText('투표 색 글자 / 화면 배경', SmashColors.poll, SmashColors.background);
+    expectText('투표 색 글자 / 연한 남보라', SmashColors.poll, SmashColors.pollTint);
 
     expectText('성공 글자 / 표면', SmashColors.success, SmashColors.surface);
     expectText('성공 글자 / 성공 배경', SmashColors.success, SmashColors.successBg);
@@ -65,6 +170,9 @@ void main() {
     expectText('경고 글자 / 경고 배경', SmashColors.warning, SmashColors.warningBg);
     expectText('오류 글자 / 표면', SmashColors.danger, SmashColors.surface);
     expectText('오류 글자 / 오류 배경', SmashColors.danger, SmashColors.dangerBg);
+    expectText('성공 글자 / 화면 배경', SmashColors.success, SmashColors.background);
+    expectText('경고 글자 / 화면 배경', SmashColors.warning, SmashColors.background);
+    expectText('오류 글자 / 화면 배경', SmashColors.danger, SmashColors.background);
 
     expectText('상태색 채움 위 글자 / 성공', SmashColors.onBrand, SmashColors.success);
     expectText('상태색 채움 위 글자 / 경고', SmashColors.onBrand, SmashColors.warning);
@@ -77,9 +185,11 @@ void main() {
       expect(contrastRatio(SmashColors.border, SmashColors.background), greaterThanOrEqualTo(3.0));
     });
 
-    test('포커스, 선택 표시(브랜드)는 표면과 화면 배경 위에서 3:1 이상', () {
-      expect(contrastRatio(SmashColors.brand, SmashColors.surface), greaterThanOrEqualTo(3.0));
-      expect(contrastRatio(SmashColors.brand, SmashColors.background), greaterThanOrEqualTo(3.0));
+    test('포커스, 선택 표시(브랜드와 투표 색)는 표면과 화면 배경 위에서 3:1 이상', () {
+      for (final c in [SmashColors.brand, SmashColors.poll]) {
+        expect(contrastRatio(c, SmashColors.surface), greaterThanOrEqualTo(3.0));
+        expect(contrastRatio(c, SmashColors.background), greaterThanOrEqualTo(3.0));
+      }
     });
 
     test('장식용 구분선(line)은 조작 요소 테두리가 아니므로 테두리보다 연하다', () {

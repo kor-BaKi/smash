@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/design/colors.dart';
+
 import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
 import '../../core/design/typography.dart';
@@ -32,7 +34,7 @@ class _Compare extends StatelessWidget {
         // 글자 영역의 폭이 [width]다 (테두리와 여백은 그 바깥에 붙는다)
         Container(
           padding: const EdgeInsets.all(SmashSpacing.xs),
-          decoration: BoxDecoration(border: Border.all(color: Colors.black26)),
+          decoration: BoxDecoration(border: Border.all(color: SmashColors.border)),
           child: SizedBox(width: width, child: child),
         ),
       ],
@@ -71,8 +73,8 @@ final labelEntry = CatalogEntry(
       '한글이 낱말 중간에서 줄바꿈되지 않는 Text. 일반 Text와 같은 인자를 받고(Text의 하위 클래스), 스크린리더는 원문을 읽는다. 낱말 하나가 상자보다 길면 글자 단위로 끊기는 한계는 그대로다. 아래 "직접 눌러 보기"에서 상자 폭을 바꿔 가며 비교해 보세요.',
   states: [
     CatalogState(
-      '좁은 상자 (폭 150)',
-      (_) => const _Compare(text: _sentence, width: 150),
+      '좁은 상자 (폭 160)',
+      (_) => const _Compare(text: _sentence, width: 160),
     ),
     CatalogState(
       '폭 120, 글자가 더 긴 문장',
@@ -106,7 +108,7 @@ final labelEntry = CatalogEntry(
           fontFamily: SmashText.family,
           fontSize: 18,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF1F4FD8),
+          color: SmashColors.brand,
           height: 1.5,
         ),
       ),

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../core/design/colors.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
 import '../../core/design/typography.dart';
@@ -41,7 +42,7 @@ Future<Uint8List> _makePhoto(int width, int height, Color from, Color to) {
 }
 
 Future<Uint8List> _landscape(SmashPhotoCancel _) =>
-    _makePhoto(1200, 900, const Color(0xFF1F4FD8), const Color(0xFF7BC8F6));
+    _makePhoto(1200, 900, SmashColors.brand, SmashColors.brandTint);
 Future<Uint8List> _portrait(SmashPhotoCancel _) =>
     _makePhoto(900, 1200, const Color(0xFF137A39), const Color(0xFFC8E6B0));
 Future<Uint8List> _never(SmashPhotoCancel _) => Completer<Uint8List>().future;

@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:app/core/design/typography.dart';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
@@ -482,7 +483,7 @@ void main() {
           final rowHeight = tester.getSize(row('오전 9시')).height;
           final expected = [
             48.0,
-            16 * scale * 1.5 + 16,
+            SmashText.body.fontSize! * SmashText.body.height! * scale + 16,
           ].reduce((a, b) => a > b ? a : b);
           expect(
             rowHeight,
