@@ -77,9 +77,10 @@ class _CarryoverDialogState extends ConsumerState<CarryoverDialog> {
                             type: 'CARRYOVER',
                             targetActivityId: candidate.targetActivityId,
                           )
-                          .then((_) {
+                          .then((failure) {
                             Navigator.of(context).pop();
-                            widget.onCompleted?.call();
+                            // 실패했으면 이동 방법을 묻지 않는다 (실패는 홈이 스낵바로 알린다)
+                            if (failure == null) widget.onCompleted?.call();
                           });
                     },
                   );

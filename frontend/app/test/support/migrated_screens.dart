@@ -4,6 +4,10 @@ const migratedScreens = <String>[
   'lib/features/auth/page/login_page.dart', // S1a
   'lib/features/auth/page/signup_page.dart', // S1b
   'lib/features/home/page/home_page.dart', // S2b 홈 셸 (탭 안쪽 옛 화면은 LegacyTabFrame으로 감싼다)
+  'lib/features/home/page/home_tab_view.dart', // S3b-1 홈 탭 내용 (투표 카드와 호차 영역만 옛 조각: home_legacy_parts.dart)
+  'lib/features/home/page/home_need_group_notice.dart', // S3b-1 조 미배정 안내 카드
+  'lib/features/home/widget/home_activity_card.dart', // S3b-1 활동 카드
+  'lib/features/home/activity_failure.dart', // S3b-1 활동 응답 실패 문구
   'lib/features/home/page/admin_menu_page.dart', // S2b 운영 탭
   'lib/features/home/page/profile_page.dart', // S3a-1b 내 정보 탭 내용(옛 설정 연결, 임시)
   'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환

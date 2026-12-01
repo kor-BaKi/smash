@@ -5,9 +5,7 @@ import '../../../core/design/components/components.dart';
 import '../../auth/model/auth_model.dart';
 import '../provider/auth_provider.dart';
 import 'admin_menu_page.dart';
-import 'home_need_group_notice.dart';
-import 'legacy_tab_frame.dart';
-import 'member_home_view.dart';
+import 'home_tab_view.dart';
 import 'profile_page.dart';
 import 'schedule_tab.dart';
 
@@ -41,15 +39,11 @@ List<HomeTab> homeTabsFor({required bool isAdmin}) => [
 typedef HomeTabBuilder =
     Widget Function(BuildContext context, HomeTab tab, UserInfo user);
 
-/// 탭 안쪽 화면. 홈, 일정(달력, 투표), 내 정보 안쪽은 아직 옛 디자인(어두운 화면, 자기 Scaffold)이고
-/// 홈은 S3b와 S3c, 투표는 S4, 달력은 S5, 내 정보는 S6에서 교체한다.
+/// 탭 안쪽 화면. 홈은 S3b-1에서 새 디자인으로 바꿨고(투표 카드와 호차 영역만 아직 옛 디자인: S3b-2, S3b-3, S3c에서 교체),
+/// 일정(달력, 투표), 내 정보 안쪽은 아직 옛 디자인(어두운 화면, 자기 Scaffold)이다. 투표는 S4, 달력은 S5, 내 정보는 S6에서 교체한다.
 Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
-    HomeTab.home => LegacyTabFrame(
-      child: user.groupId == null
-          ? NeedGroupNotice(isAdmin: user.isAdmin)
-          : const MemberHomeView(),
-    ),
+    HomeTab.home => const HomeTabView(),
     HomeTab.schedule => const ScheduleTab(),
     HomeTab.admin => const AdminMenuPage(),
     HomeTab.profile => const ProfilePage(),

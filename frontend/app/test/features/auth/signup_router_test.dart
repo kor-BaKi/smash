@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/app.dart';
 import 'package:app/core/design/components/components.dart';
@@ -7,7 +8,9 @@ import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/page/login_page.dart';
 import 'package:app/features/auth/page/signup_page.dart';
 import 'package:app/features/home/page/home_page.dart';
+import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/poll_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,7 +32,11 @@ void main() {
     fake = FakeAuthNotifier();
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authProvider.overrideWith((r) => fake)],
+        overrides: [
+          authProvider.overrideWith((r) => fake),
+          activityProvider.overrideWith((r) => FakeActivityNotifier()),
+          pollProvider.overrideWith((r) => FakePollNotifier()),
+        ],
         child: Consumer(
           builder: (context, r, _) {
             return MaterialApp.router(routerConfig: r.watch(routerProvider));
@@ -81,6 +88,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activityProvider.overrideWith((r) => FakeActivityNotifier()),
+          pollProvider.overrideWith((r) => FakePollNotifier()),
           authProvider.overrideWith(
             (r) => FakeAuthNotifier(
               initial: loggedIn

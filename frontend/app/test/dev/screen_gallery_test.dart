@@ -7,6 +7,7 @@ import 'package:app/dev/screens/login_screen_states.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_gallery_app.dart';
 import 'package:app/dev/screens/home_shell_states.dart';
+import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/dev/screens/screen_registry.dart';
 import 'package:app/dev/screens/signup_screen_states.dart';
 import 'package:flutter/material.dart';
@@ -76,7 +77,7 @@ void main() {
     test('홈 셸은 계획한 상태와 직접 눌러 보기를 가지고 운영 메뉴 항목은 실제와 같다', () {
       final labels = homeShellScreenEntry.states.map((s) => s.label).toList();
       expect(labels.take(6), [
-        '부원 홈 탭 (탭 3개, 조 미배정 안내)',
+        '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)',
         '부원 일정 탭: 달력 (옛 화면 흉내)',
         '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)',
         '임원 홈 탭 (탭 4개)',
@@ -85,6 +86,13 @@ void main() {
       ]);
       expect(labels.last, startsWith('직접 눌러 보기'));
       expect(screenGalleryEntries, contains(homeShellScreenEntry));
+    });
+
+    test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 20가지, 이름 중복 없음)', () {
+      expect(screenGalleryEntries, contains(homeTabScreenEntry));
+      expect(homeTabScreenEntry.states.length, 20);
+      expect(homeTabScreenEntry.path, '/home');
+      expect(homeTabScreenEntry.stubPaths, ['/login']);
     });
 
     test('갤러리는 로그인, 가입 오류 문구를 베껴 적지 않고 AuthMessages를 쓴다 (문구가 어긋나지 않는다)', () {

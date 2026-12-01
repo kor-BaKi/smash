@@ -66,6 +66,15 @@ class ErrorMessages {
     };
   }
 
+  /// 서버가 준 오류 코드 (`{ error: { code } }`). 서버 응답이 아니거나 코드가 없으면 null.
+  /// 화면이 코드별로 문구를 나눌 때 쓴다. 코드에 없는 경우는 [of]의 문구를 그대로 쓴다
+  static String? codeOf(Object? error) {
+    if (error is! DioException || error.type != DioExceptionType.badResponse) {
+      return null;
+    }
+    return _readError(error.response?.data).$1;
+  }
+
   /// 로그인이 만료돼 다시 로그인해야 하는가 (401). 이동은 화면이 정한다
   static bool isUnauthorized(Object? error) =>
       error is DioException && error.response?.statusCode == 401;

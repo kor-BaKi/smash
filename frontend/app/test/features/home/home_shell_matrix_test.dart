@@ -17,18 +17,10 @@ import '../../support/screen_pump.dart';
 void main() {
   setUpAll(loadPretendard);
 
-  // 옛 홈 탭 내용(NeedGroupNotice)은 스크롤이 없는 Column이라 작은 화면, 큰 글자, 키보드에서 넘친다.
-  // 예전 HomePage 안에서도 같은 구조였고 S3(홈 탭)에서 교체한다. 그 위젯의 넘침만 세어 두고 그 밖의 오류는 허용하지 않는다
-  var legacyOverflowCells = 0;
-  tearDownAll(() {
-    // ignore: avoid_print
-    print('LEGACY-NEEDGROUP-OVERFLOW-CELLS=$legacyOverflowCells');
-  });
-
   final states = homeShellScreenEntry.states.take(6).toList();
   test('행렬이 검증하는 상태 6가지가 계획한 것이다', () {
     expect(states.map((s) => s.label), [
-      '부원 홈 탭 (탭 3개, 조 미배정 안내)',
+      '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)',
       '부원 일정 탭: 달력 (옛 화면 흉내)',
       '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)',
       '임원 홈 탭 (탭 4개)',
@@ -38,7 +30,7 @@ void main() {
   });
 
   const expectedTabs = {
-    '부원 홈 탭 (탭 3개, 조 미배정 안내)': ['홈', '일정', '내 정보'],
+    '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': ['홈', '일정', '내 정보'],
     '부원 일정 탭: 달력 (옛 화면 흉내)': ['홈', '일정', '내 정보'],
     '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)': ['홈', '일정', '내 정보'],
     '임원 홈 탭 (탭 4개)': ['홈', '일정', '운영', '내 정보'],
@@ -47,7 +39,7 @@ void main() {
   };
 
   const shellTitle = {
-    '부원 홈 탭 (탭 3개, 조 미배정 안내)': '홈',
+    '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': '홈',
     '부원 일정 탭: 달력 (옛 화면 흉내)': '일정',
     '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)': '일정',
     '임원 홈 탭 (탭 4개)': '홈',
@@ -65,33 +57,7 @@ void main() {
             keyboardHeight: keyboard,
           );
           testWidgets('${state.label} | $c', (tester) async {
-            // 홈 탭 상태는 옛 NeedGroupNotice의 넘침을 따로 모은다 (다른 상태는 어떤 오류도 허용하지 않는다)
-            final legacyHome = state.label.contains('홈 탭');
-            final captured = <FlutterErrorDetails>[];
-            // 옛 NeedGroupNotice의 넘침뿐이고 다른 오류는 없다
-            void verifyLegacyErrors() {
-              if (legacyHome) {
-                for (final error in captured) {
-                  final text = error.toString();
-                  expect(
-                    text,
-                    contains('overflowed'),
-                    reason: '넘침 말고 다른 오류는 없다: $text',
-                  );
-                  expect(
-                    text,
-                    contains('home_need_group_notice.dart'),
-                    reason: '옛 NeedGroupNotice의 넘침뿐이다',
-                  );
-                }
-                if (captured.isNotEmpty) legacyOverflowCells++;
-              }
-            }
-
-            // 가로챈 오류 처리는 테스트가 실패하더라도 본문 안에서 반드시 되돌린다 (그렇지 않으면 테스트 틀이 멈춘다)
-            final originalOnError = FlutterError.onError;
-            if (legacyHome) FlutterError.onError = captured.add;
-            try {
+            {
               await pumpScreen(
                 tester,
                 homeShellScreenEntry,
@@ -303,10 +269,7 @@ void main() {
                 );
               }
 
-              verifyLegacyErrors();
               expect(tester.takeException(), isNull);
-            } finally {
-              FlutterError.onError = originalOnError;
             }
           });
         }

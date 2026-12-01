@@ -1,9 +1,12 @@
 import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
+import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/page/login_page.dart';
 import 'package:app/features/home/page/home_page.dart';
+import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/poll_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,6 +54,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          activityProvider.overrideWith((r) => FakeActivityNotifier()),
+          pollProvider.overrideWith((r) => FakePollNotifier()),
           authProvider.overrideWith((r) {
             auth = AuthNotifier(
               initial: AuthState(user: FakeAuthNotifier.fakeUser),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
@@ -10,8 +11,12 @@ import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_need_group_notice.dart';
 import 'package:app/features/home/page/home_page.dart';
+import 'package:app/features/home/page/home_tab_view.dart';
 import 'package:app/features/home/page/legacy_tab_frame.dart';
+import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/poll_provider.dart';
+import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,7 +85,18 @@ void main() {
     await pumpScreen(
       tester,
       entry,
-      ScreenState('t', overrides: [authProvider.overrideWith((ref) => fake)]),
+      ScreenState(
+        't',
+        overrides: [
+          authProvider.overrideWith((ref) => fake),
+          // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 가짜로 바꾼다 (오늘 활동 없음)
+          activityProvider.overrideWith((ref) => FakeActivityNotifier()),
+          pollProvider.overrideWith((ref) => FakePollNotifier()),
+          transportByActivityProvider.overrideWith(
+            (ref, id) => FakeTransportNotifier(),
+          ),
+        ],
+      ),
       conditions: conditions,
       boundaryKey: boundaryKey,
     );
@@ -394,27 +410,20 @@ void main() {
   });
 
   group('옛 화면 탭의 바탕 (밝은 셸 안에서 흰 글자가 읽히도록)', () {
-    testWidgets('홈 탭 내용(옛 화면)은 어두운 바탕 틀 안에 놓인다', (tester) async {
+    testWidgets('홈 탭 내용은 새 디자인이라 어두운 바탕 틀 안에 놓이지 않는다 (S3b-1)', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeUser, probes: false);
+      expect(find.byType(HomeTabView), findsOneWidget);
       expect(find.byType(NeedGroupNotice), findsOneWidget);
-      final frame = find.ancestor(
-        of: find.byType(NeedGroupNotice),
-        matching: find.byType(LegacyTabFrame),
-      );
-      expect(frame, findsOneWidget);
       expect(
-        tester
-            .widget<ColoredBox>(
-              find
-                  .descendant(of: frame, matching: find.byType(ColoredBox))
-                  .first,
-            )
-            .color,
-        AppColors.bg,
+        find.ancestor(
+          of: find.byType(HomeTabView),
+          matching: find.byType(LegacyTabFrame),
+        ),
+        findsNothing,
       );
     });
 
-    testWidgets('홈 탭의 빈 자리는 실제로 어두운 색으로 그려진다 (밝은 셸 색이 아니다)', (tester) async {
+    testWidgets('홈 탭의 빈 자리는 밝은 셸 색으로 그려진다 (어두운 옛 바탕이 아니다)', (tester) async {
       const boundary = ValueKey('shell-shot');
       await open(
         tester,
@@ -425,8 +434,8 @@ void main() {
       final pixel = await readPixels(tester, boundary);
       // 안전 영역(위 44)과 앱바(56) 아래 왼쪽 위 모서리
       final color = pixel(5, 110);
-      expect(colorDistance(color, AppColors.bg), lessThan(25));
-      expect(colorDistance(color, SmashColors.background), greaterThan(10000));
+      expect(colorDistance(color, SmashColors.background), lessThan(25));
+      expect(colorDistance(color, AppColors.bg), greaterThan(10000));
     });
 
     testWidgets('조가 배정된 회원도 같은 틀 안에 있다 (운영 탭만 새 디자인)', (tester) async {
@@ -444,7 +453,8 @@ void main() {
       '조 미배정 안내 문구: 운영진은 운영 탭을 안내하고(Drawer가 없어졌다), 회원은 가능 요일 제출 버튼이 있다',
       (tester) async {
         await open(tester, user: FakeAuthNotifier.fakeAdmin, probes: false);
-        expect(find.text('운영 탭에서 운영 기능을 이용할 수 있습니다.'), findsOneWidget);
+        expect(find.text('운영 탭에서 운영 기능을 쓸 수 있어요.'), findsOneWidget);
+        expect(find.textContaining('습니다'), findsNothing);
         expect(find.textContaining('왼쪽 상단'), findsNothing);
         expect(find.text('가능 요일 제출하기'), findsNothing);
       },
@@ -452,15 +462,15 @@ void main() {
 
     testWidgets('조 미배정 회원에게는 가능 요일 제출 버튼이 보인다', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeUser, probes: false);
-      expect(find.text('참여 가능한 요일을 먼저 제출해주세요.'), findsOneWidget);
+      expect(find.text('참여할 수 있는 요일을 먼저 제출해 주세요.'), findsOneWidget);
       expect(find.text('가능 요일 제출하기'), findsOneWidget);
     });
 
-    test('옛 화면(홈, 일정 안의 달력과 투표, 프로필 안의 설정)은 모두 틀을 쓴다 (소스 확인)', () {
+    test('옛 화면(일정 안의 달력과 투표, 프로필 안의 설정)은 틀을 쓰고 홈은 쓰지 않는다 (소스 확인)', () {
       int uses(String path) => RegExp(
         r'LegacyTabFrame\(',
       ).allMatches(File(path).readAsStringSync()).length;
-      expect(uses('lib/features/home/page/home_page.dart'), 1, reason: '홈');
+      expect(uses('lib/features/home/page/home_page.dart'), 0, reason: '홈은 새 디자인');
       expect(
         uses('lib/features/home/page/schedule_tab.dart'),
         1,

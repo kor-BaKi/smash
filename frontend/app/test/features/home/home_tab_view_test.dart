@@ -1,0 +1,645 @@
+import 'package:app/core/api/api_client.dart';
+import 'package:app/core/design/components/components.dart';
+import 'package:app/core/design/smash_theme.dart';
+import 'package:app/dev/screens/fake_activity.dart';
+import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/features/auth/model/auth_model.dart';
+import 'package:app/features/home/activity_failure.dart';
+import 'package:app/features/home/model/activity_model.dart';
+import 'package:app/features/home/model/carryover_candidate_model.dart';
+import 'package:app/features/home/model/poll_model.dart';
+import 'package:app/features/home/page/activity_detail_dialog.dart';
+import 'package:app/features/home/page/home_need_group_notice.dart';
+import 'package:app/features/home/page/home_tab_view.dart';
+import 'package:app/features/home/provider/activity_provider.dart';
+import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/poll_provider.dart';
+import 'package:app/features/home/provider/transport_provider.dart';
+import 'package:app/features/home/widget/home_activity_card.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http.dart';
+import '../../support/screen_pump.dart';
+
+/// 홈 탭 내용: 머리말, 활동 카드 흐름, 마감은 서버 값으로만, 앱 복귀와 당겨서 새로고침, 실패 알림, 다른 조 활동 접기, 조 미배정.
+void main() {
+  setUpAll(loadPretendard);
+
+  late HttpClientAdapter originalAdapter;
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    originalAdapter = ApiClient.instance.httpClientAdapter;
+    // 옛 대화상자(이월 후보 등)가 부르는 서버는 실패로 둔다
+    ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
+      (o) async => jsonResponse(500),
+    );
+  });
+  tearDown(() => ApiClient.instance.httpClientAdapter = originalAdapter);
+
+  late FakeActivityNotifier fake;
+
+  Future<void> open(
+    WidgetTester tester, {
+    List<TodayActivity> activities = const [],
+    UserInfo? user,
+    bool loaded = true,
+    Object? loadError,
+    Set<int> busy = const {},
+    List<PollInfo> polls = const [],
+    DateTime? now,
+    FakeActivityNotifier? notifier,
+    double width = 360,
+    double scale = 1.0,
+  }) async {
+    fake =
+        notifier ??
+        FakeActivityNotifier(
+          activities: activities,
+          loaded: loaded,
+          loadError: loadError,
+          busy: busy,
+        );
+    tester.view.physicalSize = Size(width, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(
+            (ref) => FakeAuthNotifier(
+              initial: AuthState(user: user ?? galleryMemberWithGroup),
+            ),
+          ),
+          activityProvider.overrideWith((ref) => fake),
+          pollProvider.overrideWith(
+            (ref) => FakePollNotifier(PollState(polls: polls)),
+          ),
+          transportByActivityProvider.overrideWith(
+            (ref, id) => FakeTransportNotifier(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: SmashTheme.light(),
+          builder: (context, app) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: app!,
+          ),
+          home: Scaffold(
+            body: HomeTabView(clock: () => now ?? DateTime(2026, 11, 26)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Finder text(String t) => find.text(t);
+  Finder button(String label) => find.bySemanticsLabel(RegExp('^$label, '));
+
+  group('머리말', () {
+    testWidgets('날짜와 인사: 이름 첫 글자 상자는 없다', (tester) async {
+      await open(tester, now: DateTime(2026, 11, 26));
+      expect(text('11월 26일 목요일'), findsOneWidget);
+      expect(text('안녕하세요, 테스트 님'), findsOneWidget);
+      expect(find.byType(SmashAvatar), findsNothing);
+      expect(text('테'), findsNothing, reason: '이름 첫 글자 상자');
+    });
+
+    test('요일 이름: 월요일부터 일요일까지', () {
+      const names = ['월', '화', '수', '목', '금', '토', '일'];
+      for (var i = 0; i < 7; i++) {
+        expect(
+          homeDateLabel(DateTime(2026, 11, 23 + i)),
+          '11월 ${23 + i}일 ${names[i]}요일',
+        );
+      }
+    });
+
+    testWidgets('이름이 아주 길어도 폭 320, 글자 2.0배에서 넘치지 않는다', (tester) async {
+      await open(
+        tester,
+        user: UserInfo(
+          id: 9,
+          name: '아주아주긴이름을가진부원',
+          role: 'MEMBER',
+          studentNo: '9',
+          groupId: 1,
+        ),
+        width: 320,
+        scale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('불러오기', () {
+    testWidgets('화면이 열리면 활동을 한 번 불러온다 (조용하지 않게)', (tester) async {
+      await open(tester);
+      expect(fake.loadCalls, [false]);
+    });
+
+    testWidgets('처음 불러오는 중에는 자리 표시와 안내가 보이고 카드와 빈 안내는 없다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, loaded: false);
+      expect(find.bySemanticsLabel('오늘 활동을 불러오고 있어요'), findsOneWidget);
+      expect(find.byType(HomeActivityCard), findsNothing);
+      expect(text('오늘은 활동이 없어요'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('활동이 없으면 "오늘은 활동이 없어요"', (tester) async {
+      await open(tester);
+      expect(text('오늘은 활동이 없어요'), findsOneWidget);
+      expect(text('일정 탭에서 다음 활동을 확인해 보세요.'), findsOneWidget);
+      expect(find.byType(HomeActivityCard), findsNothing);
+    });
+
+    testWidgets('처음 불러오기가 실패하면 안내와 다시 시도가 보이고, 누르면 다시 불러온다', (tester) async {
+      await open(
+        tester,
+        loaded: false,
+        loadError: DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: '/x'),
+            statusCode: 500,
+          ),
+        ),
+      );
+      expect(text('불러오지 못했어요'), findsOneWidget);
+      expect(find.textContaining('서버에 문제가 생겼어요'), findsOneWidget);
+      fake.loadCalls.clear();
+      await tester.tap(text('다시 시도'));
+      await tester.pump();
+      expect(fake.loadCalls, [false]);
+    });
+
+    testWidgets('인터넷이 끊겼으면 오프라인 안내다', (tester) async {
+      await open(
+        tester,
+        loaded: false,
+        loadError: DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.connectionError,
+        ),
+      );
+      expect(text('인터넷에 연결되지 않았어요'), findsWidgets);
+    });
+
+    testWidgets('새로고침이 실패해도 보이던 활동은 그대로이고 위에 안내가 붙는다', (tester) async {
+      await open(
+        tester,
+        activities: [galleryActivity()],
+        loadError: DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.connectionError,
+        ),
+      );
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+      expect(find.byType(SmashErrorBanner), findsOneWidget);
+      fake.loadCalls.clear();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SmashErrorBanner),
+          matching: find.byType(SmashButton),
+        ),
+      );
+      await tester.pump();
+      expect(fake.loadCalls, [false]);
+    });
+
+    testWidgets('앱으로 돌아오면(복귀) 화면은 그대로 두고 조용히 다시 불러온다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      fake.loadCalls.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(fake.loadCalls, [true], reason: '복귀할 때만, 조용히');
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+    });
+
+    testWidgets('당겨서 새로고침하면 다시 불러온다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      fake.loadCalls.clear();
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(fake.loadCalls, [false]);
+    });
+
+    testWidgets('화면이 사라진 뒤에는 앱 복귀에도 불러오지 않는다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      await tester.pumpWidget(const SizedBox());
+      fake.loadCalls.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(fake.loadCalls, isEmpty);
+    });
+  });
+
+  group('마감은 서버 값으로만', () {
+    testWidgets('앱 시계가 한참 뒤여도 서버가 마감 전이라고 하면 버튼이 열려 있다', (tester) async {
+      await open(
+        tester,
+        activities: [galleryActivity()],
+        now: DateTime(2099, 1, 1, 23, 59),
+      );
+      expect(text('마감 전'), findsOneWidget);
+      expect(button('참여'), findsOneWidget);
+      expect(text('마감됐어요'), findsNothing);
+    });
+
+    testWidgets('앱 시계가 이른 시각이어도 서버가 마감이라고 하면 마감이다', (tester) async {
+      await open(
+        tester,
+        activities: [galleryActivity(closed: true)],
+        now: DateTime(2000, 1, 1, 0, 1),
+      );
+      expect(text('마감됐어요'), findsWidgets);
+      expect(button('참여'), findsNothing);
+    });
+
+    testWidgets('서버 값이 바뀌면(다시 불러오기 결과) 카드가 마감으로 바뀐다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      expect(button('참여'), findsOneWidget);
+      fake.setActivities([galleryActivity(closed: true)]);
+      await tester.pump();
+      expect(button('참여'), findsNothing);
+      expect(text('응답하지 않고 마감됐어요.'), findsOneWidget);
+    });
+  });
+
+  group('응답 흐름', () {
+    testWidgets('참여: 정규활동은 REGULAR로 보내고 이어서 이동 방법을 묻는다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      await tester.tap(button('참여'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(1, 'REGULAR', null)]);
+      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+    });
+
+    testWidgets('자유활동의 참여는 FREE_ATTEND로 보내고 이동 방법을 묻지 않는다', (tester) async {
+      await open(
+        tester,
+        activities: [
+          galleryActivity(
+            type: 'FREE',
+            buttons: const ['FREE_ATTEND', 'ABSENT'],
+          ),
+        ],
+      );
+      await tester.tap(button('참여'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(1, 'FREE_ATTEND', null)]);
+      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+    });
+
+    testWidgets('불참은 ABSENT로 보내고 이동 방법을 묻지 않는다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      await tester.tap(button('불참'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(1, 'ABSENT', null)]);
+      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+    });
+
+    testWidgets('타조참은 OTHER_GROUP으로 보내고 이동 방법을 묻는다', (tester) async {
+      await open(
+        tester,
+        activities: [
+          galleryActivity(
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      );
+      await tester.tap(button('타조참'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(1, 'OTHER_GROUP', null)]);
+      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+    });
+
+    testWidgets('이월은 응답을 보내지 않고 날짜 고르는 대화상자를 연다', (tester) async {
+      await open(
+        tester,
+        activities: [
+          galleryActivity(buttons: const ['CARRYOVER', 'OTHER_GROUP']),
+        ],
+      );
+      await tester.tap(button('이월'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, isEmpty);
+      expect(find.text('이월할 날짜 선택'), findsOneWidget);
+    });
+
+    testWidgets('응답이 실패하면 이동 방법을 묻지 않고 실패 문구가 스낵바로 뜬다', (tester) async {
+      await open(
+        tester,
+        notifier: FakeActivityNotifier(
+          activities: [galleryActivity()],
+          onParticipate: (self, id, type, target) async {
+            const f = ActivityFailure(
+              code: 'VOTE_CLOSED',
+              message: '마감됐어요. 응답은 바꿀 수 없어요.',
+              reload: true,
+            );
+            self.emitFailure(f);
+            return f;
+          },
+        ),
+      );
+      await tester.tap(button('참여'));
+      await tester.pumpAndSettle();
+      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+      expect(find.text('마감됐어요. 응답은 바꿀 수 없어요.'), findsOneWidget);
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('서버가 알린 실패는 처음 한 번만 스낵바를 띄운다 (다시 그려도 반복하지 않는다)', (
+      tester,
+    ) async {
+      await open(tester, activities: [galleryActivity()]);
+      fake.emitFailure(const ActivityFailure(message: '지금은 응답할 수 없어요.'));
+      await tester.pump();
+      expect(find.text('지금은 응답할 수 없어요.'), findsOneWidget);
+      fake.setActivities([galleryActivity()]);
+      await tester.pump();
+      expect(find.text('지금은 응답할 수 없어요.'), findsOneWidget);
+    });
+
+    testWidgets('다시 선택은 응답을 취소하고, 이동 방법 정하기는 대화상자를 연다', (tester) async {
+      await open(tester, activities: [galleryActivity(response: 'REGULAR')]);
+      await tester.tap(text('다시 선택'));
+      await tester.pump();
+      expect(fake.cancelCalls, [1]);
+      await tester.tap(text('정하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+    });
+
+    testWidgets('참여 현황 보기는 참여 현황 대화상자를 연다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      await tester.tap(text('참여 현황 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ActivityDetailDialog), findsOneWidget);
+    });
+
+    testWidgets('처리 중인 활동은 버튼이 눌러지지 않고 다른 활동은 눌러진다', (tester) async {
+      await open(
+        tester,
+        activities: [
+          galleryActivity(),
+          galleryActivity(
+            id: 2,
+            group: '화 15:30 조',
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+        busy: const {1},
+      );
+      await tester.tap(button('참여'), warnIfMissed: false);
+      await tester.pump();
+      expect(fake.participateCalls, isEmpty);
+    });
+  });
+
+  group('이월 날짜 고르기 (옛 대화상자)', () {
+    FakeActivityNotifier withCandidate({required bool fails}) =>
+        FakeActivityNotifier(
+          activities: [
+            galleryActivity(buttons: const ['CARRYOVER', 'OTHER_GROUP']),
+          ],
+          candidates: [
+            CarryoverCandidate(
+              targetActivityId: 7,
+              date: '2026-11-19',
+              status: 'PAST_ABSENT',
+            ),
+          ],
+          onParticipate: (self, id, type, target) async {
+            if (!fails) return null;
+            const f = ActivityFailure(
+              message: '이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.',
+            );
+            self.emitFailure(f);
+            return f;
+          },
+        );
+
+    testWidgets('날짜를 고르면 CARRYOVER와 대상 id를 보내고 이어서 이동 방법을 묻는다', (tester) async {
+      await open(tester, notifier: withCandidate(fails: false));
+      await tester.tap(button('이월'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026-11-19'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(1, 'CARRYOVER', 7)]);
+      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+    });
+
+    testWidgets('이월이 실패하면 이동 방법을 묻지 않고 실패 문구가 뜬다', (tester) async {
+      await open(tester, notifier: withCandidate(fails: true));
+      await tester.tap(button('이월'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2026-11-19'));
+      await tester.pumpAndSettle();
+      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+      expect(find.text('이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.'), findsOneWidget);
+    });
+  });
+
+  group('다른 조 활동 접기', () {
+    final mine = galleryActivity(group: '월 13:30 조');
+    final other1 = galleryActivity(
+      id: 2,
+      group: '화 15:30 조',
+      mine: false,
+      buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+    );
+    final other2 = galleryActivity(
+      id: 3,
+      group: '수 13:30 조',
+      mine: false,
+      buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+    );
+
+    testWidgets('내 조 활동이 맨 위이고 다른 조 활동은 접혀 있다 (서버가 다른 순서로 줘도)', (tester) async {
+      await open(tester, activities: [other1, mine, other2]);
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+      expect(text('월 13:30 조 정규활동'), findsOneWidget);
+      expect(text('다른 조 활동 2개'), findsOneWidget);
+      expect(text('화 15:30 조 정규활동'), findsNothing);
+    });
+
+    testWidgets('누르면 펼쳐져 내 조 활동 아래에 같은 카드로 보이고, 다시 누르면 접힌다', (tester) async {
+      await open(tester, activities: [other1, mine, other2]);
+      await tester.tap(text('다른 조 활동 2개'));
+      await tester.pump();
+      expect(find.byType(HomeActivityCard), findsNWidgets(3));
+      final myTop = tester.getTopLeft(text('월 13:30 조 정규활동')).dy;
+      final rowTop = tester.getTopLeft(text('다른 조 활동 2개')).dy;
+      final otherTop = tester.getTopLeft(text('화 15:30 조 정규활동')).dy;
+      expect(myTop, lessThan(rowTop));
+      expect(rowTop, lessThan(otherTop));
+      expect(button('이월'), findsNWidgets(2));
+      await tester.tap(text('다른 조 활동 2개'));
+      await tester.pump();
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+    });
+
+    testWidgets('내 조 활동이 없으면 다른 조 활동이 접히지 않고 바로 보인다', (tester) async {
+      await open(tester, activities: [other1]);
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+      expect(text('다른 조 활동 1개'), findsNothing);
+    });
+  });
+
+  group('조 미배정', () {
+    testWidgets('부원: 안내 카드와 가능 요일 제출 버튼이 맨 위에 붙고 오늘 활동은 이어서 보인다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        user: FakeAuthNotifier.fakeUser,
+        activities: [
+          galleryActivity(
+            id: 2,
+            group: '화 15:30 조',
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      );
+      expect(find.byType(NeedGroupNotice), findsOneWidget);
+      expect(text('아직 조가 배정되지 않았어요'), findsOneWidget);
+      expect(text('참여할 수 있는 요일을 먼저 제출해 주세요.'), findsOneWidget);
+      expect(text('가능 요일 제출하기'), findsOneWidget);
+      expect(find.byType(HomeActivityCard), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(NeedGroupNotice)).dy,
+        lessThan(tester.getTopLeft(find.byType(HomeActivityCard)).dy),
+      );
+    });
+
+    testWidgets('임원: 운영 탭 안내이고 제출 버튼은 없다', (tester) async {
+      await open(tester, user: FakeAuthNotifier.fakeAdmin);
+      expect(text('운영 탭에서 운영 기능을 쓸 수 있어요.'), findsOneWidget);
+      expect(text('가능 요일 제출하기'), findsNothing);
+    });
+
+    testWidgets('조가 있으면 안내가 없다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      expect(find.byType(NeedGroupNotice), findsNothing);
+    });
+
+    testWidgets('조 미배정 부원의 타조참도 서버 규칙대로 보낸다 (서버가 준 버튼 그대로)', (tester) async {
+      await open(
+        tester,
+        user: FakeAuthNotifier.fakeUser,
+        activities: [
+          galleryActivity(
+            id: 2,
+            group: '화 15:30 조',
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      );
+      expect(
+        button('이월'),
+        findsOneWidget,
+        reason: '서버가 준 버튼은 그대로 보인다 (숨기는 안은 사용자 결정 대기)',
+      );
+      await tester.tap(button('타조참'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(2, 'OTHER_GROUP', null)]);
+    });
+  });
+
+  group('투표 카드(옛 디자인)', () {
+    PollInfo poll() => PollInfo(
+      id: 1,
+      title: 'MT 날짜 정하기',
+      isAnonymous: false,
+      isClosed: false,
+      isExpired: false,
+      createdAt: '2026-11-20T10:00:00',
+      options: [
+        PollOptionResult(
+          id: 1,
+          content: '토요일',
+          orderIndex: 0,
+          voteCount: 0,
+          voters: const [],
+        ),
+        PollOptionResult(
+          id: 2,
+          content: '일요일',
+          orderIndex: 1,
+          voteCount: 0,
+          voters: const [],
+        ),
+      ],
+    );
+
+    testWidgets('진행 중인 투표가 있으면 활동 아래에 이어진다', (tester) async {
+      await open(tester, activities: [galleryActivity()], polls: [poll()]);
+      expect(text('MT 날짜 정하기'), findsOneWidget);
+      expect(
+        tester.getTopLeft(text('MT 날짜 정하기')).dy,
+        greaterThan(tester.getTopLeft(find.byType(HomeActivityCard)).dy),
+      );
+    });
+
+    testWidgets('투표가 없으면 아무것도 그리지 않는다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      expect(text('MT 날짜 정하기'), findsNothing);
+    });
+  });
+
+  group('폭과 글자 크기', () {
+    testWidgets('상태가 많은 홈도 폭 320, 글자 2.0배에서 넘치지 않고 스크롤로 끝까지 닿는다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        activities: [
+          galleryActivity(response: 'REGULAR', travel: 'TOGETHER'),
+          galleryActivity(
+            id: 2,
+            group: '화 15:30 조',
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+        width: 320,
+        scale: 2.0,
+      );
+      // 활동이 길어서 목록이 길다: 글자가 아주 커서 카드마다 화면을 넘는다
+      final scrollable = find.byType(Scrollable).first;
+      Future<void> reveal(Finder target) async {
+        await tester.scrollUntilVisible(target, 200, scrollable: scrollable);
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+      }
+
+      await reveal(text('다른 조 활동 1개'));
+      await tester.tap(text('다른 조 활동 1개'));
+      await tester.pumpAndSettle();
+      expect(text('접기'), findsOneWidget, reason: '펼쳐졌다');
+      await reveal(button('타조참'));
+      expect(tester.getRect(button('타조참')).bottom, lessThanOrEqualTo(800));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
