@@ -337,7 +337,8 @@ void main() {
         expect(item.minSize.width, greaterThanOrEqualTo(48));
         expect(item.minSize.height, greaterThanOrEqualTo(48));
       }
-      expect(tester.getSize(find.byType(SmashPressable).first).width, 64);
+      // 폭 320, 탭 5개: (320 - 좌우 여백 8×2 - 안쪽 여백 4×2) / 5
+      expect(tester.getSize(find.byType(SmashPressable).first).width, closeTo(59.2, 0.01));
     });
 
     testWidgets('라벨은 글자 확대를 1.3배까지만 따라가고, 2.0배에서도 넘치지 않는다', (tester) async {

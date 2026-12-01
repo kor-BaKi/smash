@@ -155,7 +155,10 @@ class AdminMenuPage extends StatelessWidget {
     return Theme(
       data: SmashTheme.light(),
       child: ListView(
-        padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
+        // 떠 있는 탭 막대가 마지막 항목을 가리지 않게 막대 높이를 더한다
+        padding: EdgeInsets.only(
+          bottom: SmashSpacing.lg + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           for (final section in sections) ...[
             const SizedBox(height: SmashSpacing.sm),

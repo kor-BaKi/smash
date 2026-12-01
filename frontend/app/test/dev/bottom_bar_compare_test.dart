@@ -511,7 +511,7 @@ void main() {
       }
     }
 
-    testWidgets('같은 조건에서 안 3은 현재 막대보다 본문을 정확히 12만큼 덜 쓴다 (여백 8+8 − 높이 차 4)', (
+    testWidgets('같은 조건에서 안 3은 현재 막대보다 본문을 정확히 8만큼 덜 쓴다 (현재 막대도 떠 있는 모양이 되었다)', (
       tester,
     ) async {
       final c = const ScreenConditions(width: 320);
@@ -529,7 +529,7 @@ void main() {
         conditions: c,
       );
       final floatingBody = tester.getRect(find.byType(ListView)).height;
-      expect(currentBody - floatingBody, closeTo(12, 0.5));
+      expect(currentBody - floatingBody, closeTo(8, 0.5));
     });
   });
 }

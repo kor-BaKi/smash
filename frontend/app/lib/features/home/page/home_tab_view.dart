@@ -152,13 +152,17 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       child: child,
     );
 
+    // 떠 있는 탭 막대의 높이: 마지막 내용이 막대에 가리지 않게 더한다.
+    // (Theme 등으로 다시 감싸기 전의 이 화면 context에서 읽는다)
+    final barInset = MediaQuery.paddingOf(context).bottom;
+
     return RefreshIndicator(
       onRefresh: notifier.loadTodayActivities,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(
+        padding: EdgeInsets.only(
           top: SmashSpacing.md,
-          bottom: SmashSpacing.lg,
+          bottom: SmashSpacing.lg + barInset,
         ),
         children: [
           Padding(

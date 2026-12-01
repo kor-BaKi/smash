@@ -11,6 +11,11 @@ import 'smash_system_ui.dart';
 ///   (탭 막대를 키보드 위에 두고 싶지 않으면 [SmashTabShell]을 쓴다)
 /// - 본문 아래 안전 영역은 [bottom]이 없을 때만 본문이 피한다. [bottom]이 있으면 막대가 맡으므로 본문 안쪽의 `MediaQuery.padding` 아래쪽도 0이다
 ///   (본문 안의 `SafeArea`나 기본 여백의 `ListView`가 같은 영역을 또 비우지 않는다)
+/// - [floatingBottom]이면 [bottom]이 본문 위에 떠 있다 ([SmashBottomNav]). 본문은 화면 아래 끝까지 이어져 막대 뒤로 비치고,
+///   본문의 `MediaQuery.padding.bottom`은 **막대 전체 높이**(위 여백과 아래 안전 영역 포함)다. 본문은 마지막 내용이 막대에
+///   가리지 않도록 이 값을 스크롤 여백에 더하거나(`EdgeInsets.only(bottom: 여백 + MediaQuery.paddingOf(context).bottom)`)
+///   `SafeArea`로 비운다. 여백을 직접 정한 `ListView`는 자동으로 비워 주지 않는다. 스낵바는 막대 위에 뜬다.
+///   키보드가 올라와 있으면 떠 있게 하지 않고 일반 막대처럼 다룬다
 class SmashScaffold extends StatelessWidget {
   const SmashScaffold({
     super.key,
@@ -18,6 +23,7 @@ class SmashScaffold extends StatelessWidget {
     this.appBar,
     this.bottom,
     this.backgroundColor = SmashColors.background,
+    this.floatingBottom = false,
   });
 
   final Widget body;
@@ -25,12 +31,30 @@ class SmashScaffold extends StatelessWidget {
   final Widget? bottom;
   final Color backgroundColor;
 
+  /// [bottom]을 본문 위에 띄운다
+  final bool floatingBottom;
+
   @override
   Widget build(BuildContext context) {
     // Scaffold 안쪽에서는 키보드 높이(viewInsets)가 이미 빠져 있어서 안쪽 위젯은 키보드가 올라온 줄 모른다.
     // 키보드 정보가 있는 이곳에서 판단한다
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final hasBottom = bottom != null;
+    final floating = floatingBottom && hasBottom && keyboard == 0;
+
+    if (floating) {
+      return SmashSystemUiRegion(
+        child: Scaffold(
+          backgroundColor: backgroundColor,
+          appBar: appBar,
+          extendBody: true,
+          bottomNavigationBar: bottom,
+          // Scaffold 안쪽의 MediaQuery를 그대로 쓴다: padding.bottom이 막대 높이다 (바깥 것으로 다시 만들면 사라진다).
+          // 앱바가 있으면 Scaffold가 위쪽 안전 영역을 이미 지운다
+          body: appBar != null ? body : SafeArea(bottom: false, child: body),
+        ),
+      );
+    }
 
     return SmashSystemUiRegion(
       child: Scaffold(

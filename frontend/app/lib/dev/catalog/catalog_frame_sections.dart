@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/design/colors.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
 import '../../core/design/typography.dart';
@@ -37,6 +38,43 @@ class _MiniScreen extends StatelessWidget {
           data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero, viewInsets: EdgeInsets.zero),
           child: child,
         ),
+      ),
+    );
+  }
+}
+
+/// 떠 있는 탭 막대를 여러 바탕 위에 놓아 비침, 흐림, 대비를 본다
+class _FloatingDemo extends StatelessWidget {
+  const _FloatingDemo({this.colors = const [SmashColors.surface], this.highContrast = false});
+
+  /// 바탕 줄무늬 색 (하나면 단색)
+  final List<Color> colors;
+  final bool highContrast;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 140,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Row(
+              children: [
+                for (var i = 0; i < 12; i++)
+                  Expanded(child: ColoredBox(color: colors[i % colors.length])),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero, highContrast: highContrast),
+              child: SmashBottomNav(destinations: _tabs, selectedIndex: 0, onSelected: (_) {}),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -118,8 +156,19 @@ final bottomBarEntry = CatalogEntry(
 
 final bottomNavEntry = CatalogEntry(
   name: 'SmashBottomNav',
-  description: '하단 탭 (2~5개). 라벨 항상 표시, 선택은 알약+굵은 글자+아이콘, 라벨은 1.3배까지만 확대.',
+  description:
+      '화면 아래에 떠 있는 반투명 하단 탭 (2~5개). 뒤 내용은 흐림으로 비치고, 시스템 고대비에서는 불투명하다. 라벨 항상 표시, 선택은 알약+굵은 글자+아이콘, 라벨은 1.3배까지만 확대.',
   states: [
+    CatalogState('떠 있는 바: 흰 내용 위', (_) => const _FloatingDemo()),
+    CatalogState('떠 있는 바: 진한 청록 위', (_) => const _FloatingDemo(colors: [SmashColors.brandDeep])),
+    CatalogState(
+      '떠 있는 바: 줄무늬 위 (흐림 확인)',
+      (_) => const _FloatingDemo(colors: [SmashColors.text, SmashColors.surface, SmashColors.brand]),
+    ),
+    CatalogState(
+      '떠 있는 바: 시스템 고대비 (불투명, 흐림 없음)',
+      (_) => const _FloatingDemo(colors: [SmashColors.text, SmashColors.surface, SmashColors.brand], highContrast: true),
+    ),
     CatalogState(
       '탭 3개',
       (_) => SmashBottomNav(destinations: _tabs, selectedIndex: 0, onSelected: (_) {}),
@@ -185,6 +234,35 @@ final tabShellEntry = CatalogEntry(
   name: 'SmashTabShell',
   description: '하단 탭이 있는 화면 틀. 선택은 화면(라우터)이 정하고 이 위젯은 그리기만 한다. 키보드가 올라오면 탭 막대를 숨긴다.',
   states: [
+    CatalogState(
+      '내용이 막대 뒤로 이어짐 (끝까지 밀면 마지막 줄이 막대 위에 온다)',
+      (_) => _MiniScreen(
+        height: 380,
+        child: SmashTabShell(
+          destinations: _tabs,
+          selectedIndex: 0,
+          onSelected: (_) {},
+          appBar: const SmashAppBar(title: '홈'),
+          body: Builder(
+            builder: (context) => ListView(
+              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+              children: [
+                for (var i = 1; i <= 14; i++)
+                  Container(
+                    height: 48,
+                    color: i.isEven ? SmashColors.brandDeep : SmashColors.surface,
+                    alignment: Alignment.center,
+                    child: Text(
+                      '내용 $i',
+                      style: SmashText.body.copyWith(color: i.isEven ? SmashColors.onBrand : SmashColors.text),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
     CatalogState(
       interactiveStateLabel,
       (_) => CatalogStateHost<int>(

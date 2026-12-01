@@ -358,7 +358,11 @@ void main() {
         ),
       );
       expect(seen.padding!.top, 0);
-      expect(seen.padding!.bottom, 0);
+      expect(
+        seen.padding!.bottom,
+        SmashBottomNav.topGap + SmashBottomNav.minHeight + _bottom,
+        reason: '떠 있는 막대의 전체 높이를 본문이 받는다',
+      );
     });
   });
 
@@ -368,7 +372,7 @@ void main() {
       SmashNavDestination(label: '둘', icon: Icons.circle_outlined),
     ];
 
-    testWidgets('탭 막대가 있으면 본문 안쪽의 아래 안전 영역은 0이고, 막대 자신은 안전 영역을 여전히 비운다', (
+    testWidgets('탭 막대는 본문 위에 떠 있다: 본문은 화면 끝까지, 아래 여백은 막대 높이(안전 영역 포함)다', (
       tester,
     ) async {
       final seen = _Seen();
@@ -381,16 +385,18 @@ void main() {
           body: _probe(seen),
         ),
       );
-      expect(seen.padding!.bottom, 0);
       final nav = tester.getRect(find.byType(SmashBottomNav));
       expect(nav.bottom, _size.height);
       expect(
         nav.height,
-        greaterThan(_bottom + 48),
-        reason: '막대 안쪽에 홈 인디케이터 여백(34)이 그대로 있다',
+        SmashBottomNav.topGap + SmashBottomNav.minHeight + _bottom,
+        reason: '막대 아래에 홈 인디케이터 여백(34)을 한 번만 비운다',
       );
+      expect(seen.padding!.bottom, nav.height);
       final body = tester.getRect(find.byKey(const ValueKey('body')));
-      expect(body.bottom, nav.top);
+      expect(body.bottom, _size.height, reason: '본문은 막대 뒤까지 이어진다');
+      final capsule = tester.getRect(find.byKey(SmashBottomNav.barKey));
+      expect(capsule.bottom, _size.height - _bottom);
     });
 
     testWidgets('키보드가 올라와 탭 막대가 숨으면 기존과 같다 (본문 안쪽 padding은 0)', (tester) async {

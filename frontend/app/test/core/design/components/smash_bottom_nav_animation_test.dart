@@ -152,8 +152,12 @@ void main() {
           closeTo(centerX(tester.getRect(cells().at(1))), 0.5),
           reason: '알약은 새 칸의 가운데',
         );
-        expect(end.width, closeTo(56, 0.5), reason: '알약은 지금과 같은 56×32');
-        expect(end.height, closeTo(32, 0.5));
+        expect(
+          end.width,
+          closeTo(tester.getRect(cells().at(1)).width, 0.5),
+          reason: '알약은 칸 전체 폭이다',
+        );
+        expect(end.height, closeTo(SmashBottomNav.pillHeight, 0.5));
         expect(colorOf(tester, 1), SmashColors.brand);
         expect(colorOf(tester, 0), SmashColors.textSecondary);
         expect(weightOf(tester, 1), 600);
