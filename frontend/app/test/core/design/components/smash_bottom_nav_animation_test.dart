@@ -112,7 +112,7 @@ void main() {
         await open(tester, count);
         final start = pill(tester);
         expect(colorOf(tester, 0), SmashColors.brand);
-        expect(colorOf(tester, 1), SmashColors.textSecondary);
+        expect(colorOf(tester, 1), SmashColors.text);
         expect(weightOf(tester, 0), 600);
         expect(weightOf(tester, 1), 400);
 
@@ -123,14 +123,14 @@ void main() {
           closeTo(start.left, 0.5),
           reason: '시작 직후는 아직 이전 자리',
         );
-        expect(colorOf(tester, 1), SmashColors.textSecondary);
+        expect(colorOf(tester, 1), SmashColors.text);
 
         await tester.pump(SmashMotion.base ~/ 2);
         final mid = pill(tester);
         for (final cell in [0, 1]) {
           expect(
             colorOf(tester, cell),
-            isNot(anyOf(SmashColors.textSecondary, SmashColors.brand)),
+            isNot(anyOf(SmashColors.text, SmashColors.brand)),
             reason: '칸 $cell 색이 이동 중',
           );
           expect(
@@ -159,7 +159,7 @@ void main() {
         );
         expect(end.height, closeTo(SmashBottomNav.pillHeight, 0.5));
         expect(colorOf(tester, 1), SmashColors.brand);
-        expect(colorOf(tester, 0), SmashColors.textSecondary);
+        expect(colorOf(tester, 0), SmashColors.text);
         expect(weightOf(tester, 1), 600);
         expect(weightOf(tester, 0), 400);
         expect(tester.takeException(), isNull);
@@ -194,7 +194,7 @@ void main() {
           closeTo(centerX(tester.getRect(cells().at(1))), 0.5),
         );
         expect(colorOf(tester, 1), SmashColors.brand);
-        expect(colorOf(tester, 0), SmashColors.textSecondary);
+        expect(colorOf(tester, 0), SmashColors.text);
         expect(weightOf(tester, 1), 600);
         expect(tester.binding.hasScheduledFrame, isFalse);
       });
@@ -226,7 +226,7 @@ void main() {
         for (var i = 0; i < count; i++) {
           expect(
             colorOf(tester, i),
-            i == 1 ? SmashColors.brand : SmashColors.textSecondary,
+            i == 1 ? SmashColors.brand : SmashColors.text,
             reason: '칸 $i',
           );
           expect(weightOf(tester, i), i == 1 ? 600 : 400);

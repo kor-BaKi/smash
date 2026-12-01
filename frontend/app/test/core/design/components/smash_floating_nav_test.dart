@@ -155,20 +155,20 @@ void main() {
       final seen = pixel((bar.right - 40).round(), (bar.bottom - 5).round());
       expect(
         colorDistance(seen, const Color(0xFFFFFFFF)),
-        lessThan(15),
+        lessThan(100),
         reason: '$seen',
       );
     });
   });
 
   group('흐림과 반투명', () {
-    testWidgets('흰색 88%에 흐림 20을 쓰고, 흐림은 막대 모양 안쪽에만 적용한다', (tester) async {
+    testWidgets('흰색 60%에 흐림 12를 쓰고, 흐림은 막대 모양 안쪽에만 적용한다', (tester) async {
       await _pump(tester, _shell(const SizedBox()));
       final color = _decoration(tester).color!;
-      expect(color.a, closeTo(0.88, 0.005));
+      expect(color.a, closeTo(0.60, 0.005));
       expect(color.withValues(alpha: 1), SmashColors.surface);
       final filter = tester.widget<BackdropFilter>(find.byType(BackdropFilter));
-      expect(filter.filter, ImageFilter.blur(sigmaX: 20, sigmaY: 20));
+      expect(filter.filter, ImageFilter.blur(sigmaX: 12, sigmaY: 12));
       expect(find.byType(BackdropFilter), findsOneWidget);
       expect(
         tester.getRect(find.byType(BackdropFilter)),
@@ -221,10 +221,10 @@ void main() {
         Color.alphaBlend(SmashColors.surface.withValues(alpha: alpha), bg);
 
     backgrounds.forEach((name, bg) {
-      test('$name 위: 선택 안 한 라벨', () {
+      test('$name 위: 선택 안 한 라벨(본문색)', () {
         expect(
           contrastRatio(
-            SmashColors.textSecondary,
+            SmashColors.text,
             composite(bg, SmashBottomNav.barOpacity),
           ),
           greaterThanOrEqualTo(4.5),
@@ -240,14 +240,31 @@ void main() {
       );
     });
 
-    test('시안의 불투명도 82%는 검정 위에서 기준에 못 미친다 (더 낮추지 않는 이유)', () {
+    test('보조 글자색이었다면 이 투명도에서 검정 위 기준에 못 미친다 (본문색을 쓰는 이유)', () {
       expect(
         contrastRatio(
           SmashColors.textSecondary,
-          composite(const Color(0xFF000000), 0.82),
+          composite(const Color(0xFF000000), SmashBottomNav.barOpacity),
         ),
         lessThan(4.5),
       );
+    });
+
+    testWidgets('선택하지 않은 칸의 글자와 아이콘은 본문색, 선택한 칸은 브랜드색이다', (tester) async {
+      await _pump(tester, _shell(const SizedBox()));
+      for (var i = 0; i < _tabs.length; i++) {
+        final expected = i == 0 ? SmashColors.brand : SmashColors.text;
+        expect(
+          tester.widget<Text>(find.text(_tabs[i].label)).style!.color,
+          expected,
+          reason: _tabs[i].label,
+        );
+        expect(
+          tester.widget<Icon>(find.byIcon(_tabs[i].icon)).color,
+          expected,
+          reason: _tabs[i].label,
+        );
+      }
     });
 
     for (final (name, bg) in [
@@ -271,10 +288,18 @@ void main() {
         final y = bar.top + 6;
         final seen = pixel(x.round(), y.round());
         expect(
-          contrastRatio(SmashColors.textSecondary, seen),
+          contrastRatio(SmashColors.text, seen),
           greaterThanOrEqualTo(4.5),
           reason: '막대 픽셀 $seen',
         );
+        // 반투명이라 어두운 내용은 막대 바탕에 비친다
+        if (bg != const Color(0xFFFFFFFF)) {
+          expect(
+            colorDistance(seen, SmashColors.surface),
+            greaterThan(3000),
+            reason: '막대 뒤가 비쳐야 한다: $seen',
+          );
+        }
       });
     }
 

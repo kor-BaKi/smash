@@ -36,7 +36,8 @@ class SmashNavDestination {
 ///
 /// - **떠 있는 모양:** 좌우 여백을 두고 아래 안전 영역 위에 뜬 알약형 막대다. 뒤의 내용은 흐림 효과([blurSigma])와
 ///   반투명한 흰색([barOpacity])으로 비친다. 흐림은 막대 모양 안쪽에만 적용한다
-/// - **대비:** [barOpacity]는 막대 뒤가 검정이어도 라벨 대비 4.5:1을 지키는 값이다. 낮추면 어두운 내용 위에서 기준에 못 미친다
+/// - **대비:** 선택하지 않은 칸의 글자와 아이콘은 본문색([SmashColors.text])이다. 막대가 많이 비치므로 보조 글자색으로는
+///   어두운 내용 위에서 4.5:1에 못 미친다. 본문색은 막대 뒤가 검정이어도 [barOpacity]에서 기준을 넉넉히 넘는다
 /// - **시스템 고대비**(`MediaQuery.highContrast`)에서는 흐림 없이 불투명한 흰색과 조작 요소 테두리색 선으로 그린다
 /// - 이 위젯의 높이에는 위 여백([topGap])과 아래 여백(안전 영역, 최소 [minBottomGap])이 들어 있다. [SmashScaffold]의
 ///   `floatingBottom`으로 놓으면 본문이 막대 뒤까지 이어지고, 본문의 `MediaQuery.padding.bottom`이 이 높이가 된다
@@ -74,10 +75,10 @@ class SmashBottomNav extends StatelessWidget {
   static const double minBottomGap = 12;
 
   /// 막대의 흰색 불투명도
-  static const double barOpacity = 0.88;
+  static const double barOpacity = 0.60;
 
   /// 뒤 내용에 주는 흐림의 세기
-  static const double blurSigma = 20;
+  static const double blurSigma = 12;
 
   /// 막대 그림자를 그리는 위젯의 키
   static const shadowKey = ValueKey('smash-bottom-nav-shadow');
@@ -281,7 +282,7 @@ class _NavItem extends StatelessWidget {
             curve: SmashMotion.easeInOut,
             builder: (context, t, _) {
               final color = Color.lerp(
-                SmashColors.textSecondary,
+                SmashColors.text,
                 SmashColors.brand,
                 t,
               )!;
