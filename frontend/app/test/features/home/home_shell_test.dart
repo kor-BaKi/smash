@@ -23,6 +23,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/pixels.dart';
 import '../../support/screen_pump.dart';
+import 'package:app/core/api/api_client.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import '../../support/fake_http.dart';
 
 /// 탭 내용 자리에 놓는 가짜 화면: 만들어지고 사라지는 것을 기록한다
 class _Probe extends StatefulWidget {
@@ -350,12 +354,20 @@ void main() {
       expect(region.value.statusBarIconBrightness, Brightness.dark);
     });
 
-    testWidgets('셸이 앱바를 하나 그린다: 제목은 지금 탭 이름이고 탭을 바꾸면 따라 바뀐다', (tester) async {
-      await open(tester, user: FakeAuthNotifier.fakeAdmin);
-      String title() =>
-          tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title;
-      expect(find.byType(SmashAppBar), findsOneWidget);
+    testWidgets('화면 제목은 지금 탭 이름이고 탭을 바꾸면 따라 바뀐다 (셸 앱바는 없다)', (tester) async {
+      // 진짜 탭 화면(옛 달력 등)이 서버를 부르므로 실패하는 가짜 서버로 바꾼다
+      FlutterSecureStorage.setMockInitialValues({});
+      final original = ApiClient.instance.httpClientAdapter;
+      ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
+        (o) async => jsonResponse(500),
+      );
+      addTearDown(() => ApiClient.instance.httpClientAdapter = original);
+      await initializeDateFormatting('ko_KR', null);
+      await open(tester, user: FakeAuthNotifier.fakeAdmin, probes: false);
+      String title() => tabTitle(tester);
+      expect(find.byType(SmashLargeTitlePage), findsOneWidget);
       expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(SmashAppBar), findsNothing);
       expect(title(), '홈');
       await select(tester, '일정');
       expect(title(), '일정');
@@ -365,14 +377,14 @@ void main() {
       expect(title(), '내 정보');
     });
 
-    testWidgets('앱바에는 프로필 버튼도 뒤로 가기도 없다 (모든 탭, 내 정보 탭 포함)', (tester) async {
+    testWidgets('제목 영역에는 프로필 버튼도 뒤로 가기도 없다 (모든 탭, 내 정보 탭 포함)', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester, user: FakeAuthNotifier.fakeAdmin);
       for (final label in ['홈', '일정', '운영', '내 정보']) {
         await select(tester, label);
         expect(
           find.descendant(
-            of: find.byType(SmashAppBar),
+            of: find.byType(SmashLargeTitlePage),
             matching: find.byType(SmashIconButton),
           ),
           findsNothing,
@@ -380,7 +392,7 @@ void main() {
         );
         expect(
           find.descendant(
-            of: find.byType(SmashAppBar),
+            of: find.byType(SmashLargeTitlePage),
             matching: find.byType(SmashAvatar),
           ),
           findsNothing,

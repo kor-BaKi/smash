@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/design/components/components.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/page/admin_menu_page.dart';
@@ -132,7 +133,10 @@ Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
       ),
     ),
     HomeTab.admin => AdminMenuPage(customSections: _stubAdminSections),
-    HomeTab.profile => const LegacyTabFrame(child: _RoleSwitchPage()),
+    HomeTab.profile => const SmashLargeTitlePage.collapsing(
+      title: '내 정보',
+      child: LegacyTabFrame(child: _RoleSwitchPage()),
+    ),
   };
 }
 
@@ -149,13 +153,15 @@ List<Override> _overrides(
   // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 활동, 투표, 호차를 가짜로 바꾼다 (오늘 활동 없음)
   activityProvider.overrideWith((ref) => FakeActivityNotifier()),
   pollProvider.overrideWith((ref) => FakePollNotifier()),
-  transportByActivityProvider.overrideWith((ref, id) => FakeTransportNotifier()),
+  transportByActivityProvider.overrideWith(
+    (ref, id) => FakeTransportNotifier(),
+  ),
 ];
 
 final homeShellScreenEntry = ScreenEntry(
   name: '홈 셸 (S3a-1b)',
   description:
-      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 홈 탭은 실제 홈 화면(활동 없는 날), 일정 탭은 달력 | 투표 전환이고 일정과 내 정보 탭 안쪽은 옛 화면을 흉내 낸 임시 화면이다 (S4~S6에서 교체)',
+      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날), 일정 탭은 달력 | 투표 전환이고 일정과 내 정보 탭 안쪽은 옛 화면을 흉내 낸 임시 화면이다 (S4~S6에서 교체)',
   path: '/home',
   // 실제 앱처럼 앱 전체 테마는 옛 어두운 테마다
   builder: (_) => Theme(

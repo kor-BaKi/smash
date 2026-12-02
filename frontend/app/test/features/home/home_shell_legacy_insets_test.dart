@@ -274,14 +274,14 @@ void main() {
 
   group('내 정보 탭: 옛 설정 화면이 안전 영역을 두 번 비우지 않는다', () {
     testWidgets(
-      '앱바(제목 내 정보)가 있고 뒤로 가기는 없고, 옛 설정 화면의 SafeArea는 위와 아래를 또 비우지 않는다',
+      '제목 "내 정보"가 있고 뒤로 가기는 없고, 옛 설정 화면의 SafeArea는 위와 아래를 또 비우지 않는다',
       (tester) async {
         await open(tester, HomeTab.profile);
         expect(find.byType(ProfilePage), findsOneWidget);
         expect(find.byType(SettingPage), findsOneWidget);
-        expect(find.byType(SmashAppBar), findsOneWidget);
+        expect(find.byType(SmashLargeTitlePage), findsOneWidget);
         expect(
-          tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title,
+          tabTitle(tester),
           '내 정보',
         );
         expect(find.bySemanticsLabel('뒤로'), findsNothing);
@@ -299,7 +299,7 @@ void main() {
             )
             .padding
             .resolve(TextDirection.ltr);
-        expect(padding.top, 0, reason: '앱바가 위 안전 영역을 맡고 있다');
+        expect(padding.top, 0, reason: '제목 영역이 위 안전 영역을 맡고 있다');
         expect(padding.bottom, 0, reason: '하단 탭이 아래 안전 영역을 이미 맡고 있다');
       },
     );
@@ -310,13 +310,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ProfilePage), findsOneWidget);
       expect(
-        tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title,
+        tabTitle(tester),
         '내 정보',
       );
       await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfilePage), findsNothing);
-      expect(tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title, '일정');
+      expect(tabTitle(tester), '일정');
       expect(tester.takeException(), isNull);
     });
 

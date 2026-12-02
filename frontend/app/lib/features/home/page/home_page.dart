@@ -53,7 +53,8 @@ Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
 /// 로그인한 뒤의 첫 화면: 하단 탭이 있는 앱 셸.
 ///
 /// - 탭 전환은 지금 탭의 내용만 새로 만든다 (다른 탭으로 갔다 오면 처음부터 다시 불러온다. 탭 상태를 유지하지 않는다)
-/// - 앱바는 셸이 그린다: 제목은 지금 탭 이름이다 (내 정보 탭도 첫 화면이라 뒤로 가기 화살표 없이 제목 "내 정보")
+/// - 상단 앱바는 없다. 각 탭 화면이 큰 제목을 그리고, 스크롤하면 작은 상단 바로 바뀐다 (홈은 인사말이 큰 제목이다).
+///   모두 첫 화면이라 뒤로 가기 화살표가 없다
 /// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(운영진 → 회원) 홈으로 돌아간다
 /// - 키보드가 올라오면 탭 막대를 숨긴다
 class HomePage extends ConsumerStatefulWidget {
@@ -87,8 +88,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     // 선택한 탭이 목록에서 사라졌으면(운영진 → 회원) 홈으로 돌아간다
     if (!tabs.contains(_selected)) _selected = HomeTab.home;
 
+    // 제목은 각 탭 화면이 큰 제목으로 그린다 ([SmashLargeTitlePage]): 상태 표시줄 영역도 탭이 맡는다
     return SmashTabShell(
-      appBar: SmashAppBar(title: _selected.label),
+      bodyOwnsTopInset: true,
       destinations: [for (final tab in tabs) tab.destination],
       selectedIndex: tabs.indexOf(_selected),
       onSelected: (index) => setState(() => _selected = tabs[index]),

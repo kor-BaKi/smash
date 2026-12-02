@@ -139,7 +139,7 @@ final List<AdminMenuSection> adminMenuSections = [
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 기능 10개를 업무 5묶음으로 보여 준다 (제목 "운영"은 셸 앱바가 그린다).
+/// 운영진의 "운영" 탭 화면. 운영 기능 10개를 업무 5묶음으로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
 /// 항목을 누르면 지금처럼 옛 화면이 위에 쌓인다 (그 화면들은 운영 화면을 옮기는 S8에서 교체한다).
 class AdminMenuPage extends StatelessWidget {
@@ -152,43 +152,47 @@ class AdminMenuPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 떠 있는 탭 막대가 마지막 항목을 가리지 않게 막대 높이를 더한다
+    final barInset = MediaQuery.paddingOf(context).bottom;
+
     return Theme(
       data: SmashTheme.light(),
-      child: ListView(
-        // 떠 있는 탭 막대가 마지막 항목을 가리지 않게 막대 높이를 더한다
-        padding: EdgeInsets.only(
-          bottom: SmashSpacing.lg + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          for (final section in sections) ...[
-            const SizedBox(height: SmashSpacing.sm),
-            SmashSectionHeader(
-              title: section.title,
-              style: SmashSectionHeaderStyle.label,
-            ),
-            for (final item in section.items)
-              SmashListRow(
-                title: item.label,
-                subtitle: item.description,
-                leading: ExcludeSemantics(
-                  child: Icon(
-                    item.icon,
-                    color: SmashColors.textSecondary,
-                    size: 24,
-                  ),
-                ),
-                trailing: const ExcludeSemantics(
-                  child: Icon(
-                    Icons.chevron_right,
-                    color: SmashColors.textSecondary,
-                  ),
-                ),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: item.builder)),
+      child: SmashLargeTitlePage.scrolling(
+        title: '운영',
+        builder: (context, header) => ListView(
+          padding: EdgeInsets.only(bottom: SmashSpacing.lg + barInset),
+          children: [
+            header,
+            for (final section in sections) ...[
+              const SizedBox(height: SmashSpacing.sm),
+              SmashSectionHeader(
+                title: section.title,
+                style: SmashSectionHeaderStyle.label,
               ),
+              for (final item in section.items)
+                SmashListRow(
+                  title: item.label,
+                  subtitle: item.description,
+                  leading: ExcludeSemantics(
+                    child: Icon(
+                      item.icon,
+                      color: SmashColors.textSecondary,
+                      size: 24,
+                    ),
+                  ),
+                  trailing: const ExcludeSemantics(
+                    child: Icon(
+                      Icons.chevron_right,
+                      color: SmashColors.textSecondary,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: item.builder)),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

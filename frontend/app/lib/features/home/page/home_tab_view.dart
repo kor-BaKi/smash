@@ -156,33 +156,38 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     // (Theme 등으로 다시 감싸기 전의 이 화면 context에서 읽는다)
     final barInset = MediaQuery.paddingOf(context).bottom;
 
-    return RefreshIndicator(
+    // 홈은 인사말이 큰 제목이다. 스크롤해서 올라가면 위에 작은 "홈" 막대가 나타난다
+    final greeting = Padding(
+      padding: SmashLargeTitle.padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SmashLabel(
+            homeDateLabel(widget.clock()),
+            style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
+          ),
+          const SizedBox(height: SmashSpacing.xs),
+          Semantics(
+            header: true,
+            child: SmashLabel(
+              '안녕하세요, ${user?.name ?? ''} 님',
+              style: SmashText.display,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    Widget list(Widget header) => RefreshIndicator(
       onRefresh: notifier.loadTodayActivities,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(
-          top: SmashSpacing.md,
-          bottom: SmashSpacing.lg + barInset,
-        ),
+        padding: EdgeInsets.only(bottom: SmashSpacing.lg + barInset),
         children: [
+          // 머리말 아래 여백(8)에 더해 다음 내용과 16 떨어진다
           Padding(
-            padding: side.copyWith(bottom: SmashSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SmashLabel(
-                  homeDateLabel(widget.clock()),
-                  style: SmashText.caption.copyWith(
-                    color: SmashColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: SmashSpacing.xs),
-                SmashLabel(
-                  '안녕하세요, ${user?.name ?? ''} 님',
-                  style: SmashText.display,
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+            child: header,
           ),
           if (user != null && user.groupId == null)
             padded(NeedGroupNotice(isAdmin: user.isAdmin)),
@@ -252,6 +257,12 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
           const LegacyPollSection(),
         ],
       ),
+    );
+
+    return SmashLargeTitlePage.scrolling(
+      title: '홈',
+      header: greeting,
+      builder: (context, header) => list(header),
     );
   }
 }

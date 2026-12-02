@@ -10,7 +10,7 @@ import '../../support/screen_pump.dart';
 
 /// 홈 탭(S3b-1)의 갤러리 상태를 기기 폭 320/360/390 × 글자 1.0/1.3/2.0 × 키보드(없음/올라옴) 행렬로 검증한다.
 ///
-/// 칸마다: 오류(넘침) 없음, 셸 앱바 제목 "홈", 새 디자인 글자는 폭 안, 카드와 버튼은 폭 안이고 터치 높이를 지킴,
+/// 칸마다: 오류(넘침) 없음, 화면 제목 "홈"(큰 제목은 인사말), 새 디자인 글자는 폭 안, 카드와 버튼은 폭 안이고 터치 높이를 지킴,
 /// 키보드가 없을 때만 탭 막대가 보임, 목록은 끝까지 스크롤된다.
 void main() {
   setUpAll(loadPretendard);
@@ -62,9 +62,11 @@ void main() {
               settle: !state.label.contains('처음 불러오는 중'),
             );
 
-            // 앱바는 셸 앱바 하나이고 제목은 "홈"
+            // 화면 제목은 "홈"이고 셸 앱바는 없다. 큰 제목 자리는 인사말이다
+            expect(find.byType(SmashAppBar), findsNothing);
+            expect(find.byType(SmashLargeTitle), findsNothing);
             expect(
-              tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title,
+              tabTitle(tester),
               '홈',
             );
 

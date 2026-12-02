@@ -129,13 +129,13 @@ void main() {
     });
   });
 
-  group('투표 보기: 옛 앱바가 셸 앱바 아래에 겹쳐도 작동한다 (임시)', () {
-    testWidgets('앱바가 둘이다: 셸 앱바(일정)와 옛 앱바(투표)', (tester) async {
+  group('투표 보기: 옛 앱바가 큰 제목 아래에 겹쳐도 작동한다 (임시)', () {
+    testWidgets('제목이 둘이다: 큰 제목(일정)과 옛 앱바(투표)', (tester) async {
       await open(tester, member);
       await pickView(tester, '투표');
-      expect(find.byType(SmashAppBar), findsOneWidget);
+      expect(find.byType(SmashLargeTitlePage), findsOneWidget);
       expect(find.byType(AppBar), findsOneWidget);
-      expect(tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title, '일정');
+      expect(tabTitle(tester), '일정');
     });
 
     testWidgets('임원: 옛 앱바의 "+" 버튼을 누르면 투표 만들기 화면이 열리고 뒤로 가면 투표 목록이다', (

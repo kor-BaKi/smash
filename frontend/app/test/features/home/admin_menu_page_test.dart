@@ -149,11 +149,19 @@ void main() {
     ),
   ];
 
-  testWidgets('구역 이름과 항목이 순서대로 보이고, 제목 "운영"은 셸 앱바의 몫이라 여기에는 없다', (
+  testWidgets('큰 제목 "운영" 아래에 구역 이름과 항목이 순서대로 보인다', (
     tester,
   ) async {
     await show(tester, sections: stub);
-    expect(find.text('운영'), findsNothing);
+    final big = find.descendant(
+      of: find.byType(SmashLargeTitle),
+      matching: find.text('운영'),
+    );
+    expect(big, findsOneWidget);
+    expect(
+      tester.getBottomLeft(big).dy,
+      lessThan(tester.getTopLeft(find.text('가 구역')).dy),
+    );
     expect(find.text('가 구역'), findsOneWidget);
     final first = tester.getTopLeft(find.text('첫째')).dy;
     final second = tester.getTopLeft(find.text('둘째')).dy;

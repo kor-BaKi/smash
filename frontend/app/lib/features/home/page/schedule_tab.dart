@@ -19,7 +19,7 @@ enum ScheduleView {
 /// 일정 탭의 안쪽: 위의 "달력 | 투표" 전환과 고른 화면.
 ///
 /// - 투표 탭이 없어져서 투표는 이 전환으로 닿는다. 달력과 투표 안쪽은 아직 옛 화면이고(어두운 바탕, 자기 앱바),
-///   투표는 S4, 달력은 S5에서 새 디자인으로 바꾼다. 투표 보기에서는 옛 앱바가 셸 앱바 아래에 겹쳐 보인다 (임시)
+///   투표는 S4, 달력은 S5에서 새 디자인으로 바꾼다. 투표 보기에서는 옛 앱바가 큰 제목과 전환 아래에 겹쳐 보인다 (임시)
 /// - 고른 화면만 만든다 (전환하면 이전 화면은 사라지고 처음부터 다시 불러온다)
 class ScheduleTab extends StatefulWidget {
   const ScheduleTab({
@@ -37,7 +37,8 @@ class ScheduleTab extends StatefulWidget {
   /// 투표 보기 만들기 (갤러리와 테스트에서 가짜 화면으로 바꿀 때만 넘긴다)
   final WidgetBuilder pollsBuilder;
 
-  static Widget _legacyCalendar(BuildContext context) => const CalendarTabPage();
+  static Widget _legacyCalendar(BuildContext context) =>
+      const CalendarTabPage();
   static Widget _legacyPolls(BuildContext context) => const PollListPage();
 
   @override
@@ -49,37 +50,36 @@ class _ScheduleTabState extends State<ScheduleTab> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            SmashSpacing.md,
-            SmashSpacing.sm,
-            SmashSpacing.md,
-            SmashSpacing.sm,
-          ),
-          child: SmashSegmentedControl<ScheduleView>(
-            semanticLabel: '일정 보기',
-            segments: [
-              for (final view in ScheduleView.values)
-                SmashSegment(value: view, label: view.label),
-            ],
-            selected: _view,
-            onChanged: (view) => setState(() => _view = view),
-          ),
+    // 큰 제목 "일정" 아래의 전환은 제목이 접혀도 남는다. 안쪽은 옛 화면이라 제목은 위에서 접힌다
+    return SmashLargeTitlePage.collapsing(
+      title: '일정',
+      resetToken: _view,
+      pinned: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SmashSpacing.md,
+          0,
+          SmashSpacing.md,
+          SmashSpacing.sm,
         ),
-        Expanded(
-          child: KeyedSubtree(
-            key: ValueKey(_view),
-            child: LegacyTabFrame(
-              child: switch (_view) {
-                ScheduleView.calendar => widget.calendarBuilder(context),
-                ScheduleView.polls => widget.pollsBuilder(context),
-              },
-            ),
-          ),
+        child: SmashSegmentedControl<ScheduleView>(
+          semanticLabel: '일정 보기',
+          segments: [
+            for (final view in ScheduleView.values)
+              SmashSegment(value: view, label: view.label),
+          ],
+          selected: _view,
+          onChanged: (view) => setState(() => _view = view),
         ),
-      ],
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(_view),
+        child: LegacyTabFrame(
+          child: switch (_view) {
+            ScheduleView.calendar => widget.calendarBuilder(context),
+            ScheduleView.polls => widget.pollsBuilder(context),
+          },
+        ),
+      ),
     );
   }
 }

@@ -7,7 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../provider/auth_provider.dart';
 
 class SettingPage extends ConsumerStatefulWidget {
-  const SettingPage({super.key});
+  const SettingPage({super.key, this.showTitle = true});
+
+  /// 화면 안의 "내 정보" 제목을 보일지. 위에 같은 제목이 있는 곳(내 정보 탭)에서는 숨긴다
+  final bool showTitle;
 
   @override
   ConsumerState<SettingPage> createState() => _SettingsPageState();
@@ -358,18 +361,19 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
           padding: const EdgeInsets.fromLTRB(0, 20, 0, 40),
           children: [
             // 헤더
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Text(
-                '내 정보',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.white,
-                  letterSpacing: -0.5,
+            if (widget.showTitle)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Text(
+                  '내 정보',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.white,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
-            ),
 
             // 프로필 카드
             Padding(

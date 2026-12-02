@@ -12,7 +12,7 @@ import '../../support/screen_pump.dart';
 /// 홈 셸 상태 6가지를 기기 폭 320/360/390 × 글자 1.0/1.3/2.0 × 키보드(없음/올라옴) 행렬로 검증한다.
 ///
 /// 칸마다: 오류(오버플로) 없음, 탭 막대는 키보드가 없을 때만 보이고 라벨이 한 줄이며 폭 안에 있고 내용과 겹치지 않음,
-/// 셸 앱바는 하나(제목이 한 줄로 폭 안에 있고 앱바에 뒤로 가기나 프로필 버튼 같은 버튼이 없음), 옛 화면 흉내의 자기 앱바는 많아야 하나(투표),
+/// 화면 제목(큰 제목)이 폭 안에 있고 제목 영역에 뒤로 가기나 프로필 버튼 같은 버튼이 없음, 옛 화면 흉내의 자기 앱바는 많아야 하나(투표),
 /// 운영 탭은 10개 항목이 모두 스크롤로 닿음, 일정 탭은 "달력 | 투표" 전환이 폭 안에 있음, 내 정보 탭은 옛 설정 흉내가 보이고 뒤로 가기가 없음.
 void main() {
   setUpAll(loadPretendard);
@@ -65,44 +65,59 @@ void main() {
                 conditions: c,
               );
 
-              // 앱바: 셸 앱바 하나(프로필이 열렸으면 프로필의 앱바 하나). 옛 화면 흉내의 자기 앱바는 투표에서만 하나 더
-              final appBarFinder = find.byType(SmashAppBar);
+              // 제목: 탭 화면의 큰 제목 하나. 셸 앱바는 없고, 옛 화면 흉내의 자기 앱바는 투표에서만 하나
+              final appBarFinder = find.byType(SmashLargeTitlePage);
               expect(appBarFinder, findsOneWidget);
-              expect(
-                tester.widget<SmashAppBar>(appBarFinder).title,
-                shellTitle[state.label],
-              );
+              expect(tabTitle(tester), shellTitle[state.label]);
+              expect(find.byType(SmashAppBar), findsNothing);
               final oldAppBars = find.byType(AppBar).evaluate().length;
               expect(
                 oldAppBars,
                 state.label.contains('투표') ? 1 : 0,
                 reason: '옛 앱바는 투표 보기에서만 겹친다 (임시)',
               );
-              // 앱바 제목은 한 줄이고 폭 안에 있다
-              final titleBox = find
-                  .descendant(of: appBarFinder, matching: find.byType(RichText))
-                  .evaluate()
-                  .map((e) => e.renderObject)
-                  .whereType<RenderParagraph>()
-                  .firstWhere(
-                    (p) =>
-                        p.text.toPlainText().replaceAll('\u2060', '') ==
-                        shellTitle[state.label],
-                    orElse: () => throw TestFailure(
-                      '앱바에 제목 "${shellTitle[state.label]}"이 없다',
-                    ),
-                  );
-              expect(
-                titleBox.size.height /
-                    (26 * scale), // 제목 한 줄 높이(26)는 글자 배율을 따른다
-                lessThan(1.5),
-              );
-              expect(
-                titleBox.localToGlobal(Offset.zero).dx + titleBox.size.width,
-                lessThanOrEqualTo(width + 0.5),
-              );
+              // 큰 제목(홈은 인사말)은 상단 바 아래에 있고 폭 안에 있다. 일정과 내 정보(접는 방식)는
+              // 키보드가 올라오고 글자가 아주 커서 자리가 모자라면 큰 제목 대신 상단 바에 작은 제목을 보인다
+              final big = state.label.contains('홈 탭')
+                  ? find.textContaining('안녕하세요')
+                  : find.descendant(
+                      of: find.byType(SmashLargeTitle),
+                      matching: find.text(shellTitle[state.label]!),
+                    );
+              final collapsing =
+                  state.label.contains('일정') || state.label.contains('내 정보');
+              if (collapsing && big.evaluate().isEmpty) {
+                expect(keyboard, greaterThan(0), reason: '키보드 없이는 접지 않는다');
+                expect(scale, 2.0, reason: '글자가 아주 클 때만 접는다');
+                final small = find.descendant(
+                  of: find.byKey(SmashLargeTitlePage.barKey),
+                  matching: find.text(shellTitle[state.label]!),
+                );
+                expect(small, findsOneWidget);
+                expect(
+                  tester
+                      .widget<AnimatedOpacity>(
+                        find.ancestor(
+                          of: small,
+                          matching: find.byType(AnimatedOpacity),
+                        ),
+                      )
+                      .opacity,
+                  1,
+                );
+              } else {
+                final heading = tester.getRect(big.first);
+                expect(
+                  heading.top,
+                  greaterThanOrEqualTo(
+                    ScreenConditions.safeTop + SmashLargeTitlePage.barHeight,
+                  ),
+                );
+                expect(heading.left, greaterThanOrEqualTo(-0.5));
+                expect(heading.right, lessThanOrEqualTo(width + 0.5));
+              }
 
-              // 앱바에는 버튼이 없다 (뒤로 가기도, 프로필 버튼도): 내 정보는 하단 탭이고 첫 화면이라 뒤로 가기가 없다
+              // 제목 영역에는 버튼이 없다 (뒤로 가기도, 프로필 버튼도): 내 정보는 하단 탭이고 첫 화면이라 뒤로 가기가 없다
               expect(
                 find.descendant(
                   of: appBarFinder,
@@ -223,7 +238,9 @@ void main() {
                   expect(
                     rect.top,
                     greaterThanOrEqualTo(
-                      ScreenConditions.safeTop + SmashAppBar.height - 0.5,
+                      ScreenConditions.safeTop +
+                          SmashLargeTitlePage.barHeight -
+                          0.5,
                     ),
                     reason: label,
                   );

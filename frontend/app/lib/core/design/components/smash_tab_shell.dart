@@ -17,6 +17,7 @@ class SmashTabShell extends StatelessWidget {
     required this.onSelected,
     required this.body,
     this.appBar,
+    this.bodyOwnsTopInset = false,
   });
 
   final List<SmashNavDestination> destinations;
@@ -25,6 +26,9 @@ class SmashTabShell extends StatelessWidget {
   final Widget body;
   final SmashAppBar? appBar;
 
+  /// [appBar] 없이 본문이 위 안전 영역을 맡는다 ([SmashLargeTitlePage])
+  final bool bodyOwnsTopInset;
+
   @override
   Widget build(BuildContext context) {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -32,6 +36,7 @@ class SmashTabShell extends StatelessWidget {
       appBar: appBar,
       body: body,
       floatingBottom: true,
+      topSafeArea: !bodyOwnsTopInset,
       bottom: keyboardOpen
           ? null
           : SmashBottomNav(

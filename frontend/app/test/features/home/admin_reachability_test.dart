@@ -264,7 +264,7 @@ void main() {
           expect(find.byType(pageOf[label]!), findsNothing);
           expect(find.byType(AdminMenuPage), findsOneWidget);
           expect(
-            tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title,
+            tabTitle(tester),
             '운영',
           );
         } finally {

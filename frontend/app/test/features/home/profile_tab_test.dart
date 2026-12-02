@@ -98,16 +98,15 @@ void main() {
       );
     });
 
-    testWidgets('앱바 제목은 "내 정보"이고 뒤로 가기 화살표가 없다 (탭의 첫 화면)', (tester) async {
+    testWidgets('제목은 "내 정보"이고 뒤로 가기 화살표가 없다 (탭의 첫 화면)', (tester) async {
       final handle = tester.ensureSemantics();
       await openHome(tester, FakeAuthNotifier.fakeUser);
       await select(tester, '내 정보');
-      final appBar = tester.widget<SmashAppBar>(find.byType(SmashAppBar));
-      expect(appBar.title, '내 정보');
-      expect(appBar.onBack, isNull);
+      expect(tabTitle(tester), '내 정보');
+      expect(find.byType(SmashAppBar), findsNothing);
       expect(
         find.descendant(
-          of: find.byType(SmashAppBar),
+          of: find.byType(SmashLargeTitlePage),
           matching: find.byType(SmashIconButton),
         ),
         findsNothing,
@@ -122,7 +121,7 @@ void main() {
         await select(tester, label);
         expect(
           find.descendant(
-            of: find.byType(SmashAppBar),
+            of: find.byType(SmashLargeTitlePage),
             matching: find.byType(SmashAvatar),
           ),
           findsNothing,
@@ -262,7 +261,7 @@ void main() {
       expect(router.routeInformationProvider.value.uri.path, '/home');
       expect(find.byType(SettingPage), findsOneWidget);
       expect(
-        tester.widget<SmashAppBar>(find.byType(SmashAppBar)).title,
+        tabTitle(tester),
         '내 정보',
       );
       expect(tester.takeException(), isNull);

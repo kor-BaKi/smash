@@ -1,3 +1,4 @@
+import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
 import 'package:app/dev/screens/screen_host.dart';
@@ -62,3 +63,8 @@ Future<GoRouter> pumpScreen(
   }
   return router;
 }
+
+/// 지금 보이는 하단 탭 화면의 제목 (큰 제목 화면의 [SmashLargeTitlePage.title])
+String tabTitle(WidgetTester tester) => tester
+    .widget<SmashLargeTitlePage>(find.byType(SmashLargeTitlePage))
+    .title;
