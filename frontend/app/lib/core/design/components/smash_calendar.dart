@@ -532,7 +532,6 @@ class _SmashCalendarState extends State<SmashCalendar> {
                           overflow: TextOverflow.ellipsis,
                           style: SmashText.caption.copyWith(
                             fontSize: SmashCalendar.bandFontSize,
-                            fontWeight: FontWeight.w600,
                             height: 1.2,
                             color: SmashColors.onBrand,
                           ),
@@ -815,7 +814,6 @@ class _DayCell extends StatelessWidget {
                                       style: SmashText.caption.copyWith(
                                         fontSize: 10,
                                         height: 1,
-                                        fontWeight: FontWeight.w600,
                                         color: SmashColors.textSecondary,
                                       ),
                                     ),

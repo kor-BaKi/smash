@@ -56,7 +56,7 @@ abstract final class SmashTheme {
       useMaterial3: true,
       brightness: Brightness.light,
       colorScheme: colorScheme,
-      fontFamily: SmashText.family,
+      fontFamily: SmashText.bodyFamily,
       textTheme: textTheme,
       scaffoldBackgroundColor: SmashColors.background,
       canvasColor: SmashColors.surface,

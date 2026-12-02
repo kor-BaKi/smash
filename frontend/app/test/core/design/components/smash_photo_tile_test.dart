@@ -12,6 +12,7 @@ import '../../../support/contrast.dart';
 import '../../../support/pump.dart';
 import '../../../support/semantics_tree.dart';
 import '../../../support/text_lines.dart';
+import '../../../support/fonts.dart';
 
 const _label = '활동 사진 3장 중 1번째';
 
@@ -39,10 +40,7 @@ class FakeLoader {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   /// [width]×[height] 픽셀의 PNG

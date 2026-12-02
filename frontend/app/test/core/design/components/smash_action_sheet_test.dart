@@ -165,7 +165,7 @@ void main() {
       expect(cancelButton(), findsNothing);
     });
 
-    testWidgets('위험한 행동은 빨간 글자(굵게)와 빨간 아이콘, 일반 행동은 기본 색이다', (tester) async {
+    testWidgets('위험한 행동은 빨간 글자와 빨간 아이콘, 일반 행동은 기본 색이다', (tester) async {
       sizeScreen(tester);
       await tester.pumpWidget(app());
       await open(tester, actions: [edit, delete], results: []);
@@ -174,7 +174,7 @@ void main() {
         find.descendant(of: row('조 삭제'), matching: find.text('조 삭제')),
       );
       expect(dangerText.style!.color, SmashColors.danger);
-      expect(dangerText.style!.fontWeight, FontWeight.w600);
+      expect(dangerText.style!.fontWeight, FontWeight.w400);
       expect(
         tester
             .widget<Icon>(

@@ -105,9 +105,9 @@ final labelEntry = CatalogEntry(
         text: '오늘 활동에 참여해요',
         width: 150,
         style: TextStyle(
-          fontFamily: SmashText.family,
+          fontFamily: SmashText.bodyFamily,
           fontSize: 18,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w400,
           color: SmashColors.brand,
           height: 1.5,
         ),

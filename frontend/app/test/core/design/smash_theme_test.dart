@@ -19,9 +19,20 @@ void main() {
       expect(theme.scaffoldBackgroundColor, SmashColors.background);
     });
 
-    test('글꼴은 Pretendard, 굵기는 400과 600이고 가장 큰 제목만 700이다', () {
-      expect(theme.textTheme.bodyLarge!.fontFamily, SmashText.family);
-      expect(theme.textTheme.displaySmall!.fontWeight, FontWeight.w700);
+    test('글꼴은 본문용 주아체이고 모든 글자 굵기는 400이다', () {
+      expect(theme.textTheme.bodyLarge!.fontFamily, SmashText.bodyFamily);
+      expect(theme.textTheme.displaySmall!.fontWeight, FontWeight.w400);
+      // 테마의 모든 글자 칸이 토큰의 글꼴이다 (칸마다 기본 글꼴로 돌아가지 않는다)
+      final all = [
+        theme.textTheme.displayLarge, theme.textTheme.displayMedium, theme.textTheme.displaySmall,
+        theme.textTheme.headlineLarge, theme.textTheme.headlineMedium, theme.textTheme.headlineSmall,
+        theme.textTheme.titleLarge, theme.textTheme.titleMedium, theme.textTheme.titleSmall,
+        theme.textTheme.bodyLarge, theme.textTheme.bodyMedium, theme.textTheme.bodySmall,
+        theme.textTheme.labelLarge, theme.textTheme.labelMedium, theme.textTheme.labelSmall,
+      ];
+      for (final style in all) {
+        expect(style!.fontFamily, anyOf(SmashText.titleFamily, SmashText.bodyFamily));
+      }
       expect(theme.textTheme.displaySmall!.fontSize, 34);
       final styles = [
         theme.textTheme.titleLarge,
@@ -31,7 +42,7 @@ void main() {
         theme.textTheme.labelLarge,
       ];
       for (final style in styles) {
-        expect(style!.fontWeight, anyOf(FontWeight.w400, FontWeight.w600));
+        expect(style!.fontWeight, FontWeight.w400);
         expect(style.fontSize, greaterThanOrEqualTo(13));
       }
       expect(theme.textTheme.bodyLarge!.fontSize, 17);

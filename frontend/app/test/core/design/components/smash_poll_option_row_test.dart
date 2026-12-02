@@ -11,16 +11,14 @@ import '../../../support/contrast.dart';
 import '../../../support/pump.dart';
 import '../../../support/semantics_tree.dart';
 import '../../../support/text_lines.dart';
+import '../../../support/fonts.dart';
 
 const _name = '목요일 저녁 7시';
 
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   Widget row({
@@ -234,7 +232,7 @@ void main() {
     });
 
     testWidgets(
-      '내 선택: 체크 아이콘, 굵은 글자, 투표 색 글자, 투표 색 막대다. 다른 선택지는 보통 굵기와 중립 막대다',
+      '내 선택: 체크 아이콘, 투표 색 글자, 투표 색 막대다 (굵기는 모두 w400). 다른 선택지는 본문 색과 중립 막대다',
       (tester) async {
         await pump(tester, row(isMine: true, result: result6of10));
         expect(iconIn(Icons.check_circle), findsOneWidget);
@@ -243,7 +241,7 @@ void main() {
               find.descendant(of: rowFinder(), matching: find.text(_name)),
             )
             .style!;
-        expect(style.fontWeight, FontWeight.w600);
+        expect(style.fontWeight, FontWeight.w400);
         expect(style.color, SmashColors.poll);
         expect(
           tester

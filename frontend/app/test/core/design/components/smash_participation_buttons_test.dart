@@ -5,12 +5,12 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/pump.dart';
 import '../../../support/semantics_tree.dart';
 import '../../../support/text_lines.dart';
+import '../../../support/fonts.dart';
 
 const attend = SmashParticipationAction.attend;
 const absent = SmashParticipationAction.absent;
@@ -21,10 +21,7 @@ const all4 = [attend, absent, carryover, otherGroup];
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   Widget buttons({

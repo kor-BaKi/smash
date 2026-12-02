@@ -3,17 +3,25 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('모든 글자 스타일은 Pretendard를 쓴다', () {
-    for (final style in SmashText.all) {
-      expect(style.fontFamily, 'Pretendard');
-    }
+  test('글꼴 이름은 제목용과 본문용 두 토큰에서만 정하고 지금은 둘 다 주아체(BMJUA)다', () {
+    expect(SmashText.titleFamily, 'BMJUA');
+    expect(SmashText.bodyFamily, 'BMJUA');
   });
 
-  test('굵기는 400과 600이고, 가장 큰 제목(display)만 700이다', () {
-    final weights = SmashText.all.map((s) => s.fontWeight).toSet();
+  test('제목 토큰(display, title, heading)은 제목용 글꼴, 본문 토큰(body, bodyStrong, caption)은 본문용 글꼴을 쓴다', () {
+    for (final style in [SmashText.display, SmashText.title, SmashText.heading]) {
+      expect(style.fontFamily, SmashText.titleFamily);
+    }
+    for (final style in [SmashText.body, SmashText.bodyStrong, SmashText.caption]) {
+      expect(style.fontFamily, SmashText.bodyFamily);
+    }
+    expect(SmashText.all.length, 6);
+  });
 
-    expect(weights, {FontWeight.w400, FontWeight.w600, FontWeight.w700});
-    expect(SmashText.all.where((s) => s.fontWeight == FontWeight.w700), [SmashText.display]);
+  test('주아체는 Regular 한 벌뿐이라 모든 글자 토큰의 굵기는 w400이다 (가짜 볼드 방지)', () {
+    for (final style in SmashText.all) {
+      expect(style.fontWeight, FontWeight.w400);
+    }
   });
 
   test('크기 단계: 큰 제목 34, 22, 20, 본문 17, 17, 13', () {

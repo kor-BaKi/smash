@@ -40,7 +40,7 @@ void main() {
       expect(tester.getSize(find.byType(SmashPressable)).height, 48);
     });
 
-    testWidgets('선택되면 체크 아이콘이 붙고 글자가 굵어진다 (색만으로 구분하지 않는다)', (tester) async {
+    testWidgets('선택되면 체크 아이콘이 붙는다 (색만으로 구분하지 않는다)', (tester) async {
       await tester.pumpWidget(smashHarness(
         Column(children: [
           SmashChip(label: '선택 안 됨', onPressed: () {}),
@@ -52,10 +52,9 @@ void main() {
       final on = find.ancestor(of: find.text('선택됨'), matching: find.byType(Row));
       expect(find.descendant(of: off, matching: find.byIcon(Icons.check)), findsNothing);
       expect(find.descendant(of: on, matching: find.byIcon(Icons.check)), findsOneWidget);
-      expect(
-        tester.widget<Text>(find.text('선택됨')).style!.fontWeight,
-        isNot(tester.widget<Text>(find.text('선택 안 됨')).style!.fontWeight),
-      );
+      // 굵기로는 구분하지 않는다 (주아체는 w400 한 벌): 체크 아이콘과 색으로 구분한다
+      expect(tester.widget<Text>(find.text('선택됨')).style!.fontWeight, FontWeight.w400);
+      expect(tester.widget<Text>(find.text('선택 안 됨')).style!.fontWeight, FontWeight.w400);
     });
 
     testWidgets('스크린리더: 버튼이고 선택 여부를 알린다', (tester) async {

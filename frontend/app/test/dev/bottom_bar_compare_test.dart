@@ -398,11 +398,8 @@ void main() {
                   .text
                   .style
                   ?.fontWeight;
-              expect(
-                weightOf('홈'),
-                isNot(weightOf('일정')),
-                reason: '선택된 칸은 글자 굵기도 다르다',
-              );
+              expect(weightOf('홈'), FontWeight.w400);
+              expect(weightOf('일정'), FontWeight.w400, reason: '굵기는 w400 고정');
               bool isSelected(String label) =>
                   tester
                       .getSemantics(find.bySemanticsLabel(RegExp('^$label, ')))

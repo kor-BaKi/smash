@@ -72,7 +72,6 @@ class SmashBadge extends StatelessWidget {
                 label,
                 style: SmashText.caption.copyWith(
                   color: foreground,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

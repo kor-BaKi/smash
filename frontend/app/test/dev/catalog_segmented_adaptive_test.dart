@@ -3,21 +3,18 @@ import 'package:app/dev/catalog/catalog_app.dart';
 import 'package:app/dev/catalog/catalog_entry.dart';
 import 'package:app/dev/catalog/catalog_registry.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../support/segment_label.dart';
+import '../support/fonts.dart';
 
 /// C16b: SmashSegmentedControl 카탈로그의 세로 전환 상태와 폭 슬라이더 (실제 글꼴로 본다)
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   const name = 'SmashSegmentedControl';

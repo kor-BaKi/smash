@@ -72,7 +72,7 @@ class SmashTabBar extends StatelessWidget {
       fontSize: SmashText.caption.fontSize,
       letterSpacing: SmashText.caption.letterSpacing,
       height: 1.2,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w400,
     ),
   );
 

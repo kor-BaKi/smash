@@ -4,19 +4,16 @@ import 'package:app/dev/catalog/catalog_app.dart';
 import 'package:app/dev/catalog/catalog_entry.dart';
 import 'package:app/dev/catalog/catalog_registry.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import '../support/fonts.dart';
 
 /// C15b-2: SmashPollOptionRow 카탈로그 항목
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   const name = 'SmashPollOptionRow';

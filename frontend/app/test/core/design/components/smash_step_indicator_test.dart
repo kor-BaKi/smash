@@ -2,7 +2,6 @@ import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/contrast.dart';
@@ -10,6 +9,7 @@ import '../../../support/pixels.dart';
 import '../../../support/pump.dart';
 import '../../../support/semantics_tree.dart';
 import '../../../support/text_lines.dart';
+import '../../../support/fonts.dart';
 
 const _signup = ['약관 동의', '이름 입력', '비밀번호'];
 const _five = ['약관', '이름', '연락처', '조 선택', '비밀번호'];
@@ -18,10 +18,7 @@ const _long = ['개인정보 처리방침 동의', '이름과 연락처 입력',
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   Future<void> pump(
@@ -655,7 +652,7 @@ void main() {
         ),
         greaterThanOrEqualTo(4.5),
       );
-      expect(numberStyle(tester, 1).fontWeight, FontWeight.w600);
+      expect(numberStyle(tester, 1).fontWeight, FontWeight.w400);
     });
 
     testWidgets('남은 단계 테두리색은 조작 요소 테두리색이고 흰 배경 위 3:1 이상이다', (tester) async {

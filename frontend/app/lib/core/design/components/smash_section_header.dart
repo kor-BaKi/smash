@@ -41,8 +41,7 @@ class SmashSectionHeader extends StatelessWidget {
     final textStyle = switch (style) {
       SmashSectionHeaderStyle.title => SmashText.heading,
       SmashSectionHeaderStyle.label => SmashText.caption.copyWith(
-          color: SmashColors.textSecondary,
-          fontWeight: FontWeight.w600,
+          color: SmashColors.text,
         ),
     };
 

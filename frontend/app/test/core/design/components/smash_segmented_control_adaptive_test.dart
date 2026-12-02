@@ -1,25 +1,23 @@
 import 'dart:ui' show Tristate;
 
 import 'package:app/core/design/components/components.dart';
+import 'package:app/core/design/typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/pump.dart';
 import '../../../support/segment_label.dart';
 import '../../../support/semantics_tree.dart';
 import '../../../support/text_lines.dart';
+import '../../../support/fonts.dart';
 
 /// 조각 선택의 세로 전환: 칸이 가장 긴 낱말(선택 표시 포함)을 담지 못하면 2열/세로로 쌓인다.
 /// 실제 글꼴(Pretendard)로 잰다 (테스트 글꼴은 한글 폭이 달라 경계가 어긋난다).
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('Pretendard')
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-      ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'));
-    await loader.load();
+    await loadAppFonts();
   });
 
   const two = ['같이 가요', '따로 가요'];
@@ -117,12 +115,12 @@ void main() {
     ) async {
       await pump(tester, control(two), width: 400);
       final painter = TextPainter(
-        text: const TextSpan(
+        text: TextSpan(
           text: '같이⁠',
           style: TextStyle(
-            fontFamily: 'Pretendard',
+            fontFamily: SmashText.bodyFamily,
             fontSize: 16,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w400,
             letterSpacing: 0,
           ),
         ),
@@ -461,7 +459,7 @@ void main() {
 
   group('선택 표시는 위치와 무관하다', () {
     for (final width in [800.0, 320.0]) {
-      testWidgets('폭 $width: 체크 아이콘은 선택된 조각 안에만 1개 있고, 굵은 글자도 선택된 조각뿐이다', (
+      testWidgets('폭 $width: 체크 아이콘은 선택된 조각 안에만 1개 있고, 굵기는 모두 w400이다', (
         tester,
       ) async {
         for (var selected = 0; selected < four.length; selected++) {
@@ -490,7 +488,7 @@ void main() {
             final style = tester.widget<Text>(segmentLabel(four[i])).style!;
             expect(
               style.fontWeight,
-              i == selected ? FontWeight.w600 : FontWeight.w400,
+              FontWeight.w400,
               reason: '굵기: ${four[i]}',
             );
           }

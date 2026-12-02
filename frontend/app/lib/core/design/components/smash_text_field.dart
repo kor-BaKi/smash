@@ -151,7 +151,6 @@ class SmashTextField extends StatelessWidget {
             label,
             style: SmashText.caption.copyWith(
               color: SmashColors.text,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ),

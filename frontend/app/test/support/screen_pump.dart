@@ -3,19 +3,13 @@ import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
 import 'package:app/dev/screens/screen_host.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-/// 화면의 글자 폭이 실제와 같도록 Pretendard를 불러온다 (테스트 기본 글꼴은 폭이 다르다)
-Future<void> loadPretendard() async {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  final loader = FontLoader('Pretendard')
-    ..addFont(rootBundle.load('assets/fonts/Pretendard-Regular.otf'))
-    ..addFont(rootBundle.load('assets/fonts/Pretendard-SemiBold.otf'))
-    ..addFont(rootBundle.load('assets/fonts/Pretendard-Bold.otf'));
-  await loader.load();
-}
+import 'fonts.dart';
+
+/// 화면의 글자 폭이 실제와 같도록 앱 글꼴(주아체와 되돌림용 Pretendard)을 불러온다. 이름은 예전 그대로 둔다
+Future<void> loadPretendard() => loadAppFonts();
 
 /// 화면을 [conditions]의 기기 크기(폭×높이, 배율 1.0)로 띄운다. 화면 크기는 테스트가 끝나면 되돌린다.
 /// 로고 같은 그림이 그려지도록 화면 안의 그림을 미리 불러 둔다.
