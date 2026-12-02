@@ -17,18 +17,18 @@ double hueGap(Color a, Color b) {
 void main() {
   group('확정한 색 값', () {
     final pinned = <String, (Color, int)>{
-      '활동(브랜드) 청록': (SmashColors.brand, 0xFF0B6E69),
-      '연한 청록': (SmashColors.brandTint, 0xFFDCF1EF),
-      '더 연한 청록': (SmashColors.brandTintSoft, 0xFFEDF8F7),
-      '진한 청록': (SmashColors.brandDeep, 0xFF07504C),
-      '청록 위 글자': (SmashColors.onBrand, 0xFFFFFFFF),
-      '투표 남보라': (SmashColors.poll, 0xFF4B3FC4),
-      '연한 남보라': (SmashColors.pollTint, 0xFFE0DDFB),
-      '남보라 위 글자': (SmashColors.onPoll, 0xFFFFFFFF),
+      '활동(브랜드) 남보라': (SmashColors.brand, 0xFF4B3FC4),
+      '연한 남보라': (SmashColors.brandTint, 0xFFE0DDFB),
+      '더 연한 남보라': (SmashColors.brandTintSoft, 0xFFF1EFFD),
+      '진한 남보라': (SmashColors.brandDeep, 0xFF352B96),
+      '주색 위 글자': (SmashColors.onBrand, 0xFFFFFFFF),
+      '투표 청록': (SmashColors.poll, 0xFF0B6E69),
+      '연한 청록': (SmashColors.pollTint, 0xFFDCF1EF),
+      '투표 색 위 글자': (SmashColors.onPoll, 0xFFFFFFFF),
       '화면 바탕 회색': (SmashColors.background, 0xFFF2F2F7),
       '표면': (SmashColors.surface, 0xFFFFFFFF),
       '눌린 표면': (SmashColors.surfacePressed, 0xFFEDEDF2),
-      '내 선택 결과 막대': (SmashColors.pollBar, 0xFFD5D1FA),
+      '내 선택 결과 막대': (SmashColors.pollBar, 0xFFC4E8E4),
       '본문 글자': (SmashColors.text, 0xFF000000),
       '보조 글자': (SmashColors.textSecondary, 0xFF5C5C63),
       '비활성 글자': (SmashColors.textDisabled, 0xFF9A9AA2),
@@ -64,7 +64,7 @@ void main() {
       }
     });
 
-    test('밝기 순서: 진한 청록 < 청록 < 연한 청록 < 더 연한 청록 < 흰색', () {
+    test('밝기 순서: 진한 남보라 < 남보라 < 연한 남보라 < 더 연한 남보라 < 흰색', () {
       double l(Color c) => HSLColor.fromColor(c).lightness;
       expect(l(SmashColors.brandDeep), lessThan(l(SmashColors.brand)));
       expect(l(SmashColors.brand), lessThan(l(SmashColors.brandTint)));
@@ -72,7 +72,7 @@ void main() {
       expect(l(SmashColors.brandTintSoft), lessThan(1.0));
     });
 
-    test('연한 남보라는 남보라와 같은 색조이고 더 밝다', () {
+    test('연한 청록은 투표 청록과 같은 색조이고 더 밝다', () {
       expect(hueGap(SmashColors.pollTint, SmashColors.poll), lessThan(8));
       expect(
         HSLColor.fromColor(SmashColors.pollTint).lightness,
@@ -80,14 +80,14 @@ void main() {
       );
     });
 
-    test('활동(청록)과 투표(남보라)는 정상 시각에서 색차 20 이상이다', () {
+    test('활동(남보라)과 투표(청록)는 정상 시각에서 색차 20 이상이다', () {
       expect(
         visionDelta(SmashColors.brand, SmashColors.poll, ColorVision.normal),
         greaterThanOrEqualTo(20.0),
       );
     });
 
-    test('투표 결과의 내 막대(연한 남보라)와 다른 막대(중립)는 구분된다', () {
+    test('투표 결과의 내 막대(연한 청록)와 다른 막대(중립)는 구분된다', () {
       expect(
         visionDelta(
           SmashColors.pollTint,
@@ -131,16 +131,41 @@ void main() {
     expect(SmashPhotoTile.captionScrim, SmashColors.photoCaptionScrim);
   });
 
-  group('청록과 성공 초록은 비슷하다: 색만으로 구분하지 않는다', () {
+  group('투표 청록과 성공 초록은 비슷하다: 색만으로 구분하지 않는다', () {
     test('색차가 20 미만이라 아이콘과 문구로 구분해야 한다', () {
       expect(
-        visionDelta(SmashColors.brand, SmashColors.success, ColorVision.normal),
+        visionDelta(SmashColors.poll, SmashColors.success, ColorVision.normal),
         lessThan(20.0),
         reason: '색차가 커지면 이 규칙의 근거를 다시 본다',
       );
     });
 
-    test('성공을 알리는 배지와 안내 줄에는 아이콘이 있고 브랜드 안내와 모양이 다르다', () {
+    test('주색(남보라)은 성공 초록과 충분히 달라서 이 규칙이 필요 없다 (색차 20 이상)', () {
+      expect(
+        visionDelta(SmashColors.brand, SmashColors.success, ColorVision.normal),
+        greaterThanOrEqualTo(20.0),
+      );
+    });
+
+    test('투표 배지와 성공 배지는 아이콘이 서로 다르고 둘 다 있다 (색이 비슷해도 구분된다)', () {
+      final poll = SmashBadge.iconFor(SmashBadgeTone.poll);
+      final success = SmashBadge.iconFor(SmashBadgeTone.success);
+      expect(poll, isNotNull);
+      expect(success, isNotNull);
+      expect(poll, isNot(success));
+      for (final tone in SmashBadgeTone.values.where((t) => t != SmashBadgeTone.poll)) {
+        expect(SmashBadge.iconFor(tone), isNot(poll), reason: '$tone');
+      }
+    });
+
+    test('투표 안내와 성공 안내 줄도 아이콘이 서로 다르다', () {
+      expect(
+        SmashInlineNotice.iconFor(SmashNoticeTone.success),
+        isNot(SmashInlineNotice.iconFor(SmashNoticeTone.info)),
+      );
+    });
+
+    test('성공을 알리는 배지와 안내 줄에는 아이콘이 있고 주색 안내와 모양이 다르다', () {
       expect(SmashBadge.iconFor(SmashBadgeTone.success), isNotNull);
       expect(
         SmashBadge.iconFor(SmashBadgeTone.success),
@@ -174,7 +199,7 @@ void main() {
     backgrounds.forEach((name, bg) {
       expectText('본문 글자 / $name', SmashColors.text, bg);
       expectText('브랜드 글자 / $name', SmashColors.brand, bg);
-      expectText('진한 청록 글자 / $name', SmashColors.brandDeep, bg);
+      expectText('진한 남보라 글자 / $name', SmashColors.brandDeep, bg);
       expectText('보조 글자 / $name', SmashColors.textSecondary, bg);
     });
     expectText('보조 글자 / 비활성 배경', SmashColors.textSecondary, SmashColors.fillDisabled);
@@ -182,19 +207,19 @@ void main() {
     expectText('보조 글자 / 결과 막대(중립)', SmashColors.textSecondary, SmashColors.fillBar);
     expectText('본문 글자 / 결과 막대(내 선택)', SmashColors.text, SmashColors.pollBar);
     expectText('투표 색 글자 / 결과 막대(내 선택)', SmashColors.poll, SmashColors.pollBar);
-    expectText('보조 버튼 글자(진한 청록) / 눌린 보조 버튼', SmashColors.brandDeep,
+    expectText('보조 버튼 글자(진한 남보라) / 눌린 보조 버튼', SmashColors.brandDeep,
         Color.lerp(SmashColors.brandTint, SmashColors.brand, 0.12)!);
-    expectText('보조 글자 / 연한 남보라', SmashColors.textSecondary, SmashColors.pollTint);
-    expectText('본문 글자 / 연한 남보라', SmashColors.text, SmashColors.pollTint);
+    expectText('보조 글자 / 연한 청록', SmashColors.textSecondary, SmashColors.pollTint);
+    expectText('본문 글자 / 연한 청록', SmashColors.text, SmashColors.pollTint);
 
     expectText('브랜드 위 글자', SmashColors.onBrand, SmashColors.brand);
     expectText('눌린 브랜드 위 글자', SmashColors.onBrand, SmashColors.brandPressed);
-    expectText('진한 청록 위 흰 글자', SmashColors.onBrand, SmashColors.brandDeep);
+    expectText('진한 남보라 위 흰 글자', SmashColors.onBrand, SmashColors.brandDeep);
 
     expectText('투표 색 위 글자', SmashColors.onPoll, SmashColors.poll);
     expectText('투표 색 글자 / 표면', SmashColors.poll, SmashColors.surface);
     expectText('투표 색 글자 / 화면 배경', SmashColors.poll, SmashColors.background);
-    expectText('투표 색 글자 / 연한 남보라', SmashColors.poll, SmashColors.pollTint);
+    expectText('투표 색 글자 / 연한 청록', SmashColors.poll, SmashColors.pollTint);
 
     expectText('성공 글자 / 표면', SmashColors.success, SmashColors.surface);
     expectText('성공 글자 / 성공 배경', SmashColors.success, SmashColors.successBg);

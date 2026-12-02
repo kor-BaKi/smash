@@ -160,7 +160,7 @@ final bottomNavEntry = CatalogEntry(
       '화면 아래에 떠 있는 반투명 하단 탭 (2~5개). 뒤 내용은 흐림으로 비치고, 시스템 고대비에서는 불투명하다. 라벨 항상 표시, 선택은 알약+굵은 글자+아이콘, 라벨은 1.3배까지만 확대.',
   states: [
     CatalogState('떠 있는 바: 흰 내용 위', (_) => const _FloatingDemo()),
-    CatalogState('떠 있는 바: 진한 청록 위', (_) => const _FloatingDemo(colors: [SmashColors.brandDeep])),
+    CatalogState('떠 있는 바: 진한 남보라 위', (_) => const _FloatingDemo(colors: [SmashColors.brandDeep])),
     CatalogState(
       '떠 있는 바: 줄무늬 위 (흐림 확인)',
       (_) => const _FloatingDemo(colors: [SmashColors.text, SmashColors.surface, SmashColors.brand]),

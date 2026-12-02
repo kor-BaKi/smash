@@ -13,7 +13,7 @@ void main() {
   });
 
   test('팔레트 값 (바꿀 때 이 테스트의 기준을 모두 다시 통과해야 한다)', () {
-    expect(colors.map((c) => c.toARGB32().toRadixString(16)).toList(), ['ff581030', 'ffd03070', 'ff005000', 'ffb030d0', 'ff501870', 'ff508010']);
+    expect(colors.map((c) => c.toARGB32().toRadixString(16)).toList(), ['ff581030', 'ffd03070', 'ff005000', 'ffc808e8', 'ff000064', 'ff508010']);
   });
 
   group('대비', () {
@@ -54,6 +54,12 @@ void main() {
     for (var i = 0; i < colors.length; i++) {
       expect(visionDelta(colors[i], SmashColors.brand, ColorVision.normal), greaterThanOrEqualTo(20.0), reason: '$i번 / 브랜드');
       expect(visionDelta(colors[i], SmashColors.warning, ColorVision.normal), greaterThanOrEqualTo(20.0), reason: '$i번 / 행사 점');
+    }
+  });
+
+  test('투표 색(청록)과도 정상 시각에서 색차 20 이상이다 (띠 6색이 모두 주색, 투표색과 구분된다)', () {
+    for (var i = 0; i < colors.length; i++) {
+      expect(visionDelta(colors[i], SmashColors.poll, ColorVision.normal), greaterThanOrEqualTo(20.0), reason: '$i번 / 투표색');
     }
   });
 

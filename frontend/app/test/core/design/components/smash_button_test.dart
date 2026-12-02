@@ -180,7 +180,7 @@ void main() {
       }
     });
 
-    testWidgets('secondary: 눌리면 연한 청록이 진해지고 비활성이면 중립 채움과 흐린 글자다', (tester) async {
+    testWidgets('secondary: 눌리면 연한 남보라가 진해지고 비활성이면 중립 채움과 흐린 글자다', (tester) async {
       await tester.pumpWidget(smashHarness(
         SmashForcePressed(
           child: SmashButton(label: '취소', variant: SmashButtonVariant.secondary, onPressed: () {}),

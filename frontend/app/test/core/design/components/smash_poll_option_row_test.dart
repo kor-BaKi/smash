@@ -332,7 +332,7 @@ void main() {
       expect(face(tester), SmashColors.background);
     });
 
-    testWidgets('내 선택의 면: 막대가 없으면 연한 남보라, 막대가 있으면 회색 면 위에 막대다', (tester) async {
+    testWidgets('내 선택의 면: 막대가 없으면 연한 청록(투표색), 막대가 있으면 회색 면 위에 막대다', (tester) async {
       await pump(
         tester,
         row(

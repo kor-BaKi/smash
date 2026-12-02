@@ -2,39 +2,41 @@ import 'package:flutter/painting.dart';
 
 /// SMASH 색상 토큰 (라이트 전용).
 ///
-/// 활동(브랜드)은 청록, 투표는 남보라다. 눌림 색은 [brand]에서 계산하고, 연한 배경과 진한 글자색은 정한 값을 쓴다
+/// 활동(브랜드)은 남보라, 투표는 청록이다 (이름은 역할을 따르고 값만 정한다). 눌림 색은 [brand]에서 계산하고,
+/// 연한 배경과 진한 글자색은 정한 값을 쓴다
 /// (색을 바꾸면 [brandTint], [brandTintSoft], [brandDeep]도 함께 정한다. 대비는 test/core/design/colors_test.dart가 검사).
 ///
 /// 상태(성공, 경고, 오류)는 색만으로 전달하지 않는다: 항상 아이콘과 문구를 함께 쓴다.
-/// 특히 청록([brand])과 성공 초록([success])은 비슷해서(CIEDE2000 색차 20 미만) 색으로 구분하지 않는다.
+/// 특히 청록([poll])과 성공 초록([success])은 비슷해서(CIEDE2000 색차 20 미만) 색으로 구분하지 않는다
+/// (투표 배지와 성공 배지는 아이콘과 문구가 다르다).
 abstract final class SmashColors {
   // ---- 브랜드 (활동) ----
-  static const Color brand = Color(0xFF0B6E69);
+  static const Color brand = Color(0xFF4B3FC4);
 
   /// 눌림. 브랜드보다 어둡게
   static final Color brandPressed = _shade(brand, lightness: -0.08);
 
   /// 연한 브랜드 배경 위의 글자와 아이콘 (보조 버튼, 선택한 항목)
-  static const Color brandDeep = Color(0xFF07504C);
+  static const Color brandDeep = Color(0xFF352B96);
 
   /// 선택됨 배경, 안내 배경 (진한 쪽)
-  static const Color brandTint = Color(0xFFDCF1EF);
+  static const Color brandTint = Color(0xFFE0DDFB);
 
   /// 선택됨 배경, 안내 배경 (연한 쪽)
-  static const Color brandTintSoft = Color(0xFFEDF8F7);
+  static const Color brandTintSoft = Color(0xFFF1EFFD);
 
   /// 브랜드 색 위의 글자와 아이콘
   static const Color onBrand = Color(0xFFFFFFFF);
 
   // ---- 투표 ----
   /// 투표를 나타내는 색. 활동(브랜드)과 구분한다
-  static const Color poll = Color(0xFF4B3FC4);
+  static const Color poll = Color(0xFF0B6E69);
 
   /// 투표 항목의 연한 배경 (결과 막대, 고른 항목)
-  static const Color pollTint = Color(0xFFE0DDFB);
+  static const Color pollTint = Color(0xFFDCF1EF);
 
   /// 투표 결과 막대: 내가 고른 항목 (화면 바탕 회색 위에서 보이도록 [pollTint]보다 조금 진하다)
-  static const Color pollBar = Color(0xFFD5D1FA);
+  static const Color pollBar = Color(0xFFC4E8E4);
 
   /// 투표 색 위의 글자와 아이콘
   static const Color onPoll = Color(0xFFFFFFFF);
@@ -89,8 +91,8 @@ abstract final class SmashColors {
     Color(0xFF581030), // 와인
     Color(0xFFD03070), // 분홍
     Color(0xFF005000), // 초록
-    Color(0xFFB030D0), // 보라
-    Color(0xFF501870), // 남보라
+    Color(0xFFC808E8), // 자홍 보라 (주색 남보라와 색차 20 이상이 되도록 정했다)
+    Color(0xFF000064), // 짙은 남색 (주색 남보라와 색차 20 이상이 되도록 정했다)
     Color(0xFF508010), // 올리브
   ];
 

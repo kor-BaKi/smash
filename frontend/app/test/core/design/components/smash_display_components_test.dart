@@ -139,7 +139,7 @@ void main() {
       }
     });
 
-    test('tone별 (배경, 글자) 색: 중립은 시안의 회색, 안내는 진한 청록, 투표는 남보라', () {
+    test('tone별 (배경, 글자) 색: 중립은 시안의 회색, 안내는 진한 남보라, 투표는 청록', () {
       expect(SmashBadge.colorsFor(SmashBadgeTone.neutral), (SmashColors.fillDisabled, SmashColors.textSecondary));
       expect(SmashBadge.colorsFor(SmashBadgeTone.info), (SmashColors.brandTint, SmashColors.brandDeep));
       expect(SmashBadge.colorsFor(SmashBadgeTone.poll), (SmashColors.pollTint, SmashColors.poll));

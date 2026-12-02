@@ -205,13 +205,13 @@ void main() {
   });
 
   group('라벨 대비: 막대 뒤에 무엇이 와도 4.5:1', () {
-    // 막대 뒤에 올 수 있는 것: 가장 밝은 흰색부터 검정, 진한 청록 머리, 옛 화면의 어두운 바탕까지
+    // 막대 뒤에 올 수 있는 것: 가장 밝은 흰색부터 검정, 진한 남보라 머리, 옛 화면의 어두운 바탕까지
     final backgrounds = <String, Color>{
       '흰색(가장 밝음)': const Color(0xFFFFFFFF),
       '화면 바탕': SmashColors.background,
-      '진한 청록 머리': SmashColors.brandDeep,
-      '청록': SmashColors.brand,
-      '남보라': SmashColors.poll,
+      '진한 남보라 머리': SmashColors.brandDeep,
+      '남보라(주색)': SmashColors.brand,
+      '청록(투표색)': SmashColors.poll,
       '오류 빨강': SmashColors.danger,
       '옛 화면의 어두운 바탕': AppColors.bg,
       '검정(가장 어두움)': const Color(0xFF000000),
@@ -232,7 +232,7 @@ void main() {
       });
     });
 
-    test('선택한 라벨은 불투명한 연한 청록 알약 위에 있어 뒤 내용과 무관하게 4.5:1 이상', () {
+    test('선택한 라벨은 불투명한 연한 남보라 알약 위에 있어 뒤 내용과 무관하게 4.5:1 이상', () {
       expect(SmashColors.brandTint.a, 1);
       expect(
         contrastRatio(SmashColors.brand, SmashColors.brandTint),
@@ -269,7 +269,7 @@ void main() {
 
     for (final (name, bg) in [
       ('검정', const Color(0xFF000000)),
-      ('진한 청록', SmashColors.brandDeep),
+      ('진한 남보라', SmashColors.brandDeep),
       ('흰색', const Color(0xFFFFFFFF)),
     ]) {
       testWidgets('실제로 그린 화면에서도: $name 내용 위의 막대 바탕 픽셀이 라벨과 4.5:1 이상', (

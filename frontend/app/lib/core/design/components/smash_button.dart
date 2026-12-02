@@ -161,7 +161,7 @@ class SmashButton extends StatelessWidget {
           focusRing: SmashColors.onBrand,
         );
       case SmashButtonVariant.secondary:
-        // 연한 청록 면 + 진한 청록 글자. 테두리 없이 면과 글자로 구분한다 (글자 대비 4.5 이상)
+        // 연한 주색(남보라) 면 + 진한 남보라 글자. 테두리 없이 면과 글자로 구분한다 (글자 대비 4.5 이상)
         return _SmashButtonColors(
           background: disabled
               ? SmashColors.fillDisabled
