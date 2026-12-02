@@ -102,7 +102,8 @@ void main() {
             for (final element in find.byType(SmashButton).evaluate()) {
               final r = tester.getRect(find.byWidget(element.widget));
               expect(r.right, lessThanOrEqualTo(width + 0.5));
-              expect(r.height, greaterThanOrEqualTo(40));
+              expect(r.height, greaterThanOrEqualTo(48));
+              expect(r.width, greaterThanOrEqualTo(48));
             }
 
             // 목록은 끝까지 스크롤되고 그동안 오류가 없다

@@ -11,7 +11,7 @@ import 'smash_pressable.dart';
 
 enum SmashButtonVariant { primary, secondary, text, danger }
 
-/// large: 높이 52 (화면의 주 행동), medium: 높이 48 (보조 위치)
+/// large: 높이 50 (화면의 주 행동), medium: 높이 48 (보조 위치). 모양은 모두 알약(양 끝이 완전히 둥근)이다
 enum SmashButtonSize { large, medium }
 
 void _doNothing() {}
@@ -60,14 +60,14 @@ class SmashButton extends StatelessWidget {
   /// 글자 좌우 여백
   final double horizontalPadding;
 
-  double get _minHeight => size == SmashButtonSize.large ? 52 : 48;
+  double get _minHeight => size == SmashButtonSize.large ? 50 : 48;
 
   @override
   Widget build(BuildContext context) {
     final button = SmashPressable(
       onPressed: isLoading ? _doNothing : onPressed,
       haptic: isLoading ? null : haptic, // 로딩 중 누름은 무시하므로 햅틱도 없다
-      borderRadius: SmashRadius.circular(SmashRadius.md),
+      borderRadius: SmashRadius.circular(SmashRadius.full),
       minSize: Size(SmashSpacing.minTouchTarget, _minHeight),
       semanticLabel: isLoading ? '${semanticLabel ?? label}, 처리 중' : semanticLabel,
       autofocus: autofocus,
@@ -99,21 +99,18 @@ class SmashButton extends StatelessWidget {
       duration: SmashMotion.fast,
       curve: SmashMotion.easeOut,
       constraints: BoxConstraints(minHeight: _minHeight),
-      // 세로 여백은 8: 글자 24 + 여백 16 + 테두리 2 = 42라서 최소 높이(48, 52)가 높이를 정한다
+      // 세로 여백은 8: 글자 24 + 여백 16 = 40이라서 최소 높이(48, 50)가 높이를 정한다
       padding: EdgeInsets.symmetric(
         horizontal: horizontalPadding,
         vertical: SmashSpacing.sm,
       ),
       decoration: BoxDecoration(
         color: colors.background,
-        borderRadius: SmashRadius.circular(SmashRadius.md),
-        border: colors.border == null
-            ? null
-            : Border.all(color: colors.border!, width: 1),
+        borderRadius: SmashRadius.circular(SmashRadius.full),
       ),
       foregroundDecoration: states.contains(WidgetState.focused)
           ? BoxDecoration(
-              borderRadius: SmashRadius.circular(SmashRadius.md),
+              borderRadius: SmashRadius.circular(SmashRadius.full),
               border: Border.all(color: colors.focusRing, width: 2),
             )
           : null,
@@ -164,10 +161,14 @@ class SmashButton extends StatelessWidget {
           focusRing: SmashColors.onBrand,
         );
       case SmashButtonVariant.secondary:
+        // 연한 청록 면 + 진한 청록 글자. 테두리 없이 면과 글자로 구분한다 (글자 대비 4.5 이상)
         return _SmashButtonColors(
-          background: pressed ? SmashColors.background : SmashColors.surface,
-          foreground: disabled ? SmashColors.textDisabled : SmashColors.text,
-          border: disabled ? SmashColors.line : SmashColors.border,
+          background: disabled
+              ? SmashColors.fillDisabled
+              : pressed
+                  ? Color.lerp(SmashColors.brandTint, SmashColors.brand, 0.12)!
+                  : SmashColors.brandTint,
+          foreground: disabled ? SmashColors.textDisabled : SmashColors.brandDeep,
           focusRing: SmashColors.brand,
         );
       case SmashButtonVariant.text:
@@ -185,11 +186,9 @@ class _SmashButtonColors {
     required this.background,
     required this.foreground,
     required this.focusRing,
-    this.border,
   });
 
   final Color background;
   final Color foreground;
   final Color focusRing;
-  final Color? border;
 }

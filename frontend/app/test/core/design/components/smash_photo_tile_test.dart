@@ -918,8 +918,8 @@ void main() {
         expect(button.height, 48);
         expect(
           button.width,
-          closeTo(tester.getSize(retry()).width + 16 + 2, 0.01),
-          reason: '글자 폭 + 좌우 여백 8씩 + 테두리 1씩',
+          closeTo(tester.getSize(retry()).width + 16, 0.01),
+          reason: '글자 폭 + 좌우 여백 8씩 (테두리 없음)',
         );
         expect(
           button.center.dx,

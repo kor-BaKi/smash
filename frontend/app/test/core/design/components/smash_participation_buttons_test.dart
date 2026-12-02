@@ -120,7 +120,7 @@ void main() {
       );
     });
 
-    testWidgets('버튼은 글자 좌우 여백 8의 좁은 버튼이고 높이는 52 이상이다', (tester) async {
+    testWidgets('버튼은 글자 좌우 여백 8의 좁은 버튼이고 높이는 50 이상이다', (tester) async {
       await pump(tester, buttons(), width: 800);
       for (final w in tester.widgetList<SmashButton>(
         find.byType(SmashButton),
@@ -129,7 +129,7 @@ void main() {
         expect(w.expanded, isFalse);
       }
       for (final a in all4) {
-        expect(rectOf(tester, a).height, greaterThanOrEqualTo(52));
+        expect(rectOf(tester, a).height, greaterThanOrEqualTo(50));
       }
     });
   });
@@ -493,7 +493,7 @@ void main() {
                   0,
                   reason: '낱말 중간 끊김: ${actions[i].label}',
                 );
-                expect(rects[i].height, greaterThanOrEqualTo(52));
+                expect(rects[i].height, greaterThanOrEqualTo(50));
                 expect(rects[i].width, greaterThanOrEqualTo(48));
                 expect(
                   rects[i].left,

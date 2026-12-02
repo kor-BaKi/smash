@@ -33,6 +33,9 @@ abstract final class SmashColors {
   /// 투표 항목의 연한 배경 (결과 막대, 고른 항목)
   static const Color pollTint = Color(0xFFE0DDFB);
 
+  /// 투표 결과 막대: 내가 고른 항목 (화면 바탕 회색 위에서 보이도록 [pollTint]보다 조금 진하다)
+  static const Color pollBar = Color(0xFFD5D1FA);
+
   /// 투표 색 위의 글자와 아이콘
   static const Color onPoll = Color(0xFFFFFFFF);
 
@@ -41,20 +44,29 @@ abstract final class SmashColors {
   static const Color background = Color(0xFFF2F2F7);
   static const Color surface = Color(0xFFFFFFFF);
 
+  /// 눌린 카드 (화면 바탕 회색 위에서도 카드가 사라지지 않게 흰색보다 조금만 어둡다)
+  static const Color surfacePressed = Color(0xFFEDEDF2);
+
   /// 구분선 등 장식용 선. 입력창, 칩 같은 조작 요소의 테두리에는 쓰지 않는다 ([border] 사용)
-  static const Color line = Color(0xFFE1E4E9);
+  static const Color line = Color(0xFFE3E3E8);
 
   /// 조작 요소의 테두리 (표면과 화면 바탕 위에서 비텍스트 대비 3:1 이상)
-  static const Color border = Color(0xFF808899);
+  static const Color border = Color(0xFF80808A);
 
-  static const Color text = Color(0xFF14171C);
-  static const Color textSecondary = Color(0xFF5B6270);
+  /// 본문 글자 (시안의 순검정. 시안의 중립 회색 계열과 색조를 맞춘다)
+  static const Color text = Color(0xFF000000);
+
+  /// 보조 글자 (시안의 #5C5C63)
+  static const Color textSecondary = Color(0xFF5C5C63);
 
   /// 비활성 글자 (비활성 요소는 대비 기준에서 제외되지만 구분은 되어야 한다)
-  static const Color textDisabled = Color(0xFF9AA0AB);
+  static const Color textDisabled = Color(0xFF9A9AA2);
+
+  /// 결과 막대: 내가 고르지 않은 항목 (화면 바탕 회색 위에서 보이도록 [fillDisabled]보다 조금 진하다)
+  static const Color fillBar = Color(0xFFDEDEE5);
 
   /// 비활성, 중립 채움 (화면 바탕과 표면 위에서 모두 보여야 한다)
-  static const Color fillDisabled = Color(0xFFE8E9EF);
+  static const Color fillDisabled = Color(0xFFE9E9EE);
 
   // ---- 상태 ----
   static const Color success = Color(0xFF137A39);
@@ -87,13 +99,13 @@ abstract final class SmashColors {
 
   // ---- 기타 ----
   /// 시트, 다이얼로그 뒤의 어두운 막 (약 48%)
-  static const Color scrim = Color(0x7A14171C);
+  static const Color scrim = Color(0x7A000000);
 
   /// 떠 있는 표면의 그림자 (검정 12%)
   static const Color shadow = Color(0x1F000000);
 
   /// 사진 위 설명 글자 뒤의 막 (약 70%)
-  static const Color photoCaptionScrim = Color(0xB314171C);
+  static const Color photoCaptionScrim = Color(0xB3000000);
 
   // 같은 색조에서 밝기만 바꾼다
   static Color _shade(Color base, {required double lightness}) {

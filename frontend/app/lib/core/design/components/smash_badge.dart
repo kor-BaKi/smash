@@ -7,7 +7,7 @@ import '../typography.dart';
 import 'smash_label.dart';
 
 /// 배지의 의미. 색과 함께 아이콘과 문구로 전달한다 (색만으로 구분하지 않는다).
-enum SmashBadgeTone { neutral, info, success, warning, danger }
+enum SmashBadgeTone { neutral, info, poll, success, warning, danger }
 
 /// 상태를 짧게 알리는 알약형 표시 (참석, 불참, 마감, 종료, 납부 완료, 미납 등).
 ///
@@ -29,6 +29,7 @@ class SmashBadge extends StatelessWidget {
   static IconData? iconFor(SmashBadgeTone tone) => switch (tone) {
         SmashBadgeTone.neutral => null,
         SmashBadgeTone.info => Icons.info_outline,
+        SmashBadgeTone.poll => Icons.how_to_vote_outlined,
         SmashBadgeTone.success => Icons.check_circle_outline,
         SmashBadgeTone.warning => Icons.warning_amber_outlined,
         SmashBadgeTone.danger => Icons.error_outline,
@@ -37,7 +38,8 @@ class SmashBadge extends StatelessWidget {
   /// tone의 (배경색, 글자색). 대비 검사가 화면에 쓰이는 값을 그대로 읽도록 공개한다.
   static (Color background, Color foreground) colorsFor(SmashBadgeTone tone) => switch (tone) {
         SmashBadgeTone.neutral => (SmashColors.fillDisabled, SmashColors.textSecondary),
-        SmashBadgeTone.info => (SmashColors.brandTint, SmashColors.brand),
+        SmashBadgeTone.info => (SmashColors.brandTint, SmashColors.brandDeep),
+        SmashBadgeTone.poll => (SmashColors.pollTint, SmashColors.poll),
         SmashBadgeTone.success => (SmashColors.successBg, SmashColors.success),
         SmashBadgeTone.warning => (SmashColors.warningBg, SmashColors.warning),
         SmashBadgeTone.danger => (SmashColors.dangerBg, SmashColors.danger),

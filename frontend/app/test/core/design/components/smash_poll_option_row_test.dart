@@ -50,8 +50,8 @@ void main() {
   Finder iconIn(IconData icon) =>
       find.descendant(of: rowFinder(), matching: find.byIcon(icon));
 
-  /// 줄의 바깥 테두리 (위에 그려지는 foregroundDecoration)
-  Border border(WidgetTester tester) {
+  /// 줄의 포커스 링 (위에 그려지는 foregroundDecoration). 포커스가 없으면 null이다: 평소에는 테두리가 없다
+  Border? ring(WidgetTester tester) {
     final container = tester
         .widgetList<Container>(
           find.descendant(
@@ -59,9 +59,24 @@ void main() {
             matching: find.byType(Container),
           ),
         )
-        .firstWhere((c) => c.foregroundDecoration != null);
-    return (container.foregroundDecoration! as BoxDecoration).border! as Border;
+        .first;
+    final decoration = container.foregroundDecoration as BoxDecoration?;
+    return decoration?.border as Border?;
   }
+
+  /// 줄의 면 색 (바깥 Container의 decoration)
+  Color face(WidgetTester tester) =>
+      (tester
+                  .widgetList<Container>(
+                    find.descendant(
+                      of: find.byType(SmashPollOptionRow),
+                      matching: find.byType(Container),
+                    ),
+                  )
+                  .first
+                  .decoration!
+              as BoxDecoration)
+          .color!;
 
   const result6of10 = SmashPollResult(votes: 6, totalVotes: 10);
 
@@ -97,7 +112,7 @@ void main() {
   });
 
   group('투표 전', () {
-    testWidgets('이름과 빈 동그라미가 보이고 결과는 없다. 높이는 56 이상이다', (tester) async {
+    testWidgets('이름과 빈 동그라미가 보이고 결과는 없다. 높이는 48 이상이다', (tester) async {
       await pump(tester, row(onSelect: () {}));
       expect(textIn(_name), findsOneWidget);
       expect(iconIn(Icons.radio_button_unchecked), findsOneWidget);
@@ -111,7 +126,7 @@ void main() {
         findsNothing,
       );
       expect(find.byKey(const ValueKey('pollBar')), findsNothing);
-      expect(tester.getSize(rowFinder()).height, greaterThanOrEqualTo(56));
+      expect(tester.getSize(rowFinder()).height, greaterThanOrEqualTo(48));
     });
 
     testWidgets('줄 어디를 눌러도 onSelect가 불린다 (가운데, 네 모서리 안쪽)', (tester) async {
@@ -147,19 +162,11 @@ void main() {
       );
     });
 
-    testWidgets('눌린 모양: 배경이 화면 바탕 회색으로 바뀐다', (tester) async {
-      Color background() => tester
-          .widgetList<Container>(
-            find.descendant(of: rowFinder(), matching: find.byType(Container)),
-          )
-          .map((c) => c.decoration)
-          .whereType<BoxDecoration>()
-          .first
-          .color!;
+    testWidgets('눌린 모양: 평소 화면 바탕 회색 면이 조금 진한 회색으로 바뀐다', (tester) async {
       await pump(tester, row(onSelect: () {}));
-      expect(background(), SmashColors.surface);
+      expect(face(tester), SmashColors.background);
       await pump(tester, SmashForcePressed(child: row(onSelect: () {})));
-      expect(background(), SmashColors.background);
+      expect(face(tester), SmashColors.fillDisabled);
     });
   });
 
@@ -242,7 +249,7 @@ void main() {
           tester
               .widget<ColoredBox>(find.byKey(const ValueKey('pollBar')))
               .color,
-          SmashColors.pollTint,
+          SmashColors.pollBar,
         );
 
         await pump(tester, row(result: result6of10));
@@ -258,7 +265,7 @@ void main() {
           tester
               .widget<ColoredBox>(find.byKey(const ValueKey('pollBar')))
               .color,
-          SmashColors.fillDisabled,
+          SmashColors.fillBar,
         );
       },
     );
@@ -304,31 +311,69 @@ void main() {
     });
   });
 
-  group('테두리와 간격', () {
-    testWidgets('테두리: 내 선택은 투표 색 2, 선택 가능은 조작 요소 테두리색 1, 누를 수 없는 줄은 장식선 색 1', (
-      tester,
-    ) async {
-      await pump(tester, row(isMine: true, result: result6of10));
-      expect(border(tester).top.width, 2);
-      expect(border(tester).top.color, SmashColors.poll);
+  group('모양과 간격', () {
+    testWidgets('테두리가 없고 평소에는 화면 바탕 회색 면이며 모서리는 12이다', (tester) async {
+      for (final r in [
+        row(onSelect: () {}),
+        row(isMine: true, result: result6of10),
+        row(result: result6of10),
+      ]) {
+        await pump(tester, r);
+        expect(ring(tester), isNull);
+      }
       await pump(tester, row(onSelect: () {}));
-      expect(border(tester).top.width, 1);
-      expect(border(tester).top.color, SmashColors.border);
-      await pump(tester, row(result: result6of10));
-      expect(border(tester).top.width, 1);
-      expect(border(tester).top.color, SmashColors.line);
+      final box = tester
+          .widgetList<Container>(
+            find.descendant(of: rowFinder(), matching: find.byType(Container)),
+          )
+          .first
+          .decoration!;
+      expect((box as BoxDecoration).borderRadius, BorderRadius.circular(12));
+      expect(face(tester), SmashColors.background);
     });
 
-    testWidgets('키보드 포커스가 오면 투표 색 굵은 테두리가 보인다', (tester) async {
+    testWidgets('내 선택의 면: 막대가 없으면 연한 남보라, 막대가 있으면 회색 면 위에 막대다', (tester) async {
+      await pump(
+        tester,
+        row(
+          isMine: true,
+          result: const SmashPollResult(votes: 0, totalVotes: 10),
+        ),
+      );
+      expect(face(tester), SmashColors.pollTint);
+      expect(find.byKey(const ValueKey('pollBar')), findsNothing);
+      await pump(tester, row(isMine: true, result: result6of10));
+      expect(face(tester), SmashColors.background);
+      expect(find.byKey(const ValueKey('pollBar')), findsOneWidget);
+      await pump(tester, row(isMine: true));
+      expect(face(tester), SmashColors.pollTint);
+    });
+
+    testWidgets('짧은 이름의 줄 높이는 정확히 48이다 (최소 높이가 높이를 정한다)', (tester) async {
       await pump(tester, row(onSelect: () {}));
-      expect(border(tester).top.color, SmashColors.border);
+      expect(tester.getSize(rowFinder()).height, 48);
+    });
+
+    testWidgets('빈 동그라미 색은 보조 글자색이다 (회색 면과 결과 막대 위에서 3:1을 넘기려고)', (tester) async {
+      await pump(tester, row(onSelect: () {}));
+      expect(
+        tester.widget<Icon>(iconIn(Icons.radio_button_unchecked)).color,
+        SmashColors.textSecondary,
+      );
+    });
+
+    testWidgets('키보드 포커스가 오면 투표 색 2 굵기의 링이 보이고 크기는 변하지 않는다', (tester) async {
+      await pump(tester, row(onSelect: () {}));
+      expect(ring(tester), isNull);
+      final before = tester.getSize(rowFinder());
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
-      expect(border(tester).top.width, 2);
-      expect(border(tester).top.color, SmashColors.poll);
+      expect(ring(tester)!.top.width, 2);
+      expect(ring(tester)!.top.color, SmashColors.poll);
+      expect(tester.getSize(rowFinder()), before);
     });
 
-    testWidgets('이름은 줄 왼쪽에서 여백 18(16 + 테두리 자리 2) + 아이콘 자리 20 + 간격 8만큼 떨어져 있다', (
+    testWidgets('이름은 줄 왼쪽에서 여백 16 + 아이콘 자리 20 + 간격 8만큼 떨어져 있다', (
       tester,
     ) async {
       await pump(tester, row(onSelect: () {}));
@@ -339,7 +384,7 @@ void main() {
               )
               .dx -
           tester.getTopLeft(rowFinder()).dx;
-      expect(left, 18 + 20 + 8);
+      expect(left, 16 + 20 + 8);
       expect(tester.getSize(iconIn(Icons.radio_button_unchecked)).width, 20);
     });
   });
@@ -450,7 +495,7 @@ void main() {
     const label = '목요일 저녁 7시 정기 활동';
     const voters = SmashPollResult(votes: 6, totalVotes: 10);
 
-    /// 실제로 그려진 글자에서 필요한 폭을 구한다: 아이콘 자리(28) + 이름의 가장 긴 낱말 + 간격 16 + 결과 열 + 좌우 여백 (16 + 2) × 2
+    /// 실제로 그려진 글자에서 필요한 폭을 구한다: 아이콘 자리(28) + 이름의 가장 긴 낱말 + 간격 16 + 결과 열 + 좌우 여백 16 × 2
     double boundary(WidgetTester tester) {
       final labelBox = tester.renderObject<RenderBox>(
         find.descendant(of: rowFinder(), matching: find.text(label)),
@@ -466,7 +511,7 @@ void main() {
           labelBox.getMinIntrinsicWidth(double.infinity) +
           16 +
           resultColumn +
-          2 * (16 + 2);
+          2 * 16;
     }
 
     bool stacked(WidgetTester tester) =>
@@ -525,7 +570,7 @@ void main() {
           labelBox.getMinIntrinsicWidth(double.infinity) +
           16 +
           widest(tester) +
-          2 * (16 + 2);
+          2 * 16;
       expect(
         tester
             .getSize(
@@ -635,7 +680,7 @@ void main() {
       for (final width in [320.0, 360.0, 390.0]) {
         for (final scale in [1.0, 1.3, 2.0]) {
           testWidgets(
-            '${entry.key}, 폭 $width, 글자 $scale배: 낱말 중간 끊김 0, 넘침 0, 높이 56 이상, 틀 안',
+            '${entry.key}, 폭 $width, 글자 $scale배: 낱말 중간 끊김 0, 넘침 0, 높이 48 이상, 틀 안',
             (tester) async {
               await pump(
                 tester,
@@ -645,7 +690,7 @@ void main() {
               );
               expect(tester.takeException(), isNull);
               final rect = tester.getRect(rowFinder());
-              expect(rect.height, greaterThanOrEqualTo(56));
+              expect(rect.height, greaterThanOrEqualTo(48));
               expect(rect.width, width - 32);
               for (final element
                   in find

@@ -9,8 +9,10 @@ enum SmashPanelVariant {
   /// 브랜드 색으로 채움. 화면에서 가장 중요한 한 곳(오늘 활동)에만 쓴다
   filled,
 
-  /// 흰 배경 + 테두리. 일반 묶음
-  outlined,
+  /// 흰 면. 테두리와 그림자가 없다 (회색 화면 바탕 위에서 면 색의 차이로 구분된다). 일반 묶음
+  ///
+  /// 흰 바탕(시트, 대화상자) 위에서는 구분되지 않으므로 거기서는 [tinted]를 쓴다
+  plain,
 
   /// 연한 브랜드 배경. 안내, 요약
   tinted,
@@ -24,7 +26,7 @@ class SmashPanel extends StatelessWidget {
   const SmashPanel({
     super.key,
     required this.child,
-    this.variant = SmashPanelVariant.outlined,
+    this.variant = SmashPanelVariant.plain,
     this.padding = const EdgeInsets.all(SmashSpacing.md),
     this.onTap,
   });
@@ -41,7 +43,7 @@ class SmashPanel extends StatelessWidget {
 
   Color _background(bool pressed) => switch (variant) {
         SmashPanelVariant.filled => pressed ? SmashColors.brandPressed : SmashColors.brand,
-        SmashPanelVariant.outlined => pressed ? SmashColors.background : SmashColors.surface,
+        SmashPanelVariant.plain => pressed ? SmashColors.surfacePressed : SmashColors.surface,
         SmashPanelVariant.tinted => pressed ? SmashColors.brandTint : SmashColors.brandTintSoft,
       };
 
@@ -50,9 +52,6 @@ class SmashPanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: _background(pressed),
         borderRadius: SmashRadius.circular(SmashRadius.lg),
-        border: variant == SmashPanelVariant.outlined
-            ? Border.all(color: SmashColors.line)
-            : null,
       ),
       child: Padding(
         padding: padding,

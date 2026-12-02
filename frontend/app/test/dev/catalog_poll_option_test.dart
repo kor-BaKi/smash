@@ -59,7 +59,7 @@ void main() {
     expect(labels.toSet().length, labels.length);
   });
 
-  testWidgets('눌림 상태는 배경이 화면 바탕 회색이다 (투표 전 상태는 흰 배경)', (tester) async {
+  testWidgets('눌림 상태는 조금 진한 회색 면이다 (투표 전 상태는 화면 바탕 회색 면)', (tester) async {
     await open(tester);
     Color? background(String state) => tester
         .widgetList<Container>(
@@ -73,8 +73,8 @@ void main() {
         .map((d) => d.color)
         .whereType<Color>()
         .firstOrNull;
-    expect(background('투표 전 (선택 가능)'), SmashColors.surface);
-    expect(background('눌림 (투표 전)'), SmashColors.background);
+    expect(background('투표 전 (선택 가능)'), SmashColors.background);
+    expect(background('눌림 (투표 전)'), SmashColors.fillDisabled);
   });
 
   testWidgets('좁은 폭 전환 상태는 글자 배율 블록(1.0/1.3/2.0)과 무관하게 결과가 이름 아래에 있다', (

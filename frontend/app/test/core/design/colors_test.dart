@@ -27,10 +27,18 @@ void main() {
       '남보라 위 글자': (SmashColors.onPoll, 0xFFFFFFFF),
       '화면 바탕 회색': (SmashColors.background, 0xFFF2F2F7),
       '표면': (SmashColors.surface, 0xFFFFFFFF),
-      '조작 요소 테두리': (SmashColors.border, 0xFF808899),
-      '비활성 채움': (SmashColors.fillDisabled, 0xFFE8E9EF),
+      '눌린 표면': (SmashColors.surfacePressed, 0xFFEDEDF2),
+      '내 선택 결과 막대': (SmashColors.pollBar, 0xFFD5D1FA),
+      '본문 글자': (SmashColors.text, 0xFF000000),
+      '보조 글자': (SmashColors.textSecondary, 0xFF5C5C63),
+      '비활성 글자': (SmashColors.textDisabled, 0xFF9A9AA2),
+      '구분선': (SmashColors.line, 0xFFE3E3E8),
+      '조작 요소 테두리': (SmashColors.border, 0xFF80808A),
+      '비활성 채움': (SmashColors.fillDisabled, 0xFFE9E9EE),
+      '결과 막대 중립': (SmashColors.fillBar, 0xFFDEDEE5),
+      '화면 가림 막': (SmashColors.scrim, 0x7A000000),
       '그림자': (SmashColors.shadow, 0x1F000000),
-      '사진 설명 막': (SmashColors.photoCaptionScrim, 0xB314171C),
+      '사진 설명 막': (SmashColors.photoCaptionScrim, 0xB3000000),
     };
     pinned.forEach((name, pair) {
       test(name, () => expect(pair.$1, Color(pair.$2)));
@@ -101,6 +109,24 @@ void main() {
     });
   });
 
+  test('중립 회색은 색조가 거의 없다 (세 채널 차이 12 이하): 글자, 선, 면이 시안의 중립 회색 계열이다', () {
+    for (final c in [
+      SmashColors.text,
+      SmashColors.textSecondary,
+      SmashColors.textDisabled,
+      SmashColors.line,
+      SmashColors.border,
+      SmashColors.fillDisabled,
+      SmashColors.fillBar,
+      SmashColors.surfacePressed,
+      SmashColors.background,
+    ]) {
+      final r = (c.r * 255).round(), g = (c.g * 255).round(), b = (c.b * 255).round();
+      final spread = [r, g, b].reduce((a, b) => a > b ? a : b) - [r, g, b].reduce((a, b) => a < b ? a : b);
+      expect(spread, lessThanOrEqualTo(12), reason: hex(c));
+    }
+  });
+
   test('사진 위 설명 막은 색 토큰을 쓴다 (컴포넌트에 색 값을 직접 적지 않는다)', () {
     expect(SmashPhotoTile.captionScrim, SmashColors.photoCaptionScrim);
   });
@@ -152,6 +178,12 @@ void main() {
       expectText('보조 글자 / $name', SmashColors.textSecondary, bg);
     });
     expectText('보조 글자 / 비활성 배경', SmashColors.textSecondary, SmashColors.fillDisabled);
+    expectText('보조 글자 / 결과 막대(내 선택)', SmashColors.textSecondary, SmashColors.pollBar);
+    expectText('보조 글자 / 결과 막대(중립)', SmashColors.textSecondary, SmashColors.fillBar);
+    expectText('본문 글자 / 결과 막대(내 선택)', SmashColors.text, SmashColors.pollBar);
+    expectText('투표 색 글자 / 결과 막대(내 선택)', SmashColors.poll, SmashColors.pollBar);
+    expectText('보조 버튼 글자(진한 청록) / 눌린 보조 버튼', SmashColors.brandDeep,
+        Color.lerp(SmashColors.brandTint, SmashColors.brand, 0.12)!);
     expectText('보조 글자 / 연한 남보라', SmashColors.textSecondary, SmashColors.pollTint);
     expectText('본문 글자 / 연한 남보라', SmashColors.text, SmashColors.pollTint);
 
@@ -189,6 +221,32 @@ void main() {
       for (final c in [SmashColors.brand, SmashColors.poll]) {
         expect(contrastRatio(c, SmashColors.surface), greaterThanOrEqualTo(3.0));
         expect(contrastRatio(c, SmashColors.background), greaterThanOrEqualTo(3.0));
+      }
+    });
+
+    test('결과 막대는 회색 화면 바탕 줄 위에서 보인다 (1.15 이상, 숫자도 함께 전한다)', () {
+      for (final bar in [SmashColors.pollBar, SmashColors.fillBar]) {
+        expect(contrastRatio(bar, SmashColors.background), greaterThanOrEqualTo(1.15), reason: hex(bar));
+      }
+    });
+
+    test('눌린 카드는 화면 바탕 회색과 구분된다 (흰색보다 어둡고 바탕보다 어둡다)', () {
+      expect(contrastRatio(SmashColors.surfacePressed, SmashColors.surface), greaterThanOrEqualTo(1.1));
+      expect(
+        contrastRatio(SmashColors.surfacePressed, SmashColors.background),
+        greaterThanOrEqualTo(1.04),
+      );
+    });
+
+    test('빈 선택 표시(보조 글자색 동그라미)는 줄의 모든 면 위에서 3:1 이상이다', () {
+      for (final bg in [
+        SmashColors.background,
+        SmashColors.fillDisabled,
+        SmashColors.pollBar,
+        SmashColors.fillBar,
+        SmashColors.pollTint,
+      ]) {
+        expect(contrastRatio(SmashColors.textSecondary, bg), greaterThanOrEqualTo(3.0), reason: hex(bg));
       }
     });
 

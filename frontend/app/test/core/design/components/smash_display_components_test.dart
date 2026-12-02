@@ -139,6 +139,13 @@ void main() {
       }
     });
 
+    test('tone별 (배경, 글자) 색: 중립은 시안의 회색, 안내는 진한 청록, 투표는 남보라', () {
+      expect(SmashBadge.colorsFor(SmashBadgeTone.neutral), (SmashColors.fillDisabled, SmashColors.textSecondary));
+      expect(SmashBadge.colorsFor(SmashBadgeTone.info), (SmashColors.brandTint, SmashColors.brandDeep));
+      expect(SmashBadge.colorsFor(SmashBadgeTone.poll), (SmashColors.pollTint, SmashColors.poll));
+      expect(SmashBadge.iconFor(SmashBadgeTone.poll), Icons.how_to_vote_outlined);
+    });
+
     testWidgets('화면에 그려지는 색이 colorsFor와 같다', (tester) async {
       for (final tone in SmashBadgeTone.values) {
         await tester.pumpWidget(smashHarness(SmashBadge(label: '상태', tone: tone)));
@@ -372,8 +379,28 @@ void main() {
       expect(IconTheme.of(context).color, SmashColors.onBrand);
     });
 
-    testWidgets('outlined, tinted 안의 기본 글자색은 본문색이다', (tester) async {
-      for (final variant in [SmashPanelVariant.outlined, SmashPanelVariant.tinted]) {
+    testWidgets('plain: 테두리와 그림자 없는 흰 면이고 눌리면 조금 어두운 면이 된다 (눌려도 화면 바탕 색과 같아지지 않는다)', (tester) async {
+      // 눌릴 수 있는 면은 포커스 링용 DecoratedBox(앞)가 하나 더 있으므로 배경을 그리는 것만 고른다
+      BoxDecoration face() => tester
+          .widgetList<DecoratedBox>(
+            find.descendant(of: find.byType(SmashPanel), matching: find.byType(DecoratedBox)),
+          )
+          .where((d) => d.position == DecorationPosition.background)
+          .map((d) => d.decoration as BoxDecoration)
+          .first;
+      await tester.pumpWidget(smashHarness(SmashPanel(onTap: () {}, child: const Text('활동'))));
+      expect(face().color, SmashColors.surface);
+      expect(face().border, isNull);
+      expect(face().boxShadow, isNull);
+      await tester.pumpWidget(smashHarness(
+        SmashForcePressed(child: SmashPanel(onTap: () {}, child: const Text('활동'))),
+      ));
+      expect(face().color, SmashColors.surfacePressed);
+      expect(face().color, isNot(SmashColors.background));
+    });
+
+    testWidgets('plain, tinted 안의 기본 글자색은 본문색이다', (tester) async {
+      for (final variant in [SmashPanelVariant.plain, SmashPanelVariant.tinted]) {
         await tester.pumpWidget(smashHarness(SmashPanel(variant: variant, child: const Text('안내'))));
         expect(
           DefaultTextStyle.of(tester.element(find.text('안내'))).style.color,

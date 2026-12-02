@@ -4,10 +4,12 @@ import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/haptics.dart';
 import 'package:app/core/design/motion.dart';
+import 'package:app/core/design/radius.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/contrast.dart';
 import '../../../support/pump.dart';
 
 AnimatedContainer faceOf(WidgetTester tester) => tester.widget<AnimatedContainer>(
@@ -151,7 +153,7 @@ void main() {
     final expected = {
       SmashButtonVariant.primary: (SmashColors.brand, SmashColors.onBrand),
       SmashButtonVariant.danger: (SmashColors.danger, SmashColors.onBrand),
-      SmashButtonVariant.secondary: (SmashColors.surface, SmashColors.text),
+      SmashButtonVariant.secondary: (SmashColors.brandTint, SmashColors.brandDeep),
       SmashButtonVariant.text: (Colors.transparent, SmashColors.brand),
     };
 
@@ -166,19 +168,37 @@ void main() {
       });
     }
 
-    testWidgets('secondary는 조작 요소 테두리(border) 색을 쓴다', (tester) async {
-      await tester.pumpWidget(smashHarness(
-        SmashButton(label: '취소', variant: SmashButtonVariant.secondary, onPressed: () {}),
-      ));
+    testWidgets('모든 변형은 알약 모양이고 어느 것도 테두리가 없다', (tester) async {
+      for (final variant in SmashButtonVariant.values) {
+        await tester.pumpWidget(smashHarness(
+          SmashButton(label: '확인', variant: variant, onPressed: () {}),
+        ));
+        final decoration = faceOf(tester).decoration as BoxDecoration;
+        expect(decoration.borderRadius, BorderRadius.circular(SmashRadius.full),
+            reason: variant.name);
+        expect(decoration.border, isNull, reason: variant.name);
+      }
+    });
 
-      final decoration = faceOf(tester).decoration as BoxDecoration;
-      expect((decoration.border as Border).top.color, SmashColors.border);
+    testWidgets('secondary: 눌리면 연한 청록이 진해지고 비활성이면 중립 채움과 흐린 글자다', (tester) async {
+      await tester.pumpWidget(smashHarness(
+        SmashForcePressed(
+          child: SmashButton(label: '취소', variant: SmashButtonVariant.secondary, onPressed: () {}),
+        ),
+      ));
+      expect(backgroundOf(tester), isNot(SmashColors.brandTint));
+      expect(contrastRatio(SmashColors.brandDeep, backgroundOf(tester)!), greaterThanOrEqualTo(4.5));
+      await tester.pumpWidget(smashHarness(
+        const SmashButton(label: '취소', variant: SmashButtonVariant.secondary, onPressed: null),
+      ));
+      expect(backgroundOf(tester), SmashColors.fillDisabled);
+      expect(tester.widget<Text>(find.text('취소')).style!.color, SmashColors.textDisabled);
     });
   });
 
   group('크기와 글자 확대', () {
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets('배율 $scale: large 높이 52 이상, medium 48 이상, 오류 없음', (tester) async {
+      testWidgets('배율 $scale: large 높이 50 이상, medium 48 이상, 오류 없음', (tester) async {
         await tester.pumpWidget(smashHarness(
           Column(mainAxisSize: MainAxisSize.min, children: [
             SmashButton(label: '참여 여부를 선택해 주세요', onPressed: () {}),
@@ -197,11 +217,11 @@ void main() {
             .widgetList(find.byType(SmashButton))
             .map((w) => tester.getSize(find.byWidget(w)))
             .toList();
-        expect(sizes[0].height, greaterThanOrEqualTo(52));
+        expect(sizes[0].height, greaterThanOrEqualTo(50));
         expect(sizes[1].height, greaterThanOrEqualTo(48));
         if (scale == 1.0) {
-          // 높이가 정확히 52, 48이어야 한다 (부모 공간을 채우며 커지지 않음)
-          expect(sizes[0].height, 52);
+          // 높이가 정확히 50, 48이어야 한다 (부모 공간을 채우며 커지지 않음)
+          expect(sizes[0].height, 50);
           expect(sizes[1].height, 48);
         }
       });
