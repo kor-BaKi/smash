@@ -10,20 +10,23 @@ import '../model/activity_model.dart';
 import '../provider/activity_provider.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
+import '../activity_order.dart';
 import '../widget/home_activity_card.dart';
+import '../widget/home_poll_card.dart';
 import 'activity_detail_dialog.dart';
 import 'carryover_dialog.dart';
 import 'home_legacy_parts.dart';
 import 'home_need_group_notice.dart';
 
-/// 홈 탭 내용 (S3b-1): 머리말, 오늘 활동 카드, 진행 중인 투표.
+/// 홈 탭 내용 (D4): 머리말, (조가 없으면) 조 미배정 안내, 오늘 활동 카드들, 진행 중인 투표.
 ///
 /// - 머리말은 날짜와 인사다 (예전의 이름 첫 글자 상자는 없앴다: 아무 동작이 없었고 내 정보 탭과 겹친다)
 /// - 조가 없으면 맨 위에 안내 카드가 붙는다 (활동은 그대로 이어서 보인다)
-/// - 내 조 활동이 항상 맨 위이고, 다른 조 활동은 접혀 있다 (내 조 활동이 없으면 펼쳐서 보인다)
+/// - 오늘 활동은 **시간대 순으로 정렬해서 모두 보인다** (`sortTodayActivities`: 서버는 정렬 없이 준다). 접거나 줄이지 않고,
+///   내 조 활동을 위로 올리지 않는다. 내 조 활동은 "내 조" 배지로 구분한다
 /// - **마감은 서버 값(voteClosed)과 VOTE_CLOSED 오류로만 바뀐다**. 앱 시계로 판단하지 않으므로, 앱이 다시 열릴 때(복귀)와
 ///   당겨서 새로고침할 때 서버 값을 다시 받아 맞춘다
-/// - 투표 카드는 아직 옛 디자인이다 (S3b-3에서 교체)
+/// - 투표는 마감되지 않은 것 중 최신 2개를 카드로 보이고, 더 있으면 "더 보기"가 투표 목록으로 간다
 class HomeTabView extends ConsumerStatefulWidget {
   const HomeTabView({super.key, this.clock = DateTime.now});
 
@@ -36,8 +39,6 @@ class HomeTabView extends ConsumerStatefulWidget {
 
 class _HomeTabViewState extends ConsumerState<HomeTabView>
     with WidgetsBindingObserver {
-  bool _showOthers = false;
-
   @override
   void initState() {
     super.initState();
@@ -113,10 +114,9 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
         context: context,
         builder: (_) => ActivityDetailDialog(activityId: activity.activityId),
       ),
+      canCarryover: ref.read(authProvider).user?.groupId != null,
       transport: responded
-          ? LegacyIsland(
-              child: LegacyTransportGroup(activityId: activity.activityId),
-            )
+          ? LegacyTransportGroup(activityId: activity.activityId)
           : null,
     );
   }
@@ -134,15 +134,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       showSmashSnackBar(context, failure.message, tone: SmashSnackTone.error);
     });
 
-    final mine = [
-      for (final a in state.activities)
-        if (a.isMyGroup) a,
-    ];
-    final others = [
-      for (final a in state.activities)
-        if (!a.isMyGroup) a,
-    ];
-    final othersOpen = mine.isEmpty || _showOthers;
+    final activities = sortTodayActivities(state.activities);
     final firstLoad = !state.hasLoaded && state.loadError == null;
     final failedFirst = !state.hasLoaded && state.loadError != null;
 
@@ -227,34 +219,10 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
                 ),
               ),
             )
-          else ...[
-            for (final a in mine)
+          else
+            for (final a in activities)
               padded(_card(a, state.busyActivityIds.contains(a.activityId))),
-            if (others.isNotEmpty) ...[
-              if (mine.isNotEmpty)
-                padded(
-                  SmashPanel(
-                    padding: EdgeInsets.zero,
-                    child: SmashListRow(
-                      title: '다른 조 활동 ${others.length}개',
-                      subtitle: othersOpen ? '접기' : '펼쳐서 이월이나 타조참으로 응답할 수 있어요',
-                      showDivider: false,
-                      trailing: Icon(
-                        othersOpen ? Icons.expand_less : Icons.expand_more,
-                        color: SmashColors.textSecondary,
-                      ),
-                      onTap: () => setState(() => _showOthers = !_showOthers),
-                    ),
-                  ),
-                ),
-              if (othersOpen)
-                for (final a in others)
-                  padded(
-                    _card(a, state.busyActivityIds.contains(a.activityId)),
-                  ),
-            ],
-          ],
-          const LegacyPollSection(),
+          const HomePollSection(),
         ],
       ),
     );

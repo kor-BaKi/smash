@@ -1,6 +1,7 @@
 import '../../features/home/activity_failure.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/carryover_candidate_model.dart';
+import '../../features/home/model/transport_model.dart';
 import '../../features/home/provider/activity_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
@@ -110,8 +111,12 @@ class FakePollNotifier extends PollNotifier {
   Future<void> loadPolls() async {}
 }
 
-/// 가짜 호차 상태: 불러오기는 아무것도 하지 않는다 (호차 배정 대기로 보인다)
+/// 가짜 호차 상태: 불러오기는 아무것도 하지 않는다. [groups]를 주면 그 호차가 배정된 것으로 보이고, 없으면 호차 배정 대기로 보인다
 class FakeTransportNotifier extends TransportNotifier {
+  FakeTransportNotifier([List<TransportGroupInfo> groups = const []]) {
+    state = TransportState(groups: groups);
+  }
+
   @override
   Future<void> loadGroups(int activityId) async {}
 }

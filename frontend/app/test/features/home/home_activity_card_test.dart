@@ -24,6 +24,7 @@ void main() {
     HomeActivityCardArgs args, {
     double width = 360,
     double scale = 1.0,
+    bool canCarryover = true,
   }) async {
     actions.clear();
     cancels = travels = participants = 0;
@@ -36,6 +37,7 @@ void main() {
           child: HomeActivityCard(
             activity: args.activity,
             busy: args.busy,
+            canCarryover: canCarryover,
             transport: args.transport,
             onAction: actions.add,
             onCancel: () => cancels++,
@@ -75,7 +77,7 @@ void main() {
     testWidgets('제목, 마감 전 표시, 서버가 준 순서대로 참여/불참 버튼', (tester) async {
       await show(tester, args({}));
       expect(label('월 13:30 조 정규활동'), findsOneWidget);
-      expect(label('오늘 활동'), findsOneWidget);
+      expect(label('내 조'), findsOneWidget, reason: '내 조 활동에는 "내 조" 배지');
       expect(label('마감 전'), findsOneWidget);
       expect(label('마감됐어요'), findsNothing);
       expect(label('참여'), findsOneWidget);
@@ -137,7 +139,7 @@ void main() {
           'buttons': ['CARRYOVER', 'OTHER_GROUP'],
         }),
       );
-      expect(label('다른 조 활동'), findsOneWidget);
+      expect(label('내 조'), findsNothing, reason: '다른 조 활동에는 "내 조" 배지가 없다');
       expect(find.textContaining('이월해서 쓴 날'), findsNothing);
     });
 
@@ -188,7 +190,8 @@ void main() {
     });
 
     for (final (type, text) in [
-      ('FREE_ATTEND', '참여로 응답했어요'),
+      ('FREE_ATTEND', '자유활동 참여로 응답했어요'),
+      ('REGULAR', '참여로 응답했어요'),
       ('ABSENT', '불참으로 응답했어요'),
       ('CARRYOVER', '이월로 응답했어요'),
       ('OTHER_GROUP', '타조참으로 응답했어요'),
@@ -198,6 +201,53 @@ void main() {
         expect(label(text), findsOneWidget);
       });
     }
+
+    testWidgets('응답 종류마다 아이콘이 다르다 (색뿐 아니라 아이콘과 문구로 구분한다)', (tester) async {
+      final seen = <IconData>{};
+      for (final (type, icon) in [
+        ('REGULAR', Icons.check_circle),
+        ('FREE_ATTEND', Icons.check_circle),
+        ('ABSENT', Icons.remove_circle_outline),
+        ('CARRYOVER', Icons.event_repeat_outlined),
+        ('OTHER_GROUP', Icons.groups_outlined),
+      ]) {
+        await show(tester, args({'response': type}));
+        expect(find.byIcon(icon), findsWidgets, reason: type);
+        seen.add(icon);
+      }
+      expect(seen.length, 4, reason: '참여/자유활동 참여는 같은 아이콘, 나머지는 서로 다르다');
+    });
+
+    testWidgets('자유활동에는 서버가 이월과 타조참을 줘도 만들지 않는다 (자유활동은 이월 대상이 아니다)', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        args({
+          'type': 'FREE',
+          'buttons': ['FREE_ATTEND', 'ABSENT', 'CARRYOVER', 'OTHER_GROUP'],
+        }),
+      );
+      expect(label('참여'), findsOneWidget);
+      expect(label('불참'), findsOneWidget);
+      expect(label('이월'), findsNothing);
+      expect(label('타조참'), findsNothing);
+    });
+
+    testWidgets('조가 없는 부원(canCarryover false)에게는 이월 버튼이 없고 타조참은 남는다', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        args({
+          'mine': false,
+          'buttons': ['CARRYOVER', 'OTHER_GROUP'],
+        }),
+        canCarryover: false,
+      );
+      expect(label('이월'), findsNothing);
+      expect(label('타조참'), findsOneWidget);
+    });
 
     testWidgets('이동 방법: 참여, 이월, 타조참은 정하고 불참과 자유활동 참여는 정하지 않는다', (tester) async {
       for (final type in ['REGULAR', 'CARRYOVER', 'OTHER_GROUP']) {
@@ -276,9 +326,11 @@ void main() {
       expect(label('바꾸기'), findsOneWidget);
     });
 
-    testWidgets('마감, 응답 안 함: "응답하지 않고 마감됐어요."', (tester) async {
+    testWidgets('마감, 응답 안 함: "응답 시간이 지났어요" (버튼 대신 상태를 문구로 보인다)', (
+      tester,
+    ) async {
       await show(tester, args({'closed': true}));
-      expect(label('응답하지 않고 마감됐어요.'), findsOneWidget);
+      expect(label('응답 시간이 지났어요'), findsOneWidget);
       expect(find.byType(SmashParticipationButtons), findsNothing);
       expect(label('다시 선택'), findsNothing);
     });

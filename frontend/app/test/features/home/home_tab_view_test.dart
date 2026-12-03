@@ -27,7 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 홈 탭 내용: 머리말, 활동 카드 흐름, 마감은 서버 값으로만, 앱 복귀와 당겨서 새로고침, 실패 알림, 다른 조 활동 접기, 조 미배정.
+/// 홈 탭 내용: 머리말, 활동 카드 흐름, 마감은 서버 값으로만, 앱 복귀와 당겨서 새로고침, 실패 알림, 시간대 순서와 모두 보임, 조 미배정, 진행 중인 투표.
 void main() {
   setUpAll(loadPretendard);
 
@@ -308,7 +308,7 @@ void main() {
       fake.setActivities([galleryActivity(closed: true)]);
       await tester.pump();
       expect(button('참여'), findsNothing);
-      expect(text('응답하지 않고 마감됐어요.'), findsOneWidget);
+      expect(text('응답 시간이 지났어요'), findsOneWidget);
     });
   });
 
@@ -490,49 +490,69 @@ void main() {
     });
   });
 
-  group('다른 조 활동 접기', () {
-    final mine = galleryActivity(group: '월 13:30 조');
-    final other1 = galleryActivity(
+  group('오늘 활동은 시간대 순으로 모두 보인다', () {
+    final slot1 = galleryActivity(id: 1, group: '수 1-3시');
+    final slot2 = galleryActivity(
       id: 2,
-      group: '화 15:30 조',
-      mine: false,
-      buttons: const ['CARRYOVER', 'OTHER_GROUP'],
-    );
-    final other2 = galleryActivity(
-      id: 3,
-      group: '수 13:30 조',
+      group: '수 3-5시',
       mine: false,
       buttons: const ['CARRYOVER', 'OTHER_GROUP'],
     );
 
-    testWidgets('내 조 활동이 맨 위이고 다른 조 활동은 접혀 있다 (서버가 다른 순서로 줘도)', (tester) async {
-      await open(tester, activities: [other1, mine, other2]);
-      expect(find.byType(HomeActivityCard), findsOneWidget);
-      expect(text('월 13:30 조 정규활동'), findsOneWidget);
-      expect(text('다른 조 활동 2개'), findsOneWidget);
-      expect(text('화 15:30 조 정규활동'), findsNothing);
+    testWidgets('서버가 거꾸로 줘도 1-3시 조 카드 아래에 3-5시 조 카드가 있다 (접지 않는다)', (tester) async {
+      await open(tester, activities: [slot2, slot1]);
+      expect(find.byType(HomeActivityCard), findsNWidgets(2));
+      expect(text('수 1-3시 정규활동'), findsOneWidget);
+      expect(text('수 3-5시 정규활동'), findsOneWidget);
+      expect(
+        tester.getTopLeft(text('수 1-3시 정규활동')).dy,
+        lessThan(tester.getTopLeft(text('수 3-5시 정규활동')).dy),
+      );
+      expect(find.textContaining('다른 조 활동 '), findsNothing, reason: '접기 줄이 없다');
+      expect(button('이월'), findsOneWidget);
+      expect(button('타조참'), findsOneWidget);
     });
 
-    testWidgets('누르면 펼쳐져 내 조 활동 아래에 같은 카드로 보이고, 다시 누르면 접힌다', (tester) async {
-      await open(tester, activities: [other1, mine, other2]);
-      await tester.tap(text('다른 조 활동 2개'));
-      await tester.pump();
-      expect(find.byType(HomeActivityCard), findsNWidgets(3));
-      final myTop = tester.getTopLeft(text('월 13:30 조 정규활동')).dy;
-      final rowTop = tester.getTopLeft(text('다른 조 활동 2개')).dy;
-      final otherTop = tester.getTopLeft(text('화 15:30 조 정규활동')).dy;
-      expect(myTop, lessThan(rowTop));
-      expect(rowTop, lessThan(otherTop));
-      expect(button('이월'), findsNWidgets(2));
-      await tester.tap(text('다른 조 활동 2개'));
-      await tester.pump();
-      expect(find.byType(HomeActivityCard), findsOneWidget);
+    testWidgets('내 조 활동이 3-5시이면 다른 조 1-3시 카드가 위에 온다 (내 조를 위로 올리지 않는다)', (
+      tester,
+    ) async {
+      final mineLate = galleryActivity(id: 1, group: '수 3-5시');
+      final otherEarly = galleryActivity(
+        id: 2,
+        group: '수 1-3시',
+        mine: false,
+        buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+      );
+      await open(tester, activities: [mineLate, otherEarly]);
+      expect(
+        tester.getTopLeft(text('수 1-3시 정규활동')).dy,
+        lessThan(tester.getTopLeft(text('수 3-5시 정규활동')).dy),
+      );
     });
 
-    testWidgets('내 조 활동이 없으면 다른 조 활동이 접히지 않고 바로 보인다', (tester) async {
-      await open(tester, activities: [other1]);
+    testWidgets('"내 조" 배지는 내 조 활동에만 붙는다', (tester) async {
+      await open(tester, activities: [slot1, slot2]);
+      expect(text('내 조'), findsOneWidget);
+      final badgeTop = tester.getTopLeft(text('내 조')).dy;
+      expect(
+        badgeTop,
+        lessThan(tester.getTopLeft(text('수 1-3시 정규활동')).dy),
+        reason: '배지는 첫 카드(내 조) 제목 위에 있다',
+      );
+    });
+
+    testWidgets('내 조 활동이 없어도 다른 조 활동이 바로 카드로 보인다', (tester) async {
+      await open(tester, activities: [slot2]);
       expect(find.byType(HomeActivityCard), findsOneWidget);
-      expect(text('다른 조 활동 1개'), findsNothing);
+      expect(text('수 3-5시 정규활동'), findsOneWidget);
+      expect(text('내 조'), findsNothing);
+    });
+
+    testWidgets('다른 조 활동에도 타조참을 바로 응답할 수 있다', (tester) async {
+      await open(tester, activities: [slot2]);
+      await tester.tap(button('타조참'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, [(2, 'OTHER_GROUP', null)]);
     });
   });
 
@@ -574,7 +594,7 @@ void main() {
       expect(find.byType(NeedGroupNotice), findsNothing);
     });
 
-    testWidgets('조 미배정 부원의 타조참도 서버 규칙대로 보낸다 (서버가 준 버튼 그대로)', (tester) async {
+    testWidgets('조 미배정 부원은 이월 버튼이 없고 타조참은 서버 규칙대로 보낸다', (tester) async {
       await open(
         tester,
         user: FakeAuthNotifier.fakeUser,
@@ -589,10 +609,12 @@ void main() {
       );
       expect(
         button('이월'),
-        findsOneWidget,
-        reason: '서버가 준 버튼은 그대로 보인다 (숨기는 안은 사용자 결정 대기)',
+        findsNothing,
+        reason: '조가 없는 부원은 이월할 곳이 없어서 서버가 버튼을 줘도 숨긴다 (앱에서만)',
       );
-      await tester.tap(button('타조참'));
+      // 버튼이 하나뿐이면 스크린리더 라벨이 "참여 방법"과 합쳐지므로 글자로 찾는다
+      expect(find.byType(SmashParticipationButtons), findsOneWidget);
+      await tester.tap(text('타조참'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(2, 'OTHER_GROUP', null)]);
     });
@@ -665,10 +687,6 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await reveal(text('다른 조 활동 1개'));
-      await tester.tap(text('다른 조 활동 1개'));
-      await tester.pumpAndSettle();
-      expect(text('접기'), findsOneWidget, reason: '펼쳐졌다');
       await reveal(button('타조참'));
       expect(tester.getRect(button('타조참')).bottom, lessThanOrEqualTo(800));
       expect(tester.takeException(), isNull);

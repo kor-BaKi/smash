@@ -90,7 +90,7 @@ void main() {
 
     test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 20가지, 이름 중복 없음)', () {
       expect(screenGalleryEntries, contains(homeTabScreenEntry));
-      expect(homeTabScreenEntry.states.length, 20);
+      expect(homeTabScreenEntry.states.length, 30);
       expect(homeTabScreenEntry.path, '/home');
       expect(homeTabScreenEntry.stubPaths, ['/login']);
     });

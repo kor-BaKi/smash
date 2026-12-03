@@ -7,6 +7,7 @@ const migratedScreens = <String>[
   'lib/features/home/page/home_tab_view.dart', // S3b-1 홈 탭 내용 (투표 카드와 호차 영역만 옛 조각: home_legacy_parts.dart)
   'lib/features/home/page/home_need_group_notice.dart', // S3b-1 조 미배정 안내 카드
   'lib/features/home/widget/home_activity_card.dart', // S3b-1 활동 카드
+  'lib/features/home/widget/home_poll_card.dart', // D4 홈 투표 카드와 "진행 중인 투표" 구역 (최신 2개와 더 보기)
   'lib/features/home/activity_failure.dart', // S3b-1 활동 응답 실패 문구
   'lib/features/home/page/admin_menu_page.dart', // S2b 운영 탭
   'lib/features/home/page/profile_page.dart', // S3a-1b 내 정보 탭 내용(옛 설정 연결, 임시)

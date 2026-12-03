@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/poll_model.dart';
+import '../../features/home/model/transport_model.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/provider/activity_provider.dart';
 import '../../features/home/provider/auth_provider.dart';
@@ -60,28 +61,33 @@ TodayActivity galleryActivity({
   voteClosed: closed,
 );
 
-PollInfo _poll(int id) => PollInfo(
+/// 투표 한 건 (진행 중). [voted]는 내가 고른 선택지의 번호(0부터), null이면 투표 전
+PollInfo galleryPoll({
+  int id = 1,
+  String title = 'MT 날짜 정하기',
+  int? voted,
+  bool anonymous = false,
+  String createdAt = '2026-11-20T10:00:00',
+  String? closedAt = '2026-11-30T14:00:00',
+  List<String> options = const ['토요일', '일요일'],
+}) => PollInfo(
   id: id,
-  title: 'MT 날짜 정하기',
-  isAnonymous: false,
+  title: title,
+  isAnonymous: anonymous,
   isClosed: false,
   isExpired: false,
-  createdAt: '2026-11-20T10:00:00',
+  closedAt: closedAt,
+  createdAt: createdAt,
+  myVotedOptionId: voted == null ? null : id * 10 + voted,
   options: [
-    PollOptionResult(
-      id: id * 10,
-      content: '토요일',
-      orderIndex: 0,
-      voteCount: 3,
-      voters: const [],
-    ),
-    PollOptionResult(
-      id: id * 10 + 1,
-      content: '일요일',
-      orderIndex: 1,
-      voteCount: 1,
-      voters: const [],
-    ),
+    for (var i = 0; i < options.length; i++)
+      PollOptionResult(
+        id: id * 10 + i,
+        content: options[i],
+        orderIndex: i,
+        voteCount: i == 0 ? 3 : 1,
+        voters: const [],
+      ),
   ],
 );
 
@@ -92,6 +98,7 @@ List<Override> _overrides(
   Object? loadError,
   Set<int> busy = const {},
   List<PollInfo> polls = const [],
+  List<TransportGroupInfo> transportGroups = const [],
 }) => [
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
@@ -106,62 +113,138 @@ List<Override> _overrides(
   ),
   pollProvider.overrideWith((ref) => FakePollNotifier(PollState(polls: polls))),
   transportByActivityProvider.overrideWith(
-    (ref, id) => FakeTransportNotifier(),
+    (ref, id) => FakeTransportNotifier(transportGroups),
   ),
 ];
 
-/// 홈 탭 (S3b-1): 머리말, 오늘 활동 카드의 모든 상태, 조 미배정, 빈 날, 불러오기 실패.
-/// 서버 없이 가짜 활동으로 뜬다. 투표 카드와 호차 영역은 아직 옛 디자인이다 (S3b-3, S3b-2에서 교체)
+/// 서버가 주는 실제 조 이름 모양 ("수 1-3시": 요일과 시간대). 하루 활동은 많아야 둘이다
+const _slot1 = '수 1-3시';
+const _slot2 = '수 3-5시';
+
+/// 홈 탭 (D4): 머리말, 조 미배정 안내, 오늘 활동 카드들(시간대 순, 모두 보임), 진행 중인 투표(최신 2개와 더 보기).
+/// 서버 없이 가짜 활동과 투표로 뜬다. 호차 영역은 S3b-2, 정산은 S3c에서 새로 만든다 (지금은 임시로 새 모양만 입혔다).
+/// 마감은 서버 값으로만 바뀐다. 취소된 활동은 서버가 오늘 목록에 주지 않으므로 상태가 없다.
 final homeTabScreenEntry = ScreenEntry(
-  name: '홈 탭 (S3b-1)',
+  name: '홈 탭 (D4)',
   description:
-      '머리말(날짜, 인사), 오늘 활동 카드(응답 전, 응답함, 마감, 자유활동, 이월한 날, 응답 중), 다른 조 활동 접기, 조 미배정 안내, 활동 없는 날, 불러오기 실패. 마감은 서버 값으로만 바뀐다',
+      '머리말(날짜, 인사), 조 미배정 안내, 오늘 활동 카드(시간대 순 정렬, 내 조 배지, 응답 종류별 표시, 마감 전과 후), 진행 중인 투표(0, 1, 2개와 더 보기), 임원 홈, 활동 없는 날, 불러오기 중과 실패. 마감은 서버 값으로만 바뀐다',
   path: '/home',
   builder: (_) => Theme(data: AppTheme.dark(), child: const HomePage()),
   stubPaths: const ['/login'],
   states: [
     ScreenState(
-      '응답 전 (마감 전, 참여 / 불참)',
+      '활동 1개, 응답 전 (마감 전, 참여 / 불참)',
       overrides: _overrides(
         galleryMemberWithGroup,
-        activities: [galleryActivity()],
+        activities: [galleryActivity(group: _slot1)],
       ),
     ),
     ScreenState(
-      '응답함 (참여, 이동 방법 정하지 않음, 호차 배정 대기)',
-      overrides: _overrides(
-        galleryMemberWithGroup,
-        activities: [galleryActivity(response: 'REGULAR')],
-      ),
-    ),
-    ScreenState(
-      '응답함 (참여, 같이 가요)',
-      overrides: _overrides(
-        galleryMemberWithGroup,
-        activities: [galleryActivity(response: 'REGULAR', travel: 'TOGETHER')],
-      ),
-    ),
-    ScreenState(
-      '응답함 (불참: 이동 방법 없음)',
-      overrides: _overrides(
-        galleryMemberWithGroup,
-        activities: [galleryActivity(response: 'ABSENT')],
-      ),
-    ),
-    ScreenState(
-      '마감, 응답함 (다시 선택 없음)',
+      '활동 2개 (내 조 1-3시 + 다른 조 3-5시, 서버는 거꾸로 줌)',
       overrides: _overrides(
         galleryMemberWithGroup,
         activities: [
-          galleryActivity(response: 'REGULAR', travel: 'ALONE', closed: true),
+          galleryActivity(
+            id: 2,
+            group: _slot2,
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+          galleryActivity(id: 1, group: _slot1),
         ],
       ),
     ),
     ScreenState(
-      '마감, 응답 안 함',
+      '활동 2개 (다른 조 1-3시 + 내 조 3-5시: 내 조가 아래)',
       overrides: _overrides(
         galleryMemberWithGroup,
-        activities: [galleryActivity(closed: true)],
+        activities: [
+          galleryActivity(id: 1, group: _slot2),
+          galleryActivity(
+            id: 2,
+            group: _slot1,
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '응답함: 참여 (이동 방법 정하지 않음, 호차 배정 대기)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1, response: 'REGULAR')],
+      ),
+    ),
+    ScreenState(
+      '응답함: 참여 (같이 가요)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            group: _slot1,
+            response: 'REGULAR',
+            travel: 'TOGETHER',
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '응답함: 참여, 호차 배정됨 (임시로 새 모양만 입힌 호차 영역)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            group: _slot1,
+            response: 'REGULAR',
+            travel: 'TOGETHER',
+          ),
+        ],
+        transportGroups: [
+          TransportGroupInfo(
+            groupId: 1,
+            groupNumber: 2,
+            members: [
+              TransportMemberInfo(userId: 1, name: '테스트'),
+              TransportMemberInfo(userId: 5, name: '김하늘'),
+              TransportMemberInfo(userId: 6, name: '박서준'),
+            ],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '응답함: 불참 (이동 방법 없음)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1, response: 'ABSENT')],
+      ),
+    ),
+    ScreenState(
+      '응답함: 이월',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            group: _slot1,
+            response: 'CARRYOVER',
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '응답함: 타조참 (다른 조 활동)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            group: _slot2,
+            mine: false,
+            response: 'OTHER_GROUP',
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
       ),
     ),
     ScreenState(
@@ -171,8 +254,23 @@ final homeTabScreenEntry = ScreenEntry(
         activities: [
           galleryActivity(
             type: 'FREE',
-            group: '월 13:30 조',
+            group: _slot1,
             buttons: const ['FREE_ATTEND', 'ABSENT'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '자유활동 응답함 (자유활동 참여)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            type: 'FREE',
+            group: _slot1,
+            buttons: const ['FREE_ATTEND', 'ABSENT'],
+            response: 'FREE_ATTEND',
+            travel: 'TOGETHER',
           ),
         ],
       ),
@@ -182,7 +280,10 @@ final homeTabScreenEntry = ScreenEntry(
       overrides: _overrides(
         galleryMemberWithGroup,
         activities: [
-          galleryActivity(buttons: const ['CARRYOVER', 'OTHER_GROUP']),
+          galleryActivity(
+            group: _slot1,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
         ],
       ),
     ),
@@ -190,25 +291,54 @@ final homeTabScreenEntry = ScreenEntry(
       '응답 중 (버튼이 잠김)',
       overrides: _overrides(
         galleryMemberWithGroup,
-        activities: [galleryActivity()],
+        activities: [galleryActivity(group: _slot1)],
         busy: const {1},
       ),
     ),
     ScreenState(
-      '내 조 활동 + 다른 조 활동 2개 (접힘)',
+      '마감 후, 응답함 (다시 선택 없음)',
       overrides: _overrides(
         galleryMemberWithGroup,
         activities: [
-          galleryActivity(),
           galleryActivity(
-            id: 2,
-            group: '화 15:30 조',
+            group: _slot1,
+            response: 'REGULAR',
+            travel: 'ALONE',
+            closed: true,
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '마감 후, 불참으로 응답함',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(group: _slot1, response: 'ABSENT', closed: true),
+        ],
+      ),
+    ),
+    ScreenState(
+      '마감 후, 응답 못 함 (응답 시간이 지났어요)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1, closed: true)],
+      ),
+    ),
+    ScreenState(
+      '조 미배정 부원 (안내 + 다른 조 활동 2개, 이월 버튼 없음)',
+      overrides: _overrides(
+        FakeAuthNotifier.fakeUser,
+        activities: [
+          galleryActivity(
+            id: 1,
+            group: _slot1,
             mine: false,
             buttons: const ['CARRYOVER', 'OTHER_GROUP'],
           ),
           galleryActivity(
-            id: 3,
-            group: '수 13:30 조',
+            id: 2,
+            group: _slot2,
             mine: false,
             buttons: const ['CARRYOVER', 'OTHER_GROUP'],
           ),
@@ -216,22 +346,138 @@ final homeTabScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '내 조 활동 없음 + 다른 조 활동 (펼쳐서 보임)',
+      '조 미배정 임원 (운영 탭 안내)',
+      overrides: _overrides(FakeAuthNotifier.fakeAdmin),
+    ),
+    ScreenState(
+      '투표 0개 (활동만)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+      ),
+    ),
+    ScreenState(
+      '투표 1개, 투표 전',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [galleryPoll()],
+      ),
+    ),
+    ScreenState(
+      '투표 1개, 투표함 (결과와 내 선택, 익명)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [galleryPoll(voted: 0, anonymous: true)],
+      ),
+    ),
+    ScreenState(
+      '투표 2개 (최신순)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [
+          galleryPoll(
+            id: 1,
+            title: 'MT 날짜 정하기',
+            createdAt: '2026-11-20T10:00:00',
+          ),
+          galleryPoll(
+            id: 2,
+            title: '회식 메뉴 정하기',
+            createdAt: '2026-11-24T09:00:00',
+            options: const ['고기', '회', '치킨'],
+            voted: 1,
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '투표 3개 (최신 2개와 더 보기)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [
+          galleryPoll(
+            id: 1,
+            title: 'MT 날짜 정하기',
+            createdAt: '2026-11-20T10:00:00',
+          ),
+          galleryPoll(
+            id: 2,
+            title: '회식 메뉴 정하기',
+            createdAt: '2026-11-24T09:00:00',
+            options: const ['고기', '회', '치킨'],
+          ),
+          galleryPoll(
+            id: 3,
+            title: '신입 환영회 시간',
+            createdAt: '2026-11-25T18:00:00',
+            options: const ['금요일 저녁', '토요일 점심'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '활동 2개 + 투표 3개 (시간대 순 카드, 투표 최신 2개와 더 보기)',
       overrides: _overrides(
         galleryMemberWithGroup,
         activities: [
           galleryActivity(
             id: 2,
-            group: '화 15:30 조',
+            group: _slot2,
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+          galleryActivity(id: 1, group: _slot1),
+        ],
+        polls: [
+          galleryPoll(
+            id: 1,
+            title: 'MT 날짜 정하기',
+            createdAt: '2026-11-20T10:00:00',
+          ),
+          galleryPoll(
+            id: 2,
+            title: '회식 메뉴 정하기',
+            createdAt: '2026-11-24T09:00:00',
+            options: const ['고기', '회', '치킨'],
+            voted: 1,
+          ),
+          galleryPoll(
+            id: 3,
+            title: '신입 환영회 시간',
+            createdAt: '2026-11-25T18:00:00',
+            options: const ['금요일 저녁', '토요일 점심'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '임원 홈 (조 있음, 활동 2개와 투표)',
+      overrides: _overrides(
+        galleryAdminWithGroup,
+        activities: [
+          galleryActivity(
+            id: 1,
+            group: _slot1,
+            response: 'REGULAR',
+            travel: 'TOGETHER',
+          ),
+          galleryActivity(
+            id: 2,
+            group: _slot2,
             mine: false,
             buttons: const ['CARRYOVER', 'OTHER_GROUP'],
           ),
         ],
+        polls: [galleryPoll()],
       ),
     ),
     ScreenState('오늘은 활동이 없어요', overrides: _overrides(galleryMemberWithGroup)),
     ScreenState(
-      '처음 불러오는 중',
+      '처음 불러오는 중 (오래 걸림)',
       overrides: _overrides(galleryMemberWithGroup, loaded: false),
     ),
     ScreenState(
@@ -246,45 +492,12 @@ final homeTabScreenEntry = ScreenEntry(
       '새로고침 실패 (보이던 활동은 그대로)',
       overrides: _overrides(
         galleryMemberWithGroup,
-        activities: [galleryActivity()],
+        activities: [galleryActivity(group: _slot1)],
         loadError: Exception('network'),
       ),
     ),
     ScreenState(
-      '조 미배정 부원 (안내 + 다른 조 활동)',
-      overrides: _overrides(
-        FakeAuthNotifier.fakeUser,
-        activities: [
-          galleryActivity(
-            id: 2,
-            group: '화 15:30 조',
-            mine: false,
-            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
-          ),
-        ],
-      ),
-    ),
-    ScreenState(
-      '조 미배정 임원 (운영 탭 안내)',
-      overrides: _overrides(FakeAuthNotifier.fakeAdmin),
-    ),
-    ScreenState(
-      '임원 홈 (조 있음)',
-      overrides: _overrides(
-        galleryAdminWithGroup,
-        activities: [galleryActivity(response: 'REGULAR', travel: 'TOGETHER')],
-      ),
-    ),
-    ScreenState(
-      '진행 중인 투표 (옛 디자인 카드가 아래에 이어짐)',
-      overrides: _overrides(
-        galleryMemberWithGroup,
-        activities: [galleryActivity()],
-        polls: [_poll(1)],
-      ),
-    ),
-    ScreenState(
-      '긴 이름과 긴 조 이름 (큰 글자에서 줄바꿈)',
+      '긴 이름과 긴 조 이름, 긴 투표 이름 (큰 글자에서 줄바꿈)',
       overrides: _overrides(
         UserInfo(
           id: 9,
@@ -298,6 +511,12 @@ final homeTabScreenEntry = ScreenEntry(
             group: '월요일 오후 1시 30분 정규활동 조',
             response: 'OTHER_GROUP',
             travel: 'TOGETHER',
+          ),
+        ],
+        polls: [
+          galleryPoll(
+            title: '다음 달 정기 모임의 장소와 시간을 함께 정해 봐요',
+            options: const ['학교 앞 체육관 오후 일곱 시', '시청 근처 체육관 오후 여섯 시'],
           ),
         ],
       ),
