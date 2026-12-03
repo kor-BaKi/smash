@@ -82,7 +82,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
             '비밀번호 변경',
             style: TextStyle(
               color: AppColors.white,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           content: Column(
@@ -204,7 +204,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
           '로그아웃',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: const Text(
@@ -256,7 +256,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
             '회원 탈퇴',
             style: TextStyle(
               color: AppColors.white,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           content: Column(
@@ -368,7 +368,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
                   '내 정보',
                   style: TextStyle(
                     fontSize: 26,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.white,
                     letterSpacing: -0.5,
                   ),
@@ -398,7 +398,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
                         user?.name.substring(0, 1) ?? '',
                         style: const TextStyle(
                           fontSize: 24,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.onPrimary,
                         ),
                       ),
@@ -411,7 +411,7 @@ class _SettingsPageState extends ConsumerState<SettingPage> {
                           user?.name ?? '',
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.white,
                             letterSpacing: -0.3,
                           ),

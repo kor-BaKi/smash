@@ -110,7 +110,7 @@ class _PollCard extends ConsumerWidget {
             poll.title,
             style: const TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               letterSpacing: -0.5,
               color: AppColors.white,
               height: 1.15,
@@ -265,7 +265,7 @@ Future<void> showLegacyTravelTypeDialog(
         '이동 방법을 선택해주세요',
         style: TextStyle(
           fontSize: 16,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           color: AppColors.white,
         ),
       ),
@@ -410,7 +410,7 @@ class _LegacyTransportGroupState extends ConsumerState<LegacyTransportGroup> {
                 '${myGroup.groupNumber}호차',
                 style: const TextStyle(
                   fontSize: 13,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.onPrimary,
                 ),
               ),

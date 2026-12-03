@@ -74,7 +74,8 @@ flutter:
   assets:
     - assets/icon/app_icon.png  # 일반 로고
     - assets/icon/logo_transparent.png # 누끼 로고
-    - assets/licenses/Pretendard-OFL.txt # 글꼴 라이선스 전문 (OFL 1.1)
+    - assets/licenses/Pretendard-OFL.txt # 글꼴 라이선스 전문 (OFL 1.1, 되돌림용 Pretendard)
+    - assets/licenses/SUIT_OFL.txt # SUITE 글꼴 라이선스 전문 (OFL 1.1)
 
   fonts:
     - family: Pretendard
@@ -89,10 +90,16 @@ flutter:
           weight: 700
         - asset: assets/fonts/Pretendard-ExtraBold.otf
           weight: 800
-    - family: BMJUA
+    - family: SUITE
       fonts:
-        - asset: assets/fonts/BMJUA_otf.otf
+        - asset: assets/fonts/SUITE-Regular.ttf
           weight: 400
+        - asset: assets/fonts/SUITE-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/SUITE-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SUITE-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

@@ -60,6 +60,7 @@ class SmashStepIndicator extends StatelessWidget {
   }
 
   TextStyle _labelStyle(int index) => SmashText.caption.copyWith(
+    fontWeight: FontWeight.w600,
     color: index > current ? SmashColors.textSecondary : SmashColors.text,
   );
 
@@ -213,7 +214,7 @@ class SmashStepIndicator extends StatelessWidget {
   }
 
   Widget _marker(int index, double size) {
-    final style = SmashText.caption;
+    final style = SmashText.caption.copyWith(fontWeight: FontWeight.w600);
     final Widget face;
     final Color fill;
     final Color? border;

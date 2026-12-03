@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../model/member_register_model.dart';
 import '../provider/member_register_provider.dart';
+import '../../../core/design/typography.dart';
 
 class ApplicantPage extends ConsumerStatefulWidget {
   const ApplicantPage({super.key});
@@ -35,7 +36,7 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage> {
           '불합격 처리',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
@@ -80,7 +81,7 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage> {
           '불합격 취소',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
@@ -125,7 +126,7 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage> {
           '지원자 삭제',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
@@ -202,7 +203,7 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage> {
                         style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.gray,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         children: [
                           const TextSpan(text: '등록 '),
@@ -210,7 +211,7 @@ class _ApplicantPageState extends ConsumerState<ApplicantPage> {
                             text: '$pendingCount',
                             style: const TextStyle(
                               color: AppColors.white,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const TextSpan(text: '명'),
@@ -430,7 +431,7 @@ class _RegisterTextDialogState extends ConsumerState<_RegisterTextDialog> {
                 '지원자 등록',
                 style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: AppColors.white,
                 ),
               ),

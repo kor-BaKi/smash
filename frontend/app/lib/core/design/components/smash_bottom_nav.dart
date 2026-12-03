@@ -337,6 +337,11 @@ class _NavItem extends StatelessWidget {
                         fontSize: 13,
                         height: 1.2,
                         color: color,
+                        fontWeight: FontWeight.lerp(
+                          FontWeight.w400,
+                          FontWeight.w600,
+                          t,
+                        ),
                       ),
                     ),
                   ],
@@ -374,6 +379,7 @@ class _Badge extends StatelessWidget {
                 style: SmashText.caption.copyWith(
                   fontSize: 11,
                   height: 1,
+                  fontWeight: FontWeight.w600,
                   color: SmashColors.onBrand,
                 ),
               ),

@@ -260,7 +260,7 @@ class _ApplicationTabView extends ConsumerWidget {
                         child: Text(
                           app.name.characters.first,
                           style: TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: _statusColor(app.status),
                           ),
                         ),
@@ -350,7 +350,7 @@ class _ApplicationTabView extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '전체 합격 처리',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '미처리 ${applications.length}명을 모두 합격 처리할까요?',

@@ -77,7 +77,7 @@ void main() {
   for (final (name, state) in cases) {
     group(name, () {
       testWidgets(
-        '시작 직후에는 이전 값, 중간에는 이전과 새 값 사이, 끝나면 새 값이다 (선택 표시 위치, 색. 굵기는 w400 고정)',
+        '시작 직후에는 이전 값, 중간에는 이전과 새 값 사이, 끝나면 새 값이다 (선택 표시 위치, 색, 굵기)',
         (tester) async {
           await open(tester, state);
           final start = highlight(tester);
@@ -85,7 +85,7 @@ void main() {
           final startColorOld = colorOf(tester, 0);
           expect(startColorNew, SmashColors.textSecondary);
           expect(startColorOld, SmashColors.brand);
-          expect(weightOf(tester, 0), 400);
+          expect(weightOf(tester, 0), 600);
           expect(weightOf(tester, 1), 400);
 
           await tester.tap(cells().at(1));
@@ -112,8 +112,8 @@ void main() {
             isNot(anyOf(SmashColors.textSecondary, SmashColors.brand)),
             reason: '이전 칸의 색도 같은 시간에 바뀌는 중이다',
           );
-          expect(weightOf(tester, 1), 400);
-          expect(weightOf(tester, 0), 400);
+          expect(weightOf(tester, 1), allOf(greaterThan(400), lessThan(600)));
+          expect(weightOf(tester, 0), allOf(greaterThan(400), lessThan(600)));
 
           await tester.pumpAndSettle();
           final end = highlight(tester);
@@ -130,7 +130,7 @@ void main() {
           // 끝난 뒤 최종 값
           expect(colorOf(tester, 1), SmashColors.brand);
           expect(colorOf(tester, 0), SmashColors.textSecondary);
-          expect(weightOf(tester, 1), 400);
+          expect(weightOf(tester, 1), 600);
           expect(weightOf(tester, 0), 400);
           // 선택 표시는 새 칸에 맞는다 (칸 전체 표시는 칸과 같은 자리, 알약은 칸의 가운데)
           final cell = tester.getRect(cells().at(1));
@@ -207,7 +207,7 @@ void main() {
         );
         expect(colorOf(tester, 1), SmashColors.brand);
         expect(colorOf(tester, 0), SmashColors.textSecondary);
-        expect(weightOf(tester, 1), 400);
+        expect(weightOf(tester, 1), 600);
         expect(weightOf(tester, 0), 400);
         expect(tester.binding.hasScheduledFrame, isFalse);
       });

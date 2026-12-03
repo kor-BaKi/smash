@@ -2,14 +2,13 @@ import 'package:flutter/painting.dart';
 
 import 'colors.dart';
 
-/// SMASH 글자 스타일 토큰. 글꼴은 배민 주아체(BMJUA), **굵기는 모두 400**이다.
+/// SMASH 글자 스타일 토큰. 글꼴은 SUITE, 굵기는 400과 600이고 가장 큰 제목([display])만 700이다.
 ///
-/// - 주아체는 Regular 한 벌뿐이라 굵기를 지정하면 글꼴이 없는 굵기를 흉내 낸 가짜 볼드가 생긴다. 그래서 모든 토큰이
-///   w400이고, 위계(제목, 본문, 보조)는 **크기와 색**으로 구분한다. 토큰이 아닌 곳에서도 굵기를 지정하지 않는다
-///   (`font_guard_test`가 새 디자인 코드 전체에서 검사한다).
-/// - 글꼴 이름은 [titleFamily](제목용)와 [bodyFamily](본문용) 두 곳에서만 정한다. 본문만 Pretendard로 되돌리려면
-///   [bodyFamily]를 'Pretendard'로 바꾼다 (Pretendard 파일과 pubspec 선언은 되돌림용으로 남겨 두었다).
-///   다른 곳에는 글꼴 이름을 적지 않는다 (옛 화면 제외: `font_guard_test`).
+/// - **앱 코드가 쓰는 굵기는 pubspec에 선언한 굵기(SUITE: 400, 500, 600, 700)뿐이다.** 선언하지 않은 굵기(800 등)를
+///   지정하면 글꼴이 없는 굵기를 흉내 내거나 다른 굵기로 바뀐다. `font_guard_test`가 앱 코드 전체에서 검사한다.
+/// - 글꼴 이름은 [titleFamily](제목용)와 [bodyFamily](본문용) 두 곳에서만 정한다. 본문만 다른 글꼴로 바꾸려면
+///   [bodyFamily]를 바꾼다 (되돌림용으로 Pretendard 파일과 pubspec 선언을 남겨 두었다).
+///   다른 곳에는 글꼴 이름을 적지 않는다 (`font_guard_test`).
 ///
 /// - 본문은 17sp, 가장 작은 글자(caption)도 13sp 이상이다.
 /// - 행간은 한글 가독성을 위해 본문 1.5배 이상으로 둔다.
@@ -23,17 +22,17 @@ import 'colors.dart';
 ///   그려진 모든 글자의 자간이 토큰 값인지는 `letter_spacing_guard_test`가 카탈로그 전체와 오버레이에서 검사한다.
 abstract final class SmashText {
   /// 제목용 글꼴 이름 ([display], [title], [heading])
-  static const String titleFamily = 'BMJUA';
+  static const String titleFamily = 'SUITE';
 
   /// 본문용 글꼴 이름 ([body], [bodyStrong], [caption])
-  static const String bodyFamily = 'BMJUA';
+  static const String bodyFamily = 'SUITE';
 
   /// 화면의 큰 제목 (홈의 인사말처럼 가장 크게 보여주는 글자)
   static const TextStyle display = TextStyle(
     fontFamily: titleFamily,
     fontSize: 34,
     height: 42 / 34,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w700,
     letterSpacing: -0.5,
     color: SmashColors.text,
   );
@@ -43,7 +42,7 @@ abstract final class SmashText {
     fontFamily: titleFamily,
     fontSize: 22,
     height: 30 / 22,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     letterSpacing: -0.3,
     color: SmashColors.text,
   );
@@ -53,7 +52,7 @@ abstract final class SmashText {
     fontFamily: titleFamily,
     fontSize: 20,
     height: 28 / 20,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     letterSpacing: -0.2,
     color: SmashColors.text,
   );
@@ -67,12 +66,12 @@ abstract final class SmashText {
     color: SmashColors.text,
   );
 
-  /// 버튼 글자 (굵기가 같아 [body]와 모양이 같다. 쓰임을 구분하려고 남겨 둔 이름이다)
+  /// 강조 본문, 버튼 글자
   static const TextStyle bodyStrong = TextStyle(
     fontFamily: bodyFamily,
     fontSize: 17,
     height: 26 / 17,
-    fontWeight: FontWeight.w400,
+    fontWeight: FontWeight.w600,
     letterSpacing: 0,
     color: SmashColors.text,
   );
@@ -87,11 +86,15 @@ abstract final class SmashText {
     color: SmashColors.textSecondary,
   );
 
-  /// 금액, 인원, 시각처럼 숫자를 비교하는 곳에서 자릿수 폭을 같게 맞춘다.
+  /// 금액, 인원, 시각처럼 숫자를 비교하는 곳에서 자릿수 폭을 같게 맞춘다 (SUITE는 이 기능(tnum)을 지원한다).
   ///
-  /// **주아체에는 이 기능(tnum)이 없어서 효과가 없다** (숫자 폭이 0.41em(1)~0.63em(4)로 다르다). 숫자가 제자리에서
-  /// 바뀌는 곳이 생기면 숫자만 Pretendard로 그리는 방법이 있다 (`font_guard_test`가 이 사실을 확인한다).
-  static const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
+  ///
+  /// 자릿수 폭 기능(tnum)에 더해 **짝 맞춤(kern)을 끈다**: SUITE는 `11` 같은 짝에 간격을 조금 더해서(100sp 기준 4)
+  /// tnum만으로는 "11:11"이 "10:00"보다 1~2px 넓다. 끄면 모든 숫자 조합의 폭이 같다 (`typography_test`가 잰다).
+  static const List<FontFeature> tabularFigures = [
+    FontFeature.tabularFigures(),
+    FontFeature.disable('kern'),
+  ];
 
   static TextStyle tabular(TextStyle style) =>
       style.copyWith(fontFeatures: tabularFigures);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import '../design/typography.dart';
 
 export 'app_colors.dart';
 
@@ -10,7 +11,7 @@ class AppTheme {
   static ThemeData dark() {
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'BMJUA',
+      fontFamily: SmashText.bodyFamily,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.bg,
 
@@ -27,19 +28,19 @@ class AppTheme {
       textTheme: const TextTheme(
         displayLarge: TextStyle(
           fontSize: 32,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -1,
           color: AppColors.white,
         ),
         headlineMedium: TextStyle(
           fontSize: 26,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.5,
           color: AppColors.white,
         ),
         titleLarge: TextStyle(
           fontSize: 18,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           color: AppColors.white,
         ),
@@ -102,7 +103,7 @@ class AppTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           fontSize: 22,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           color: AppColors.white,
           letterSpacing: -0.5,
         ),

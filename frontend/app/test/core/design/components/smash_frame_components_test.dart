@@ -282,14 +282,15 @@ void main() {
       expect(taps, [1, 0]);
     });
 
-    testWidgets('선택은 색뿐 아니라 아이콘(채워진 모양), 알약으로도 구분된다', (tester) async {
+    testWidgets('선택은 색뿐 아니라 아이콘(채워진 모양), 굵은 글자, 알약으로도 구분된다', (tester) async {
       await tester.pumpWidget(nav(selected: 0));
 
       expect(find.byIcon(Icons.home), findsOneWidget);
       expect(find.byIcon(Icons.home_outlined), findsNothing);
-      for (final label in ['홈', '일정']) {
-        expect(tester.widget<Text>(find.text(label)).style!.fontWeight, FontWeight.w400, reason: '굵기는 w400 고정');
-      }
+      expect(
+        tester.widget<Text>(find.text('홈')).style!.fontWeight,
+        isNot(tester.widget<Text>(find.text('일정')).style!.fontWeight),
+      );
       final pill = tester.widget<DecoratedBox>(find.byKey(SmashBottomNav.highlightKey));
       expect((pill.decoration as BoxDecoration).color, SmashColors.brandTint);
       expect(find.byKey(SmashBottomNav.highlightKey), findsOneWidget, reason: '알약은 하나뿐이다');

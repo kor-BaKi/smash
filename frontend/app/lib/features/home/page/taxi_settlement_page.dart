@@ -156,7 +156,7 @@ class _TaxiSettlementPageState extends ConsumerState<TaxiSettlementPage> {
           '정산 삭제',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: const Text(
@@ -431,7 +431,7 @@ class _TaxiSettlementPageState extends ConsumerState<TaxiSettlementPage> {
                       '${widget.groupNumber}호차 정산',
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.white,
                       ),
                     ),
@@ -501,7 +501,7 @@ class _TaxiSettlementPageState extends ConsumerState<TaxiSettlementPage> {
             '납부 현황',
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: AppColors.white,
             ),
           ),
@@ -527,7 +527,7 @@ class _TaxiSettlementPageState extends ConsumerState<TaxiSettlementPage> {
                       payment['userName'].substring(0, 1),
                       style: const TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.gray,
                       ),
                     ),
@@ -635,7 +635,7 @@ class _InfoRow extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: highlight ? 16 : 13,
-              fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.w600,
               color: highlight ? AppColors.lime : AppColors.white,
             ),
           ),

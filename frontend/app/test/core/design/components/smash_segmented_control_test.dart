@@ -54,11 +54,11 @@ void main() {
       );
     });
 
-    testWidgets('선택된 조각은 연한 브랜드 배경과 브랜드 글자 (색 + 아이콘, 굵기는 모두 w400)', (tester) async {
+    testWidgets('선택된 조각은 연한 브랜드 배경과 굵은 브랜드 글자 (색 + 아이콘 + 굵기)', (tester) async {
       await tester.pumpWidget(smashHarness(control(onChanged: (_) {})));
 
       expect(faceOf(tester, '같이 가요').color, SmashColors.brandTint);
-      expect(tester.widget<Text>(segmentLabel('같이 가요')).style!.fontWeight, FontWeight.w400);
+      expect(tester.widget<Text>(segmentLabel('같이 가요')).style!.fontWeight, FontWeight.w600);
       expect(tester.widget<Text>(segmentLabel('같이 가요')).style!.color, SmashColors.brand);
       expect(faceOf(tester, '따로 가요').color, Colors.transparent);
       expect(tester.widget<Text>(segmentLabel('따로 가요')).style!.fontWeight, FontWeight.w400);

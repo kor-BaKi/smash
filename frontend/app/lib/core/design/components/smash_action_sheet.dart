@@ -132,6 +132,9 @@ class _ActionRow<T extends Object> extends StatelessWidget {
                       action.label,
                       style: SmashText.body.copyWith(
                         color: color,
+                        fontWeight: action.destructive
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
                     ),
                   ),

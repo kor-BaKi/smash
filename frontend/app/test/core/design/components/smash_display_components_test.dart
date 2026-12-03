@@ -2,6 +2,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
+import 'package:app/core/design/typography.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
@@ -40,7 +41,7 @@ void main() {
       expect(tester.getSize(find.byType(SmashPressable)).height, 48);
     });
 
-    testWidgets('선택되면 체크 아이콘이 붙는다 (색만으로 구분하지 않는다)', (tester) async {
+    testWidgets('선택되면 체크 아이콘이 붙고 글자가 굵어진다 (색만으로 구분하지 않는다)', (tester) async {
       await tester.pumpWidget(smashHarness(
         Column(children: [
           SmashChip(label: '선택 안 됨', onPressed: () {}),
@@ -52,9 +53,10 @@ void main() {
       final on = find.ancestor(of: find.text('선택됨'), matching: find.byType(Row));
       expect(find.descendant(of: off, matching: find.byIcon(Icons.check)), findsNothing);
       expect(find.descendant(of: on, matching: find.byIcon(Icons.check)), findsOneWidget);
-      // 굵기로는 구분하지 않는다 (주아체는 w400 한 벌): 체크 아이콘과 색으로 구분한다
-      expect(tester.widget<Text>(find.text('선택됨')).style!.fontWeight, FontWeight.w400);
-      expect(tester.widget<Text>(find.text('선택 안 됨')).style!.fontWeight, FontWeight.w400);
+      expect(
+        tester.widget<Text>(find.text('선택됨')).style!.fontWeight,
+        isNot(tester.widget<Text>(find.text('선택 안 됨')).style!.fontWeight),
+      );
     });
 
     testWidgets('스크린리더: 버튼이고 선택 여부를 알린다', (tester) async {
@@ -274,6 +276,24 @@ void main() {
       final data = semanticsOf(tester, find.bySemanticsLabel('오늘 활동'));
       expect(data.flagsCollection.isHeader, isTrue);
       handle.dispose();
+    });
+
+    testWidgets('label 모양은 보조 회색 캡션 크기에 굵기 600이고, title 모양은 섹션 제목(heading) 토큰이다', (tester) async {
+      await tester.pumpWidget(smashHarness(const SmashSectionHeader(
+        title: '활동과 사진',
+        style: SmashSectionHeaderStyle.label,
+      )));
+      var style = tester.widget<Text>(find.text('활동과 사진')).style!;
+      expect(style.color, SmashColors.textSecondary);
+      expect(style.fontSize, SmashText.caption.fontSize);
+      expect(style.fontWeight, FontWeight.w600);
+      await tester.pumpWidget(smashHarness(const SmashSectionHeader(
+        title: '활동과 사진',
+        style: SmashSectionHeaderStyle.title,
+      )));
+      style = tester.widget<Text>(find.text('활동과 사진')).style!;
+      expect(style.fontSize, SmashText.heading.fontSize);
+      expect(style.fontWeight, SmashText.heading.fontWeight);
     });
 
     testWidgets('trailing이 있으면 오른쪽에 놓인다', (tester) async {

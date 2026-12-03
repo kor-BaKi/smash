@@ -246,7 +246,7 @@ class _MemberManagementPageState
           '${member.name} 조 변경',
           style: const TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         children: [
@@ -282,7 +282,7 @@ class _MemberManagementPageState
                   group.label,
                   style: TextStyle(
                     fontWeight: member.groupId == group.id
-                        ? FontWeight.w800
+                        ? FontWeight.w700
                         : FontWeight.w400,
                     color: member.groupId == group.id
                         ? AppColors.lime

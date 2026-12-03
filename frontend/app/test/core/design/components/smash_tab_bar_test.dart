@@ -467,7 +467,7 @@ void main() {
         find.descendant(of: tabAt(tab), matching: find.text(digits));
 
     testWidgets(
-      '굵기는 선택과 상관없이 w400 고정이고 자릿수 폭이 같은 숫자(tabular figures)이며, 선택이 바뀌어도 탭 폭이 변하지 않는다',
+      '굵기는 선택과 상관없이 w600 고정이고 자릿수 폭이 같은 숫자(tabular figures)이며, 선택이 바뀌어도 탭 폭이 변하지 않는다',
       (tester) async {
         sizeScreen(tester);
         late TabController controller;
@@ -481,7 +481,7 @@ void main() {
         final before = widths();
         for (final (tab, digits) in [(0, '12'), (1, '3'), (2, '0')]) {
           final style = resolved(tester, countOf(tab, digits))!;
-          expect(style.fontWeight, FontWeight.w400, reason: '$digits 선택 전 굵기');
+          expect(style.fontWeight, FontWeight.w600, reason: '$digits 선택 전 굵기');
           expect(
             style.fontFeatures,
             contains(const FontFeature.tabularFigures()),
@@ -494,7 +494,7 @@ void main() {
         for (final (tab, digits) in [(0, '12'), (1, '3'), (2, '0')]) {
           expect(
             resolved(tester, countOf(tab, digits))!.fontWeight,
-            FontWeight.w400,
+            FontWeight.w600,
             reason: '$digits 선택 후 굵기',
           );
         }

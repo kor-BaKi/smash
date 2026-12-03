@@ -106,14 +106,14 @@ void main() {
 
   for (final count in [2, 3, 4, 5]) {
     group('칸 $count개', () {
-      testWidgets('시작 직후는 이전 값, 중간은 이전과 새 값 사이, 끝나면 새 값 (알약 위치, 색. 굵기는 w400 고정)', (
+      testWidgets('시작 직후는 이전 값, 중간은 이전과 새 값 사이, 끝나면 새 값 (알약 위치, 색, 굵기)', (
         tester,
       ) async {
         await open(tester, count);
         final start = pill(tester);
         expect(colorOf(tester, 0), SmashColors.brand);
         expect(colorOf(tester, 1), SmashColors.text);
-        expect(weightOf(tester, 0), 400);
+        expect(weightOf(tester, 0), 600);
         expect(weightOf(tester, 1), 400);
 
         await tester.tap(cells().at(1));
@@ -134,8 +134,9 @@ void main() {
             reason: '칸 $cell 색이 이동 중',
           );
           expect(
-            weightOf(tester, cell), 400,
-            reason: '칸 $cell 굵기는 변하지 않는다 (w400 고정)',
+            weightOf(tester, cell),
+            allOf(greaterThan(400), lessThan(600)),
+            reason: '칸 $cell 굵기가 이동 중',
           );
         }
 
@@ -159,7 +160,7 @@ void main() {
         expect(end.height, closeTo(SmashBottomNav.pillHeight, 0.5));
         expect(colorOf(tester, 1), SmashColors.brand);
         expect(colorOf(tester, 0), SmashColors.text);
-        expect(weightOf(tester, 1), 400);
+        expect(weightOf(tester, 1), 600);
         expect(weightOf(tester, 0), 400);
         expect(tester.takeException(), isNull);
       });
@@ -194,7 +195,7 @@ void main() {
         );
         expect(colorOf(tester, 1), SmashColors.brand);
         expect(colorOf(tester, 0), SmashColors.text);
-        expect(weightOf(tester, 1), 400);
+        expect(weightOf(tester, 1), 600);
         expect(tester.binding.hasScheduledFrame, isFalse);
       });
 
@@ -228,7 +229,7 @@ void main() {
             i == 1 ? SmashColors.brand : SmashColors.text,
             reason: '칸 $i',
           );
-          expect(weightOf(tester, i), 400);
+          expect(weightOf(tester, i), i == 1 ? 600 : 400);
         }
       });
 

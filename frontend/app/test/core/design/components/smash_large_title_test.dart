@@ -115,11 +115,11 @@ void main() {
   setUpAll(loadPretendard);
 
   group('내용과 함께 스크롤하는 방식', () {
-    testWidgets('처음에는 큰 제목(34, w400)이 보이고 상단 바는 비어 있다', (tester) async {
+    testWidgets('처음에는 큰 제목(34, 700)이 보이고 상단 바는 비어 있다', (tester) async {
       await _pump(tester, _scrolling());
       final big = tester.widget<Text>(_bigIn('운영'));
       expect(big.style!.fontSize, SmashText.display.fontSize);
-      expect(big.style!.fontWeight, FontWeight.w400);
+      expect(big.style!.fontWeight, FontWeight.w700);
       expect(big.maxLines, isNull);
       expect(_collapsed(tester), isFalse);
       expect(_barDecoration(tester).color, SmashColors.background);

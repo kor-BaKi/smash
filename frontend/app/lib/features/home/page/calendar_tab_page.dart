@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../model/poll_model.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
+import '../../../core/design/typography.dart';
 
 class CalendarTabPage extends ConsumerStatefulWidget {
   const CalendarTabPage({super.key});
@@ -103,7 +104,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
               '${day.month}월 ${day.day}일',
               style: const TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),
@@ -334,7 +335,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
               '일정 추가',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),
@@ -481,7 +482,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                     fontSize: 8,
                     fontWeight: FontWeight.w700,
                     color: color,
-                    fontFamily: 'BMJUA',
+                    fontFamily: SmashText.bodyFamily,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -521,7 +522,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                     fontSize: 8,
                     fontWeight: FontWeight.w700,
                     color: AppColors.lime,
-                    fontFamily: 'BMJUA',
+                    fontFamily: SmashText.bodyFamily,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -547,7 +548,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                 fontSize: 8,
                 fontWeight: FontWeight.w700,
                 color: AppColors.gray,
-                fontFamily: 'BMJUA',
+                fontFamily: SmashText.bodyFamily,
               ),
             ),
           ),
@@ -587,7 +588,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      fontFamily: 'BMJUA',
+                      fontFamily: SmashText.bodyFamily,
                       color: isSelected
                           ? AppColors.onPrimary
                           : isToday
@@ -626,7 +627,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                     '캘린더',
                     style: TextStyle(
                       fontSize: 26,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.white,
                       letterSpacing: -0.5,
                     ),
@@ -705,15 +706,15 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                         cellPadding: EdgeInsets.zero,
                         defaultTextStyle: const TextStyle(
                           color: AppColors.white,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         weekendTextStyle: const TextStyle(
                           color: AppColors.coral,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         outsideTextStyle: const TextStyle(
                           color: AppColors.darkGray,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         todayDecoration: BoxDecoration(
                           color: AppColors.lime.withValues(alpha: 0.3),
@@ -731,7 +732,7 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                           color: AppColors.white,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         leftChevronIcon: const Icon(
                           Icons.chevron_left,
@@ -747,12 +748,12 @@ class _CalendarTabPageState extends ConsumerState<CalendarTabPage> {
                         weekdayStyle: TextStyle(
                           color: AppColors.gray,
                           fontSize: 12,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                         weekendStyle: TextStyle(
                           color: AppColors.coral,
                           fontSize: 12,
-                          fontFamily: 'BMJUA',
+                          fontFamily: SmashText.bodyFamily,
                         ),
                       ),
                     ),

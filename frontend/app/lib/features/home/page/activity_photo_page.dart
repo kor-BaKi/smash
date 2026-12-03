@@ -84,7 +84,7 @@ class _ActivityPhotoPageState extends State<ActivityPhotoPage> {
           '사진 삭제',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: const Text(

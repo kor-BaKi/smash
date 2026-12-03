@@ -68,7 +68,7 @@ class _PollResultDialogState extends ConsumerState<PollResultDialog> {
                             poll.title,
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.white,
                             ),
                           ),
@@ -87,7 +87,7 @@ class _PollResultDialogState extends ConsumerState<PollResultDialog> {
                                     '투표 종료',
                                     style: TextStyle(
                                       color: AppColors.white,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   content: const Text(

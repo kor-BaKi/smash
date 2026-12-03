@@ -169,8 +169,11 @@ void main() {
             if (scrollable.position.maxScrollExtent > 0) {
               scrollable.position.jumpTo(0);
               await tester.pump();
-              await tester.drag(
-                find.byType(SingleChildScrollView).last,
+              // 입력창 위에서 시작한 세로 끌기는 글자 선택으로 해석될 수 있어서(글꼴에 따라 입력창 위치가 바뀐다),
+              // 화면 위쪽 모서리 가까이(입력창이 없는 곳)에서 시작한다
+              await tester.dragFrom(
+                tester.getTopLeft(find.byType(SingleChildScrollView).last) +
+                    const Offset(8, 8),
                 const Offset(0, -100),
               );
               await tester.pump();

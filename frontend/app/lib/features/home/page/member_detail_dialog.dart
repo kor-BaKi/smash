@@ -85,7 +85,7 @@ class _MemberDetailDialogState extends ConsumerState<MemberDetailDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '부원 탈퇴',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${_detail!['name']}님을 탈퇴 처리할까요?\n모든 데이터가 삭제됩니다.',
@@ -138,7 +138,7 @@ class _MemberDetailDialogState extends ConsumerState<MemberDetailDialog> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '권한 변경',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${_detail!['name']}님을 ${newRole == 'ADMIN' ? '임원' : '부원'}으로 변경할까요?',
@@ -191,7 +191,7 @@ class _MemberDetailDialogState extends ConsumerState<MemberDetailDialog> {
           '${_detail!['name']} 조 변경',
           style: const TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         children: groups
@@ -310,7 +310,7 @@ class _MemberDetailDialogState extends ConsumerState<MemberDetailDialog> {
                             _detail!['name'].substring(0, 1),
                             style: const TextStyle(
                               fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: AppColors.lime,
                             ),
                           ),
@@ -324,7 +324,7 @@ class _MemberDetailDialogState extends ConsumerState<MemberDetailDialog> {
                                 _detail!['name'],
                                 style: const TextStyle(
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: AppColors.white,
                                 ),
                               ),

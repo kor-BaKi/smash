@@ -107,7 +107,7 @@ final labelEntry = CatalogEntry(
         style: TextStyle(
           fontFamily: SmashText.bodyFamily,
           fontSize: 18,
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w600,
           color: SmashColors.brand,
           height: 1.5,
         ),

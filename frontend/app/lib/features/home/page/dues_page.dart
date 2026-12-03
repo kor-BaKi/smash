@@ -36,7 +36,7 @@ class _DuesPageState extends ConsumerState<DuesPage> {
           '전체 초기화',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: const Text(
@@ -145,7 +145,7 @@ class _DuesPageState extends ConsumerState<DuesPage> {
                           '$paidCount / $totalCount명',
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: AppColors.lime,
                           ),
                         ),

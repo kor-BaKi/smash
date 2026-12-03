@@ -52,7 +52,7 @@ class _GroupManagementPageState
             '새 학기 초기화',
             style: TextStyle(
               color: AppColors.white,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
           content: Column(
@@ -214,7 +214,7 @@ class _GroupTile extends ConsumerWidget {
                     group.label,
                     style: const TextStyle(
                       fontSize: 16,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.white,
                     ),
                   ),
@@ -351,7 +351,7 @@ class _GroupTile extends ConsumerWidget {
           title,
           style: const TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         children: candidates.map((m) {
@@ -415,7 +415,7 @@ class _GroupDetailDialogState extends ConsumerState<_GroupDetailDialog> {
               widget.group.label,
               style: const TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),
@@ -483,7 +483,7 @@ class _GroupDetailDialogState extends ConsumerState<_GroupDetailDialog> {
                                   m.name.substring(0, 1),
                                   style: const TextStyle(
                                     color: AppColors.lime,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -589,7 +589,7 @@ class _CreateGroupDialogState extends ConsumerState<_CreateGroupDialog> {
               '조 생성',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),

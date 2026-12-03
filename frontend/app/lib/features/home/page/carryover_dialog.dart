@@ -42,7 +42,7 @@ class _CarryoverDialogState extends ConsumerState<CarryoverDialog> {
         '이월할 날짜 선택',
         style: TextStyle(
           color: AppColors.white,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
       content: SizedBox(

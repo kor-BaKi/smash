@@ -357,6 +357,11 @@ class _Cell extends StatelessWidget {
                       fontSize: labelSize,
                       height: 1.2,
                       color: color,
+                      fontWeight: FontWeight.lerp(
+                        FontWeight.w400,
+                        FontWeight.w600,
+                        t,
+                      ),
                     ),
                   );
                   if (fill == _Fill.pill) {

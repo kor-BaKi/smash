@@ -36,7 +36,7 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           '투표 종료',
           style: TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         content: const Text(
@@ -107,7 +107,7 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
                     poll.title,
                     style: const TextStyle(
                       fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: AppColors.white,
                       letterSpacing: -0.5,
                     ),

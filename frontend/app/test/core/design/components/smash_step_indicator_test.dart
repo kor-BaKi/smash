@@ -652,7 +652,7 @@ void main() {
         ),
         greaterThanOrEqualTo(4.5),
       );
-      expect(numberStyle(tester, 1).fontWeight, FontWeight.w400);
+      expect(numberStyle(tester, 1).fontWeight, FontWeight.w600);
     });
 
     testWidgets('남은 단계 테두리색은 조작 요소 테두리색이고 흰 배경 위 3:1 이상이다', (tester) async {

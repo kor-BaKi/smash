@@ -702,7 +702,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('색에만 의존하지 않는다: 고른 줄은 체크 아이콘, 고를 수 없는 줄은 흐린 글자다', (
+    testWidgets('색에만 의존하지 않는다: 고른 줄은 체크 아이콘과 굵은 글자, 고를 수 없는 줄은 흐린 글자다', (
       tester,
     ) async {
       sizeScreen(tester);
@@ -724,8 +724,10 @@ void main() {
       final plainText = tester.widget<Text>(
         find.descendant(of: row('오후 4시'), matching: find.text('4시')),
       );
-      expect(selectedText.style!.fontWeight, FontWeight.w400);
-      expect(plainText.style!.fontWeight, FontWeight.w400);
+      expect(
+        selectedText.style!.fontWeight,
+        isNot(plainText.style!.fontWeight),
+      );
       await revealAbove(tester, row('오후 1시'));
       final disabledText = tester.widget<Text>(
         find.descendant(of: row('오후 1시'), matching: find.text('1시')),

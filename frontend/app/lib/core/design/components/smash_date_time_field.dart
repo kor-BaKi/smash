@@ -88,6 +88,7 @@ class SmashDateTimeField extends StatelessWidget {
             label,
             style: SmashText.caption.copyWith(
               color: SmashColors.text,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

@@ -76,7 +76,7 @@ class _InviteCodePageState extends ConsumerState<InviteCodePage> {
                                 code?.code ?? '없음',
                                 style: const TextStyle(
                                   fontSize: 34,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: 4,
                                   color: AppColors.lime,
                                 ),

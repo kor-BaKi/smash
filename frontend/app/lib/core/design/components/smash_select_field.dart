@@ -126,6 +126,7 @@ class _SmashSelectFieldState<T> extends State<SmashSelectField<T>> {
             widget.label,
             style: SmashText.caption.copyWith(
               color: SmashColors.text,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),

@@ -35,7 +35,7 @@ class _ApplicationFormPageState
           ),
           title: const Text(
             '새 학기 폼 만들기',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -108,7 +108,7 @@ class _ApplicationFormPageState
           ),
           title: const Text(
             '질문 추가',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -316,7 +316,7 @@ class _ApplicationFormPageState
           ),
           title: const Text(
             '지원 기간 설정',
-            style: TextStyle(fontWeight: FontWeight.w800),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -474,7 +474,7 @@ class _ApplicationFormPageState
                 ),
                 title: const Text(
                   '지원 폼 QR코드',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 content: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -678,7 +678,7 @@ class _ApplicationFormPageState
                                   '${index + 1}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     color: AppColors.lime,
                                   ),
                                 ),

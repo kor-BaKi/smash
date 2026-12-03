@@ -167,7 +167,7 @@ class _PreviewView extends ConsumerWidget {
                               '배정 확정',
                               style: TextStyle(
                                 color: AppColors.white,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             content: Text(
@@ -247,7 +247,7 @@ class _StatCard extends StatelessWidget {
             '$count',
             style: TextStyle(
               fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: accent ? AppColors.coral : AppColors.white,
             ),
           ),
@@ -385,7 +385,7 @@ class _UnassignedTile extends ConsumerWidget {
           '${item.name} 조 배정',
           style: const TextStyle(
             color: AppColors.white,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
         children: groupLabels.entries.map((entry) {

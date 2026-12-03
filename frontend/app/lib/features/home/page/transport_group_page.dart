@@ -118,7 +118,7 @@ class _TransportGroupPageState extends ConsumerState<TransportGroupPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '배정 초기화',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: const Text(
           '모든 택시 그룹 배정을 초기화할까요?',
@@ -170,7 +170,7 @@ class _TransportGroupPageState extends ConsumerState<TransportGroupPage> {
               '${participant.name} 호차 배정',
               style: const TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),
@@ -391,7 +391,7 @@ class _TransportGroupPageState extends ConsumerState<TransportGroupPage> {
                             p.name.characters.first,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               color: groupIndex != null
                                   ? AppColors.onPrimary
                                   : AppColors.gray,
@@ -462,7 +462,7 @@ class _TransportGroupPageState extends ConsumerState<TransportGroupPage> {
                                     '호차 변경',
                                     style: TextStyle(
                                       color: AppColors.white,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   content: Text(
@@ -588,7 +588,7 @@ class _GroupCard extends StatelessWidget {
                 '${groupIndex + 1}호차',
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: isActive ? AppColors.onPrimary : AppColors.lime,
                 ),
               ),

@@ -77,7 +77,7 @@ class _ApplicationDetailPageState extends ConsumerState<ApplicationDetailPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '합격 처리',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${_detail?.name}님을 합격 처리할까요?\nusers 테이블에 자동으로 등록됩니다.',
@@ -122,7 +122,7 @@ class _ApplicationDetailPageState extends ConsumerState<ApplicationDetailPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '불합격 처리',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${_detail?.name}님을 불합격 처리할까요?',
@@ -167,7 +167,7 @@ class _ApplicationDetailPageState extends ConsumerState<ApplicationDetailPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '불합격 취소',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${_detail?.name}님의 불합격을 취소하고 미처리로 되돌릴까요?',
@@ -299,7 +299,7 @@ class _ApplicationDetailPageState extends ConsumerState<ApplicationDetailPage> {
                   Text(
                     d.statusLabel,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       fontSize: 15,
                       color: _statusColor(d.status),
                     ),

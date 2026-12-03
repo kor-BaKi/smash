@@ -99,7 +99,7 @@ class _DetailBody extends ConsumerWidget {
           '투표 결과',
           style: TextStyle(
             fontSize: 19,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: AppColors.white,
           ),
         ),
@@ -178,7 +178,7 @@ class _DetailBody extends ConsumerWidget {
                                     p.name.characters.first,
                                     style: const TextStyle(
                                       color: AppColors.gray,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -308,7 +308,7 @@ class _StatBox extends StatelessWidget {
             '$count',
             style: TextStyle(
               fontSize: 26,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
               color: fg,
             ),
           ),

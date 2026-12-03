@@ -120,7 +120,7 @@ void main() {
           style: TextStyle(
             fontFamily: SmashText.bodyFamily,
             fontSize: 16,
-            fontWeight: FontWeight.w400,
+            fontWeight: FontWeight.w600,
             letterSpacing: 0,
           ),
         ),
@@ -459,7 +459,7 @@ void main() {
 
   group('선택 표시는 위치와 무관하다', () {
     for (final width in [800.0, 320.0]) {
-      testWidgets('폭 $width: 체크 아이콘은 선택된 조각 안에만 1개 있고, 굵기는 모두 w400이다', (
+      testWidgets('폭 $width: 체크 아이콘은 선택된 조각 안에만 1개 있고, 굵은 글자도 선택된 조각뿐이다', (
         tester,
       ) async {
         for (var selected = 0; selected < four.length; selected++) {
@@ -488,7 +488,7 @@ void main() {
             final style = tester.widget<Text>(segmentLabel(four[i])).style!;
             expect(
               style.fontWeight,
-              FontWeight.w400,
+              i == selected ? FontWeight.w600 : FontWeight.w400,
               reason: '굵기: ${four[i]}',
             );
           }

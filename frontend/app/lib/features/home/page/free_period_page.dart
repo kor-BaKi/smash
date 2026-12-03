@@ -72,7 +72,7 @@ class _PeriodTile extends ConsumerWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: const Text(
           '자유활동 기간 삭제',
-          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(color: AppColors.white, fontWeight: FontWeight.w700),
         ),
         content: Text(
           '${period.startDate} ~ ${period.endDate}\n이 기간을 삭제할까요?',
@@ -197,7 +197,7 @@ class _AddPeriodDialogState extends ConsumerState<_AddPeriodDialog> {
               '자유활동 기간 추가',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.white,
               ),
             ),
