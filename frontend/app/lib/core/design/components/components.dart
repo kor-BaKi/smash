@@ -23,6 +23,7 @@ export 'smash_inline_notice.dart';
 export 'smash_label.dart';
 export 'smash_large_title.dart';
 export 'smash_list_row.dart';
+export 'smash_menu_tile.dart';
 export 'smash_panel.dart';
 export 'smash_participation_buttons.dart';
 export 'smash_password_field.dart';

@@ -12,5 +12,6 @@ final List<ScreenEntry> screenGalleryEntries = [
   signupScreenEntry,
   homeShellScreenEntry,
   homeTabScreenEntry,
+  adminTabScreenEntry,
   bottomBarCompareScreenEntry,
 ];

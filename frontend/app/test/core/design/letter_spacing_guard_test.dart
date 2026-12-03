@@ -132,8 +132,12 @@ void main() {
       if (render is! RenderParagraph) continue;
       final text = render.text.toPlainText();
       if (text.trim().isEmpty) continue;
-      // 아이콘은 사설 영역 글자(E000-F8FF)로 그려진다
-      if (text.runes.every((r) => r >= 0xE000 && r <= 0xF8FF)) continue;
+      // 아이콘은 사설 영역 글자로 그려진다: 기본 영역(E000-F8FF), 새 아이콘(wallet, key 등)은 보조 영역(F0000 이상)
+      if (text.runes.every(
+        (r) => (r >= 0xE000 && r <= 0xF8FF) || r >= 0xF0000,
+      )) {
+        continue;
+      }
       seen++;
       final spacing = render.text.style?.letterSpacing;
       if (spacing == null || !allowed.contains(spacing)) {

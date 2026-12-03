@@ -28,6 +28,7 @@ final List<CatalogEntry> catalogEntries = [
   chipEntry,
   badgeEntry,
   listRowEntry,
+  menuTileEntry,
   sectionHeaderEntry,
   panelEntry,
   avatarEntry,

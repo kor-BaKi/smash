@@ -37,18 +37,19 @@ void main() {
   ];
   const renamed = {'정규활동 일정': '정규활동 요일'};
 
-  /// 항목마다 확정한 설명 (각 화면의 실제 기능을 코드에서 확인해서 적었다. 근거는 admin_menu_page.dart의 항목별 주석)
+  /// 항목마다 확정한 설명 (각 화면의 실제 기능을 코드에서 확인해서 적었다. 근거는 admin_menu_page.dart의 항목별 주석).
+  /// 타일은 칸이 좁아서 D5에서 한 줄에 가깝게 짧게 다시 썼다
   const descriptions = {
-    '날짜별 활동 관리': '날짜를 골라 활동을 바꾸고 사진을 올려요',
-    '출석 현황': '조별 출석과 미달자, 타조참을 달마다 확인해요',
-    '부원 관리': '부원의 조를 바꾸고 자동으로 배정해요',
-    '조 편성 관리': '조를 만들고 조장과 부조장을 정해요',
-    '지원서 관리': '받은 지원서를 보고 합격과 불합격을 정해요',
-    '지원 폼 관리': '지원서 질문과 지원 기간을 정해요',
+    '날짜별 활동 관리': '활동을 바꾸고 사진을 올려요',
+    '출석 현황': '조별 출석과 미달자를 봐요',
+    '부원 관리': '부원의 조를 바꾸고 배정해요',
+    '조 편성 관리': '조와 조장, 부조장을 정해요',
+    '지원서 관리': '지원서를 보고 합격을 정해요',
+    '지원 폼 관리': '지원 질문과 기간을 정해요',
     '가입코드 관리': '가입코드를 발급하고 켜고 꺼요',
-    '정규활동 요일': '활동이 생기는 요일과 시간을 켜고 꺼요',
+    '정규활동 요일': '활동이 생기는 요일을 켜고 꺼요',
     '자유활동 기간 설정': '자유활동 기간을 추가하고 지워요',
-    '회비 관리': '조별로 회비 납부를 확인해요',
+    '회비 관리': '조별 회비 납부를 확인해요',
   };
 
   test('5묶음의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (기능 10개)', () {
@@ -93,23 +94,58 @@ void main() {
     expect(descriptions.length, 10);
   });
 
-  test('항목마다 아이콘이 있고 이전 Drawer와 같은 아이콘이다 (묶음 순서대로)', () {
+  test('항목마다 아이콘이 있고 서로 다르며 하단 막대의 아이콘과도 겹치지 않는다 (묶음 순서대로)', () {
     final icons = adminMenuSections
         .expand((s) => s.items)
         .map((i) => i.icon)
         .toList();
     expect(icons, [
-      Icons.event_note_outlined,
-      Icons.fact_check_outlined,
-      Icons.person_outline,
-      Icons.groups_outlined,
-      Icons.assignment_outlined,
-      Icons.edit_document,
-      Icons.key_outlined,
-      Icons.calendar_month_outlined,
-      Icons.sports_tennis_outlined,
-      Icons.wallet_outlined,
+      Icons.event_note_outlined, // 날짜별 활동 관리
+      Icons.fact_check_outlined, // 출석 현황
+      Icons.manage_accounts_outlined, // 부원 관리
+      Icons.groups_outlined, // 조 편성 관리
+      Icons.assignment_outlined, // 지원서 관리
+      Icons.edit_note_outlined, // 지원 폼 관리
+      Icons.key_outlined, // 가입코드 관리
+      Icons.date_range_outlined, // 정규활동 요일
+      Icons.sports_tennis_outlined, // 자유활동 기간 설정
+      Icons.wallet_outlined, // 회비 관리
     ]);
+    expect(icons.toSet().length, 10, reason: '기능마다 다른 아이콘');
+    // 하단 막대(홈, 일정, 운영, 내 정보)와 홈의 응답 아이콘과 겹치지 않는다
+    final taken = <IconData>{
+      Icons.home,
+      Icons.home_outlined,
+      Icons.calendar_month,
+      Icons.calendar_month_outlined,
+      Icons.shield,
+      Icons.shield_outlined,
+      Icons.person,
+      Icons.person_outline,
+      Icons.event_repeat_outlined,
+      Icons.check_circle,
+    };
+    expect(icons.where(taken.contains), isEmpty);
+  });
+
+  test('기능 이름과 설명에 SUITE가 못 그리는 글자와 이모지가 없고 설명은 24자 이하이다', () {
+    for (final item in adminMenuSections.expand((s) => s.items)) {
+      for (final text in [item.label, item.description!]) {
+        expect(
+          RegExp(
+            '[–—•›✕✔→]|[\u{1F000}-\u{1FFFF}]',
+            unicode: true,
+          ).hasMatch(text),
+          isFalse,
+          reason: text,
+        );
+      }
+      expect(
+        item.description!.length,
+        lessThanOrEqualTo(24),
+        reason: item.label,
+      );
+    }
   });
 
   Future<void> show(
@@ -149,9 +185,7 @@ void main() {
     ),
   ];
 
-  testWidgets('큰 제목 "운영" 아래에 구역 이름과 항목이 순서대로 보인다', (
-    tester,
-  ) async {
+  testWidgets('큰 제목 "운영" 아래에 구역 이름과 항목이 순서대로 보인다', (tester) async {
     await show(tester, sections: stub);
     final big = find.descendant(
       of: find.byType(SmashLargeTitle),
@@ -160,12 +194,14 @@ void main() {
     expect(big, findsOneWidget);
     expect(
       tester.getBottomLeft(big).dy,
-      lessThan(tester.getTopLeft(find.text('가 구역')).dy),
+      lessThanOrEqualTo(tester.getTopLeft(find.text('가 구역')).dy),
     );
     expect(find.text('가 구역'), findsOneWidget);
-    final first = tester.getTopLeft(find.text('첫째')).dy;
-    final second = tester.getTopLeft(find.text('둘째')).dy;
-    expect(first, lessThan(second));
+    // 폭 360, 글자 1.0배에서 두 항목은 같은 줄에 왼쪽, 오른쪽 순서다
+    final first = tester.getTopLeft(find.text('첫째'));
+    final second = tester.getTopLeft(find.text('둘째'));
+    expect(first.dy, closeTo(second.dy, 0.5));
+    expect(first.dx, lessThan(second.dx));
   });
 
   testWidgets('항목을 누르면 그 화면이 위에 쌓이고, 뒤로 가면 운영 화면으로 돌아온다', (tester) async {
@@ -181,12 +217,16 @@ void main() {
     expect(find.text('둘째'), findsOneWidget);
   });
 
-  testWidgets('항목 줄은 높이 56 이상이고 글자 2.0배, 폭 320에서도 넘치지 않는다', (tester) async {
+  testWidgets('타일은 높이 48 이상이고 글자 2.0배, 폭 320에서도 넘치지 않고 1열이다', (tester) async {
     await show(tester, width: 320, scale: 2.0);
-    for (final row in find.byType(SmashListRow).evaluate()) {
-      final rect = tester.getRect(find.byWidget(row.widget));
-      expect(rect.height, greaterThanOrEqualTo(56));
-      expect(rect.right, lessThanOrEqualTo(320.5));
+    final tiles = find.byType(SmashMenuTile);
+    expect(tiles, findsWidgets);
+    for (final tile in tiles.evaluate()) {
+      final rect = tester.getRect(find.byWidget(tile.widget));
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.left, greaterThanOrEqualTo(15.5));
+      expect(rect.right, lessThanOrEqualTo(320.5 - 15.5));
+      expect((tile.widget as SmashMenuTile).layout, SmashMenuTileLayout.wide);
     }
     expect(tester.takeException(), isNull);
   });
@@ -198,6 +238,7 @@ void main() {
       tester.getSemantics(find.text('가 구역')).flagsCollection.isHeader,
       isTrue,
     );
+    // 타일은 "이름, 설명"을 한 번에 읽는 버튼이다 (설명이 없으면 이름만)
     expect(find.bySemanticsLabel('첫째'), findsOneWidget);
     handle.dispose();
   });
@@ -217,7 +258,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final inner = tester.element(find.byType(SmashListRow).first);
+    final inner = tester.element(find.byType(SmashMenuTile).first);
     expect(Theme.of(inner).brightness, Brightness.light);
     expect(Theme.of(inner).colorScheme.primary, SmashColors.brand);
   });
@@ -229,5 +270,212 @@ void main() {
       await tester.pump();
       expect(find.text(label), findsOneWidget);
     }
+  });
+
+  group('타일 배치: 2열 격자, 남는 타일은 가로 타일, 글자가 크거나 좁으면 1열', () {
+    List<SmashMenuTileLayout> layouts(
+      WidgetTester tester,
+      List<String> labels,
+    ) => [
+      for (final label in labels)
+        tester.widget<SmashMenuTile>(find.byKey(ValueKey(label))).layout,
+    ];
+
+    Rect rectOf(WidgetTester tester, String label) =>
+        tester.getRect(find.byKey(ValueKey(label)));
+
+    testWidgets('폭 360, 글자 1.0: 하나뿐인 묶음은 가로 타일이다', (tester) async {
+      await show(tester, width: 360);
+      expect(layouts(tester, ['날짜별 활동 관리', '출석 현황']), [
+        SmashMenuTileLayout.wide,
+        SmashMenuTileLayout.wide,
+      ]);
+      expect(rectOf(tester, '날짜별 활동 관리').width, closeTo(360 - 32, 0.5));
+    });
+
+    testWidgets('폭 360, 글자 1.0: 둘인 묶음은 같은 높이의 2열 타일이다', (tester) async {
+      await show(tester, width: 360);
+      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+        SmashMenuTileLayout.compact,
+        SmashMenuTileLayout.compact,
+      ]);
+      final a = rectOf(tester, '부원 관리');
+      final b = rectOf(tester, '조 편성 관리');
+      expect(a.top, closeTo(b.top, 0.5), reason: '같은 줄');
+      expect(a.height, closeTo(b.height, 0.5), reason: '같은 높이');
+      expect(a.right, lessThan(b.left), reason: '왼쪽과 오른쪽');
+      expect(a.width, closeTo(b.width, 0.5));
+    });
+
+    testWidgets(
+      '폭 360, 글자 1.0: 셋인 묶음은 2열 두 칸 아래에 가로 타일 하나다 (반쪽 타일이 혼자 남지 않는다)',
+      (tester) async {
+        await show(tester, width: 360);
+        for (final labels in [
+          ['지원서 관리', '지원 폼 관리', '가입코드 관리'],
+          ['정규활동 요일', '자유활동 기간 설정', '회비 관리'],
+        ]) {
+          await tester.ensureVisible(find.byKey(ValueKey(labels.last)));
+          await tester.pump();
+          expect(layouts(tester, labels), [
+            SmashMenuTileLayout.compact,
+            SmashMenuTileLayout.compact,
+            SmashMenuTileLayout.wide,
+          ]);
+          expect(rectOf(tester, labels[2]).width, closeTo(360 - 32, 0.5));
+          expect(
+            rectOf(tester, labels[2]).top,
+            greaterThan(rectOf(tester, labels[0]).bottom),
+          );
+        }
+      },
+    );
+
+    testWidgets('2열 타일 사이 간격은 8이고 같은 줄의 짝은 설명 길이가 달라도 같은 높이다', (tester) async {
+      expect(AdminMenuPage.tileGap, 8);
+      await show(
+        tester,
+        width: 360,
+        sections: [
+          AdminMenuSection(
+            title: '길이가 다른 짝',
+            items: [
+              AdminMenuItem(
+                icon: Icons.groups_outlined,
+                label: '짧음',
+                description: '짧아요',
+                builder: (_) => const Scaffold(),
+              ),
+              AdminMenuItem(
+                icon: Icons.wallet_outlined,
+                label: '이름이 길어서 줄바꿈이 되는 기능',
+                description: '설명도 길어서 여러 줄로 이어지는 기능이에요 정말로요',
+                builder: (_) => const Scaffold(),
+              ),
+            ],
+          ),
+        ],
+      );
+      final a = rectOf(tester, '짧음');
+      final b = rectOf(tester, '이름이 길어서 줄바꿈이 되는 기능');
+      expect(b.left - a.right, closeTo(8, 0.5), reason: '칸 사이 간격');
+      expect(a.top, closeTo(b.top, 0.5));
+      expect(a.height, closeTo(b.height, 0.5), reason: '짧은 타일도 긴 타일의 높이를 채운다');
+      expect(a.height, greaterThan(120), reason: '긴 쪽에 맞춰 늘어났다');
+    });
+
+    testWidgets('폭 390: 2열이다', (tester) async {
+      await show(tester, width: 390);
+      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+        SmashMenuTileLayout.compact,
+        SmashMenuTileLayout.compact,
+      ]);
+    });
+
+    testWidgets('폭 320은 칸이 150보다 좁아서 글자 1.0배에서도 1열이다', (tester) async {
+      await show(tester, width: 320);
+      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+        SmashMenuTileLayout.wide,
+        SmashMenuTileLayout.wide,
+      ]);
+      expect(
+        rectOf(tester, '부원 관리').bottom,
+        lessThanOrEqualTo(rectOf(tester, '조 편성 관리').top),
+      );
+    });
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('글자 $scale배는 폭 390에서도 1열 가로 타일이다', (tester) async {
+        await show(tester, width: 390, scale: scale);
+        expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+          SmashMenuTileLayout.wide,
+          SmashMenuTileLayout.wide,
+        ]);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('묶음 사이는 구역 제목으로 구분되고 묶음 아래 간격(24)이 구역 제목 위에 있다', (
+      tester,
+    ) async {
+      await show(tester, width: 360);
+      final lastOfFirst = rectOf(tester, '날짜별 활동 관리').bottom;
+      final nextTitle = tester.getTopLeft(find.text('출석')).dy;
+      expect(nextTitle - lastOfFirst, greaterThanOrEqualTo(24));
+    });
+  });
+
+  group('타일 누르기', () {
+    testWidgets('10개 기능을 모두 누르면 각자 기존 화면(builder)이 위에 쌓이고 뒤로 가면 돌아온다', (
+      tester,
+    ) async {
+      final all = adminMenuSections.expand((s) => s.items).toList();
+      final opened = <String>[];
+      final sections = [
+        for (final section in adminMenuSections)
+          AdminMenuSection(
+            title: section.title,
+            items: [
+              for (final item in section.items)
+                AdminMenuItem(
+                  icon: item.icon,
+                  label: item.label,
+                  description: item.description,
+                  builder: (_) {
+                    opened.add(item.label);
+                    return Scaffold(body: Text('PAGE:${item.label}'));
+                  },
+                ),
+            ],
+          ),
+      ];
+      await show(tester, sections: sections);
+      expect(all.length, 10);
+      for (final item in all) {
+        await tester.ensureVisible(find.byKey(ValueKey(item.label)));
+        await tester.pump();
+        await tester.tap(find.byKey(ValueKey(item.label)));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('PAGE:${item.label}'),
+          findsOneWidget,
+          reason: item.label,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          find.text('PAGE:${item.label}'),
+          findsNothing,
+          reason: item.label,
+        );
+      }
+      expect(opened, all.map((i) => i.label).toList());
+    });
+
+    testWidgets('실제 연결 화면(builder)이 바뀌지 않았다: 항목이 만드는 화면의 종류가 확정한 대로다', (
+      tester,
+    ) async {
+      const expected = {
+        '날짜별 활동 관리': 'ActivityAdminPage',
+        '출석 현황': 'AttendancePage',
+        '부원 관리': 'MemberManagementPage',
+        '조 편성 관리': 'GroupManagementPage',
+        '지원서 관리': 'ApplicationListPage',
+        '지원 폼 관리': 'ApplicationFormPage',
+        '가입코드 관리': 'InviteCodePage',
+        '정규활동 요일': 'SchedulePage',
+        '자유활동 기간 설정': 'FreePeriodPage',
+        '회비 관리': 'DuesPage',
+      };
+      await show(tester);
+      final context = tester.element(find.byType(AdminMenuPage));
+      for (final item in adminMenuSections.expand((s) => s.items)) {
+        expect(
+          item.builder(context).runtimeType.toString(),
+          expected[item.label],
+          reason: item.label,
+        );
+      }
+    });
   });
 }

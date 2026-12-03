@@ -13,14 +13,29 @@ final chipEntry = CatalogEntry(
   description: '필터, 선택용 칩. 눈에 보이는 높이 40, 터치 영역 48. 선택은 체크 아이콘과 굵은 글자로도 구분한다.',
   states: [
     CatalogState('기본', (_) => SmashChip(label: '이번 주', onPressed: () {})),
-    CatalogState('선택됨', (_) => SmashChip(label: '이번 주', selected: true, onPressed: () {})),
-    CatalogState('눌림', (_) => SmashForcePressed(child: SmashChip(label: '이번 주', onPressed: () {}))),
+    CatalogState(
+      '선택됨',
+      (_) => SmashChip(label: '이번 주', selected: true, onPressed: () {}),
+    ),
+    CatalogState(
+      '눌림',
+      (_) => SmashForcePressed(
+        child: SmashChip(label: '이번 주', onPressed: () {}),
+      ),
+    ),
     CatalogState('비활성', (_) => const SmashChip(label: '이번 주', onPressed: null)),
     CatalogState(
       '아이콘',
-      (_) => SmashChip(label: '내 활동', icon: Icons.person_outline, onPressed: () {}),
+      (_) => SmashChip(
+        label: '내 활동',
+        icon: Icons.person_outline,
+        onPressed: () {},
+      ),
     ),
-    CatalogState('긴 글자', (_) => SmashChip(label: '이번 달에 참여하지 못한 활동만 보기', onPressed: () {})),
+    CatalogState(
+      '긴 글자',
+      (_) => SmashChip(label: '이번 달에 참여하지 못한 활동만 보기', onPressed: () {}),
+    ),
     CatalogState(
       interactiveStateLabel,
       (_) => CatalogStateHost<String>(
@@ -47,13 +62,29 @@ final badgeEntry = CatalogEntry(
   description: '상태를 알리는 알약. 색과 함께 아이콘과 문구로 전달한다. 눌러지지 않는다.',
   states: [
     CatalogState('중립', (_) => const SmashBadge(label: '대기')),
-    CatalogState('정보', (_) => const SmashBadge(label: '진행 중', tone: SmashBadgeTone.info)),
-    CatalogState('성공', (_) => const SmashBadge(label: '납부 완료', tone: SmashBadgeTone.success)),
-    CatalogState('주의', (_) => const SmashBadge(label: '마감 임박', tone: SmashBadgeTone.warning)),
-    CatalogState('위험', (_) => const SmashBadge(label: '미납', tone: SmashBadgeTone.danger)),
+    CatalogState(
+      '정보',
+      (_) => const SmashBadge(label: '진행 중', tone: SmashBadgeTone.info),
+    ),
+    CatalogState(
+      '성공',
+      (_) => const SmashBadge(label: '납부 완료', tone: SmashBadgeTone.success),
+    ),
+    CatalogState(
+      '주의',
+      (_) => const SmashBadge(label: '마감 임박', tone: SmashBadgeTone.warning),
+    ),
+    CatalogState(
+      '위험',
+      (_) => const SmashBadge(label: '미납', tone: SmashBadgeTone.danger),
+    ),
     CatalogState(
       '아이콘 없이',
-      (_) => const SmashBadge(label: '납부 완료', tone: SmashBadgeTone.success, showIcon: false),
+      (_) => const SmashBadge(
+        label: '납부 완료',
+        tone: SmashBadgeTone.success,
+        showIcon: false,
+      ),
     ),
     CatalogState(
       '긴 글자',
@@ -61,7 +92,10 @@ final badgeEntry = CatalogEntry(
         width: 160,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: SmashBadge(label: '이번 달에 참여하지 못한 날이 있어요', tone: SmashBadgeTone.warning),
+          child: SmashBadge(
+            label: '이번 달에 참여하지 못한 날이 있어요',
+            tone: SmashBadgeTone.warning,
+          ),
         ),
       ),
     ),
@@ -70,10 +104,14 @@ final badgeEntry = CatalogEntry(
 
 final listRowEntry = CatalogEntry(
   name: 'SmashListRow',
-  description: '목록 한 줄. 높이 56 이상, 제목과 부제는 최대 2줄. 선택은 막대와 배경, 스크린리더의 "선택됨"으로 구분한다.',
+  description:
+      '목록 한 줄. 높이 56 이상, 제목과 부제는 최대 2줄. 선택은 막대와 배경, 스크린리더의 "선택됨"으로 구분한다.',
   states: [
     CatalogState('제목만', (_) => const SmashListRow(title: '김민수')),
-    CatalogState('제목 + 부제', (_) => const SmashListRow(title: '김민수', subtitle: '20240001 · 2조')),
+    CatalogState(
+      '제목 + 부제',
+      (_) => const SmashListRow(title: '김민수', subtitle: '20240001 · 2조'),
+    ),
     CatalogState(
       '앞뒤 요소',
       (_) => SmashListRow(
@@ -86,9 +124,14 @@ final listRowEntry = CatalogEntry(
     ),
     CatalogState(
       '눌림',
-      (_) => SmashForcePressed(child: SmashListRow(title: '김민수', onTap: () {})),
+      (_) => SmashForcePressed(
+        child: SmashListRow(title: '김민수', onTap: () {}),
+      ),
     ),
-    CatalogState('선택됨', (_) => SmashListRow(title: '김민수', selected: true, onTap: () {})),
+    CatalogState(
+      '선택됨',
+      (_) => SmashListRow(title: '김민수', selected: true, onTap: () {}),
+    ),
     CatalogState(
       '긴 이름',
       (_) => const SmashListRow(
@@ -120,12 +163,79 @@ final listRowEntry = CatalogEntry(
   ],
 );
 
+final menuTileEntry = CatalogEntry(
+  name: 'SmashMenuTile',
+  description:
+      '눌러서 다른 화면으로 가는 메뉴 한 칸(운영 탭). 흰 카드에 연한 주색 아이콘 면, 이름, 한 줄 설명. 이동 표시는 글자가 아니라 아이콘이다. 세로(compact)는 2열 격자의 한 칸, 가로(wide)는 한 줄을 다 쓴다.',
+  states: [
+    CatalogState(
+      '세로 (2열 격자의 한 칸)',
+      (_) => SizedBox(
+        width: 164,
+        child: SmashMenuTile(
+          icon: Icons.manage_accounts_outlined,
+          title: '부원 관리',
+          description: '부원의 조를 바꾸고 배정해요',
+          onTap: () {},
+        ),
+      ),
+    ),
+    CatalogState(
+      '가로 (한 줄을 다 씀)',
+      (_) => SmashMenuTile(
+        icon: Icons.wallet_outlined,
+        title: '회비 관리',
+        description: '조별 회비 납부를 확인해요',
+        layout: SmashMenuTileLayout.wide,
+        onTap: () {},
+      ),
+    ),
+    CatalogState(
+      '설명 없음',
+      (_) => SmashMenuTile(
+        icon: Icons.key_outlined,
+        title: '가입코드 관리',
+        layout: SmashMenuTileLayout.wide,
+        onTap: () {},
+      ),
+    ),
+    CatalogState(
+      '긴 이름과 긴 설명 (줄바꿈)',
+      (_) => SmashMenuTile(
+        icon: Icons.event_note_outlined,
+        title: '날짜별 활동과 사진을 한꺼번에 관리하는 기능',
+        description: '날짜를 골라 활동을 바꾸고 사진을 올리고 지울 수 있어요',
+        layout: SmashMenuTileLayout.wide,
+        onTap: () {},
+      ),
+    ),
+    CatalogState(
+      '눌린 모양 (#EDEDF2)',
+      (_) => SmashForcePressed(
+        child: SmashMenuTile(
+          icon: Icons.groups_outlined,
+          title: '조 편성 관리',
+          description: '조와 조장, 부조장을 정해요',
+          layout: SmashMenuTileLayout.wide,
+          onTap: () {},
+        ),
+      ),
+    ),
+  ],
+);
+
 final sectionHeaderEntry = CatalogEntry(
   name: 'SmashSectionHeader',
   description: '구역 제목. 스크린리더는 제목(heading)으로 읽는다. 오른쪽 동작은 터치 영역 48을 지킨다.',
   states: [
     CatalogState('제목', (_) => const SmashSectionHeader(title: '오늘 활동')),
-    CatalogState('작은 이름표', (_) => const SmashSectionHeader(title: '정규', style: SmashSectionHeaderStyle.label)),
+    CatalogState(
+      '작은 이름표',
+      (_) => const SmashSectionHeader(
+        title: '정규',
+        style: SmashSectionHeaderStyle.label,
+      ),
+    ),
     CatalogState(
       '오른쪽 동작',
       (_) => SmashSectionHeader(
@@ -204,7 +314,8 @@ final panelEntry = CatalogEntry(
 
 final avatarEntry = CatalogEntry(
   name: 'SmashAvatar',
-  description: '이름 첫 글자를 보여주는 원. 이름은 옆에 글자로 있으므로 스크린리더는 읽지 않는다. 글자 확대를 따라가지 않는다.',
+  description:
+      '이름 첫 글자를 보여주는 원. 이름은 옆에 글자로 있으므로 스크린리더는 읽지 않는다. 글자 확대를 따라가지 않는다.',
   states: [
     CatalogState('기본(40)', (_) => const SmashAvatar(name: '김민수')),
     CatalogState('작게(28)', (_) => const SmashAvatar(name: '김민수', size: 28)),

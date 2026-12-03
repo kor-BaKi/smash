@@ -49,7 +49,7 @@ final List<AdminMenuSection> adminMenuSections = [
         icon: Icons.event_note_outlined,
         label: '날짜별 활동 관리',
         // activity_admin_page: 날짜 고르기, 활동 취소/복구, 정규활동 <-> 자유활동 전환, 사진 올리기(ActivityPhotoPage)
-        description: '날짜를 골라 활동을 바꾸고 사진을 올려요',
+        description: '활동을 바꾸고 사진을 올려요',
         builder: (_) => const ActivityAdminPage(),
       ),
     ],
@@ -61,7 +61,7 @@ final List<AdminMenuSection> adminMenuSections = [
         icon: Icons.fact_check_outlined,
         label: '출석 현황',
         // attendance_page: 달 고르기 + 탭 조별 현황 / 미달자 / 타조참
-        description: '조별 출석과 미달자, 타조참을 달마다 확인해요',
+        description: '조별 출석과 미달자를 봐요',
         builder: (_) => const AttendancePage(),
       ),
     ],
@@ -70,17 +70,17 @@ final List<AdminMenuSection> adminMenuSections = [
     title: '부원과 조',
     items: [
       AdminMenuItem(
-        icon: Icons.person_outline,
+        icon: Icons.manage_accounts_outlined,
         label: '부원 관리',
         // member_management_page: 탭 부원 목록(조 변경, 상세) / 조 편성 / 자동 배정(AssignmentPage)
-        description: '부원의 조를 바꾸고 자동으로 배정해요',
+        description: '부원의 조를 바꾸고 배정해요',
         builder: (_) => const MemberManagementPage(),
       ),
       AdminMenuItem(
         icon: Icons.groups_outlined,
         label: '조 편성 관리',
         // group_management_page: 조 생성, 조장/부조장 지정, 조원 목록, 새 학기 초기화
-        description: '조를 만들고 조장과 부조장을 정해요',
+        description: '조와 조장, 부조장을 정해요',
         builder: (_) => const GroupManagementPage(),
       ),
     ],
@@ -92,14 +92,14 @@ final List<AdminMenuSection> adminMenuSections = [
         icon: Icons.assignment_outlined,
         label: '지원서 관리',
         // application_list_page: 탭 미처리 / 합격 / 불합격, 이름 또는 학번 검색, 전체 합격 처리, 엑셀 내보내기
-        description: '받은 지원서를 보고 합격과 불합격을 정해요',
+        description: '지원서를 보고 합격을 정해요',
         builder: (_) => const ApplicationListPage(),
       ),
       AdminMenuItem(
-        icon: Icons.edit_document,
+        icon: Icons.edit_note_outlined,
         label: '지원 폼 관리',
         // application_form_page: 새 학기 폼 만들기(이전 질문 복사), 질문 추가/삭제, 지원 기간 설정
-        description: '지원서 질문과 지원 기간을 정해요',
+        description: '지원 질문과 기간을 정해요',
         builder: (_) => const ApplicationFormPage(),
       ),
       AdminMenuItem(
@@ -115,10 +115,10 @@ final List<AdminMenuSection> adminMenuSections = [
     title: '학기와 재정',
     items: [
       AdminMenuItem(
-        icon: Icons.calendar_month_outlined,
+        icon: Icons.date_range_outlined,
         label: '정규활동 요일',
         // schedule_page: 요일과 시간대마다 스위치, "활성화된 요일에만 매일 자동으로 활동이 생성됩니다."
-        description: '활동이 생기는 요일과 시간을 켜고 꺼요',
+        description: '활동이 생기는 요일을 켜고 꺼요',
         builder: (_) => const SchedulePage(),
       ),
       AdminMenuItem(
@@ -132,16 +132,20 @@ final List<AdminMenuSection> adminMenuSections = [
         icon: Icons.wallet_outlined,
         label: '회비 관리',
         // dues_page: 조별(미배정 포함) 탭, 납부 완료 수, 부원별 납부 체크, 전체 초기화
-        description: '조별로 회비 납부를 확인해요',
+        description: '조별 회비 납부를 확인해요',
         builder: (_) => const DuesPage(),
       ),
     ],
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 기능 10개를 업무 5묶음으로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
+/// 운영진의 "운영" 탭 화면. 운영 기능 10개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
-/// 항목을 누르면 지금처럼 옛 화면이 위에 쌓인다 (그 화면들은 운영 화면을 옮기는 S8에서 교체한다).
+/// - 묶음마다 구역 제목과 그 아래 타일들이다. 구조(묶음, 기능, 순서, 이동 경로)는 [adminMenuSections]가 정한다
+/// - **배치**: 폭이 충분하고 글자가 크지 않으면 2열 격자다. 한 묶음의 마지막 줄에 타일이 하나만 남으면 그 타일은
+///   한 줄을 다 쓰는 가로 타일이 되어서(반쪽 타일이 혼자 남지 않는다), 기능이 하나뿐인 묶음도 가로 타일이다.
+///   글자 확대가 1.3배 이상이거나 칸 폭이 좁으면([twoColumnMinTileWidth]) 모두 1열 가로 타일이다
+/// - 타일을 누르면 지금처럼 옛 화면이 위에 쌓인다 (그 화면들은 운영 화면을 옮기는 S8에서 교체한다)
 class AdminMenuPage extends StatelessWidget {
   const AdminMenuPage({super.key, this.customSections});
 
@@ -149,6 +153,15 @@ class AdminMenuPage extends StatelessWidget {
   final List<AdminMenuSection>? customSections;
 
   List<AdminMenuSection> get sections => customSections ?? adminMenuSections;
+
+  /// 2열로 놓을 때 한 칸의 최소 폭. 이보다 좁으면 1열이다 (폭 320에서는 1열, 360 이상에서는 2열)
+  static const double twoColumnMinTileWidth = 150;
+
+  /// 글자 확대가 이 배율 이상이면 폭과 상관없이 1열이다
+  static const double singleColumnTextScale = 1.3;
+
+  /// 타일 사이 간격
+  static const double tileGap = SmashSpacing.sm;
 
   @override
   Widget build(BuildContext context) {
@@ -160,40 +173,105 @@ class AdminMenuPage extends StatelessWidget {
       child: SmashLargeTitlePage.scrolling(
         title: '운영',
         builder: (context, header) => ListView(
-          padding: EdgeInsets.only(bottom: SmashSpacing.lg + barInset),
+          // 아래 여백(24)은 묶음마다 붙는 간격이 마지막 묶음에서도 남는 것이다. 탭 막대 높이만 더한다
+          padding: EdgeInsets.only(bottom: barInset),
           children: [
             header,
+            // 큰 제목과 첫 구역 제목 사이를 조금 벌려 위계를 보인다
+            const SizedBox(height: SmashSpacing.sm),
             for (final section in sections) ...[
-              const SizedBox(height: SmashSpacing.sm),
-              SmashSectionHeader(
-                title: section.title,
-                style: SmashSectionHeaderStyle.label,
-              ),
-              for (final item in section.items)
-                SmashListRow(
-                  title: item.label,
-                  subtitle: item.description,
-                  leading: ExcludeSemantics(
-                    child: Icon(
-                      item.icon,
-                      color: SmashColors.textSecondary,
-                      size: 24,
-                    ),
-                  ),
-                  trailing: const ExcludeSemantics(
-                    child: Icon(
-                      Icons.chevron_right,
-                      color: SmashColors.textSecondary,
-                    ),
-                  ),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute<void>(builder: item.builder)),
+              SmashSectionHeader(title: section.title),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SmashSpacing.md,
+                  0,
+                  SmashSpacing.md,
+                  SmashSpacing.lg,
                 ),
+                child: _SectionTiles(items: section.items),
+              ),
             ],
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 한 묶음의 타일들 (배치 규칙은 [AdminMenuPage] 문서)
+class _SectionTiles extends StatelessWidget {
+  const _SectionTiles({required this.items});
+
+  final List<AdminMenuItem> items;
+
+  SmashMenuTile _tile(
+    BuildContext context,
+    AdminMenuItem item,
+    SmashMenuTileLayout layout,
+  ) => SmashMenuTile(
+    key: ValueKey(item.label),
+    icon: item.icon,
+    title: item.label,
+    description: item.description,
+    layout: layout,
+    onTap: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: item.builder)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cell = (constraints.maxWidth - AdminMenuPage.tileGap) / 2;
+        final twoColumns =
+            scale < AdminMenuPage.singleColumnTextScale &&
+            cell >= AdminMenuPage.twoColumnMinTileWidth;
+        final rows = <Widget>[];
+        var i = 0;
+        while (i < items.length) {
+          if (twoColumns && i + 1 < items.length) {
+            rows.add(
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _tile(
+                        context,
+                        items[i],
+                        SmashMenuTileLayout.compact,
+                      ),
+                    ),
+                    const SizedBox(width: AdminMenuPage.tileGap),
+                    Expanded(
+                      child: _tile(
+                        context,
+                        items[i + 1],
+                        SmashMenuTileLayout.compact,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            i += 2;
+          } else {
+            // 1열이거나, 2열의 마지막 줄에 하나만 남은 타일: 한 줄을 다 쓰는 가로 타일
+            rows.add(_tile(context, items[i], SmashMenuTileLayout.wide));
+            i += 1;
+          }
+        }
+        return Column(
+          children: [
+            for (var r = 0; r < rows.length; r++) ...[
+              if (r > 0) const SizedBox(height: AdminMenuPage.tileGap),
+              rows[r],
+            ],
+          ],
+        );
+      },
     );
   }
 }

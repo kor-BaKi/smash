@@ -160,7 +160,7 @@ void main() {
         final label = adminMenuSections.last.items.last.label;
         final row = find.ancestor(
           of: find.text(label),
-          matching: find.byType(SmashListRow),
+          matching: find.byType(SmashMenuTile),
         );
         expect(
           tester.getRect(row).bottom,

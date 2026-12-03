@@ -328,7 +328,7 @@ void main() {
     });
   });
 
-  group('운영 탭 (새 디자인 ListView)', () {
+  group('운영 탭 (새 디자인 타일 ListView)', () {
     testWidgets('아래 여백은 명시한 값(24)뿐이다: 끝까지 스크롤하면 마지막 항목이 탭 막대 위 24에서 끝난다', (
       tester,
     ) async {
@@ -345,7 +345,7 @@ void main() {
         find
             .ancestor(
               of: find.text(labels.last),
-              matching: find.byType(SmashListRow),
+              matching: find.byType(SmashMenuTile),
             )
             .first,
       );
@@ -353,7 +353,7 @@ void main() {
       expect(
         nav.top - lastRow.bottom,
         closeTo(24, 0.5),
-        reason: 'ListView에 명시한 아래 여백(SmashSpacing.lg)뿐이다',
+        reason: '마지막 묶음 아래 간격(SmashSpacing.lg)뿐이다 (ListView는 막대 높이만 더한다)',
       );
     });
   });
