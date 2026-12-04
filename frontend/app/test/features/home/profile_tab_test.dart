@@ -5,11 +5,12 @@ import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
-import 'package:app/features/home/page/setting_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// "내 정보" 하단 탭: 옛 설정 내용이 탭 안에 보이고(쌓는 화면이 아니다), 뒤로 가기 화살표와 프로필 버튼이 없고,
+/// "내 정보" 하단 탭: 새 내 정보 화면이 탭 안에 보이고(쌓는 화면이 아니다), 뒤로 가기 화살표와 프로필 버튼이 없고,
 /// 탭을 오가면 기존 탭과 같게 처음부터 다시 만든다 (탭 상태를 유지하지 않는다).
 void main() {
   setUpAll(() async {
@@ -47,7 +48,10 @@ void main() {
     final fake = FakeAuthNotifier(initial: AuthState(user: user));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authProvider.overrideWith((r) => fake)],
+        overrides: [
+          authProvider.overrideWith((r) => fake),
+          profileDataSourceProvider.overrideWithValue(FakeProfileDataSource()),
+        ],
         child: MaterialApp(
           theme: AppTheme.dark(),
           locale: const Locale('ko', 'KR'),
@@ -65,18 +69,20 @@ void main() {
   }
 
   group('내 정보 탭의 내용', () {
-    testWidgets('옛 설정 화면이 탭 안에 보인다 (비밀번호 변경, 로그아웃, 회원 탈퇴)', (tester) async {
+    testWidgets('새 내 정보 화면이 탭 안에 보인다 (알림 설정, 비밀번호 변경, 로그아웃, 탈퇴)', (
+      tester,
+    ) async {
       await openHome(tester, FakeAuthNotifier.fakeUser);
       await select(tester, '내 정보');
       expect(find.byType(ProfilePage), findsOneWidget);
-      expect(find.byType(SettingPage), findsOneWidget);
+      expect(find.text('알림 설정'), findsOneWidget);
       expect(find.text('로그아웃'), findsWidgets);
       await tester.scrollUntilVisible(
-        find.text('회원 탈퇴'),
+        find.text('탈퇴하기'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('회원 탈퇴'), findsOneWidget);
+      expect(find.text('탈퇴하기'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -119,9 +125,10 @@ void main() {
       await openHome(tester, FakeAuthNotifier.fakeUser);
       for (final label in ['홈', '일정', '내 정보']) {
         await select(tester, label);
+        // 상단 바(큰 제목이 접힌 막대)에는 이름 첫 글자 원이 없다. 내 정보 탭의 요약 카드 안에는 있다
         expect(
           find.descendant(
-            of: find.byType(SmashLargeTitlePage),
+            of: find.byKey(SmashLargeTitlePage.barKey),
             matching: find.byType(SmashAvatar),
           ),
           findsNothing,
@@ -136,7 +143,12 @@ void main() {
       expect(nav.destinations.map((d) => d.label), ['홈', '일정', '운영', '내 정보']);
       await select(tester, '내 정보');
       expect(nav.destinations.length, 4);
-      expect(find.byType(SettingPage), findsOneWidget);
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is SmashBadge && w.label == '임원'),
+        findsOneWidget,
+        reason: '임원 배지 (이름도 "임원"이라 글자로는 둘이 찾아진다)',
+      );
       expect(
         tester
             .widget<SmashBottomNav>(find.byType(SmashBottomNav))
@@ -169,18 +181,19 @@ void main() {
     });
 
     testWidgets('내 정보 탭: 아래로 스크롤했다가 다른 탭에 갔다 오면 맨 위에서 다시 시작한다', (tester) async {
+      tester.view.physicalSize = const Size(402, 500);
       await openHome(tester, FakeAuthNotifier.fakeUser);
       await select(tester, '내 정보');
       ScrollableState scrollable() => tester.state<ScrollableState>(
         find
             .descendant(
-              of: find.byType(SettingPage),
+              of: find.byType(ProfilePage),
               matching: find.byType(Scrollable),
             )
             .first,
       );
       expect(scrollable().position.pixels, 0);
-      await tester.drag(find.byType(SettingPage), const Offset(0, -400));
+      await tester.drag(find.byType(ProfilePage), const Offset(0, -400));
       await tester.pumpAndSettle();
       expect(scrollable().position.pixels, greaterThan(0));
 
@@ -196,13 +209,13 @@ void main() {
     testWidgets('같은 탭을 다시 눌러도 다시 만들지 않는다 (스크롤이 그대로)', (tester) async {
       await openHome(tester, FakeAuthNotifier.fakeUser);
       await select(tester, '내 정보');
-      await tester.drag(find.byType(SettingPage), const Offset(0, -400));
+      await tester.drag(find.byType(ProfilePage), const Offset(0, -400));
       await tester.pumpAndSettle();
       final before = tester
           .state<ScrollableState>(
             find
                 .descendant(
-                  of: find.byType(SettingPage),
+                  of: find.byType(ProfilePage),
                   matching: find.byType(Scrollable),
                 )
                 .first,
@@ -214,7 +227,7 @@ void main() {
           .state<ScrollableState>(
             find
                 .descendant(
-                  of: find.byType(SettingPage),
+                  of: find.byType(ProfilePage),
                   matching: find.byType(Scrollable),
                 )
                 .first,
@@ -234,7 +247,12 @@ void main() {
       final fake = FakeAuthNotifier(initial: AuthState(user: user));
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authProvider.overrideWith((r) => fake)],
+          overrides: [
+            authProvider.overrideWith((r) => fake),
+            profileDataSourceProvider.overrideWithValue(
+              FakeProfileDataSource(),
+            ),
+          ],
           child: Consumer(
             builder: (context, r, _) {
               ref = r;
@@ -259,22 +277,19 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
       await select(tester, '내 정보');
       expect(router.routeInformationProvider.value.uri.path, '/home');
-      expect(find.byType(SettingPage), findsOneWidget);
-      expect(
-        tabTitle(tester),
-        '내 정보',
-      );
+      expect(find.byType(ProfilePage), findsOneWidget);
+      expect(tabTitle(tester), '내 정보');
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('임원도 같은 경로로 홈에서 내 정보 탭까지 간다', (tester) async {
       await startApp(tester, FakeAuthNotifier.fakeAdmin);
       await select(tester, '내 정보');
-      expect(find.byType(SettingPage), findsOneWidget);
+      expect(find.byType(ProfilePage), findsOneWidget);
     });
   });
 
-  test('소스 확인: 프로필 버튼 파일이 없고 내 정보 탭은 LegacyTabFrame으로 옛 설정을 감싼다', () {
+  test('소스 확인: 프로필 버튼 파일이 없고 내 정보 탭은 새 화면이며 옛 설정 화면을 쓰지 않는다', () {
     expect(
       File('lib/features/home/page/home_profile_button.dart').existsSync(),
       isFalse,
@@ -282,9 +297,18 @@ void main() {
     final source = File(
       'lib/features/home/page/profile_page.dart',
     ).readAsStringSync();
-    expect(source.contains('LegacyTabFrame'), isTrue);
-    expect(source.contains('SettingPage'), isTrue);
+    expect(
+      source.contains('LegacyTabFrame'),
+      isFalse,
+      reason: '옛 어두운 틀을 쓰지 않는다',
+    );
+    expect(source.contains('SettingPage'), isFalse, reason: '옛 설정 화면을 쓰지 않는다');
+    expect(source.contains('AppColors'), isFalse, reason: '옛 팔레트를 쓰지 않는다');
     expect(source.contains('SmashScaffold'), isFalse, reason: '앱바는 셸이 그린다');
-    expect(source.contains('Navigator'), isFalse, reason: '쌓지 않는다');
+    expect(
+      source.contains('Navigator'),
+      isFalse,
+      reason: '쌓지 않는다 (대화상자는 별도 파일)',
+    );
   });
 }

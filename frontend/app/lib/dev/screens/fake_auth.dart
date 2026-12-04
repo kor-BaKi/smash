@@ -51,6 +51,47 @@ class FakeAuthNotifier extends AuthNotifier {
     await onSignup?.call(this, code, studentNo, password);
   }
 
+  /// 비밀번호 변경 호출 기록과, 결과를 정하는 방법 (없으면 성공)
+  final List<({String current, String next})> changePasswordCalls = [];
+  Future<bool> Function()? onChangePassword;
+
+  @override
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    changePasswordCalls.add((current: currentPassword, next: newPassword));
+    return await onChangePassword?.call() ?? true;
+  }
+
+  /// 탈퇴 호출 기록과, 결과(성공 null, 실패는 보여 줄 문구)를 정하는 방법 (없으면 성공)
+  final List<String> withdrawCalls = [];
+  Future<String?> Function(String password)? onWithdraw;
+
+  @override
+  Future<String?> withdraw(String password) async {
+    withdrawCalls.add(password);
+    return onWithdraw?.call(password);
+  }
+
+  /// 탈퇴가 끝난 뒤 기기의 로그인 정보를 정리한 횟수 (실제처럼 로그인 정보가 사라진다)
+  int clearSessionCalls = 0;
+
+  @override
+  Future<void> clearSessionAfterWithdrawal() async {
+    clearSessionCalls++;
+    state = const AuthState();
+  }
+
+  /// 로그아웃 횟수 (실제처럼 로그인 정보가 사라진다)
+  int logoutCalls = 0;
+
+  @override
+  Future<void> logout() async {
+    logoutCalls++;
+    state = const AuthState();
+  }
+
   /// 로그인한 사용자를 바꾼다 (역할이 바뀌는 경우를 보여 줄 때)
   void setUser(UserInfo user) => state = AuthState(user: user);
 

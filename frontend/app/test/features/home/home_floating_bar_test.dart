@@ -3,6 +3,7 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_page.dart';
@@ -11,6 +12,7 @@ import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
+import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:app/features/home/widget/home_activity_card.dart';
 import 'package:dio/dio.dart';
@@ -81,6 +83,7 @@ void main() {
             ),
           ),
           pollProvider.overrideWith((r) => FakePollNotifier()),
+          profileDataSourceProvider.overrideWithValue(FakeProfileDataSource()),
           transportByActivityProvider.overrideWith(
             (r, id) => FakeTransportNotifier(),
           ),
@@ -146,6 +149,27 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('내 정보 탭 ${device.$1} 글자 $scale배: 끝까지 밀면 탈퇴와 앱 버전이 막대 위에 있다', (
+        tester,
+      ) async {
+        await open(tester, HomeTab.profile, device: device, scale: scale);
+        await scrollToEnd(tester);
+        final withdraw = find.ancestor(
+          of: find.text('탈퇴하기'),
+          matching: find.byType(SmashPanel),
+        );
+        expect(
+          tester.getRect(withdraw).bottom,
+          lessThanOrEqualTo(capsuleTop(tester)),
+        );
+        expect(
+          tester.getRect(find.text('버전 1.2.3')).bottom,
+          lessThanOrEqualTo(capsuleTop(tester)),
+          reason: '앱 버전은 맨 아래에 있고 막대에 가리지 않는다',
+        );
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('운영 탭 ${device.$1} 글자 $scale배: 마지막 항목이 막대 위에 있다', (
         tester,
       ) async {
@@ -173,7 +197,6 @@ void main() {
     for (final (name, tab, view) in [
       ('일정(달력)', HomeTab.schedule, ScheduleView.calendar),
       ('일정(투표)', HomeTab.schedule, ScheduleView.polls),
-      ('내 정보', HomeTab.profile, ScheduleView.calendar),
     ]) {
       testWidgets(
         '옛 화면 $name ${device.$1}: 옛 내용은 막대 위에서 끝나고 어두운 바탕만 막대 뒤로 이어진다',

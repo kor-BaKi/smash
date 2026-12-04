@@ -3,13 +3,14 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
-import 'package:app/features/home/page/setting_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
+import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +66,7 @@ void main() {
             ),
           ),
           pollProvider.overrideWith((r) => FakePollNotifier()),
+          profileDataSourceProvider.overrideWithValue(FakeProfileDataSource()),
           transportByActivityProvider.overrideWith(
             (r, id) => FakeTransportNotifier(),
           ),
@@ -184,27 +186,15 @@ void main() {
     expect(find.byType(AppBar), findsOneWidget, reason: '옛 투표 앱바는 그대로');
   });
 
-  testWidgets('내 정보: 옛 설정의 자기 제목은 숨고, 내리면 큰 제목이 접힌다', (tester) async {
+  testWidgets('내 정보: 큰 제목은 하나뿐이고, 내리면 작은 상단 바 제목으로 접힌다', (tester) async {
     await open(tester, HomeTab.profile);
     expect(big('내 정보'), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(SettingPage),
-        matching: find.text('내 정보'),
-      ),
-      findsNothing,
-      reason: '제목이 두 번 보이지 않는다',
-    );
-    await tester.drag(find.byType(SettingPage), const Offset(0, -400));
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isTrue);
-    await tester.drag(find.byType(SettingPage), const Offset(0, 2000));
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isFalse);
-  });
-
-  testWidgets('옛 설정 화면은 다른 곳에서 열면 자기 제목이 있다 (기본값)', (tester) async {
-    expect(const SettingPage().showTitle, isTrue);
   });
 
   testWidgets('탭을 바꾸면 새 탭의 제목은 펼쳐진 상태로 시작한다', (tester) async {

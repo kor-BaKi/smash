@@ -10,6 +10,7 @@ const migratedScreens = <String>[
   'lib/features/home/widget/home_poll_card.dart', // D4 홈 투표 카드와 "진행 중인 투표" 구역 (최신 2개와 더 보기)
   'lib/features/home/activity_failure.dart', // S3b-1 활동 응답 실패 문구
   'lib/features/home/page/admin_menu_page.dart', // S2b 운영 탭
-  'lib/features/home/page/profile_page.dart', // S3a-1b 내 정보 탭 내용(옛 설정 연결, 임시)
+  'lib/features/home/page/profile_page.dart', // S6 내 정보 탭 (요약 카드, 알림 설정, 계정, 탈퇴)
+  'lib/features/home/page/profile_sheets.dart', // S6 비밀번호 변경과 탈퇴 시트
   'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환
 ];

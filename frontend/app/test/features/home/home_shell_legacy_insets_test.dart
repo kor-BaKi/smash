@@ -5,8 +5,8 @@ import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_page.dart';
+import 'package:app/features/home/page/legacy_tab_frame.dart';
 import 'package:app/features/home/page/profile_page.dart';
-import 'package:app/features/home/page/setting_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -272,35 +272,30 @@ void main() {
     });
   });
 
-  group('내 정보 탭: 옛 설정 화면이 안전 영역을 두 번 비우지 않는다', () {
+  group('내 정보 탭: 새 화면이 안전 영역을 두 번 비우지 않는다', () {
     testWidgets(
-      '제목 "내 정보"가 있고 뒤로 가기는 없고, 옛 설정 화면의 SafeArea는 위와 아래를 또 비우지 않는다',
+      '제목 "내 정보"가 있고 뒤로 가기는 없고, 화면 안에 SafeArea가 없다 (위는 제목 영역, 아래는 탭 막대가 맡는다)',
       (tester) async {
         await open(tester, HomeTab.profile);
         expect(find.byType(ProfilePage), findsOneWidget);
-        expect(find.byType(SettingPage), findsOneWidget);
         expect(find.byType(SmashLargeTitlePage), findsOneWidget);
-        expect(
-          tabTitle(tester),
-          '내 정보',
-        );
+        expect(tabTitle(tester), '내 정보');
         expect(find.bySemanticsLabel('뒤로'), findsNothing);
-
-        final safeArea = find.descendant(
-          of: find.byType(SettingPage),
-          matching: find.byType(SafeArea),
+        expect(
+          find.descendant(
+            of: find.byType(ProfilePage),
+            matching: find.byType(SafeArea),
+          ),
+          findsNothing,
         );
-        expect(safeArea, findsOneWidget);
-        final padding = tester
-            .widget<Padding>(
-              find
-                  .descendant(of: safeArea, matching: find.byType(Padding))
-                  .first,
-            )
-            .padding
-            .resolve(TextDirection.ltr);
-        expect(padding.top, 0, reason: '제목 영역이 위 안전 영역을 맡고 있다');
-        expect(padding.bottom, 0, reason: '하단 탭이 아래 안전 영역을 이미 맡고 있다');
+        expect(
+          find.descendant(
+            of: find.byType(ProfilePage),
+            matching: find.byType(LegacyTabFrame),
+          ),
+          findsNothing,
+          reason: '옛 어두운 틀을 쓰지 않는다',
+        );
       },
     );
 
@@ -309,10 +304,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel(RegExp('^내 정보, ')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfilePage), findsOneWidget);
-      expect(
-        tabTitle(tester),
-        '내 정보',
-      );
+      expect(tabTitle(tester), '내 정보');
       await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
       await tester.pumpAndSettle();
       expect(find.byType(ProfilePage), findsNothing);

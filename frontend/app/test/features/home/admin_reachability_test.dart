@@ -20,7 +20,7 @@ import 'package:app/features/home/page/member_management_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/page/schedule_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
-import 'package:app/features/home/page/setting_page.dart';
+import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -263,10 +263,7 @@ void main() {
           await settle(tester);
           expect(find.byType(pageOf[label]!), findsNothing);
           expect(find.byType(AdminMenuPage), findsOneWidget);
-          expect(
-            tabTitle(tester),
-            '운영',
-          );
+          expect(tabTitle(tester), '운영');
         } finally {
           FlutterError.onError = original;
         }
@@ -375,23 +372,21 @@ void main() {
       expect(find.byType(PollListPage), findsOneWidget);
     });
 
-    testWidgets('부원: 내 정보 탭에서 알림 설정, 비밀번호 변경, 로그아웃, 회원 탈퇴에 닿는다', (
-      tester,
-    ) async {
+    testWidgets('부원: 내 정보 탭에서 알림 설정, 비밀번호 변경, 로그아웃, 탈퇴에 닿는다', (tester) async {
       await openMemberHome(tester);
       await tester.tap(find.bySemanticsLabel(RegExp('^내 정보, ')));
       await tester.pumpAndSettle();
-      expect(find.byType(SettingPage), findsOneWidget);
-      for (final text in ['비밀번호 변경', '로그아웃', '회원 탈퇴']) {
+      expect(find.byType(ProfilePage), findsOneWidget);
+      for (final text in ['알림 설정', '비밀번호 변경', '로그아웃', '탈퇴하기']) {
         await tester.scrollUntilVisible(
-          find.text(text).first,
+          find.text(text),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text(text), findsWidgets, reason: text);
       }
       final source = File(
-        'lib/features/home/page/setting_page.dart',
+        'lib/features/home/provider/profile_data_source.dart',
       ).readAsStringSync();
       expect(
         source.contains('NotificationSettingApi'),

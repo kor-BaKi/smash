@@ -478,11 +478,15 @@ void main() {
       expect(find.text('가능 요일 제출하기'), findsOneWidget);
     });
 
-    test('옛 화면(일정 안의 달력과 투표, 프로필 안의 설정)은 틀을 쓰고 홈은 쓰지 않는다 (소스 확인)', () {
+    test('옛 화면(일정 안의 달력과 투표)만 틀을 쓰고 홈과 내 정보(새 화면)는 쓰지 않는다 (소스 확인)', () {
       int uses(String path) => RegExp(
         r'LegacyTabFrame\(',
       ).allMatches(File(path).readAsStringSync()).length;
-      expect(uses('lib/features/home/page/home_page.dart'), 0, reason: '홈은 새 디자인');
+      expect(
+        uses('lib/features/home/page/home_page.dart'),
+        0,
+        reason: '홈은 새 디자인',
+      );
       expect(
         uses('lib/features/home/page/schedule_tab.dart'),
         1,
@@ -490,8 +494,8 @@ void main() {
       );
       expect(
         uses('lib/features/home/page/profile_page.dart'),
-        1,
-        reason: '내 정보 탭의 옛 설정',
+        0,
+        reason: '내 정보 탭은 S6에서 새 화면이 되었다',
       );
     });
   });
