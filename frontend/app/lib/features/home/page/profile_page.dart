@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/model/auth_model.dart';
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
+import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../provider/activity_provider.dart';
@@ -11,7 +12,7 @@ import '../provider/auth_provider.dart';
 import '../provider/profile_data_source.dart';
 import 'profile_sheets.dart';
 
-/// "내 정보" 탭의 내용 (S6): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 탈퇴, 앱 버전.
+/// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전.
 ///
 /// 기능과 서버 호출은 옛 설정 화면과 같다 (모양과 구성만 바꿨다). 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
 /// 탭의 첫 화면이라 뒤로 가기 화살표가 없다.
@@ -124,6 +125,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     if (confirmed && mounted) {
       ref.read(authProvider.notifier).logout();
     }
+  }
+
+  /// Flutter의 라이선스 화면을 연다 (등록된 글꼴 SUITE, Pretendard의 라이선스 전문도 여기에 보인다).
+  /// 기본 `showLicensePage`는 앱 바탕 테마(어두운 옛 테마)로 열려서, 새 라이트 테마로 감싸 직접 연다.
+  /// 라이선스 화면은 화면 위에 쌓이므로 닫으면 내 정보 탭이 그대로 남는다
+  void _openLicenses() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Theme(
+          data: SmashTheme.light(),
+          child: LicensePage(
+            applicationName: 'SMASH',
+            applicationVersion: _version.isEmpty ? null : _version,
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _withdraw() async {
@@ -287,6 +305,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 icon: Icons.logout,
                 title: '로그아웃',
                 onTap: _logout,
+                divider: false,
+              ),
+            ]),
+          ),
+          const SmashSectionHeader(title: '앱 정보'),
+          Padding(
+            padding: side,
+            child: _card([
+              _navRow(
+                icon: Icons.description_outlined,
+                title: '오픈소스 라이선스',
+                onTap: _openLicenses,
                 divider: false,
               ),
             ]),

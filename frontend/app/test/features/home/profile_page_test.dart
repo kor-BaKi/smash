@@ -6,11 +6,15 @@ import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/core/licenses/font_licenses.dart';
+import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
+import 'package:app/core/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +48,7 @@ void main() {
     List<Override> extra = const [],
     double width = 360,
     double scale = 1.0,
+    ThemeData? appTheme,
   }) async {
     auth = FakeAuthNotifier(initial: AuthState(user: who ?? user()));
     data = source ?? FakeProfileDataSource();
@@ -59,7 +64,7 @@ void main() {
           ...extra,
         ],
         child: MaterialApp(
-          theme: SmashTheme.light(),
+          theme: appTheme ?? SmashTheme.light(),
           builder: (context, app) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -146,7 +151,7 @@ void main() {
   group('구성과 순서', () {
     testWidgets('알림 설정 → 계정 → 탈퇴 → 앱 버전 순서이고 탈퇴가 맨 아래 별도 구역이다', (tester) async {
       await open(tester);
-      final titles = ['알림 설정', '계정', '탈퇴'];
+      final titles = ['알림 설정', '계정', '앱 정보', '탈퇴'];
       final tops = [
         for (final t in titles)
           tester
@@ -166,15 +171,29 @@ void main() {
       );
     });
 
-    testWidgets('계정 묶음의 줄은 비밀번호 변경, 로그아웃 순서이고 높이 48 이상이며 이동 표시는 아이콘이다', (
+    testWidgets('설정 줄은 비밀번호 변경, 로그아웃, 오픈소스 라이선스 순서이고 높이 48 이상이며 이동 표시는 아이콘이다', (
       tester,
     ) async {
       await open(tester);
       final rows = find.byType(SmashListRow);
-      expect(rows, findsNWidgets(2));
+      expect(rows, findsNWidgets(3));
       expect(
         tester.getTopLeft(text('비밀번호 변경')).dy,
         lessThan(tester.getTopLeft(text('로그아웃')).dy),
+      );
+      expect(
+        tester.getTopLeft(text('로그아웃')).dy,
+        lessThan(tester.getTopLeft(text('오픈소스 라이선스')).dy),
+      );
+      expect(
+        tester.getTopLeft(text('오픈소스 라이선스')).dy,
+        lessThan(tester.getTopLeft(text('탈퇴하기')).dy),
+        reason: '위험한 탈퇴는 맨 아래 별도 구역',
+      );
+      expect(
+        tester.getTopLeft(text('버전 1.2.3')).dy,
+        greaterThan(tester.getTopLeft(text('오픈소스 라이선스')).dy),
+        reason: '앱 버전은 오픈소스 라이선스 줄보다 아래',
       );
       for (final e in rows.evaluate()) {
         expect(
@@ -184,8 +203,8 @@ void main() {
       }
       expect(
         find.byIcon(Icons.chevron_right),
-        findsNWidgets(3),
-        reason: '두 줄과 탈퇴',
+        findsNWidgets(4),
+        reason: '세 줄과 탈퇴',
       );
       expect(find.textContaining('›'), findsNothing);
     });
@@ -327,7 +346,7 @@ void main() {
       for (final label in ['현재 비밀번호', '새 비밀번호', '새 비밀번호 확인']) {
         expect(text(label), findsOneWidget, reason: label);
       }
-      expect(text('8자 이상'), findsOneWidget);
+      expect(text(AuthMessages.passwordRuleHelp), findsOneWidget);
       expect(find.widgetWithText(SmashButton, '변경'), findsOneWidget);
       expect(find.widgetWithText(SmashButton, '취소'), findsOneWidget);
     });
@@ -514,6 +533,224 @@ void main() {
       expect(auth.clearSessionCalls, 0);
       expect(auth.state.user, isNotNull);
     });
+  });
+
+  group('비밀번호 규칙 (서버 규칙과 같다)', () {
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(text('비밀번호 변경'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> fill(
+      WidgetTester tester,
+      String current,
+      String next,
+      String confirm,
+    ) async {
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), current);
+      await tester.enterText(fields.at(1), next);
+      await tester.enterText(fields.at(2), confirm);
+    }
+
+    for (final (input, message) in [
+      ('abc1!', AuthMessages.passwordTooShort),
+      ('12345678!', AuthMessages.passwordNeedLetter),
+      ('abcdefgh!', AuthMessages.passwordNeedDigit),
+      ('abcd1234', AuthMessages.passwordNeedSpecial),
+    ]) {
+      testWidgets('새 비밀번호 "$input": 규칙 문구가 입력창 아래에 뜨고 서버를 부르지 않으며 시트가 남는다', (
+        tester,
+      ) async {
+        await open(tester);
+        await openSheet(tester);
+        await fill(tester, 'old-pw', input, input);
+        await tester.tap(find.widgetWithText(SmashButton, '변경'));
+        await tester.pumpAndSettle();
+        expect(text(message), findsOneWidget);
+        expect(find.byType(SmashSheetFrame), findsOneWidget);
+        expect(auth.changePasswordCalls, isEmpty);
+        expect(text('새 비밀번호가 일치하지 않아요.'), findsNothing);
+        // 입력을 고치기 시작하면 문구가 사라진다
+        await tester.enterText(find.byType(TextField).at(1), '$input!1');
+        await tester.pump();
+        expect(text(message), findsNothing);
+      });
+    }
+
+    testWidgets('규칙을 어기면서 확인도 다르면 규칙 문구를 먼저 알린다', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+      await fill(tester, 'old-pw', 'abc', 'abd');
+      await tester.tap(find.widgetWithText(SmashButton, '변경'));
+      await tester.pumpAndSettle();
+      expect(text(AuthMessages.passwordTooShort), findsOneWidget);
+      expect(text('새 비밀번호가 일치하지 않아요.'), findsNothing);
+    });
+
+    testWidgets('규칙을 지켰고 확인이 다르면 일치 문구만 뜬다', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+      await fill(tester, 'old-pw', 'abcd1234!', 'abcd1234?');
+      await tester.tap(find.widgetWithText(SmashButton, '변경'));
+      await tester.pumpAndSettle();
+      expect(text('새 비밀번호가 일치하지 않아요.'), findsOneWidget);
+      expect(text(AuthMessages.passwordTooShort), findsNothing);
+      expect(auth.changePasswordCalls, isEmpty);
+    });
+
+    testWidgets('현재 비밀번호는 규칙을 검사하지 않는다 (예전에 약한 규칙으로 만든 비밀번호도 보낼 수 있다)', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSheet(tester);
+      await fill(tester, 'pw12', 'abcd1234!', 'abcd1234!');
+      await tester.tap(find.widgetWithText(SmashButton, '변경'));
+      await tester.pumpAndSettle();
+      expect(auth.changePasswordCalls, [(current: 'pw12', next: 'abcd1234!')]);
+    });
+
+    testWidgets('입력 도움말은 서버 규칙과 같은 문구이다', (tester) async {
+      await open(tester);
+      await openSheet(tester);
+      expect(text('8자 이상, 영문, 숫자, 특수문자를 모두 포함해 주세요'), findsOneWidget);
+    });
+
+    testWidgets('탈퇴 시트는 규칙을 검사하지 않는다 (4자 비밀번호도 그대로 서버에 보낸다)', (tester) async {
+      await open(tester);
+      await tester.tap(text('탈퇴하기'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'pw12');
+      await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+      await tester.pumpAndSettle();
+      expect(auth.withdrawCalls, ['pw12']);
+    });
+  });
+
+  group('오픈소스 라이선스', () {
+    /// 라이선스 화면의 목록과 상세는 파일을 읽어 프레임마다 조금씩 만들어진다 (읽는 동안 진행 표시가 계속 돈다)
+    Future<void> waitLicenses(WidgetTester tester, {Finder? until}) async {
+      for (var i = 0; i < 60; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        if (until != null && until.evaluate().isNotEmpty) break;
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    /// 가장 위 화면의 뒤로 가기 단추를 누른다 (아래 화면의 단추도 트리에 남아 있어 pageBack은 둘을 찾는다)
+    Future<void> back(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+    }
+
+    /// 줄을 눌러 라이선스 화면을 열고 목록이 그려질 때까지 기다린다
+    Future<void> openLicenses(WidgetTester tester) async {
+      await tester.tap(text('오픈소스 라이선스'));
+      await tester.pump();
+      await waitLicenses(tester, until: find.text('Pretendard'));
+    }
+
+    setUp(() {
+      LicenseRegistry.reset();
+      resetFontLicensesForTest();
+      registerFontLicenses();
+    });
+
+    testWidgets('앱 정보 구역에 "오픈소스 라이선스" 줄이 있다 (설정 줄과 같은 모양, 이동 표시는 아이콘)', (
+      tester,
+    ) async {
+      await open(tester, appTheme: AppTheme.dark());
+      expect(
+        find.descendant(
+          of: find.byType(SmashSectionHeader),
+          matching: text('앱 정보'),
+        ),
+        findsOneWidget,
+      );
+      final row = find.ancestor(
+        of: text('오픈소스 라이선스'),
+        matching: find.byType(SmashListRow),
+      );
+      expect(row, findsOneWidget);
+      expect(find.byIcon(Icons.description_outlined), findsOneWidget);
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('스크린리더는 "오픈소스 라이선스" 버튼으로 읽는다 (아이콘은 읽지 않는다)', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester, appTheme: AppTheme.dark());
+      expect(
+        tester.getSemantics(text('오픈소스 라이선스')),
+        isSemantics(
+          label: '오픈소스 라이선스',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    // 라이선스 목록을 읽는 테스트는 한 번에 한다 (Flutter의 라이선스 화면은 목록을 읽은 뒤 같은 테스트 안의 다음 화면 읽기가
+    // 이어지는 방식이라, 읽는 테스트를 여러 개로 나누면 앞 테스트의 읽기가 뒤 테스트에 남는다)
+    testWidgets(
+      '누르면 라이선스 화면이 새 라이트 테마로 열리고, SUITE와 Pretendard 항목과 원문이 보이며, 뒤로 가면 내 정보가 그대로이다',
+      (tester) async {
+        await open(tester, appTheme: AppTheme.dark());
+        expect(data.loadCalls, 1);
+        await openLicenses(tester);
+
+        // 앱 바탕 테마는 어두운 옛 테마인데 라이선스 화면은 새 라이트 테마로 열린다
+        expect(find.byType(LicensePage), findsOneWidget);
+        final theme = Theme.of(tester.element(find.byType(LicensePage)));
+        expect(theme.brightness, Brightness.light);
+        expect(
+          theme.scaffoldBackgroundColor,
+          SmashTheme.light().scaffoldBackgroundColor,
+        );
+
+        expect(find.text('SUITE'), findsOneWidget);
+        expect(find.text('Pretendard'), findsOneWidget);
+
+        // SUITE 원문
+        await tester.tap(find.text('SUITE'));
+        await tester.pump();
+        await waitLicenses(tester, until: find.textContaining('SUNN'));
+        expect(
+          find.textContaining('Copyright (c) 2023, SUNN (http://sun.fo/suite)'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('SIL Open Font License, Version 1.1'),
+          findsWidgets,
+        );
+
+        // 목록으로 돌아가 Pretendard 원문
+        await back(tester);
+        await tester.tap(find.text('Pretendard'));
+        await tester.pump();
+        await waitLicenses(tester, until: find.textContaining('Kil Hyung-jin'));
+        expect(
+          find.textContaining('Copyright (c) 2021, Kil Hyung-jin'),
+          findsOneWidget,
+        );
+
+        // 목록, 라이선스 화면을 모두 닫으면 내 정보가 그대로이고 서버를 다시 부르지 않는다
+        // 목록(Pretendard 상세 → 목록) → 내 정보로 돌아온다 (시스템 뒤로 가기)
+        for (var i = 0; i < 2; i++) {
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 600));
+        }
+        expect(find.byType(LicensePage), findsNothing);
+        expect(find.byType(ProfilePage), findsOneWidget);
+        expect(data.loadCalls, 1, reason: '다시 읽지 않는다');
+        expect(text('김하늘'), findsOneWidget);
+      },
+    );
   });
 
   for (final width in [320.0, 360.0, 390.0]) {

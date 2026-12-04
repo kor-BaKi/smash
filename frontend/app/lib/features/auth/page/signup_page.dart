@@ -8,6 +8,7 @@ import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../home/provider/auth_provider.dart';
 import '../auth_messages.dart';
+import '../password_rule.dart';
 import '../provider/signup_draft_provider.dart';
 
 /// 가입 3단계의 경로. 1단계가 `/signup`이고 2, 3단계는 그 아래 경로다.
@@ -265,9 +266,7 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
     final password = _controller.text;
     final error = password.isEmpty
         ? AuthMessages.passwordRequired
-        : password.length < 4
-        ? AuthMessages.passwordTooShort
-        : null;
+        : PasswordRule.errorOf(password);
     setState(() => _error = error);
     if (error != null) return;
 

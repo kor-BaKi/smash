@@ -61,7 +61,8 @@ final signupScreenEntry = ScreenEntry(
     ScreenState('1단계 초기', overrides: _overrides(const AuthState())),
     ScreenState(
       '입력 오류 (1단계)',
-      hint: '가입코드를 비운 채 다음을 눌러 보세요. 2단계는 학번, 3단계는 비밀번호(4자 미만도)로 같은 확인을 해 보세요',
+      hint:
+          '가입코드를 비운 채 다음을 눌러 보세요. 2단계는 학번, 3단계는 비밀번호(8자 미만, 영문만, 숫자만 등)로 같은 확인을 해 보세요',
       overrides: _overrides(const AuthState()),
     ),
     ScreenState(
@@ -73,7 +74,7 @@ final signupScreenEntry = ScreenEntry(
       '제출 중 (3단계)',
       overrides: _overrides(
         const AuthState(isLoading: true),
-        draft: _filled.copyWith(password: 'pass1234', attempted: true),
+        draft: _filled.copyWith(password: 'pass1234!', attempted: true),
       ),
       pushes: _toPassword,
     ),
@@ -81,7 +82,17 @@ final signupScreenEntry = ScreenEntry(
       '가입 실패 (3단계)',
       overrides: _overrides(
         const AuthState(errorMessage: AuthMessages.signupRejected),
-        draft: _filled.copyWith(password: 'pass1234', attempted: true),
+        draft: _filled.copyWith(password: 'pass1234!', attempted: true),
+      ),
+      pushes: _toPassword,
+    ),
+    ScreenState(
+      '비밀번호 규칙 안내 (3단계, 규칙에 안 맞는 입력)',
+      hint:
+          '비밀번호 칸에 4자 비밀번호가 들어 있어요. 가입하기를 눌러 규칙 문구를 보세요 (영문, 숫자, 특수문자가 빠진 입력으로 바꿔 눌러 봐도 돼요)',
+      overrides: _overrides(
+        const AuthState(),
+        draft: _filled.copyWith(password: 'pw12'),
       ),
       pushes: _toPassword,
     ),

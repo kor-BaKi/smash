@@ -75,7 +75,7 @@ void main() {
     await tapText(tester, '다음');
     await tester.enterText(field(), '2025');
     await tapText(tester, '다음');
-    await tester.enterText(field(), 'pw12');
+    await tester.enterText(field(), 'pw12345!');
   }
 
   Future<String> resolve(
@@ -154,12 +154,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(on(SignupPasswordPage), isTrue, reason: '실패해도 3단계');
       expect(find.text(AuthMessages.signupRejected), findsOneWidget);
-      expect(fake.signupCalls, [('CODE', '2025', 'pw12')]);
+      expect(fake.signupCalls, [('CODE', '2025', 'pw12345!')]);
 
       await tester.tap(find.text('1단계로 가기'));
       await tester.pumpAndSettle();
       expect(on(SignupPage), isTrue);
       expect(tester.widget<TextField>(field()).controller!.text, 'CODE');
+    });
+
+    testWidgets('규칙을 어긴 비밀번호는 서버를 부르지 않고 3단계에 머물며 규칙 문구가 보인다', (tester) async {
+      await start(tester);
+      await goThroughSteps(tester);
+      await tester.enterText(field(), 'pw12'); // 옛 규칙(4자 이상)은 지켰지만 서버 규칙에는 어긋난다
+      await tapText(tester, '가입하기');
+      expect(on(SignupPasswordPage), isTrue);
+      expect(find.text(AuthMessages.passwordTooShort), findsOneWidget);
+      expect(fake.signupCalls, isEmpty);
+
+      await tester.enterText(field(), 'pw123456!');
+      await tester.pump();
+      expect(find.text(AuthMessages.passwordTooShort), findsNothing);
     });
 
     testWidgets('가입에 성공하면 /home으로 간다 (화면이 직접 이동하지 않고 라우터가 보낸다)', (

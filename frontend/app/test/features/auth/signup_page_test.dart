@@ -48,7 +48,7 @@ void main() {
     WidgetTester tester, {
     String code = 'CODE',
     String id = '2025',
-    String pw = 'pw12',
+    String pw = 'pw12345!',
   }) async {
     await tester.enterText(field(), code);
     await tapButton(tester, next);
@@ -222,22 +222,55 @@ void main() {
       expect(onId(), isTrue);
     });
 
-    testWidgets('3단계: 비었으면, 4자 미만이면 안내하고 서버를 부르지 않는다', (tester) async {
+    testWidgets(
+      '3단계: 비었으면, 규칙(8자 이상, 영문, 숫자, 특수문자)을 어기면 어떤 규칙인지 안내하고 서버를 부르지 않는다',
+      (tester) async {
+        final flow = await openSignupFlow(
+          tester,
+          steps: const [signupCodePath, signupIdPath, signupPasswordPath],
+        );
+        await tapButton(tester, submit);
+        expect(find.text(AuthMessages.passwordRequired), findsOneWidget);
+
+        for (final (input, message) in [
+          ('abc', AuthMessages.passwordTooShort),
+          ('abcdef1', AuthMessages.passwordTooShort),
+          ('12345678!', AuthMessages.passwordNeedLetter),
+          ('abcdefgh!', AuthMessages.passwordNeedDigit),
+          ('abcd1234', AuthMessages.passwordNeedSpecial),
+          // 4자짜리 옛 규칙의 비밀번호도 이제는 막힌다 (서버의 비밀번호 변경 규칙과 같다)
+          ('ab1!', AuthMessages.passwordTooShort),
+        ]) {
+          await tester.enterText(field(), input);
+          await tapButton(tester, submit);
+          expect(find.text(message), findsOneWidget, reason: input);
+          expect(flow.fake.signupCalls, isEmpty, reason: '$input: 서버를 부르지 않는다');
+        }
+
+        await tester.enterText(field(), 'abcd1234!');
+        await tester.pump();
+        expect(find.text(AuthMessages.passwordNeedSpecial), findsNothing);
+      },
+    );
+
+    testWidgets('3단계: 규칙을 지키면 서버에 가입을 요청한다 (보내는 값은 그대로)', (tester) async {
       final flow = await openSignupFlow(
+        tester,
+        onSignup: (self, c, s, p) async =>
+            self.fail(AuthMessages.signupRejected),
+      );
+      await fillAll(tester, pw: 'abcd1234!');
+      await tapButton(tester, submit);
+      expect(flow.fake.signupCalls, [('CODE', '2025', 'abcd1234!')]);
+    });
+
+    testWidgets('3단계: 부제가 서버 규칙과 같은 문구이다', (tester) async {
+      await openSignupFlow(
         tester,
         steps: const [signupCodePath, signupIdPath, signupPasswordPath],
       );
-      await tapButton(tester, submit);
-      expect(find.text(AuthMessages.passwordRequired), findsOneWidget);
-
-      await tester.enterText(field(), 'abc');
-      await tapButton(tester, submit);
-      expect(find.text(AuthMessages.passwordTooShort), findsOneWidget);
-      expect(flow.fake.signupCalls, isEmpty);
-
-      await tester.enterText(field(), 'abcd');
-      await tester.pump();
-      expect(find.text(AuthMessages.passwordTooShort), findsNothing);
+      expect(find.text(AuthMessages.passwordRuleHelp), findsOneWidget);
+      expect(AuthMessages.passwordRuleHelp, '8자 이상, 영문, 숫자, 특수문자를 모두 포함해 주세요');
     });
 
     testWidgets('키보드의 다음/완료 키로도 단계가 넘어간다', (tester) async {
@@ -265,10 +298,10 @@ void main() {
       await tester.enterText(field(), ' 2025 ');
       await tapButton(tester, next);
       expect(flow.fake.signupCalls, isEmpty);
-      await tester.enterText(field(), ' pw12 ');
+      await tester.enterText(field(), ' pw12345! ');
       await tapButton(tester, submit);
 
-      expect(flow.fake.signupCalls, [('CODE', '2025', ' pw12 ')]);
+      expect(flow.fake.signupCalls, [('CODE', '2025', ' pw12345! ')]);
     });
 
     testWidgets('처리 중에는 버튼과 완료 키로 다시 부르지 않는다', (tester) async {
@@ -305,7 +338,7 @@ void main() {
   group('뒤로 가기: 2·3단계는 이전 단계로, 1단계는 가입 화면을 나간다', () {
     testWidgets('시스템 뒤로 가기가 3 → 2 → 1 → 로그인 순으로 가고 입력이 남는다', (tester) async {
       await openSignupFlow(tester);
-      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12');
+      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12345!');
       expect(onPassword(), isTrue);
 
       await systemBack(tester);
@@ -339,14 +372,14 @@ void main() {
       tester,
     ) async {
       await openSignupFlow(tester);
-      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12');
+      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12345!');
       await systemBack(tester);
       await tester.enterText(field(), '2026');
       await tapButton(tester, next);
       expect(onPassword(), isTrue);
       expect(
         tester.widget<TextField>(field()).controller!.text,
-        'pw12',
+        'pw12345!',
         reason: '비밀번호는 남아 있다',
       );
     });
@@ -359,7 +392,7 @@ void main() {
         draft: const SignupDraft(
           code: 'C',
           studentNo: '2025',
-          password: 'pw12',
+          password: 'pw12345!',
           attempted: true,
         ),
         settle: false,
@@ -376,7 +409,7 @@ void main() {
     const draft = SignupDraft(
       code: 'CODE',
       studentNo: '2025',
-      password: 'pw12',
+      password: 'pw12345!',
       attempted: true,
     );
 
@@ -410,7 +443,7 @@ void main() {
       await tapButton(tester, next);
       expect(tester.widget<TextField>(field()).controller!.text, '2025');
       await tapButton(tester, next);
-      expect(tester.widget<TextField>(field()).controller!.text, 'pw12');
+      expect(tester.widget<TextField>(field()).controller!.text, 'pw12345!');
       expect(
         find.byType(SmashInlineNotice),
         findsNothing,
@@ -524,7 +557,7 @@ void main() {
   group('입력은 메모리에만, 가입 흐름이 끝나면 사라진다', () {
     testWidgets('가입 화면을 나갔다가 다시 들어오면 입력이 비어 있다 (autoDispose)', (tester) async {
       final flow = await openSignupFlow(tester);
-      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12');
+      await fillAll(tester, code: 'CODE', id: '2025', pw: 'pw12345!');
       await systemBack(tester);
       await systemBack(tester);
       await systemBack(tester);
@@ -572,7 +605,7 @@ void main() {
       await tapButton(tester, next);
 
       // 입력 이벤트(onChanged) 없이 컨트롤러 값만 바꾼다 (붙여넣기나 자동완성이 이벤트 없이 값을 채우는 경우를 흉내)
-      tester.widget<TextField>(field()).controller!.text = 'pw12';
+      tester.widget<TextField>(field()).controller!.text = 'pw12345!';
       await tapButton(tester, submit);
       expect(find.text(AuthMessages.signupRejected), findsOneWidget);
 
@@ -580,7 +613,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapButton(tester, next);
       await tapButton(tester, next);
-      expect(tester.widget<TextField>(field()).controller!.text, 'pw12');
+      expect(tester.widget<TextField>(field()).controller!.text, 'pw12345!');
     });
 
     test('가입 화면과 상태 소스는 디스크 저장소를 쓰지 않는다', () {

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
+import '../../auth/auth_messages.dart';
+import '../../auth/password_rule.dart';
 import '../provider/auth_provider.dart';
 
 /// 비밀번호 변경 입력 (현재, 새, 새 확인). 확인을 누르면 [ChangePasswordInput]을 돌려주고 닫힌다.
@@ -28,8 +30,9 @@ class ChangePasswordInput {
 /// 함께 시트 안에서 스크롤되어 작은 화면(폭 320, 글자 2.0배)에서도 가려지거나 넘치지 않는다.
 /// 입력 중에 실수로 닫혀 내용이 사라지지 않도록 바깥을 누르거나 끌어서는 닫히지 않고 "취소"로만 닫는다.
 ///
-/// - 입력 규칙은 옛 화면과 같다: **새 비밀번호와 확인이 같은지만** 앱에서 본다 (다르면 입력창 아래에 알리고 닫히지 않는다).
-///   길이나 글자 종류는 서버가 검사한다 ("8자 이상"은 안내일 뿐 앱이 막지 않는다)
+/// - 입력 규칙(S6b): 새 비밀번호가 서버 규칙(8자 이상, 영문, 숫자, 특수문자 모두, [PasswordRule])을 지키는지, 확인과 같은지를
+///   서버에 보내기 전에 본다. 어기면 새 비밀번호 입력창 아래에 어떤 규칙인지 알리고 닫히지 않는다. 현재 비밀번호는 검사하지 않는다
+///   (예전 규칙으로 만든 비밀번호일 수 있다)
 /// - 키보드가 올라오면 대화상자가 키보드 위로 올라가고 내용은 안에서 스크롤된다
 ///
 /// [prefill]과 [submitOnOpen]은 갤러리와 테스트가 입력된 모습(오류 문구 등)을 서버 없이 보려는 것이다.
@@ -64,6 +67,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   late final _next = TextEditingController(text: widget.prefill?.next);
   late final _confirm = TextEditingController(text: widget.prefill?.confirm);
   String? _mismatch;
+  String? _ruleError;
 
   @override
   void initState() {
@@ -84,6 +88,14 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 
   void _submit() {
+    final ruleError = PasswordRule.errorOf(_next.text);
+    if (ruleError != null) {
+      setState(() {
+        _ruleError = ruleError;
+        _mismatch = null;
+      });
+      return;
+    }
     if (_next.text != _confirm.text) {
       setState(() => _mismatch = '새 비밀번호가 일치하지 않아요.');
       return;
@@ -115,12 +127,18 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             const SizedBox(height: 12),
             SmashPasswordField(
               label: '새 비밀번호',
-              helper: '8자 이상',
+              helper: AuthMessages.passwordRuleHelp,
+              errorText: _ruleError,
               controller: _next,
               autofillHints: const [AutofillHints.newPassword],
               textInputAction: TextInputAction.next,
               onChanged: (_) {
-                if (_mismatch != null) setState(() => _mismatch = null);
+                if (_mismatch != null || _ruleError != null) {
+                  setState(() {
+                    _mismatch = null;
+                    _ruleError = null;
+                  });
+                }
               },
             ),
             const SizedBox(height: 12),

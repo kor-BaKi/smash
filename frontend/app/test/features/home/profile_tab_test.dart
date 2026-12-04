@@ -306,9 +306,14 @@ void main() {
     expect(source.contains('AppColors'), isFalse, reason: '옛 팔레트를 쓰지 않는다');
     expect(source.contains('SmashScaffold'), isFalse, reason: '앱바는 셸이 그린다');
     expect(
-      source.contains('Navigator'),
+      'Navigator'.allMatches(source).length,
+      1,
+      reason: '쌓는 화면은 오픈소스 라이선스 하나뿐이다 (시트는 별도 파일)',
+    );
+    expect(
+      source.contains('showLicensePage('),
       isFalse,
-      reason: '쌓지 않는다 (대화상자는 별도 파일)',
+      reason: '기본 showLicensePage는 앱의 어두운 옛 테마로 열려서, 라이트 테마로 감싸 직접 연다',
     );
   });
 }

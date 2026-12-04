@@ -150,4 +150,50 @@ void main() {
     expect(find.byType(ProfilePage), findsOneWidget);
     expect(data.loadCalls, 2);
   });
+
+  testWidgets('오픈소스 라이선스 줄을 누르면 라이선스 화면이 열리고, 뒤로 가면 내 정보가 그대로이다 (탭 상태 유지)', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.scrollUntilVisible(
+      find.text('오픈소스 라이선스'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final offsetBefore = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    expect(offsetBefore, greaterThan(0));
+    expect(data.loadCalls, 1);
+
+    await tester.tap(find.text('오픈소스 라이선스'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(LicensePage), findsOneWidget);
+    expect(
+      Theme.of(tester.element(find.byType(LicensePage))).brightness,
+      Brightness.light,
+      reason: '앱 바탕은 어두운 옛 테마여도 새 라이트 테마로 열린다',
+    );
+
+    // 시스템 뒤로 가기 한 번 (닫히는 움직임이 끝나도록 프레임을 두 번 넘긴다)
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(LicensePage), findsNothing);
+    expect(find.byType(ProfilePage), findsOneWidget);
+    expect(find.byType(SmashBottomNav), findsOneWidget);
+    expect(data.loadCalls, 1, reason: '돌아와도 알림 설정을 다시 읽지 않는다');
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      offsetBefore,
+      reason: '스크롤 위치가 그대로이다',
+    );
+    final nav = tester.widget<SmashBottomNav>(find.byType(SmashBottomNav));
+    expect(nav.selectedIndex, 2);
+  });
 }

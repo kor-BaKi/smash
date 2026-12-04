@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/design/smash_theme.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/page/home_page.dart';
@@ -21,6 +22,8 @@ enum _OpenDialog {
   none,
   changePassword,
   changePasswordMismatch,
+  changePasswordRule,
+  licenses,
   withdraw,
   withdrawError,
 }
@@ -57,6 +60,25 @@ class _OpenerState extends ConsumerState<_Opener> {
               confirm: 'new-password2!',
             ),
             submitOnOpen: true,
+          );
+        case _OpenDialog.changePasswordRule:
+          await showChangePasswordSheet(
+            context,
+            prefill: const ChangePasswordInput(
+              current: 'old-password',
+              next: 'abcdefg',
+              confirm: 'abcdefg',
+            ),
+            submitOnOpen: true,
+          );
+        case _OpenDialog.licenses:
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Theme(
+                data: SmashTheme.light(),
+                child: const LicensePage(applicationName: 'SMASH'),
+              ),
+            ),
           );
         case _OpenDialog.withdraw:
           await showWithdrawSheet(context, ref);
@@ -110,12 +132,12 @@ List<Override> _overrides(
   ...extra,
 ];
 
-/// 내 정보 탭 (S6): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 탈퇴, 앱 버전. 서버 없이 가짜 데이터로 뜬다.
+/// 내 정보 탭 (S6): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전. 서버 없이 가짜 데이터로 뜬다.
 /// 시트(비밀번호 변경, 탈퇴)는 상태가 뜨자마자 열어 둔다 (로그아웃 확인은 화면의 줄을 눌러 본다). 글자 크기와 폭, 키보드는 갤러리의 조건 바꾸기로 본다.
 final profileTabScreenEntry = ScreenEntry(
   name: '내 정보 탭 (S6)',
   description:
-      '내 요약 카드(이름, 학번, 임원 배지, 조 상태), 알림 설정 3개, 계정(비밀번호 변경, 로그아웃), 탈퇴, 앱 버전. 시트는 서버 없이 열어 둔 모습이다',
+      '내 요약 카드(이름, 학번, 임원 배지, 조 상태), 알림 설정 3개, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전. 시트는 서버 없이 열어 둔 모습이다',
   path: '/home',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -180,6 +202,14 @@ final profileTabScreenEntry = ScreenEntry(
     ScreenState(
       '비밀번호 변경 시트 (새 비밀번호가 서로 다름: 오류 문구)',
       overrides: _overrides(_user(), open: _OpenDialog.changePasswordMismatch),
+    ),
+    ScreenState(
+      '비밀번호 변경 시트 (새 비밀번호가 규칙에 안 맞음: 규칙 문구)',
+      overrides: _overrides(_user(), open: _OpenDialog.changePasswordRule),
+    ),
+    ScreenState(
+      '오픈소스 라이선스 화면 (새 라이트 테마)',
+      overrides: _overrides(_user(), open: _OpenDialog.licenses),
     ),
     ScreenState(
       '탈퇴 확인 시트 (위험 행동, 비밀번호 입력)',

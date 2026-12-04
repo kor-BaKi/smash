@@ -17,7 +17,7 @@ void main() {
 
   final states = profileTabScreenEntry.states;
 
-  test('행렬이 검증하는 상태가 계획한 14가지다', () {
+  test('행렬이 검증하는 상태가 계획한 16가지다', () {
     expect(states.map((s) => s.label), [
       '부원 (조 있음, 조 이름은 오늘 활동이 있을 때만)',
       '부원 (조 있음, 오늘 내 조 활동이 있어 조 이름이 보임)',
@@ -30,6 +30,8 @@ void main() {
       '알림 설정 일부가 꺼져 있음',
       '비밀번호 변경 시트 (입력 전)',
       '비밀번호 변경 시트 (새 비밀번호가 서로 다름: 오류 문구)',
+      '비밀번호 변경 시트 (새 비밀번호가 규칙에 안 맞음: 규칙 문구)',
+      '오픈소스 라이선스 화면 (새 라이트 테마)',
       '탈퇴 확인 시트 (위험 행동, 비밀번호 입력)',
       '탈퇴 확인 시트 (비밀번호가 틀림: 오류 문구)',
       '직접 눌러 보기 (알림 켜고 끄기, 비밀번호 변경, 로그아웃, 탈퇴)',
@@ -38,6 +40,7 @@ void main() {
 
   for (final state in states) {
     final isDialog = state.label.contains('시트');
+    final isLicense = state.label.contains('라이선스');
     for (final width in ScreenConditions.widths) {
       for (final scale in ScreenConditions.textScales) {
         for (final keyboard in [0.0, ScreenConditions.keyboardUp]) {
@@ -77,11 +80,13 @@ void main() {
               );
             }
 
-            // 하단 막대는 키보드가 없을 때만 보인다
-            expect(
-              find.byType(SmashBottomNav),
-              keyboard > 0 ? findsNothing : findsOneWidget,
-            );
+            // 하단 막대는 키보드가 없을 때만 보인다 (라이선스 화면은 막대 위로 덮어서 열리므로 막대가 보이지 않는다)
+            if (!isLicense) {
+              expect(
+                find.byType(SmashBottomNav),
+                keyboard > 0 ? findsNothing : findsOneWidget,
+              );
+            }
 
             final viewBottom = c.height - keyboard;
 
@@ -122,6 +127,13 @@ void main() {
                 expect(rect.bottom, lessThanOrEqualTo(viewBottom + 0.5));
                 expect(rect.top, greaterThanOrEqualTo(-0.5));
               }
+            } else if (isLicense) {
+              // 라이선스 화면: 오류 없이 열리고 라이트 테마(밝은 바탕)로 보인다
+              expect(find.byType(LicensePage), findsOneWidget);
+              expect(
+                Theme.of(tester.element(find.byType(LicensePage))).brightness,
+                Brightness.light,
+              );
             } else {
               // 끝까지 스크롤하면 탈퇴 줄과 앱 버전이 막대 또는 키보드 위에서 끝난다
               final scrollable = tester.state<ScrollableState>(

@@ -61,6 +61,7 @@ void main() {
         '제출 중 (3단계)',
         '가입 실패 (3단계)',
       ]);
+      expect(labels[5], startsWith('비밀번호 규칙 안내'));
       expect(labels.last, startsWith('직접 눌러 보기'));
       expect(
         signupScreenEntry.routes,
@@ -300,7 +301,7 @@ void main() {
       await tester.enterText(find.byType(TextField).last, '2025');
       await tester.tap(find.widgetWithText(SmashButton, '다음').last);
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).last, 'pw12');
+      await tester.enterText(find.byType(TextField).last, 'pw12345!');
       await tester.tap(find.widgetWithText(SmashButton, '가입하기'));
       await tester.pump();
       expect(
