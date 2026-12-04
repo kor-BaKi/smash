@@ -223,4 +223,107 @@ class ActivityServiceTest {
         verify(participationRepository).saveAndFlush(captor.capture());
         assertThat(captor.getValue().getType()).isEqualTo(ParticipationType.OTHER_GROUP);
     }
+
+    // ---- E4: 이월 후보에서 자유활동 날 제외 ----
+
+    private Activity freeActivity(Long id, LocalDate date) {
+        Activity a = activity(id, date);
+        given(a.getActivityType()).willReturn(ActivityType.FREE);
+        given(activityRepository.findById(id)).willReturn(Optional.of(a));
+        return a;
+    }
+
+    @Test
+    @DisplayName("E4 이월 후보: 자유활동 날(미래, 과거)은 후보에 나오지 않고 정규활동 날만 나온다")
+    void candidates_excludeFreeActivityDays() {
+        Activity freeFuture = freeActivity(103L, LocalDate.of(2026, 10, 28));
+        Activity freePast = freeActivity(104L, LocalDate.of(2026, 10, 7));
+        Activity regularPast = activity(105L, LocalDate.of(2026, 10, 8));
+        given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
+                .willReturn(List.of(current, future, freeFuture, freePast, regularPast));
+
+        List<CarryoverCandidateResponse> result =
+                activityService.getCarryoverCandidates(USER_ID, CURRENT_ID);
+
+        assertThat(result).extracting(CarryoverCandidateResponse::getTargetActivityId)
+                .containsExactlyInAnyOrder(FUTURE_ID, 105L);
+        assertThat(result).extracting(CarryoverCandidateResponse::getTargetActivityId)
+                .doesNotContain(103L, 104L);
+    }
+
+    @Test
+    @DisplayName("E4 이월 후보: 정규활동 날의 FUTURE, PAST_ABSENT는 그대로 나온다 (회귀)")
+    void candidates_regularDaysStillListed() {
+        Activity regularPast = activity(105L, LocalDate.of(2026, 10, 8));
+        given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
+                .willReturn(List.of(current, future, regularPast));
+
+        List<CarryoverCandidateResponse> result =
+                activityService.getCarryoverCandidates(USER_ID, CURRENT_ID);
+
+        assertThat(result).hasSize(2);
+        assertThat(result).filteredOn(c -> c.getTargetActivityId().equals(FUTURE_ID))
+                .extracting(CarryoverCandidateResponse::getStatus).containsExactly("FUTURE");
+        assertThat(result).filteredOn(c -> c.getTargetActivityId().equals(105L))
+                .extracting(CarryoverCandidateResponse::getStatus).containsExactly("PAST_ABSENT");
+    }
+
+    @Test
+    @DisplayName("E4 이월 후보: 자유활동 날 외에 이미 정규 참여한 날과 이미 쓴 날은 계속 빠진다 (기존 규칙 유지)")
+    void candidates_existingExclusionsUnchanged() {
+        Activity attendedPast = activity(106L, LocalDate.of(2026, 10, 7));
+        Activity usedFuture = activity(107L, LocalDate.of(2026, 10, 28));
+        given(participationRepository.existsByUserAndActivityAndType(
+                user, attendedPast, ParticipationType.REGULAR)).willReturn(true);
+        given(participationRepository.existsByUserAndCarryoverTarget(user, usedFuture)).willReturn(true);
+        given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
+                .willReturn(List.of(current, future, attendedPast, usedFuture));
+
+        List<CarryoverCandidateResponse> result =
+                activityService.getCarryoverCandidates(USER_ID, CURRENT_ID);
+
+        assertThat(result).extracting(CarryoverCandidateResponse::getTargetActivityId)
+                .containsExactly(FUTURE_ID);
+    }
+
+    @Test
+    @DisplayName("E4 이월 응답: 자유활동 날을 대상으로 고르면 INVALID_CARRYOVER_TARGET으로 거절된다")
+    void carryover_freeActivityTarget_rejected() {
+        Activity freeFuture = freeActivity(103L, LocalDate.of(2026, 10, 28));
+        given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
+                .willReturn(List.of(current, future, freeFuture));
+        ParticipationRequest req = request(ParticipationType.CARRYOVER, 103L);
+
+        Throwable thrown = catchThrowable(
+                () -> activityService.participate(USER_ID, CURRENT_ID, req));
+
+        assertBusiness(thrown, "INVALID_CARRYOVER_TARGET");
+        verify(participationRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    @DisplayName("E4 이월 응답: 자유활동이 섞여 있어도 정규활동 날을 대상으로 고르면 저장된다 (회귀)")
+    void carryover_regularTargetAmongFreeDays_saved() {
+        Activity freeFuture = freeActivity(103L, LocalDate.of(2026, 10, 28));
+        given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
+                .willReturn(List.of(current, future, freeFuture));
+        ParticipationRequest req = request(ParticipationType.CARRYOVER, FUTURE_ID);
+
+        activityService.participate(USER_ID, CURRENT_ID, req);
+
+        ArgumentCaptor<Participation> captor = ArgumentCaptor.forClass(Participation.class);
+        verify(participationRepository).saveAndFlush(captor.capture());
+        assertThat(captor.getValue().getCarryoverTarget()).isSameAs(future);
+    }
+
+    @Test
+    @DisplayName("E4 이월 후보: 활동 유형은 조회 시점의 값을 따른다 (정규였다가 자유로 전환된 날은 빠진다)")
+    void candidates_followCurrentActivityType() {
+        given(future.getActivityType()).willReturn(ActivityType.REGULAR);
+        assertThat(activityService.getCarryoverCandidates(USER_ID, CURRENT_ID))
+                .extracting(CarryoverCandidateResponse::getTargetActivityId).containsExactly(FUTURE_ID);
+
+        given(future.getActivityType()).willReturn(ActivityType.FREE);
+        assertThat(activityService.getCarryoverCandidates(USER_ID, CURRENT_ID)).isEmpty();
+    }
 }

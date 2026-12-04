@@ -182,6 +182,9 @@ public class ActivityService {
         for (Activity act : myGroupActivities) {
             if (act.getId().equals(activityId)) continue;
 
+            // 자유활동 날은 이월 후보가 아니다 (정규활동을 채우는 이월이므로. 응답 검증에도 같은 메서드를 쓰므로 선택도 막힌다)
+            if (act.getActivityType() == ActivityType.FREE) continue;
+
             // 이미 자격 빠진 날 제외 (hasCarryoverOut)
             if (participationRepository.existsByUserAndCarryoverTarget(user, act)) continue;
 
