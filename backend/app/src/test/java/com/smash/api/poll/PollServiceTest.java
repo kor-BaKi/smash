@@ -19,6 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -144,6 +147,113 @@ class PollServiceTest {
 
         // 제목과 본문은 그대로, data에는 투표 id가 문자열로 담긴다
         verify(fcmService).sendPollNotification(
-                eq("새 투표가 등록되었습니다!"), eq("MT 날짜 정하기"), eq(PushData.poll(POLL_ID)));
+                eq("새 투표가 열렸어요"), eq("MT 날짜 정하기"), eq(PushData.poll(POLL_ID)));
+    }
+
+    // ===== E8: 알림은 트랜잭션 커밋 뒤에 보낸다 =====
+
+    @Test
+    @DisplayName("트랜잭션 안에서는 커밋 전에 알림을 보내지 않고, 커밋 뒤에 보낸다")
+    void create_pushIsSentOnlyAfterCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
+
+            verify(fcmService, never()).sendPollNotification(anyString(), anyString(), anyMap());
+
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+            verify(fcmService).sendPollNotification(
+                    eq("새 투표가 열렸어요"), eq("MT 날짜 정하기"), eq(PushData.poll(POLL_ID)));
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("롤백되면(커밋 콜백이 불리지 않으면) 알림은 가지 않는다")
+    void create_rolledBackSendsNoPush() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+            }
+            verify(fcmService, never()).sendPollNotification(anyString(), anyString(), anyMap());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("알림 옵션이 꺼져 있으면 커밋 뒤에도 알림을 보내지 않는다")
+    void create_noOptionNoPushAfterCommit() {
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), false));
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+            verify(fcmService, never()).sendPollNotification(anyString(), anyString(), anyMap());
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("커밋 뒤 알림 전송이 실패해도 예외가 밖으로 나오지 않는다 (이미 저장된 투표 생성은 성공으로 남는다)")
+    void create_pushFailureIsSwallowed() {
+        doThrow(new RuntimeException("FCM down")).when(fcmService)
+                .sendPollNotification(anyString(), anyString(), anyMap());
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            PollResponse res = pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
+            assertThat(res.getTitle()).isEqualTo("MT 날짜 정하기");
+
+            Throwable thrown = catchThrowable(() -> {
+                for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                    sync.afterCommit();
+                }
+            });
+            assertThat(thrown).isNull();
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    // ===== E6: 목록의 status 필터 =====
+
+    @Test
+    @DisplayName("status가 없으면 기존처럼 전체 목록을 조회한다 (v1 앱과 같은 동작)")
+    void getList_noStatus_returnsAll() {
+        given(pollRepository.findAllByOrderByCreatedAtDesc()).willReturn(List.of());
+
+        assertThat(pollService.getList(USER_ID, null)).isEmpty();
+
+        verify(pollRepository).findAllByOrderByCreatedAtDesc();
+        verify(pollRepository, never()).findOpenOrderByCreatedAtDesc(any());
+    }
+
+    @Test
+    @DisplayName("status=open이면 진행 중 조회만 쓴다")
+    void getList_open_usesOpenQuery() {
+        given(pollRepository.findOpenOrderByCreatedAtDesc(any(LocalDateTime.class))).willReturn(List.of());
+
+        assertThat(pollService.getList(USER_ID, "open")).isEmpty();
+
+        verify(pollRepository).findOpenOrderByCreatedAtDesc(any(LocalDateTime.class));
+        verify(pollRepository, never()).findAllByOrderByCreatedAtDesc();
+    }
+
+    @Test
+    @DisplayName("알 수 없는 status는 INVALID_REQUEST로 거절한다 (조용히 전체를 주지 않는다)")
+    void getList_unknownStatus_rejected() {
+        for (String bad : List.of("closed", "OPEN", "", "all")) {
+            Throwable thrown = catchThrowable(() -> pollService.getList(USER_ID, bad));
+            assertBusiness(thrown, "INVALID_REQUEST");
+        }
+        verify(pollRepository, never()).findAllByOrderByCreatedAtDesc();
+        verify(pollRepository, never()).findOpenOrderByCreatedAtDesc(any());
     }
 }

@@ -25,12 +25,13 @@ public class PollController {
         return ResponseEntity.ok(ApiResponse.success(pollService.create(userId, request)));
     }
 
-    // 투표 목록 조회 (전체)
+    // 투표 목록 조회 (전체). ?status=open 이면 진행 중인 투표만
     @GetMapping("/api/v1/polls")
     public ResponseEntity<ApiResponse<List<PollResponse>>> getList(
-            @AuthenticationPrincipal Long userId
+            @AuthenticationPrincipal Long userId,
+            @RequestParam(required = false) String status
     ) {
-        return ResponseEntity.ok(ApiResponse.success(pollService.getList(userId)));
+        return ResponseEntity.ok(ApiResponse.success(pollService.getList(userId, status)));
     }
 
     // 투표 상세 조회 (전체)
