@@ -318,7 +318,7 @@ void main() {
       await tester.tap(button('참여'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(1, 'REGULAR', null)]);
-      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+      expect(find.text('이동 방법을 골라 주세요'), findsOneWidget);
     });
 
     testWidgets('자유활동의 참여는 FREE_ATTEND로 보내고 이동 방법을 묻지 않는다', (tester) async {
@@ -334,7 +334,7 @@ void main() {
       await tester.tap(button('참여'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(1, 'FREE_ATTEND', null)]);
-      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+      expect(find.text('이동 방법을 골라 주세요'), findsNothing);
     });
 
     testWidgets('불참은 ABSENT로 보내고 이동 방법을 묻지 않는다', (tester) async {
@@ -342,7 +342,7 @@ void main() {
       await tester.tap(button('불참'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(1, 'ABSENT', null)]);
-      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+      expect(find.text('이동 방법을 골라 주세요'), findsNothing);
     });
 
     testWidgets('타조참은 OTHER_GROUP으로 보내고 이동 방법을 묻는다', (tester) async {
@@ -358,10 +358,10 @@ void main() {
       await tester.tap(button('타조참'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(1, 'OTHER_GROUP', null)]);
-      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+      expect(find.text('이동 방법을 골라 주세요'), findsOneWidget);
     });
 
-    testWidgets('이월은 응답을 보내지 않고 날짜 고르는 대화상자를 연다', (tester) async {
+    testWidgets('이월은 응답을 보내지 않고 날짜 고르는 시트를 연다', (tester) async {
       await open(
         tester,
         activities: [
@@ -371,7 +371,7 @@ void main() {
       await tester.tap(button('이월'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, isEmpty);
-      expect(find.text('이월할 날짜 선택'), findsOneWidget);
+      expect(find.text('이월할 날짜를 골라 주세요'), findsOneWidget);
     });
 
     testWidgets('응답이 실패하면 이동 방법을 묻지 않고 실패 문구가 스낵바로 뜬다', (tester) async {
@@ -392,7 +392,7 @@ void main() {
       );
       await tester.tap(button('참여'));
       await tester.pumpAndSettle();
-      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
+      expect(find.text('이동 방법을 골라 주세요'), findsNothing);
       expect(find.text('마감됐어요. 응답은 바꿀 수 없어요.'), findsOneWidget);
       expect(find.byType(SnackBar), findsOneWidget);
     });
@@ -409,14 +409,14 @@ void main() {
       expect(find.text('지금은 응답할 수 없어요.'), findsOneWidget);
     });
 
-    testWidgets('다시 선택은 응답을 취소하고, 이동 방법 정하기는 대화상자를 연다', (tester) async {
+    testWidgets('다시 선택은 응답을 취소하고, 이동 방법 정하기는 시트를 연다', (tester) async {
       await open(tester, activities: [galleryActivity(response: 'REGULAR')]);
       await tester.tap(text('다시 선택'));
       await tester.pump();
       expect(fake.cancelCalls, [1]);
       await tester.tap(text('정하기'));
       await tester.pumpAndSettle();
-      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+      expect(find.text('이동 방법을 골라 주세요'), findsOneWidget);
     });
 
     testWidgets('참여 현황 보기는 참여 현황 대화상자를 연다', (tester) async {
@@ -446,7 +446,7 @@ void main() {
     });
   });
 
-  group('이월 날짜 고르기 (옛 대화상자)', () {
+  group('이월 날짜 고르기 (시트)', () {
     FakeActivityNotifier withCandidate({required bool fails}) =>
         FakeActivityNotifier(
           activities: [
@@ -462,31 +462,39 @@ void main() {
           onParticipate: (self, id, type, target) async {
             if (!fails) return null;
             const f = ActivityFailure(
-              message: '이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.',
+              code: 'INVALID_CARRYOVER_TARGET',
+              message: '이월할 수 없는 날짜예요. 다시 골라 주세요.',
             );
-            self.emitFailure(f);
             return f;
           },
         );
 
-    testWidgets('날짜를 고르면 CARRYOVER와 대상 id를 보내고 이어서 이동 방법을 묻는다', (tester) async {
+    testWidgets('날짜를 고르고 "이월하기"를 누르면 CARRYOVER와 대상 id를 보내고 이어서 이동 방법을 묻는다', (
+      tester,
+    ) async {
       await open(tester, notifier: withCandidate(fails: false));
       await tester.tap(button('이월'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('2026-11-19'));
+      await tester.tap(find.text('11월 19일 (목)'));
+      await tester.pumpAndSettle();
+      expect(fake.participateCalls, isEmpty, reason: '고르기만 해서는 보내지 않는다');
+      await tester.tap(find.widgetWithText(SmashButton, '이월하기'));
       await tester.pumpAndSettle();
       expect(fake.participateCalls, [(1, 'CARRYOVER', 7)]);
-      expect(find.text('이동 방법을 선택해주세요'), findsOneWidget);
+      expect(find.text('이동 방법을 골라 주세요'), findsOneWidget);
     });
 
-    testWidgets('이월이 실패하면 이동 방법을 묻지 않고 실패 문구가 뜬다', (tester) async {
+    testWidgets('이월이 실패하면 시트가 남고 시트 안에 알리며 이동 방법을 묻지 않는다', (tester) async {
       await open(tester, notifier: withCandidate(fails: true));
       await tester.tap(button('이월'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('2026-11-19'));
+      await tester.tap(find.text('11월 19일 (목)'));
       await tester.pumpAndSettle();
-      expect(find.text('이동 방법을 선택해주세요'), findsNothing);
-      expect(find.text('이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(SmashButton, '이월하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('이동 방법을 골라 주세요'), findsNothing);
+      expect(find.text('이월할 날짜를 골라 주세요'), findsOneWidget, reason: '시트가 남는다');
+      expect(find.text('이월할 수 없는 날짜예요. 다시 골라 주세요.'), findsOneWidget);
     });
   });
 

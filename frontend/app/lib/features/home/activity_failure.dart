@@ -34,7 +34,7 @@ class ActivityFailure {
       case 'INVALID_CARRYOVER_TARGET':
         return ActivityFailure(
           code: code,
-          message: '이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.',
+          message: '이월할 수 없는 날짜예요. 다시 골라 주세요.',
           reload: true,
         );
       case 'INVALID_REQUEST':

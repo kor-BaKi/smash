@@ -14,9 +14,10 @@ import '../activity_order.dart';
 import '../widget/home_activity_card.dart';
 import '../widget/home_poll_card.dart';
 import 'activity_detail_dialog.dart';
-import 'carryover_dialog.dart';
-import 'home_legacy_parts.dart';
+import 'carryover_sheet.dart';
 import 'home_need_group_notice.dart';
+import 'home_transport_group.dart';
+import 'travel_sheet.dart';
 
 /// 홈 탭 내용 (D4): 머리말, (조가 없으면) 조 미배정 안내, 오늘 활동 카드들, 진행 중인 투표.
 ///
@@ -68,15 +69,16 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     TodayActivity activity,
     SmashParticipationAction action,
   ) async {
-    // 이월은 날짜를 고르는 대화상자를 연다 (Future를 기다리지 않는다: 닫힐 때까지 버튼이 잠기지 않게)
+    // 이월은 날짜를 고르는 시트를 연다 (Future를 기다리지 않는다: 닫힐 때까지 버튼이 잠기지 않게).
+    // 이월을 확정했으면 이어서 이동 방법을 묻는다
     if (action == SmashParticipationAction.carryover) {
-      showDialog<void>(
-        context: context,
-        builder: (_) => CarryoverDialog(
-          activityId: activity.activityId,
-          onCompleted: () => _askTravel(activity.activityId),
-        ),
-      );
+      showCarryoverSheet(
+        context,
+        activityId: activity.activityId,
+        groupLabel: activity.groupLabel,
+      ).then((confirmed) {
+        if (confirmed) _askTravel(activity.activityId);
+      });
       return;
     }
     final failure = await ref
@@ -96,7 +98,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
 
   void _askTravel(int activityId) {
     if (!mounted) return;
-    showLegacyTravelTypeDialog(context, ref, activityId);
+    showTravelTypeSheet(context, activityId: activityId);
   }
 
   Widget _card(TodayActivity activity, bool busy) {
@@ -116,7 +118,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       ),
       canCarryover: ref.read(authProvider).user?.groupId != null,
       transport: responded
-          ? LegacyTransportGroup(activityId: activity.activityId)
+          ? HomeTransportGroup(activityId: activity.activityId)
           : null,
     );
   }

@@ -4,7 +4,10 @@ const migratedScreens = <String>[
   'lib/features/auth/page/login_page.dart', // S1a
   'lib/features/auth/page/signup_page.dart', // S1b
   'lib/features/home/page/home_page.dart', // S2b 홈 셸 (탭 안쪽 옛 화면은 LegacyTabFrame으로 감싼다)
-  'lib/features/home/page/home_tab_view.dart', // S3b-1 홈 탭 내용 (투표 카드와 호차 영역만 옛 조각: home_legacy_parts.dart)
+  'lib/features/home/page/home_tab_view.dart', // S3b-1 홈 탭 내용
+  'lib/features/home/page/carryover_sheet.dart', // S3b-2 이월 시트
+  'lib/features/home/page/travel_sheet.dart', // S3b-2 이동 방법 시트
+  'lib/features/home/page/home_transport_group.dart', // S3b-2 활동 카드 안의 호차 영역
   'lib/features/home/page/home_need_group_notice.dart', // S3b-1 조 미배정 안내 카드
   'lib/features/home/widget/home_activity_card.dart', // S3b-1 활동 카드
   'lib/features/home/widget/home_poll_card.dart', // D4 홈 투표 카드와 "진행 중인 투표" 구역 (최신 2개와 더 보기)

@@ -55,6 +55,74 @@ void main() {
     return adapter;
   }
 
+  group('이월 후보', () {
+    test('열 때마다 앞서 받은 후보를 비우고 불러오는 중으로 바꾼다 (이전 후보가 남아 보이지 않는다)', () async {
+      var round = 0;
+      final gate = Completer<void>();
+      serve((o) async {
+        round++;
+        if (round == 2) await gate.future;
+        return jsonResponse(200, {
+          'success': true,
+          'data': round == 1
+              ? [
+                  {'targetActivityId': 7, 'date': '2026-11-19', 'status': 'PAST_ABSENT'},
+                ]
+              : [],
+        });
+      });
+      await notifier.loadCarryoverCandidates(1);
+      expect(notifier.state.carryoverCandidates.length, 1);
+
+      final second = notifier.loadCarryoverCandidates(1);
+      await Future<void>.delayed(Duration.zero);
+      expect(notifier.state.isLoadingCandidates, isTrue);
+      expect(notifier.state.carryoverCandidates, isEmpty, reason: '이전 후보는 비워졌다');
+      expect(notifier.state.candidatesFailed, isFalse);
+      gate.complete();
+      await second;
+      expect(notifier.state.isLoadingCandidates, isFalse);
+      expect(notifier.state.carryoverCandidates, isEmpty);
+    });
+
+    test('불러오기가 실패하면 candidatesFailed가 켜지고 다시 불러오면 꺼진다', () async {
+      var fail = true;
+      serve((o) async => fail
+          ? _error(500, 'SERVER_ERROR')
+          : jsonResponse(200, {'success': true, 'data': []}));
+      await notifier.loadCarryoverCandidates(1);
+      expect(notifier.state.candidatesFailed, isTrue);
+      expect(notifier.state.isLoadingCandidates, isFalse);
+      fail = false;
+      await notifier.loadCarryoverCandidates(1);
+      expect(notifier.state.candidatesFailed, isFalse);
+    });
+
+    test('announce가 false이면 실패를 돌려주되 홈 스낵바 신호(failureSeq)는 올리지 않는다', () async {
+      serve((o) async => _error(400, 'INVALID_CARRYOVER_TARGET'));
+      final failure = await notifier.participate(
+        activityId: 1,
+        type: 'CARRYOVER',
+        targetActivityId: 7,
+        announce: false,
+      );
+      expect(failure?.code, 'INVALID_CARRYOVER_TARGET');
+      expect(notifier.state.failureSeq, 0);
+      expect(notifier.state.failure, isNull);
+    });
+
+    test('announce 기본값(true)이면 예전처럼 홈 스낵바 신호가 오른다', () async {
+      serve((o) async => _error(400, 'INVALID_CARRYOVER_TARGET'));
+      await notifier.participate(
+        activityId: 1,
+        type: 'CARRYOVER',
+        targetActivityId: 7,
+      );
+      expect(notifier.state.failureSeq, 1);
+      expect(notifier.state.failure, isNotNull);
+    });
+  });
+
   group('불러오기', () {
     test('성공하면 활동과 hasLoaded가 채워지고 오류는 지워진다', () async {
       serve((o) async => _list([_activity(1)]));
@@ -291,7 +359,7 @@ void main() {
         type: 'CARRYOVER',
         targetActivityId: 3,
       );
-      expect(failure?.message, '이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.');
+      expect(failure?.message, '이월할 수 없는 날짜예요. 다시 골라 주세요.');
       expect(adapter.requests.where((r) => r.method == 'GET').length, 1);
     });
 

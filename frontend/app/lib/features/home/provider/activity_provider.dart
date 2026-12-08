@@ -12,6 +12,9 @@ class ActivityState {
   final String? errorMessage;
   final List<CarryoverCandidate> carryoverCandidates;
   final bool isLoadingCandidates;
+
+  /// 이월 후보를 불러오지 못했다 (이월 시트가 "다시 시도"를 보인다)
+  final bool candidatesFailed;
   final ActivityDetail? selectedDetail;
   final bool isLoadingDetail;
   final List<ActivityParticipant>? participants;
@@ -35,6 +38,7 @@ class ActivityState {
     this.errorMessage,
     this.carryoverCandidates = const [],
     this.isLoadingCandidates = false,
+    this.candidatesFailed = false,
     this.selectedDetail,
     this.isLoadingDetail = false,
     this.participants,
@@ -51,6 +55,7 @@ class ActivityState {
     String? errorMessage,
     List<CarryoverCandidate>? carryoverCandidates,
     bool? isLoadingCandidates,
+    bool? candidatesFailed,
     ActivityDetail? selectedDetail,
     bool? isLoadingDetail,
     List<ActivityParticipant>? participants,
@@ -68,6 +73,7 @@ class ActivityState {
       errorMessage: errorMessage ?? this.errorMessage,
       carryoverCandidates: carryoverCandidates ?? this.carryoverCandidates,
       isLoadingCandidates: isLoadingCandidates ?? this.isLoadingCandidates,
+      candidatesFailed: candidatesFailed ?? this.candidatesFailed,
       selectedDetail: selectedDetail ?? this.selectedDetail,
       isLoadingDetail: isLoadingDetail ?? this.isLoadingDetail,
       participants: participants ?? this.participants,
@@ -127,19 +133,33 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
   }
 
   /// 실패를 화면에 알리고, 서버와 어긋난 경우는 활동을 다시 불러와 맞춘다
-  Future<ActivityFailure> _fail(Object error, ActivityAction action) async {
+  ///
+  /// [announce]가 false이면 홈의 스낵바로 알리지 않는다. 이월 시트와 이동 방법 시트가 실패를 시트 안에서 직접 보이므로
+  /// 같은 실패가 두 곳에 뜨지 않게 하려는 것이다 (실패를 돌려주는 값과 화면 새로 맞추기는 그대로다)
+  Future<ActivityFailure> _fail(
+    Object error,
+    ActivityAction action, {
+    bool announce = true,
+  }) async {
     final failure = ActivityFailure.from(error, action);
-    state = state.copyWith(
-      failure: failure,
-      failureSeq: state.failureSeq + 1,
-    );
+    if (announce) {
+      state = state.copyWith(
+        failure: failure,
+        failureSeq: state.failureSeq + 1,
+      );
+    }
     if (failure.reload) await loadTodayActivities(silent: true);
     return failure;
   }
 
   // 이월 후보 불러오기
   Future<void> loadCarryoverCandidates(int activityId) async {
-    state = state.copyWith(isLoadingCandidates: true);
+    // 앞서 열었을 때의 후보가 남아 보이지 않게 비운다
+    state = state.copyWith(
+      isLoadingCandidates: true,
+      candidatesFailed: false,
+      carryoverCandidates: const [],
+    );
 
     try {
       final data = await ActivityApi.getCarryoverCandidates(activityId);
@@ -154,6 +174,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     } catch (e) {
       state = state.copyWith(
         isLoadingCandidates: false,
+        candidatesFailed: true,
         errorMessage: '이월 후보를 불러오지 못했습니다.',
       );
     }
@@ -165,6 +186,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     required int activityId,
     required String type,
     int? targetActivityId,
+    bool announce = true,
   }) async {
     if (state.busyActivityIds.contains(activityId)) return null;
     _setBusy(activityId, true);
@@ -178,6 +200,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
       final failure = await _fail(
         e,
         type == 'CARRYOVER' ? ActivityAction.carryover : ActivityAction.participate,
+        announce: announce,
       );
       _setBusy(activityId, false);
       return failure;
@@ -191,8 +214,9 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
   // 이동 방법 변경 (낙관적 업데이트, 실패 시 롤백). 성공하면 null
   Future<ActivityFailure?> updateTravelType(
     int activityId,
-    String travelType,
-  ) async {
+    String travelType, {
+    bool announce = true,
+  }) async {
     final original = state.activities;
     state = state.copyWith(
       activities: state.activities.map((a) {
@@ -211,7 +235,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
         activities: original,
         errorMessage: '이동 방법 변경에 실패했습니다.',
       );
-      return _fail(e, ActivityAction.travelType);
+      return _fail(e, ActivityAction.travelType, announce: announce);
     }
   }
 

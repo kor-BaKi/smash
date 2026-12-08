@@ -39,8 +39,8 @@ List<HomeTab> homeTabsFor({required bool isAdmin}) => [
 typedef HomeTabBuilder =
     Widget Function(BuildContext context, HomeTab tab, UserInfo user);
 
-/// 탭 안쪽 화면. 홈은 S3b-1에서 새 디자인으로 바꿨고(투표 카드와 호차 영역만 아직 옛 디자인: S3b-2, S3b-3, S3c에서 교체),
-/// 일정(달력, 투표), 내 정보 안쪽은 아직 옛 디자인(어두운 화면, 자기 Scaffold)이다. 투표는 S4, 달력은 S5, 내 정보는 S6에서 교체한다.
+/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 운영, 내 정보는 새 디자인이고,
+/// 일정(달력, 투표)만 아직 옛 디자인(어두운 화면, 자기 Scaffold)이다. 투표는 S4, 달력은 S5에서 교체한다. 정산은 S3c에서 새로 만든다.
 Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
     HomeTab.home => const HomeTabView(),

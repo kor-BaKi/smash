@@ -58,7 +58,7 @@ class HomeActivityCard extends StatelessWidget {
   /// 이월 버튼을 보일 수 있는가. 조가 없는 부원은 이월할 곳이 없어서 서버가 버튼을 줘도 항상 실패하므로 숨긴다 (앱에서만 숨긴다)
   final bool canCarryover;
 
-  /// 이동 방법 줄 아래에 붙는 호차 영역 (S3b-2에서 새 디자인으로 바꾼다)
+  /// 이동 방법 줄 아래에 붙는 호차 영역 (`HomeTransportGroup`)
   final Widget? transport;
 
   bool get _isFree => activity.activityType == 'FREE';

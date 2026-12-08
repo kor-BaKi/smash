@@ -1,4 +1,5 @@
 import 'bottom_bar_compare_states.dart';
+import 'home_sheets_states.dart';
 import 'home_shell_states.dart';
 import 'home_tab_states.dart';
 import 'login_screen_states.dart';
@@ -13,6 +14,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   signupScreenEntry,
   homeShellScreenEntry,
   homeTabScreenEntry,
+  homeSheetsScreenEntry,
   adminTabScreenEntry,
   profileTabScreenEntry,
   bottomBarCompareScreenEntry,

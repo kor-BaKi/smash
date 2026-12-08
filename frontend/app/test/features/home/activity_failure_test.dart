@@ -71,7 +71,7 @@ void main() {
   group('코드별 문구와 다시 불러오기', () {
     const table = <String, (String, bool)>{
       'VOTE_CLOSED': ('마감됐어요. 응답은 바꿀 수 없어요.', true),
-      'INVALID_CARRYOVER_TARGET': ('이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.', true),
+      'INVALID_CARRYOVER_TARGET': ('이월할 수 없는 날짜예요. 다시 골라 주세요.', true),
       'INVALID_REQUEST': ('지금은 응답할 수 없어요.', true),
       'NOT_PARTICIPATED': ('먼저 참여를 응답해 주세요.', true),
     };
@@ -107,7 +107,7 @@ void main() {
         _server(400, 'INVALID_CARRYOVER_TARGET'),
         ActivityAction.carryover,
       );
-      expect(f.message, '이 날짜로는 이월할 수 없어요. 다른 날짜를 골라 주세요.');
+      expect(f.message, '이월할 수 없는 날짜예요. 다시 골라 주세요.');
     });
   });
 
