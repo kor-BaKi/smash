@@ -35,10 +35,20 @@ String? pollDeadlineLabel(String? closedAt) {
   return '${at.month}월 ${at.day}일 $hh:$mm 마감';
 }
 
-/// 홈의 "진행 중인 투표" 구역: 진행 중인 투표가 없으면 아무것도 그리지 않는다.
+/// 홈의 "진행 중인 투표" 구역.
 ///
-/// 지금 앱은 투표 목록 전체(`GET /polls`, 최신순)를 받아서 마감되지 않은 것만 거른다. 새 호출을 만들지 않는다.
-/// (열린 투표만 주는 API는 S3b-3에서 연결한다)
+/// 열린 투표만 주는 `GET /polls?status=open`(서버가 최신순으로 준다)으로 받는다. 서버가 응답 시점에 계산한 `isExpired`가 true인
+/// 투표가 섞여 있으면 카드로 보이지 않는다 (앱 시계로 마감을 판단하지 않는다).
+///
+/// | 상태 | 보이는 것 |
+/// |---|---|
+/// | 처음 불러오는 중 | 구역 제목과 카드 모양의 자리 표시 |
+/// | 처음 불러오기 실패 | 구역 제목과 "투표를 불러오지 못했어요", "다시 시도" (활동 카드는 그대로) |
+/// | 열린 투표 있음 | 최신 2개 카드, 더 있으면 "더 보기" |
+/// | 열린 투표 없음 | 구역 전체가 없다 |
+/// | 새로고침(복귀, 당겨서 새로고침) 실패 | 보이던 투표가 그대로 (알림 없음) |
+///
+/// "더 보기"의 남는 개수는 받은 열린 투표 전체에서 센다 (서버는 열린 투표를 끊지 않고 모두 준다).
 /// 투표하기와 다시 투표(응답 삭제)는 기존 동작 그대로 [pollProvider]가 한다.
 class HomePollSection extends ConsumerStatefulWidget {
   const HomePollSection({super.key});
@@ -79,10 +89,7 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
 
   @override
   Widget build(BuildContext context) {
-    final open = openPollsNewestFirst(ref.watch(pollProvider).polls);
-    if (open.isEmpty) return const SizedBox.shrink();
-    final shown = open.take(homePollCardLimit).toList();
-    final more = open.length - shown.length;
+    final pollState = ref.watch(pollProvider);
     const side = EdgeInsets.fromLTRB(
       SmashSpacing.md,
       0,
@@ -90,6 +97,36 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
       SmashSpacing.md,
     );
     final notifier = ref.read(pollProvider.notifier);
+
+    if (!pollState.openLoaded) {
+      // 처음 받는 중이거나 처음 받다가 실패했다. 활동 카드는 이 구역과 상관없이 그대로 보인다
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SmashSectionHeader(title: '진행 중인 투표'),
+          Padding(
+            padding: side,
+            child: pollState.openFailed
+                ? SmashInlineNotice(
+                    tone: SmashNoticeTone.warning,
+                    message: '투표를 불러오지 못했어요',
+                    actionLabel: '다시 시도',
+                    onAction: () => notifier.loadOpenPolls(),
+                  )
+                // 구역은 위쪽 맞춤 열이라 자리 표시가 내용 폭으로 줄지 않게 폭을 가득 채운다
+                : const SizedBox(
+                    width: double.infinity,
+                    child: _PollSkeleton(),
+                  ),
+          ),
+        ],
+      );
+    }
+
+    final open = openPollsNewestFirst(pollState.openPolls);
+    if (open.isEmpty) return const SizedBox.shrink();
+    final shown = open.take(homePollCardLimit).toList();
+    final more = open.length - shown.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,16 +156,55 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
         if (more > 0)
           Padding(
             padding: side,
-            child: SmashButton(
-              label: '더 보기',
-              semanticLabel: '투표 더 보기, 진행 중인 투표가 $more개 더 있어요',
-              variant: SmashButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const PollListPage()),
+            // 구역 제목이나 앞의 카드와 한 줄로 합쳐 읽히지 않고, "더 보기" 단추 하나로 읽히게 한다
+            child: Semantics(
+              container: true,
+              child: SmashButton(
+                label: '더 보기',
+                semanticLabel: '투표 더 보기, 진행 중인 투표가 $more개 더 있어요',
+                variant: SmashButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const PollListPage()),
+                ),
               ),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// 투표를 처음 불러오는 동안의 자리 표시 (카드 한 장 모양)
+class _PollSkeleton extends StatelessWidget {
+  const _PollSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: '투표를 불러오고 있어요',
+      child: const ExcludeSemantics(
+        child: SmashSkeletonPulse(
+          child: SmashPanel(
+            child: Column(
+              // 폭을 정하지 않은 막대가 카드 폭을 채우도록 늘린다
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SmashSkeleton(width: 72, height: 24),
+                ),
+                SizedBox(height: SmashSpacing.sm),
+                SmashSkeleton(height: 24),
+                SizedBox(height: SmashSpacing.md),
+                SmashSkeleton(height: 48),
+                SizedBox(height: SmashSpacing.sm),
+                SmashSkeleton(height: 48),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

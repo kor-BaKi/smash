@@ -45,6 +45,10 @@ class _RecordingPolls extends FakePollNotifier {
                   p,
             ],
           );
+    state = state.copyWith(
+      openPolls: state.polls,
+      errorMessage: state.errorMessage,
+    );
   }
 
   @override
@@ -61,6 +65,10 @@ class _RecordingPolls extends FakePollNotifier {
           else
             p,
       ],
+    );
+    state = state.copyWith(
+      openPolls: state.polls,
+      errorMessage: state.errorMessage,
     );
   }
 }
@@ -313,6 +321,122 @@ void main() {
       galleryPoll(id: 2, title: '두 번째 투표', createdAt: '2026-11-24T09:00:00'),
       galleryPoll(id: 3, title: '가장 새 투표', createdAt: '2026-11-25T18:00:00'),
     ];
+
+    Future<void> openWith(WidgetTester tester, PollState initial) async {
+      polls = _RecordingPolls(initial);
+      tester.view.physicalSize = const Size(360, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            pollProvider.overrideWith((ref) => polls),
+            authProvider.overrideWith((ref) => FakeAuthNotifier()),
+          ],
+          child: MaterialApp(
+            theme: SmashTheme.light(),
+            home: const Scaffold(
+              body: SingleChildScrollView(child: HomePollSection()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('처음 불러오는 중: 구역 제목과 카드 모양의 자리 표시 (스크린리더는 불러오는 중이라고 읽는다)', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await openWith(tester, const PollState(openLoading: true));
+      expect(find.text('진행 중인 투표'), findsOneWidget);
+      expect(find.byType(HomePollCard), findsNothing);
+      expect(find.bySemanticsLabel('투표를 불러오고 있어요'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('불러오는 중 자리 표시는 카드 폭을 가득 채운다 (내용 폭으로 줄지 않는다)', (tester) async {
+      await openWith(tester, const PollState(openLoading: true));
+      final panel = tester.getSize(
+        find.descendant(
+          of: find.byType(HomePollSection),
+          matching: find.byType(SmashPanel),
+        ),
+      );
+      expect(panel.width, 360 - 2 * 16.0);
+      expect(panel.height, greaterThan(100));
+      // 막대도 카드 안쪽 폭을 채운다 (폭을 정하지 않은 막대가 0으로 줄지 않는다)
+      final bars = find.descendant(
+        of: find.byType(HomePollSection),
+        matching: find.byType(SmashSkeleton),
+      );
+      final widths = [
+        for (final e in bars.evaluate())
+          tester.getSize(find.byWidget(e.widget)).width,
+      ];
+      final inner = panel.width - 2 * 16.0;
+      expect(
+        widths.where((w) => w == inner).length,
+        3,
+        reason: '제목 막대와 선택지 막대 둘',
+      );
+      expect(widths.where((w) => w == 72).length, 1, reason: '배지 막대는 짧다');
+    });
+
+    testWidgets('아직 불러오기를 시작하기 전(처음 상태)에도 자리 표시이다', (tester) async {
+      await openWith(tester, const PollState());
+      // FakePollNotifier는 열린 투표 정보가 없는 시작 상태를 "받았고 비어 있음"으로 보므로 직접 처음 상태로 둔다
+      polls.setState(const PollState());
+      polls.setState(const PollState(openLoaded: false));
+      await tester.pump();
+      expect(find.text('진행 중인 투표'), findsOneWidget);
+      expect(find.byType(HomePollCard), findsNothing);
+    });
+
+    testWidgets('처음 불러오기 실패: 안내와 "다시 시도" (투표 카드 없음), 다시 시도하면 열린 투표를 다시 부른다', (
+      tester,
+    ) async {
+      await openWith(tester, const PollState(openFailed: true));
+      expect(find.text('진행 중인 투표'), findsOneWidget);
+      expect(find.text('투표를 불러오지 못했어요'), findsOneWidget);
+      expect(find.byType(HomePollCard), findsNothing);
+      polls.onLoadOpen = (self, silent) async => self.setState(
+        PollState(openPolls: [galleryPoll()], openLoaded: true),
+      );
+      await tester.tap(find.text('다시 시도'));
+      await tester.pump();
+      expect(polls.openLoadCalls, [false], reason: '자리 표시를 보이는 불러오기로 다시 부른다');
+      expect(find.text('투표를 불러오지 못했어요'), findsNothing);
+      expect(find.byType(HomePollCard), findsOneWidget);
+    });
+
+    testWidgets('이미 받은 투표는 열린 투표 목록(openPolls)을 보이고 전체 목록(polls)은 보지 않는다', (
+      tester,
+    ) async {
+      await openWith(
+        tester,
+        PollState(
+          polls: [galleryPoll(id: 1, title: '전체 목록에만 있음')],
+          openPolls: [galleryPoll(id: 2, title: '열린 투표')],
+          openLoaded: true,
+        ),
+      );
+      expect(find.text('열린 투표'), findsOneWidget);
+      expect(find.text('전체 목록에만 있음'), findsNothing);
+    });
+
+    testWidgets('투표 영역이 실패여도 이미 받은 투표가 있으면 그대로 보인다 (새로고침 실패)', (tester) async {
+      await openWith(
+        tester,
+        PollState(
+          openPolls: [galleryPoll()],
+          openLoaded: true,
+          openFailed: true,
+        ),
+      );
+      expect(find.byType(HomePollCard), findsOneWidget);
+      expect(find.text('투표를 불러오지 못했어요'), findsNothing);
+    });
 
     testWidgets('투표가 없으면 아무것도 그리지 않는다 (구역 제목도 없다)', (tester) async {
       await open(tester, const []);

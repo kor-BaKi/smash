@@ -11,6 +11,15 @@ class PollApi {
     return response.data['data'];
   }
 
+  // 열린(진행 중인) 투표만 조회. 서버가 마감 시각과 수동 종료를 보고 거르고 최신순으로 준다 (응답 모양은 [getList]와 같다)
+  static Future<List<dynamic>> getOpenList() async {
+    final response = await _dio.get(
+      '/polls',
+      queryParameters: {'status': 'open'},
+    );
+    return response.data['data'];
+  }
+
   // 투표 상세 조회
   static Future<Map<String, dynamic>> getDetail(int pollId) async {
     final response = await _dio.get('/polls/$pollId');

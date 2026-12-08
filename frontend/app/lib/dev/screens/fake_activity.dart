@@ -128,14 +128,36 @@ class FakeActivityNotifier extends ActivityNotifier {
   );
 }
 
-/// 가짜 투표 상태: 불러오기는 아무것도 하지 않고 시작 상태를 그대로 둔다 (홈 갤러리와 테스트가 서버 없이 뜨게 한다)
+/// 가짜 투표 상태: 불러오기는 아무것도 하지 않고 시작 상태를 그대로 둔다 (홈 갤러리와 테스트가 서버 없이 뜨게 한다).
+///
+/// 시작 상태에 열린 투표 정보(`openPolls`, 불러오는 중, 실패)가 없으면 넘긴 `polls`를 열린 투표로 보고 "받은 상태"로 시작한다
+/// (열린 투표가 없는 날은 `PollState()` 그대로 "받았고 비어 있음"이다).
 class FakePollNotifier extends PollNotifier {
   FakePollNotifier([PollState initial = const PollState()]) {
-    state = initial;
+    final hasOpenInfo =
+        initial.openLoaded || initial.openLoading || initial.openFailed;
+    state = hasOpenInfo
+        ? initial
+        : initial.copyWith(openPolls: initial.polls, openLoaded: true);
   }
+
+  /// 열린 투표 불러오기 호출 기록: true이면 조용한 불러오기
+  final List<bool> openLoadCalls = [];
+
+  /// 열린 투표 불러오기를 가짜로 처리한다 (없으면 시작 상태 그대로 둔다)
+  Future<void> Function(FakePollNotifier self, bool silent)? onLoadOpen;
+
+  /// 화면 밖에서 서버 값이 바뀐 것처럼 상태를 바꾼다
+  void setState(PollState next) => state = next;
 
   @override
   Future<void> loadPolls() async {}
+
+  @override
+  Future<void> loadOpenPolls({bool silent = false}) async {
+    openLoadCalls.add(silent);
+    await onLoadOpen?.call(this, silent);
+  }
 }
 
 /// 가짜 호차 상태: 불러오기는 아무것도 하지 않는다. [groups]를 주면 그 호차가 배정된 것으로 보이고, 없으면 호차 배정 대기로 보인다

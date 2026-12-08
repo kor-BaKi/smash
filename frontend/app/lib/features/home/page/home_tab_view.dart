@@ -27,7 +27,8 @@ import 'travel_sheet.dart';
 ///   내 조 활동을 위로 올리지 않는다. 내 조 활동은 "내 조" 배지로 구분한다
 /// - **마감은 서버 값(voteClosed)과 VOTE_CLOSED 오류로만 바뀐다**. 앱 시계로 판단하지 않으므로, 앱이 다시 열릴 때(복귀)와
 ///   당겨서 새로고침할 때 서버 값을 다시 받아 맞춘다
-/// - 투표는 마감되지 않은 것 중 최신 2개를 카드로 보이고, 더 있으면 "더 보기"가 투표 목록으로 간다
+/// - 투표는 서버가 주는 열린 투표(`GET /polls?status=open`) 중 최신 2개를 카드로 보이고, 더 있으면 "더 보기"가 투표 목록으로 간다.
+///   불러오는 중과 실패는 투표 구역 안에서만 보인다 (활동 카드는 영향이 없다)
 class HomeTabView extends ConsumerStatefulWidget {
   const HomeTabView({super.key, this.clock = DateTime.now});
 
@@ -47,7 +48,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     Future.microtask(() {
       if (!mounted) return;
       ref.read(activityProvider.notifier).loadTodayActivities();
-      ref.read(pollProvider.notifier).loadPolls();
+      ref.read(pollProvider.notifier).loadOpenPolls();
     });
   }
 
@@ -62,6 +63,8 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     // 앱으로 돌아오면 서버 값으로 다시 맞춘다 (마감 시각이 지났을 수 있다). 화면은 그대로 두고 조용히 받는다
     if (state == AppLifecycleState.resumed) {
       ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
+      // 투표도 마감 시각이 지났을 수 있다: 열린 투표를 다시 받아 맞춘다 (조용히, 새 주기 호출은 없다)
+      ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
     }
   }
 
@@ -173,7 +176,11 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     );
 
     Widget list(Widget header) => RefreshIndicator(
-      onRefresh: notifier.loadTodayActivities,
+      // 당겨서 새로고침: 활동과 열린 투표를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
+      onRefresh: () => Future.wait([
+        notifier.loadTodayActivities(),
+        ref.read(pollProvider.notifier).loadOpenPolls(silent: true),
+      ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.only(bottom: SmashSpacing.lg + barInset),

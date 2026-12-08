@@ -98,6 +98,8 @@ List<Override> _overrides(
   Object? loadError,
   Set<int> busy = const {},
   List<PollInfo> polls = const [],
+  PollState? pollState,
+  Future<void> Function(FakePollNotifier self, bool silent)? onLoadOpenPolls,
   List<TransportGroupInfo> transportGroups = const [],
 }) => [
   authProvider.overrideWith(
@@ -111,7 +113,11 @@ List<Override> _overrides(
       busy: busy,
     ),
   ),
-  pollProvider.overrideWith((ref) => FakePollNotifier(PollState(polls: polls))),
+  pollProvider.overrideWith((ref) {
+    final n = FakePollNotifier(pollState ?? PollState(polls: polls));
+    n.onLoadOpen = onLoadOpenPolls;
+    return n;
+  }),
   transportByActivityProvider.overrideWith(
     (ref, id) => FakeTransportNotifier(transportGroups),
   ),
@@ -452,6 +458,50 @@ final homeTabScreenEntry = ScreenEntry(
             options: const ['금요일 저녁', '토요일 점심'],
           ),
         ],
+      ),
+    ),
+    ScreenState(
+      '투표 영역 불러오는 중 (활동 카드는 그대로)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        pollState: const PollState(openLoading: true),
+      ),
+    ),
+    ScreenState(
+      '투표 영역 불러오기 실패 (안내와 다시 시도, 활동 카드는 그대로)',
+      hint: '다시 시도를 누르면 가짜 서버가 열린 투표를 돌려줘요',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        pollState: const PollState(openFailed: true),
+        // 홈에 들어올 때 하는 첫 불러오기는 실패한 모습을 그대로 두고, "다시 시도"부터 가짜 서버가 투표를 돌려준다
+        onLoadOpenPolls: (self, silent) async {
+          if (self.openLoadCalls.length < 2) return;
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          self.setState(
+            PollState(openPolls: [galleryPoll()], openLoaded: true),
+          );
+        },
+      ),
+    ),
+    ScreenState(
+      '투표 새로고침 실패 (보이던 투표는 그대로)',
+      hint: '당겨서 새로고침해도 실패하면 보이던 투표와 활동은 그대로예요 (알림 없음)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [
+          galleryPoll(),
+          galleryPoll(
+            id: 2,
+            title: '회식 메뉴 정하기',
+            createdAt: '2026-11-24T09:00:00',
+          ),
+        ],
+        onLoadOpenPolls: (self, silent) async {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        },
       ),
     ),
     ScreenState(
