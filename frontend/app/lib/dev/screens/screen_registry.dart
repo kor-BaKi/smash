@@ -3,6 +3,7 @@ import 'home_sheets_states.dart';
 import 'home_shell_states.dart';
 import 'home_tab_states.dart';
 import 'login_screen_states.dart';
+import 'poll_screen_states.dart';
 import 'profile_tab_states.dart';
 import 'screen_entry.dart';
 import 'signup_screen_states.dart';
@@ -17,5 +18,10 @@ final List<ScreenEntry> screenGalleryEntries = [
   homeSheetsScreenEntry,
   adminTabScreenEntry,
   profileTabScreenEntry,
+  pollListScreenEntry,
+  pollDetailScreenEntry,
+  pollResultScreenEntry,
+  pollVotersScreenEntry,
+  pollCreateScreenEntry,
   bottomBarCompareScreenEntry,
 ];

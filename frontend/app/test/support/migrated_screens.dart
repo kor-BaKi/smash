@@ -15,5 +15,11 @@ const migratedScreens = <String>[
   'lib/features/home/page/admin_menu_page.dart', // S2b 운영 탭
   'lib/features/home/page/profile_page.dart', // S6 내 정보 탭 (요약 카드, 알림 설정, 계정, 탈퇴)
   'lib/features/home/page/profile_sheets.dart', // S6 비밀번호 변경과 탈퇴 시트
+  'lib/features/home/page/poll_list_page.dart', // S4 투표 목록
+  'lib/features/home/page/poll_detail_page.dart', // S4 투표 상세
+  'lib/features/home/page/poll_create_page.dart', // S4 투표 만들기
+  'lib/features/home/page/poll_result_sheet.dart', // S4 투표 결과 시트
+  'lib/features/home/page/poll_voters_sheet.dart', // S4 수정 투표자 시트
+  'lib/features/home/page/poll_widgets.dart', // S4 투표 화면이 같이 쓰는 배지와 문구
   'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환
 ];

@@ -6,7 +6,7 @@ import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/poll_model.dart';
 import '../page/poll_list_page.dart';
-import '../page/poll_result_dialog.dart';
+import '../page/poll_result_sheet.dart';
 import '../provider/poll_provider.dart';
 
 /// 홈에 카드로 보이는 투표의 최대 개수. 더 있으면 "더 보기"가 투표 목록으로 간다.
@@ -147,10 +147,7 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
               ),
               onCancelVote: () =>
                   _run(poll.id, null, () => notifier.cancelVote(poll.id)),
-              onShowResult: () => showDialog<void>(
-                context: context,
-                builder: (_) => PollResultDialog(pollId: poll.id),
-              ),
+              onShowResult: () => showPollResultSheet(context, pollId: poll.id),
             ),
           ),
         if (more > 0)

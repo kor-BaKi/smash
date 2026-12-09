@@ -183,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(collapsed(tester), isFalse);
     expect(big('일정'), findsOneWidget);
-    expect(find.byType(AppBar), findsOneWidget, reason: '옛 투표 앱바는 그대로');
+    expect(find.byType(AppBar), findsNothing, reason: '투표는 새 화면이라 옛 앱바가 없다');
   });
 
   testWidgets('내 정보: 큰 제목은 하나뿐이고, 내리면 작은 상단 바 제목으로 접힌다', (tester) async {

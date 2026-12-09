@@ -369,7 +369,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(PollListPage), findsOneWidget);
+      expect(find.byType(PollListView), findsOneWidget);
     });
 
     testWidgets('부원: 내 정보 탭에서 알림 설정, 비밀번호 변경, 로그아웃, 탈퇴에 닿는다', (tester) async {

@@ -4,6 +4,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/home_page.dart';
+import 'package:app/features/home/page/legacy_tab_frame.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
@@ -19,7 +20,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 일정 탭: "달력 | 투표" 전환, 투표 보기에서 옛 앱바의 "+" 버튼과 탭이 작동하는지 (앱바가 겹쳐 보이는 건 임시)
+/// 일정 탭: "달력 | 투표" 전환, 투표 쪽은 새 투표 목록(달력 쪽만 옛 화면)
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
@@ -72,7 +73,7 @@ void main() {
     testWidgets('처음에는 달력이 보이고 전환 조각은 달력, 투표 두 개다', (tester) async {
       await open(tester, member);
       expect(find.byType(TableCalendar), findsOneWidget);
-      expect(find.byType(PollListPage), findsNothing);
+      expect(find.byType(PollListView), findsNothing);
       final control = tester.widget<SmashSegmentedControl<ScheduleView>>(
         find.byType(SmashSegmentedControl<ScheduleView>),
       );
@@ -83,11 +84,11 @@ void main() {
     testWidgets('투표를 고르면 투표 화면만 만들어지고, 달력을 고르면 달력으로 돌아온다', (tester) async {
       await open(tester, member);
       await pickView(tester, '투표');
-      expect(find.byType(PollListPage), findsOneWidget);
+      expect(find.byType(PollListView), findsOneWidget);
       expect(find.byType(TableCalendar), findsNothing, reason: '고른 화면만 만든다');
       await pickView(tester, '달력');
       expect(find.byType(TableCalendar), findsOneWidget);
-      expect(find.byType(PollListPage), findsNothing);
+      expect(find.byType(PollListView), findsNothing);
     });
 
     testWidgets('일정 탭을 벗어났다 돌아오면 달력부터 다시 시작한다 (상태를 유지하지 않는다)', (tester) async {
@@ -129,83 +130,53 @@ void main() {
     });
   });
 
-  group('투표 보기: 옛 앱바가 큰 제목 아래에 겹쳐도 작동한다 (임시)', () {
-    testWidgets('제목이 둘이다: 큰 제목(일정)과 옛 앱바(투표)', (tester) async {
+  group('투표 보기: 새 투표 목록', () {
+    testWidgets('큰 제목은 일정 하나이고 옛 앱바와 옛 탭이 없다 (새 화면이라 어두운 틀이 없다)', (
+      tester,
+    ) async {
       await open(tester, member);
       await pickView(tester, '투표');
       expect(find.byType(SmashLargeTitlePage), findsOneWidget);
-      expect(find.byType(AppBar), findsOneWidget);
       expect(tabTitle(tester), '일정');
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.byType(TabBar), findsNothing);
+      expect(
+        find.byType(LegacyTabFrame),
+        findsNothing,
+        reason: '투표는 새 화면이라 옛 틀이 없다',
+      );
     });
 
-    testWidgets('임원: 옛 앱바의 "+" 버튼을 누르면 투표 만들기 화면이 열리고 뒤로 가면 투표 목록이다', (
+    testWidgets('달력 쪽은 아직 옛 어두운 틀 안에 있다 (S5까지)', (tester) async {
+      await open(tester, member);
+      expect(find.byType(LegacyTabFrame), findsOneWidget);
+      expect(find.byType(TableCalendar), findsOneWidget);
+    });
+
+    testWidgets('임원: "투표 만들기" 버튼을 누르면 투표 만들기 화면이 열리고 뒤로 가면 투표 목록이다', (
       tester,
     ) async {
       await open(tester, admin);
       await pickView(tester, '투표');
-      final add = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.byIcon(Icons.add),
-      );
+      final add = find.widgetWithText(SmashButton, '투표 만들기');
       expect(add, findsOneWidget);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(find.byType(PollCreatePage), findsOneWidget);
 
-      // 옛 투표 만들기 화면은 디버그 모드에서 "ListTile ... DecoratedBox" 단언을 낸다 (이전부터 있던 경고, 릴리스에는 영향 없음).
-      // 그 경고 하나만 허용하고 다른 오류는 허용하지 않는다
-      final errors = <String>[];
-      final original = FlutterError.onError;
-      FlutterError.onError = (d) => errors.add(d.toString());
-      try {
-        await tester.tap(add);
-        await tester.pumpAndSettle();
-        expect(find.byType(PollCreatePage), findsOneWidget);
-
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(find.byType(PollCreatePage), findsNothing);
-        expect(find.byType(PollListPage), findsOneWidget);
-      } finally {
-        FlutterError.onError = original;
-      }
-      for (final e in errors) {
-        expect(
-          e,
-          contains(
-            'ListTile background color or ink splashes may be invisible',
-          ),
-          reason: '알려진 옛 화면 경고 외의 오류는 없다: $e',
-        );
-      }
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(PollCreatePage), findsNothing);
+      expect(find.byType(PollListView), findsOneWidget);
     });
 
-    testWidgets('부원: "+" 버튼이 없다', (tester) async {
+    testWidgets('부원: "투표 만들기" 버튼이 없다', (tester) async {
       await open(tester, member);
       await pickView(tester, '투표');
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byIcon(Icons.add),
-        ),
-        findsNothing,
-      );
+      expect(find.widgetWithText(SmashButton, '투표 만들기'), findsNothing);
     });
 
-    testWidgets('옛 앱바의 탭("종료된 투표", "진행 중")이 눌리고 선택이 바뀐다', (tester) async {
-      await open(tester, member);
-      await pickView(tester, '투표');
-      TabController controller() =>
-          tester.widget<TabBar>(find.byType(TabBar)).controller!;
-      expect(find.text('종료된 투표'), findsOneWidget);
-      expect(find.text('진행 중'), findsOneWidget);
-      expect(controller().index, 0);
-      await tester.tap(find.text('진행 중'));
-      await tester.pumpAndSettle();
-      expect(controller().index, 1);
-      await tester.tap(find.text('종료된 투표'));
-      await tester.pumpAndSettle();
-      expect(controller().index, 0);
-    });
-
-    testWidgets('겹친 앱바 때문에 오류(넘침)가 나지 않는다', (tester) async {
+    testWidgets('투표 목록을 여는 것만으로 오류(넘침)가 나지 않는다', (tester) async {
       await open(tester, admin);
       await pickView(tester, '투표');
       expect(tester.takeException(), isNull);

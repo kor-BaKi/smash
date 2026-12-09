@@ -1,269 +1,361 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/design/colors.dart';
+import '../../../core/design/components/components.dart';
+import '../../../core/design/smash_theme.dart';
+import '../../../core/design/spacing.dart';
+import '../../../core/design/typography.dart';
 import '../model/poll_model.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
 import 'poll_create_page.dart';
 import 'poll_detail_page.dart';
+import 'poll_widgets.dart';
 
-class PollListPage extends ConsumerStatefulWidget {
+/// 투표 목록 화면 (홈의 "더 보기"가 여는 쌓이는 화면). 내용은 [PollListView]이고 일정 탭의 "투표" 쪽과 같다.
+class PollListPage extends StatelessWidget {
   const PollListPage({super.key});
 
   @override
-  ConsumerState<PollListPage> createState() => _PollListPageState();
+  Widget build(BuildContext context) {
+    return Theme(
+      data: SmashTheme.light(),
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: '투표',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        body: const PollListView(),
+      ),
+    );
+  }
 }
 
-class _PollListPageState extends ConsumerState<PollListPage>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+/// 투표 목록의 내용: 진행 중인 투표와 마감된 투표를 구역으로 나눠 카드로 보인다.
+///
+/// - **진행 중인 투표**: 아직 투표하지 않은 것이 위에(눈에 띄는 표시와 함께), 투표한 것이 그 아래에 온다 (각각 최신순).
+///   **마감된 투표**: 마감 시각이 지난 것과 임원이 종료한 것이 같이 있고 배지로 구분한다. 비어 있는 구역의 제목은 없다
+/// - 마감 여부는 서버가 응답 시점에 계산한 값(`isExpired`, `isClosed`)만 따른다 (앱 시계로 판단하지 않는다)
+/// - 불러오는 중은 자리 표시, 실패는 안내와 "다시 시도", 투표가 하나도 없으면 빈 상태 안내다.
+///   당겨서 새로고침으로 다시 받는다 (이미 보이는 목록은 새로고침이 실패해도 그대로다)
+/// - 임원에게만 맨 위에 "투표 만들기"가 있다
+/// - 카드를 누르면 투표 상세로 가고, 돌아오면 목록을 다시 받는다 (투표한 내용이 바로 맞는다)
+class PollListView extends ConsumerStatefulWidget {
+  const PollListView({super.key});
+
+  @override
+  ConsumerState<PollListView> createState() => _PollListViewState();
+}
+
+class _PollListViewState extends ConsumerState<PollListView> {
+  /// 불러오기를 시작했는가 (처음 그려질 때 빈 상태가 잠깐 보이지 않게)
+  bool _requested = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    Future.microtask(() => ref.read(pollProvider.notifier).loadPolls());
+    Future.microtask(() {
+      if (!mounted) return;
+      setState(() => _requested = true);
+      ref.read(pollProvider.notifier).loadPolls();
+    });
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  Future<void> _reload() => ref.read(pollProvider.notifier).loadPolls();
+
+  Future<void> _openDetail(PollInfo poll) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PollDetailPage(pollId: poll.id)),
+    );
+    if (mounted) _reload();
+  }
+
+  Future<void> _openCreate() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const PollCreatePage()));
+    if (mounted) _reload();
+  }
+
+  /// 진행 중: 투표하지 않은 것 먼저, 그 안에서 최신순
+  static List<PollInfo> _openSorted(List<PollInfo> polls) {
+    final open = [
+      for (final p in polls)
+        if (!p.isExpired) p,
+    ];
+    open.sort((a, b) {
+      final aVoted = a.myVotedOptionId != null ? 1 : 0;
+      final bVoted = b.myVotedOptionId != null ? 1 : 0;
+      if (aVoted != bVoted) return aVoted - bVoted;
+      final byCreated = b.createdAt.compareTo(a.createdAt);
+      return byCreated != 0 ? byCreated : b.id.compareTo(a.id);
+    });
+    return open;
+  }
+
+  static List<PollInfo> _pastSorted(List<PollInfo> polls) {
+    final past = [
+      for (final p in polls)
+        if (p.isExpired) p,
+    ];
+    past.sort((a, b) {
+      final byCreated = b.createdAt.compareTo(a.createdAt);
+      return byCreated != 0 ? byCreated : b.id.compareTo(a.id);
+    });
+    return past;
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pollProvider);
-    final isAdmin = ref.watch(authProvider).user?.isAdmin ?? false;
+    final isAdmin =
+        ref.watch(authProvider.select((s) => s.user?.isAdmin)) ?? false;
+    final barInset = MediaQuery.paddingOf(context).bottom;
+    const side = EdgeInsets.fromLTRB(
+      SmashSpacing.md,
+      0,
+      SmashSpacing.md,
+      SmashSpacing.md,
+    );
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: const Text('투표'),
-        actions: [
-          if (isAdmin)
-            IconButton(
-              icon: const Icon(Icons.add, color: AppColors.lime),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PollCreatePage()),
-              ).then((_) => ref.read(pollProvider.notifier).loadPolls()),
+    final loadingFirst =
+        !_requested || (state.isLoading && state.polls.isEmpty);
+    final failedFirst =
+        !loadingFirst && state.polls.isEmpty && state.errorMessage != null;
+
+    final open = _openSorted(state.polls);
+    final past = _pastSorted(state.polls);
+
+    final children = <Widget>[
+      if (isAdmin)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SmashSpacing.md,
+            SmashSpacing.md,
+            SmashSpacing.md,
+            SmashSpacing.md,
+          ),
+          child: SmashButton(
+            label: '투표 만들기',
+            icon: Icons.add,
+            variant: SmashButtonVariant.secondary,
+            size: SmashButtonSize.medium,
+            onPressed: _openCreate,
+          ),
+        )
+      else
+        const SizedBox(height: SmashSpacing.sm),
+      if (loadingFirst)
+        const Padding(padding: side, child: _ListSkeleton())
+      else if (failedFirst)
+        Padding(
+          padding: side,
+          child: SmashPanel(
+            child: SmashStateMessage(
+              icon: Icons.error_outline,
+              title: '투표를 불러오지 못했어요',
+              message: '잠시 후 다시 시도해 주세요.',
+              actionLabel: '다시 시도',
+              onAction: _reload,
+              liveRegion: true,
+            ),
+          ),
+        )
+      else if (open.isEmpty && past.isEmpty)
+        Padding(
+          padding: side,
+          child: SmashPanel(
+            variant: SmashPanelVariant.tinted,
+            child: SmashStateMessage(
+              icon: Icons.how_to_vote_outlined,
+              title: '아직 투표가 없어요',
+              message: isAdmin
+                  ? '"투표 만들기"로 첫 투표를 열어 보세요.'
+                  : '새 투표가 열리면 여기에서 볼 수 있어요.',
+            ),
+          ),
+        )
+      else ...[
+        if (open.isNotEmpty) ...[
+          const SmashSectionHeader(title: '진행 중인 투표'),
+          for (final poll in open)
+            Padding(
+              padding: side,
+              child: PollListCard(
+                key: ValueKey(poll.id),
+                poll: poll,
+                onTap: () => _openDetail(poll),
+              ),
             ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.lime,
-          unselectedLabelColor: AppColors.darkGray,
-          indicatorColor: AppColors.lime,
-          labelStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
-          ),
-          tabs: const [
-            Tab(text: '종료된 투표'),
-            Tab(text: '진행 중'),
-          ],
-        ),
-      ),
-      body: state.isLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.lime),
-            )
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                _PollTabView(
-                  polls: state.polls.where((p) => p.isExpired).toList(),
-                  emptyMessage: '종료된 투표가 없습니다.',
-                  isAdmin: isAdmin,
-                ),
-                _PollTabView(
-                  polls: state.polls.where((p) => !p.isExpired).toList(),
-                  emptyMessage: '진행 중인 투표가 없습니다.',
-                  isAdmin: isAdmin,
-                ),
-              ],
+        if (past.isNotEmpty) ...[
+          const SmashSectionHeader(title: '마감된 투표'),
+          for (final poll in past)
+            Padding(
+              padding: side,
+              child: PollListCard(
+                key: ValueKey(poll.id),
+                poll: poll,
+                onTap: () => _openDetail(poll),
+              ),
             ),
+        ],
+      ],
+    ];
+
+    return RefreshIndicator(
+      onRefresh: _reload,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: SmashSpacing.lg + barInset),
+        children: children,
+      ),
     );
   }
 }
 
-class _PollTabView extends ConsumerWidget {
-  final List<PollInfo> polls;
-  final String emptyMessage;
-  final bool isAdmin;
+/// 투표 목록의 카드 한 장. 투표하지 않은 진행 중인 투표는 "투표해 주세요" 표시가 붙어서 눈에 띈다.
+/// 카드 전체가 하나의 버튼이고 스크린리더는 제목, 상태, 기명 여부, 마감, 참여 수, 내 투표 여부를 한 번에 읽는다
+class PollListCard extends StatelessWidget {
+  const PollListCard({super.key, required this.poll, required this.onTap});
 
-  const _PollTabView({
-    required this.polls,
-    required this.emptyMessage,
-    required this.isAdmin,
-  });
+  final PollInfo poll;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (polls.isEmpty) {
-      return Center(
-        child: Text(
-          emptyMessage,
-          style: const TextStyle(color: AppColors.gray),
-        ),
-      );
-    }
+  Widget build(BuildContext context) {
+    final phase = pollPhaseOf(poll);
+    final voted = poll.myVotedOptionId != null;
 
-    return RefreshIndicator(
-      color: AppColors.lime,
-      backgroundColor: AppColors.card,
-      onRefresh: () => ref.read(pollProvider.notifier).loadPolls(),
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-        itemCount: polls.length,
-        itemBuilder: (context, index) {
-          final poll = polls[index];
-          return GestureDetector(
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => PollDetailPage(pollId: poll.id),
-              ),
-            ).then((_) => ref.read(pollProvider.notifier).loadPolls()),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    height: 4,
-                    color: poll.isExpired
-                        ? AppColors.darkGray
-                        : AppColors.green,
+    return Semantics(
+      button: true,
+      label: pollSummaryRead(poll),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: SmashPanel(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            PollBadges(poll: poll),
+            const SizedBox(height: SmashSpacing.sm),
+            SmashLabel(
+              poll.title,
+              style: SmashText.heading,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (poll.description != null && poll.description!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: SmashSpacing.xs),
+                child: SmashLabel(
+                  poll.description!,
+                  style: SmashText.caption.copyWith(
+                    color: SmashColors.textSecondary,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            const SizedBox(height: SmashSpacing.sm),
+            SmashLabel(pollDeadlineText(poll), style: SmashText.caption),
+            const SizedBox(height: SmashSpacing.sm),
+            Wrap(
+              spacing: SmashSpacing.md,
+              runSpacing: SmashSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ExcludeSemantics(
+                      child: Icon(
+                        Icons.people_outline,
+                        size: 16,
+                        color: SmashColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: SmashSpacing.xs),
+                    Flexible(
+                      child: SmashLabel(
+                        '${poll.totalVotes}명 참여',
+                        style: SmashText.caption,
+                      ),
+                    ),
+                  ],
+                ),
+                if (voted)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const ExcludeSemantics(
+                        child: Icon(
+                          Icons.check_circle_outline,
+                          size: 16,
+                          color: SmashColors.poll,
+                        ),
+                      ),
+                      const SizedBox(width: SmashSpacing.xs),
+                      Flexible(
+                        child: SmashLabel(
+                          '투표했어요',
+                          style: SmashText.caption.copyWith(
+                            color: SmashColors.poll,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (phase == PollPhase.open)
+                  const SmashBadge(label: '투표해 주세요', tone: SmashBadgeTone.info),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 투표 목록을 불러오는 동안의 자리 표시 (카드 모양 둘)
+class _ListSkeleton extends StatelessWidget {
+  const _ListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      label: '투표를 불러오고 있어요',
+      child: ExcludeSemantics(
+        child: SmashSkeletonPulse(
+          child: Column(
+            children: [
+              for (var i = 0; i < 2; i++) ...[
+                if (i > 0) const SizedBox(height: SmashSpacing.md),
+                const SizedBox(
+                  width: double.infinity,
+                  child: SmashPanel(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                poll.title,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.white,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: poll.isExpired
-                                    ? AppColors.grayTag
-                                    : AppColors.greenTag,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                poll.isExpired ? '종료' : '진행 중',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: poll.isExpired
-                                      ? AppColors.grayTagText
-                                      : AppColors.greenTagText,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: SmashSkeleton(width: 120, height: 24),
                         ),
-                        if (poll.description != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            poll.description!,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.gray,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                        const SizedBox(height: 10),
-                        Text(
-                          poll.closedAt != null
-                              ? '${poll.createdAt.substring(0, 10)} ~ ${poll.closedAt!.substring(0, 16).replaceAll('T', ' ')}'
-                              : poll.createdAt.substring(0, 10),
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.gray,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Icon(
-                              poll.isAnonymous
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                              size: 14,
-                              color: AppColors.gray,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              poll.isAnonymous ? '익명' : '기명',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.gray,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            const Icon(
-                              Icons.people,
-                              size: 14,
-                              color: AppColors.gray,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${poll.totalVotes}명 참여',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.gray,
-                              ),
-                            ),
-                            if (poll.myVotedOptionId != null) ...[
-                              const SizedBox(width: 12),
-                              const Icon(
-                                Icons.check_circle,
-                                size: 14,
-                                color: AppColors.green,
-                              ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                '투표 완료',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.green,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                        SizedBox(height: SmashSpacing.sm),
+                        SmashSkeleton(height: 24),
+                        SizedBox(height: SmashSpacing.sm),
+                        SmashSkeleton(height: 16),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        },
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

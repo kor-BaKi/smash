@@ -196,7 +196,6 @@ void main() {
 
     for (final (name, tab, view) in [
       ('일정(달력)', HomeTab.schedule, ScheduleView.calendar),
-      ('일정(투표)', HomeTab.schedule, ScheduleView.polls),
     ]) {
       testWidgets(
         '옛 화면 $name ${device.$1}: 옛 내용은 막대 위에서 끝나고 어두운 바탕만 막대 뒤로 이어진다',
