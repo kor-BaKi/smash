@@ -89,7 +89,7 @@ final signupScreenEntry = ScreenEntry(
     ScreenState(
       '비밀번호 규칙 안내 (3단계, 규칙에 안 맞는 입력)',
       hint:
-          '비밀번호 칸에 4자 비밀번호가 들어 있어요. 가입하기를 눌러 규칙 문구를 보세요 (영문, 숫자, 특수문자가 빠진 입력으로 바꿔 눌러 봐도 돼요)',
+          '비밀번호 칸에 4자 비밀번호가 들어 있어요. 가입하기를 눌러 규칙 문구를 보세요 (영문만이나 숫자만 있는 입력으로 바꿔 눌러 봐도 돼요)',
       overrides: _overrides(
         const AuthState(),
         draft: _filled.copyWith(password: 'pw12'),

@@ -223,7 +223,7 @@ void main() {
     });
 
     testWidgets(
-      '3단계: 비었으면, 규칙(8자 이상, 영문, 숫자, 특수문자)을 어기면 어떤 규칙인지 안내하고 서버를 부르지 않는다',
+      '3단계: 비었거나 공백뿐이면 입력 안내, 규칙(8자 이상, 영문과 숫자)을 어기면 어떤 규칙인지 안내하고 서버를 부르지 않는다',
       (tester) async {
         final flow = await openSignupFlow(
           tester,
@@ -232,13 +232,20 @@ void main() {
         await tapButton(tester, submit);
         expect(find.text(AuthMessages.passwordRequired), findsOneWidget);
 
+        // 공백뿐인 값도 서버처럼 입력 안내다
+        await tester.enterText(field(), '        ');
+        await tapButton(tester, submit);
+        expect(find.text(AuthMessages.passwordRequired), findsOneWidget);
+        expect(flow.fake.signupCalls, isEmpty);
+
         for (final (input, message) in [
           ('abc', AuthMessages.passwordTooShort),
           ('abcdef1', AuthMessages.passwordTooShort),
-          ('12345678!', AuthMessages.passwordNeedLetter),
+          ('12345678', AuthMessages.passwordNeedLetter),
+          ('!!!!1111', AuthMessages.passwordNeedLetter),
+          ('abcdefgh', AuthMessages.passwordNeedDigit),
           ('abcdefgh!', AuthMessages.passwordNeedDigit),
-          ('abcd1234', AuthMessages.passwordNeedSpecial),
-          // 4자짜리 옛 규칙의 비밀번호도 이제는 막힌다 (서버의 비밀번호 변경 규칙과 같다)
+          // 4자짜리 옛 규칙의 비밀번호도 막힌다
           ('ab1!', AuthMessages.passwordTooShort),
         ]) {
           await tester.enterText(field(), input);
@@ -247,11 +254,24 @@ void main() {
           expect(flow.fake.signupCalls, isEmpty, reason: '$input: 서버를 부르지 않는다');
         }
 
-        await tester.enterText(field(), 'abcd1234!');
+        await tester.enterText(field(), 'abcd1234');
         await tester.pump();
-        expect(find.text(AuthMessages.passwordNeedSpecial), findsNothing);
+        expect(find.text(AuthMessages.passwordNeedDigit), findsNothing);
       },
     );
+
+    for (final pw in ['abcd1234', 'Passw0rd#2025', 'abcd1234!']) {
+      testWidgets('3단계: "$pw"는 특수문자가 없어도 있어도 통과해 그대로 서버로 간다', (tester) async {
+        final flow = await openSignupFlow(
+          tester,
+          onSignup: (self, c, s, p) async =>
+              self.fail(AuthMessages.signupRejected),
+        );
+        await fillAll(tester, pw: pw);
+        await tapButton(tester, submit);
+        expect(flow.fake.signupCalls, [('CODE', '2025', pw)]);
+      });
+    }
 
     testWidgets('3단계: 규칙을 지키면 서버에 가입을 요청한다 (보내는 값은 그대로)', (tester) async {
       final flow = await openSignupFlow(
@@ -270,7 +290,8 @@ void main() {
         steps: const [signupCodePath, signupIdPath, signupPasswordPath],
       );
       expect(find.text(AuthMessages.passwordRuleHelp), findsOneWidget);
-      expect(AuthMessages.passwordRuleHelp, '8자 이상, 영문, 숫자, 특수문자를 모두 포함해 주세요');
+      expect(AuthMessages.passwordRuleHelp, '8자 이상이며 영문과 숫자를 포함해야 해요');
+      expect(find.textContaining('특수문자'), findsNothing);
     });
 
     testWidgets('키보드의 다음/완료 키로도 단계가 넘어간다', (tester) async {

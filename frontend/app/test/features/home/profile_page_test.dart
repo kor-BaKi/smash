@@ -554,10 +554,12 @@ void main() {
     }
 
     for (final (input, message) in [
+      ('abc1', AuthMessages.passwordTooShort),
       ('abc1!', AuthMessages.passwordTooShort),
-      ('12345678!', AuthMessages.passwordNeedLetter),
+      ('12345678', AuthMessages.passwordNeedLetter),
+      ('!!!!1111', AuthMessages.passwordNeedLetter),
+      ('abcdefgh', AuthMessages.passwordNeedDigit),
       ('abcdefgh!', AuthMessages.passwordNeedDigit),
-      ('abcd1234', AuthMessages.passwordNeedSpecial),
     ]) {
       testWidgets('새 비밀번호 "$input": 규칙 문구가 입력창 아래에 뜨고 서버를 부르지 않으며 시트가 남는다', (
         tester,
@@ -610,21 +612,46 @@ void main() {
       expect(auth.changePasswordCalls, [(current: 'pw12', next: 'abcd1234!')]);
     });
 
+    for (final next in ['abcd1234', 'Passw0rd#2025', 'abcd1234!']) {
+      testWidgets('새 비밀번호 "$next"는 특수문자가 없어도 있어도 통과해 그대로 서버로 간다', (
+        tester,
+      ) async {
+        await open(tester);
+        await openSheet(tester);
+        await fill(tester, 'old-pw', next, next);
+        await tester.tap(find.widgetWithText(SmashButton, '변경'));
+        await tester.pumpAndSettle();
+        expect(auth.changePasswordCalls, [(current: 'old-pw', next: next)]);
+      });
+    }
+
     testWidgets('입력 도움말은 서버 규칙과 같은 문구이다', (tester) async {
       await open(tester);
       await openSheet(tester);
-      expect(text('8자 이상, 영문, 숫자, 특수문자를 모두 포함해 주세요'), findsOneWidget);
+      expect(text('8자 이상이며 영문과 숫자를 포함해야 해요'), findsOneWidget);
+      expect(find.textContaining('특수문자'), findsNothing);
     });
 
-    testWidgets('탈퇴 시트는 규칙을 검사하지 않는다 (4자 비밀번호도 그대로 서버에 보낸다)', (tester) async {
-      await open(tester);
-      await tester.tap(text('탈퇴하기'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'pw12');
-      await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
-      await tester.pumpAndSettle();
-      expect(auth.withdrawCalls, ['pw12']);
-    });
+    for (final pw in [
+      'pw',
+      'pw12',
+      'abc1234',
+      'abcdefgh',
+      '12345678',
+      '!!!!1111',
+      '예전비번',
+    ]) {
+      testWidgets('탈퇴 시트는 규칙을 검사하지 않는다: "$pw"도 그대로 서버에 보낸다', (tester) async {
+        await open(tester);
+        await tester.tap(text('탈퇴하기'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), pw);
+        await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+        await tester.pumpAndSettle();
+        expect(auth.withdrawCalls, [pw]);
+        expect(find.textContaining('8자 이상'), findsNothing);
+      });
+    }
   });
 
   group('오픈소스 라이선스', () {
@@ -685,11 +712,7 @@ void main() {
       await open(tester, appTheme: AppTheme.dark());
       expect(
         tester.getSemantics(text('오픈소스 라이선스')),
-        isSemantics(
-          label: '오픈소스 라이선스',
-          isButton: true,
-          hasTapAction: true,
-        ),
+        isSemantics(label: '오픈소스 라이선스', isButton: true, hasTapAction: true),
       );
       handle.dispose();
     });

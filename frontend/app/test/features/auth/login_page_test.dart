@@ -96,20 +96,32 @@ void main() {
       expect(fake.loginCalls, [('20250001', ' pass word ')]);
     });
 
-    testWidgets('로그인은 새 비밀번호 규칙을 검사하지 않는다 (예전에 4자로 만든 비밀번호도 서버에 그대로 보낸다)', (
-      tester,
-    ) async {
-      final (fake, _) = await open(
+    for (final pw in [
+      'pw',
+      'pw12',
+      'abc1234',
+      'abcdefgh',
+      '12345678',
+      '!!!!1111',
+      '예전비번',
+    ]) {
+      testWidgets('로그인은 새 비밀번호 규칙을 검사하지 않는다: "$pw"도 서버에 그대로 보낸다', (
         tester,
-        onLogin: (self, s, p) async => self.fail('x'),
-      );
-      await tester.enterText(textField(0), '20250001');
-      await tester.enterText(textField(1), 'pw12');
-      await tapLogin(tester);
+      ) async {
+        final (fake, _) = await open(
+          tester,
+          onLogin: (self, s, p) async => self.fail('x'),
+        );
+        await tester.enterText(textField(0), '20250001');
+        await tester.enterText(textField(1), pw);
+        await tapLogin(tester);
 
-      expect(fake.loginCalls, [('20250001', 'pw12')]);
-      expect(find.text('8자 이상으로 입력해 주세요.'), findsNothing);
-    });
+        expect(fake.loginCalls, [('20250001', pw)]);
+        expect(find.text('8자 이상으로 입력해 주세요.'), findsNothing);
+        expect(find.text('영문을 포함해 주세요.'), findsNothing);
+        expect(find.text('숫자를 포함해 주세요.'), findsNothing);
+      });
+    }
 
     testWidgets('처리 중에 버튼을 또 눌러도 다시 부르지 않는다', (tester) async {
       final (fake, _) = await open(tester); // onLogin이 없어 요청 중으로 남는다

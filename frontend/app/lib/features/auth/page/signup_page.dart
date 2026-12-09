@@ -264,7 +264,8 @@ class _SignupPasswordPageState extends ConsumerState<SignupPasswordPage> {
     if (ref.read(authProvider).isLoading) return;
 
     final password = _controller.text;
-    final error = password.isEmpty
+    // 비었거나 공백뿐이면 입력 안내다 (서버도 공백뿐인 비밀번호를 비어 있는 것으로 거절한다)
+    final error = password.trim().isEmpty
         ? AuthMessages.passwordRequired
         : PasswordRule.errorOf(password);
     setState(() => _error = error);

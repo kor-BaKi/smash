@@ -59,14 +59,13 @@ abstract final class AuthMessages {
   static const passwordTitle = '비밀번호를 정해 주세요';
 
   /// 새 비밀번호 규칙 안내 (가입 화면의 부제와 비밀번호 변경의 입력 도움말이 같은 문구를 쓴다). 규칙은 `PasswordRule`
-  static const passwordRuleHelp = '8자 이상, 영문, 숫자, 특수문자를 모두 포함해 주세요';
+  static const passwordRuleHelp = '8자 이상이며 영문과 숫자를 포함해야 해요';
   static const passwordSubtitle = passwordRuleHelp;
 
   /// 규칙을 어긴 입력창 아래 문구 (가입과 비밀번호 변경 공통, 앞에서부터 처음 어긴 하나만)
   static const passwordTooShort = '8자 이상으로 입력해 주세요.';
   static const passwordNeedLetter = '영문을 포함해 주세요.';
   static const passwordNeedDigit = '숫자를 포함해 주세요.';
-  static const passwordNeedSpecial = '특수문자(!, @, # 등)를 포함해 주세요.';
   static const signupSubmit = '가입하기';
   static const backToFirst = '1단계로 가기';
 
