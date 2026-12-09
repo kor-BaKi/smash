@@ -5,6 +5,7 @@ import 'home_tab_states.dart';
 import 'login_screen_states.dart';
 import 'poll_screen_states.dart';
 import 'profile_tab_states.dart';
+import 'schedule_calendar_states.dart';
 import 'screen_entry.dart';
 import 'signup_screen_states.dart';
 
@@ -14,6 +15,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   loginScreenEntry,
   signupScreenEntry,
   homeShellScreenEntry,
+  scheduleCalendarScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,
   adminTabScreenEntry,

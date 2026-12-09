@@ -3,7 +3,7 @@
 const migratedScreens = <String>[
   'lib/features/auth/page/login_page.dart', // S1a
   'lib/features/auth/page/signup_page.dart', // S1b
-  'lib/features/home/page/home_page.dart', // S2b 홈 셸 (탭 안쪽 옛 화면은 LegacyTabFrame으로 감싼다)
+  'lib/features/home/page/home_page.dart', // S2b 홈 셸 (S5: 일정 탭만 살려 두고 숨긴다)
   'lib/features/home/page/home_tab_view.dart', // S3b-1 홈 탭 내용
   'lib/features/home/page/carryover_sheet.dart', // S3b-2 이월 시트
   'lib/features/home/page/travel_sheet.dart', // S3b-2 이동 방법 시트
@@ -21,5 +21,8 @@ const migratedScreens = <String>[
   'lib/features/home/page/poll_result_sheet.dart', // S4 투표 결과 시트
   'lib/features/home/page/poll_voters_sheet.dart', // S4 수정 투표자 시트
   'lib/features/home/page/poll_widgets.dart', // S4 투표 화면이 같이 쓰는 배지와 문구
-  'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환
+  'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환 (S5: 둘 다 새 화면)
+  'lib/features/home/page/schedule_calendar_view.dart', // S5 일정 탭의 달력
+  'lib/features/home/page/schedule_event_sheet.dart', // S5 행사 추가 시트
+  'lib/features/home/schedule_calendar_text.dart', // S5 달력의 문구와 표시 모양
 ];

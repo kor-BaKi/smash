@@ -7,14 +7,17 @@ import '../../features/auth/model/auth_model.dart';
 import '../../features/home/page/admin_menu_page.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/home_tab_view.dart';
-import '../../features/home/page/legacy_tab_frame.dart';
 import '../../features/home/page/schedule_tab.dart';
 import '../../features/home/provider/activity_provider.dart';
 import '../../features/home/provider/auth_provider.dart';
+import '../../features/home/model/participation_model.dart';
+import '../../features/home/provider/calendar_events_provider.dart';
+import '../../features/home/provider/participation_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
+import 'fake_schedule.dart';
 import 'screen_entry.dart';
 
 /// 갤러리에서 처음 선택할 탭 (상태마다 다르게 덮어쓴다)
@@ -129,13 +132,6 @@ Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
       initialView: ProviderScope.containerOf(
         context,
       ).read(_initialViewProvider),
-      calendarBuilder: (_) => const _OldStylePage('캘린더', withAppBar: false),
-      pollsBuilder: (_) => _OldStylePage(
-        '투표',
-        actions: user.isAdmin
-            ? [IconButton(icon: const Icon(Icons.add), onPressed: () {})]
-            : null,
-      ),
     ),
     HomeTab.admin => AdminMenuPage(
       customSections: ProviderScope.containerOf(
@@ -144,7 +140,7 @@ Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
     ),
     HomeTab.profile => const SmashLargeTitlePage.collapsing(
       title: '내 정보',
-      child: LegacyTabFrame(child: _RoleSwitchPage()),
+      child: _RoleSwitchPage(),
     ),
   };
 }
@@ -165,6 +161,15 @@ List<Override> _overrides(
   // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 활동, 투표, 호차를 가짜로 바꾼다 (오늘 활동 없음)
   activityProvider.overrideWith((ref) => FakeActivityNotifier()),
   pollProvider.overrideWith((ref) => FakePollNotifier()),
+  // 일정 탭의 달력은 실제 화면이다: 서버 없이 뜨도록 참여 기록과 행사를 가짜로 바꾼다 (기록 없음)
+  participationProvider.overrideWith(
+    (ref) => FakeParticipationNotifier(
+      monthBuilder: (_) => const ParticipationMonth(items: [], summary: null),
+    ),
+  ),
+  calendarEventsProvider.overrideWith(
+    (ref) => FakeCalendarEventsNotifier(monthBuilder: (_) => const []),
+  ),
   transportByActivityProvider.overrideWith(
     (ref, id) => FakeTransportNotifier(),
   ),
@@ -173,7 +178,7 @@ List<Override> _overrides(
 final homeShellScreenEntry = ScreenEntry(
   name: '홈 셸 (S3a-1b)',
   description:
-      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날), 일정 탭은 달력 | 투표 전환이고 일정과 내 정보 탭 안쪽은 옛 화면을 흉내 낸 임시 화면이다 (S4~S6에서 교체)',
+      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날), 일정 탭은 달력 | 투표 전환이고 일정 탭 안쪽(달력, 투표)도 실제 화면이다 (달력은 기록 없는 달). 내 정보 탭 안쪽만 임시 화면이다',
   path: '/home',
   // 실제 앱처럼 앱 전체 테마는 옛 어두운 테마다
   builder: (_) => Theme(
@@ -192,11 +197,11 @@ final homeShellScreenEntry = ScreenEntry(
       overrides: _overrides(FakeAuthNotifier.fakeUser, HomeTab.home),
     ),
     ScreenState(
-      '부원 일정 탭: 달력 (옛 화면 흉내)',
+      '부원 일정 탭: 달력',
       overrides: _overrides(FakeAuthNotifier.fakeUser, HomeTab.schedule),
     ),
     ScreenState(
-      '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)',
+      '부원 일정 탭: 투표',
       overrides: _overrides(
         FakeAuthNotifier.fakeUser,
         HomeTab.schedule,

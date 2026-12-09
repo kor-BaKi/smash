@@ -12,7 +12,6 @@ import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_need_group_notice.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/home_tab_view.dart';
-import 'package:app/features/home/page/legacy_tab_frame.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
@@ -173,28 +172,51 @@ void main() {
     });
   });
 
-  group('탭 전환: 현재 탭만 만들고 상태를 유지하지 않는다', () {
+  group('탭 전환: 일정 탭만 상태를 유지하고 나머지는 지금 탭만 만든다', () {
     testWidgets('처음에는 선택한 탭만 만들어진다', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeAdmin);
       expect(events, ['init home']);
     });
 
-    testWidgets('다른 탭으로 가면 이전 탭은 사라지고, 돌아오면 처음부터 다시 만든다', (tester) async {
+    testWidgets('다른 탭으로 가면 홈은 사라지고 돌아오면 새로 만들지만, 일정 탭은 살아 있다', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeAdmin);
       await select(tester, '일정');
       expect(find.text('TAB-schedule'), findsOneWidget);
       expect(find.text('TAB-home'), findsNothing);
       await select(tester, '홈');
       expect(find.text('TAB-home'), findsOneWidget);
+      expect(
+        find.text('TAB-schedule'),
+        findsNothing,
+        reason: '보이지 않는 일정 탭은 그려지지도 읽히지도 않는다',
+      );
+      expect(
+        find.text('TAB-schedule', skipOffstage: false),
+        findsOneWidget,
+        reason: '그래도 살아 있다',
+      );
 
-      // 새 탭이 먼저 만들어지고 이전 탭이 나중에 정리되는 순서는 상관없다. 탭마다 만든 횟수와 정리한 횟수가 중요하다
+      // 탭마다 만든 횟수와 정리한 횟수가 중요하다 (순서는 상관없다)
       int count(String what) => events.where((e) => e == what).length;
       expect(count('init home'), 2, reason: '홈은 돌아올 때 새로 만든다');
       expect(count('dispose home'), 1);
       expect(count('init schedule'), 1);
-      expect(count('dispose schedule'), 1);
-      expect(events.length, 5);
+      expect(count('dispose schedule'), 0, reason: '일정 탭은 정리되지 않는다');
+      expect(events.length, 4);
       expect(nav(tester).selectedIndex, 0);
+    });
+
+    testWidgets('일정 탭을 다시 열어도 새로 만들지 않는다 (처음 한 번만 만든다)', (tester) async {
+      await open(tester, user: FakeAuthNotifier.fakeAdmin);
+      await select(tester, '일정');
+      await select(tester, '운영');
+      await select(tester, '일정');
+      await select(tester, '내 정보');
+      await select(tester, '일정');
+      int count(String what) => events.where((e) => e == what).length;
+      expect(count('init schedule'), 1);
+      expect(count('dispose schedule'), 0);
+      expect(find.text('TAB-schedule'), findsOneWidget);
     });
 
     testWidgets('이미 선택한 탭을 다시 눌러도 다시 만들지 않는다', (tester) async {
@@ -421,18 +443,11 @@ void main() {
     });
   });
 
-  group('옛 화면 탭의 바탕 (밝은 셸 안에서 흰 글자가 읽히도록)', () {
+  group('탭 내용의 바탕 (밝은 셸 색으로 그려진다)', () {
     testWidgets('홈 탭 내용은 새 디자인이라 어두운 바탕 틀 안에 놓이지 않는다 (S3b-1)', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeUser, probes: false);
       expect(find.byType(HomeTabView), findsOneWidget);
       expect(find.byType(NeedGroupNotice), findsOneWidget);
-      expect(
-        find.ancestor(
-          of: find.byType(HomeTabView),
-          matching: find.byType(LegacyTabFrame),
-        ),
-        findsNothing,
-      );
     });
 
     testWidgets('홈 탭의 빈 자리는 밝은 셸 색으로 그려진다 (어두운 옛 바탕이 아니다)', (tester) async {
@@ -458,7 +473,6 @@ void main() {
         probes: false,
       );
       expect(find.byType(AdminMenuPage), findsOneWidget);
-      expect(find.byType(LegacyTabFrame), findsNothing);
     });
 
     testWidgets(
@@ -478,25 +492,28 @@ void main() {
       expect(find.text('가능 요일 제출하기'), findsOneWidget);
     });
 
-    test('옛 화면(일정 안의 달력과 투표)만 틀을 쓰고 홈과 내 정보(새 화면)는 쓰지 않는다 (소스 확인)', () {
-      int uses(String path) => RegExp(
-        r'LegacyTabFrame\(',
-      ).allMatches(File(path).readAsStringSync()).length;
+    test('옛 어두운 틀(LegacyTabFrame)과 옛 달력 화면은 없어졌다 (소스 확인)', () {
       expect(
-        uses('lib/features/home/page/home_page.dart'),
-        0,
-        reason: '홈은 새 디자인',
+        File('lib/features/home/page/legacy_tab_frame.dart').existsSync(),
+        isFalse,
+        reason: '모든 탭이 새 화면이라 틀이 필요 없다 (S5)',
       );
       expect(
-        uses('lib/features/home/page/schedule_tab.dart'),
-        1,
-        reason: '달력과 투표',
+        File('lib/features/home/page/calendar_tab_page.dart').existsSync(),
+        isFalse,
+        reason: '옛 달력 화면은 새 달력(schedule_calendar_view)으로 바뀌었다',
       );
-      expect(
-        uses('lib/features/home/page/profile_page.dart'),
-        0,
-        reason: '내 정보 탭은 S6에서 새 화면이 되었다',
-      );
+      for (final path in [
+        'lib/features/home/page/home_page.dart',
+        'lib/features/home/page/schedule_tab.dart',
+        'lib/features/home/page/profile_page.dart',
+      ]) {
+        expect(
+          File(path).readAsStringSync().contains('LegacyTabFrame'),
+          isFalse,
+          reason: path,
+        );
+      }
     });
   });
 }

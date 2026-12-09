@@ -21,8 +21,8 @@ void main() {
   test('행렬이 검증하는 상태 6가지가 계획한 것이다', () {
     expect(states.map((s) => s.label), [
       '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)',
-      '부원 일정 탭: 달력 (옛 화면 흉내)',
-      '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)',
+      '부원 일정 탭: 달력',
+      '부원 일정 탭: 투표',
       '임원 홈 탭 (탭 4개)',
       '임원 운영 탭 (10개 항목)',
       '내 정보 탭 (옛 설정 화면 흉내)',
@@ -31,8 +31,8 @@ void main() {
 
   const expectedTabs = {
     '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': ['홈', '일정', '내 정보'],
-    '부원 일정 탭: 달력 (옛 화면 흉내)': ['홈', '일정', '내 정보'],
-    '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)': ['홈', '일정', '내 정보'],
+    '부원 일정 탭: 달력': ['홈', '일정', '내 정보'],
+    '부원 일정 탭: 투표': ['홈', '일정', '내 정보'],
     '임원 홈 탭 (탭 4개)': ['홈', '일정', '운영', '내 정보'],
     '임원 운영 탭 (10개 항목)': ['홈', '일정', '운영', '내 정보'],
     '내 정보 탭 (옛 설정 화면 흉내)': ['홈', '일정', '운영', '내 정보'],
@@ -40,8 +40,8 @@ void main() {
 
   const shellTitle = {
     '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': '홈',
-    '부원 일정 탭: 달력 (옛 화면 흉내)': '일정',
-    '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)': '일정',
+    '부원 일정 탭: 달력': '일정',
+    '부원 일정 탭: 투표': '일정',
     '임원 홈 탭 (탭 4개)': '홈',
     '임원 운영 탭 (10개 항목)': '운영',
     '내 정보 탭 (옛 설정 화면 흉내)': '내 정보',
@@ -65,17 +65,13 @@ void main() {
                 conditions: c,
               );
 
-              // 제목: 탭 화면의 큰 제목 하나. 셸 앱바는 없고, 옛 화면 흉내의 자기 앱바는 투표에서만 하나
+              // 제목: 탭 화면의 큰 제목 하나. 셸 앱바도, 옛 앱바도 없다 (일정 탭 안쪽이 모두 새 화면이 되었다)
               final appBarFinder = find.byType(SmashLargeTitlePage);
               expect(appBarFinder, findsOneWidget);
               expect(tabTitle(tester), shellTitle[state.label]);
               expect(find.byType(SmashAppBar), findsNothing);
               final oldAppBars = find.byType(AppBar).evaluate().length;
-              expect(
-                oldAppBars,
-                state.label.contains('투표') ? 1 : 0,
-                reason: '옛 앱바는 투표 보기에서만 겹친다 (임시)',
-              );
+              expect(oldAppBars, 0, reason: '옛 앱바가 없다');
               // 큰 제목(홈은 인사말)은 상단 바 아래에 있고 폭 안에 있다. 일정과 내 정보(접는 방식)는
               // 키보드가 올라오고 글자가 아주 커서 자리가 모자라면 큰 제목 대신 상단 바에 작은 제목을 보인다
               final big = state.label.contains('홈 탭')
@@ -118,13 +114,19 @@ void main() {
               }
 
               // 제목 영역에는 버튼이 없다 (뒤로 가기도, 프로필 버튼도): 내 정보는 하단 탭이고 첫 화면이라 뒤로 가기가 없다
-              expect(
-                find.descendant(
-                  of: appBarFinder,
-                  matching: find.byType(SmashIconButton),
-                ),
-                findsNothing,
-              );
+              // (제목 영역 = 위 바와 큰 제목. 일정 탭 달력의 이전, 다음 달 버튼은 내용 안에 있으므로 제외한다)
+              for (final titleArea in [
+                find.byKey(SmashLargeTitlePage.barKey),
+                find.byType(SmashLargeTitle),
+              ]) {
+                expect(
+                  find.descendant(
+                    of: titleArea,
+                    matching: find.byType(SmashIconButton),
+                  ),
+                  findsNothing,
+                );
+              }
               expect(
                 find.descendant(
                   of: appBarFinder,

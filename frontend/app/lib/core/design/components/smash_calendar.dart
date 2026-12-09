@@ -68,6 +68,24 @@ class SmashPeriodSegment {
   bool covers(int column) => column >= startColumn && column <= endColumn;
 }
 
+/// 날짜 칸에 찍는 표시의 모양. 색만으로 종류를 구분하지 않도록 종류마다 모양이 다르다
+enum SmashMarkerShape { circle, diamond, triangle, square }
+
+/// 날짜 칸의 숫자 아래에 찍는 작은 표시 하나 (예: 내가 참여한 날, 행사가 있는 날).
+///
+/// 종류는 [shape]로 구분하고 [color]는 보조 단서이다. [label]은 스크린리더가 칸을 읽을 때 날짜 뒤에 붙여 읽는 말이다.
+class SmashCalendarMarker {
+  const SmashCalendarMarker({
+    required this.shape,
+    required this.color,
+    required this.label,
+  });
+
+  final SmashMarkerShape shape;
+  final Color color;
+  final String label;
+}
+
 /// 날짜 계산 도구 (화면 없이 테스트할 수 있게 분리했다)
 class SmashCalendarMath {
   const SmashCalendarMath._();
@@ -258,6 +276,7 @@ class SmashCalendar extends StatefulWidget {
     required this.onMonthChanged,
     this.selectedDay,
     this.hasEventOn,
+    this.markersOn,
     this.isDayEnabled,
     this.highlightRanges = const [],
     this.highlightLabel = '',
@@ -280,6 +299,11 @@ class SmashCalendar extends StatefulWidget {
   /// 집합은 시각이 지워진 날짜로 키를 맞춰야 하는데 그 실수가 조용히 점이 안 찍히는 버그가 되고,
   /// 함수는 화면이 가진 목록으로 바로 계산할 수 있고 보이는 한 달 날짜에만 불린다 ([isDayEnabled]와 같은 방식)
   final bool Function(DateTime day)? hasEventOn;
+
+  /// 날짜마다 찍을 표시들 (모양이 다른 작은 표시, 가운데 한 줄). [hasEventOn]의 점과 함께 쓸 수 있다.
+  /// 표시마다 [SmashCalendarMarker.label]이 칸의 읽는 말에 날짜 뒤에 붙는다 ("12월 9일 수요일, 오늘, 참여").
+  /// [hasEventOn]처럼 함수로 받으며 보이는 한 달 날짜에만 불린다
+  final List<SmashCalendarMarker> Function(DateTime day)? markersOn;
 
   /// false를 돌려주는 날은 누를 수 없다 (예: 지난 날짜). null이면 모두 누를 수 있다
   final bool Function(DateTime day)? isDayEnabled;
@@ -439,6 +463,7 @@ class _SmashCalendarState extends State<SmashCalendar> {
                     highlighted: _inHighlight(week[col]!),
                     highlightLabel: widget.highlightLabel,
                     hasEvent: widget.hasEventOn?.call(week[col]!) ?? false,
+                    markers: widget.markersOn?.call(week[col]!) ?? const [],
                     reservePeriodLanes: periods != null,
                     hiddenPeriodCount: hiddenCounts[col] ?? 0,
                     periodPhrases: periods == null
@@ -675,6 +700,7 @@ class _DayCell extends StatelessWidget {
     required this.highlighted,
     required this.highlightLabel,
     required this.hasEvent,
+    required this.markers,
     required this.reservePeriodLanes,
     required this.hiddenPeriodCount,
     required this.periodPhrases,
@@ -697,6 +723,7 @@ class _DayCell extends StatelessWidget {
   final bool highlighted;
   final String highlightLabel;
   final bool hasEvent;
+  final List<SmashCalendarMarker> markers;
   final bool reservePeriodLanes;
 
   /// 줄 수를 넘어 가려진 기간 수 (0이면 "+N"이 없다)
@@ -711,6 +738,7 @@ class _DayCell extends StatelessWidget {
       SmashCalendarMath.dayLabel(day),
       if (isToday) '오늘',
       if (hasEvent) SmashCalendar.eventLabel,
+      for (final marker in markers) marker.label,
       ...periodPhrases,
       if (highlighted && highlightLabel.isNotEmpty) highlightLabel,
       if (!enabled) '선택할 수 없음',
@@ -801,7 +829,20 @@ class _DayCell extends StatelessWidget {
                                       dimension: _dotSize,
                                     ),
                                   ),
-                                if (hasEvent && hiddenPeriodCount > 0)
+                                for (var i = 0; i < markers.length; i++) ...[
+                                  if (i > 0 || hasEvent)
+                                    const SizedBox(width: 3),
+                                  SmashMarkerGlyph(
+                                    key: ValueKey(
+                                      'marker|${keyOf(day)}|${markers[i].shape.name}',
+                                    ),
+                                    shape: markers[i].shape,
+                                    color: markers[i].color,
+                                    size: 8,
+                                  ),
+                                ],
+                                if ((hasEvent || markers.isNotEmpty) &&
+                                    hiddenPeriodCount > 0)
                                   const SizedBox(width: 4),
                                 if (hiddenPeriodCount > 0)
                                   MediaQuery.withClampedTextScaling(
@@ -845,4 +886,75 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 작은 표시 하나를 모양별로 그린다 (날짜 칸과 범례, 날짜 목록이 같은 모양을 쓴다). 읽히지 않는다 (옆의 글자가 뜻을 말한다)
+class SmashMarkerGlyph extends StatelessWidget {
+  const SmashMarkerGlyph({
+    super.key,
+    required this.shape,
+    required this.color,
+    this.size = 7,
+  });
+
+  final SmashMarkerShape shape;
+  final Color color;
+
+  /// 한 변(지름)의 길이
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: switch (shape) {
+        SmashMarkerShape.circle => DecoratedBox(
+          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          child: SizedBox.square(dimension: size),
+        ),
+        SmashMarkerShape.square => DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(size / 7),
+          ),
+          child: SizedBox.square(dimension: size - 1),
+        ),
+        SmashMarkerShape.diamond => SizedBox.square(
+          dimension: size + 1,
+          child: Center(
+            child: Transform.rotate(
+              angle: 0.7853981633974483,
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: color),
+                child: SizedBox.square(dimension: size * 0.72),
+              ),
+            ),
+          ),
+        ),
+        SmashMarkerShape.triangle => CustomPaint(
+          size: Size(size + 1, size),
+          painter: _TrianglePainter(color),
+        ),
+      },
+    );
+  }
+}
+
+class _TrianglePainter extends CustomPainter {
+  const _TrianglePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(size.width / 2, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_TrianglePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

@@ -4,11 +4,15 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
+import 'package:app/dev/screens/fake_schedule.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
+import 'package:app/features/home/model/participation_model.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/calendar_events_provider.dart';
+import 'package:app/features/home/provider/participation_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
@@ -66,6 +70,22 @@ void main() {
             ),
           ),
           pollProvider.overrideWith((r) => FakePollNotifier()),
+          participationProvider.overrideWith(
+            (r) => FakeParticipationNotifier(
+              monthBuilder: (m) => ParticipationMonth(
+                items: const [],
+                summary: MonthSummary(
+                  year: m.year,
+                  month: m.month,
+                  guaranteedCount: 4,
+                  participatedCount: 0,
+                ),
+              ),
+            ),
+          ),
+          calendarEventsProvider.overrideWith(
+            (r) => FakeCalendarEventsNotifier(monthBuilder: (_) => const []),
+          ),
           profileDataSourceProvider.overrideWithValue(FakeProfileDataSource()),
           transportByActivityProvider.overrideWith(
             (r, id) => FakeTransportNotifier(),
@@ -149,12 +169,12 @@ void main() {
     expect(collapsed(tester), isTrue);
   });
 
-  testWidgets('일정(달력): 낮은 화면에서 임시 세로 스크롤을 내리면 제목이 접히고 전환은 남으며, 올리면 펼쳐진다', (
+  testWidgets('일정(달력): 낮은 화면에서 세로 스크롤을 내리면 제목이 접히고 전환은 남으며, 올리면 펼쳐진다', (
     tester,
   ) async {
     await open(tester, HomeTab.schedule);
     expect(big('일정'), findsOneWidget);
-    final scroll = find.byType(SingleChildScrollView);
+    final scroll = find.byType(ListView);
     final position = tester
         .state<ScrollableState>(
           find.descendant(of: scroll, matching: find.byType(Scrollable)).first,
@@ -173,10 +193,7 @@ void main() {
 
   testWidgets('일정: 접힌 채 투표로 바꾸면 제목이 다시 펼쳐진다', (tester) async {
     await open(tester, HomeTab.schedule);
-    await tester.drag(
-      find.byType(SingleChildScrollView),
-      const Offset(0, -300),
-    );
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isTrue);
     await tester.tap(find.bySemanticsLabel(RegExp('^투표')).first);

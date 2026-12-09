@@ -8,6 +8,7 @@ import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_gallery_app.dart';
 import 'package:app/dev/screens/home_shell_states.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/dev/screens/schedule_calendar_states.dart';
 import 'package:app/dev/screens/screen_registry.dart';
 import 'package:app/dev/screens/signup_screen_states.dart';
 import 'package:flutter/material.dart';
@@ -79,14 +80,46 @@ void main() {
       final labels = homeShellScreenEntry.states.map((s) => s.label).toList();
       expect(labels.take(6), [
         '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)',
-        '부원 일정 탭: 달력 (옛 화면 흉내)',
-        '부원 일정 탭: 투표 (옛 화면 흉내: 자기 앱바가 겹침)',
+        '부원 일정 탭: 달력',
+        '부원 일정 탭: 투표',
         '임원 홈 탭 (탭 4개)',
         '임원 운영 탭 (10개 항목)',
         '내 정보 탭 (옛 설정 화면 흉내)',
       ]);
       expect(labels.last, startsWith('직접 눌러 보기'));
       expect(screenGalleryEntries, contains(homeShellScreenEntry));
+    });
+
+    test('일정 탭 달력(S5)은 갤러리에 올라 있고 계획한 상태들을 가진다', () {
+      expect(screenGalleryEntries, contains(scheduleCalendarScreenEntry));
+      final labels = scheduleCalendarScreenEntry.states
+          .map((s) => s.label)
+          .toList();
+      expect(labels.length, 16);
+      for (final needle in [
+        '평범한 달',
+        '날짜 선택: 참여가 있는 날',
+        '날짜 선택: 이월한 날',
+        '날짜 선택: 투표와 행사가 있는 날',
+        '날짜 선택: 아무것도 없는 날',
+        '요약 완료',
+        '참여 기록 없음',
+        '처음 불러오는 중',
+        '불러오기 실패',
+        '5주 달이라 보장 5회',
+        '활동이 취소돼 보장 3회',
+        '조 미배정',
+        '6주 달',
+      ]) {
+        expect(
+          labels.where((l) => l.contains(needle)),
+          isNotEmpty,
+          reason: needle,
+        );
+      }
+      expect(labels.last, startsWith('직접 눌러 보기'));
+      expect(scheduleCalendarScreenEntry.path, '/home');
+      expect(scheduleCalendarScreenEntry.stubPaths, ['/login']);
     });
 
     test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 20가지, 이름 중복 없음)', () {

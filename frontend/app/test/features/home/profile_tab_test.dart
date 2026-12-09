@@ -9,6 +9,7 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
+import 'package:app/features/home/page/schedule_calendar_view.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:dio/dio.dart';
@@ -18,7 +19,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:table_calendar/table_calendar.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
@@ -158,8 +158,8 @@ void main() {
     });
   });
 
-  group('탭을 오가면 기존 탭과 같게 처음부터 다시 만든다 (상태를 유지하지 않는다)', () {
-    testWidgets('일정 탭의 달력: 다음 달로 넘겼다가 다른 탭에 갔다 오면 이번 달로 돌아와 있다', (
+  group('탭을 오가면 처음부터 다시 만든다 (일정 탭만 예외로 상태를 유지한다)', () {
+    testWidgets('일정 탭의 달력은 예외로 상태를 유지한다: 다음 달로 넘겼다가 다른 탭에 갔다 와도 그 달이다', (
       tester,
     ) async {
       await openHome(tester, FakeAuthNotifier.fakeUser);
@@ -172,12 +172,13 @@ void main() {
       expect(thisMonth, isNotEmpty);
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
-      expect(header(), isNot(thisMonth));
+      final nextMonth = header();
+      expect(nextMonth, isNot(thisMonth));
 
       await select(tester, '내 정보');
       await select(tester, '일정');
-      expect(find.byType(TableCalendar), findsOneWidget);
-      expect(header(), thisMonth, reason: '탭을 오가면 달력이 처음 상태(이번 달)로 다시 만들어진다');
+      expect(find.byType(ScheduleCalendarView), findsOneWidget);
+      expect(header(), nextMonth, reason: '일정 탭은 살려 두어서 보던 달이 그대로이다');
     });
 
     testWidgets('내 정보 탭: 아래로 스크롤했다가 다른 탭에 갔다 오면 맨 위에서 다시 시작한다', (tester) async {

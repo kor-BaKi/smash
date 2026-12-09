@@ -2,25 +2,28 @@ import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/fake_schedule.dart';
 import 'package:app/features/auth/model/auth_model.dart';
+import 'package:app/features/home/model/participation_model.dart';
 import 'package:app/features/home/page/home_page.dart';
-import 'package:app/features/home/page/legacy_tab_frame.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
+import 'package:app/features/home/page/schedule_calendar_view.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
+import 'package:app/features/home/provider/calendar_events_provider.dart';
+import 'package:app/features/home/provider/participation_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:table_calendar/table_calendar.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 일정 탭: "달력 | 투표" 전환, 투표 쪽은 새 투표 목록(달력 쪽만 옛 화면)
+/// 일정 탭: "달력 | 투표" 전환. 둘 다 새 화면이고, 한 번 열린 화면은 전환해도 살아 있다
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
@@ -31,12 +34,14 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     originalAdapter = ApiClient.instance.httpClientAdapter;
-    // 서버는 가짜로 실패한다 (옛 화면은 빈 모양으로 뜬다)
+    // 서버는 가짜로 실패한다 (화면이 실패 상태로 뜬다)
     ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
       (o) async => jsonResponse(500),
     );
   });
   tearDown(() => ApiClient.instance.httpClientAdapter = originalAdapter);
+
+  final today = DateTime(2026, 12, 9);
 
   Future<void> open(WidgetTester tester, UserInfo user) async {
     tester.view.physicalSize = const Size(402, 874);
@@ -45,7 +50,26 @@ void main() {
     final fake = FakeAuthNotifier(initial: AuthState(user: user));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authProvider.overrideWith((r) => fake)],
+        overrides: [
+          authProvider.overrideWith((r) => fake),
+          scheduleClockProvider.overrideWithValue(() => today),
+          participationProvider.overrideWith(
+            (r) => FakeParticipationNotifier(
+              monthBuilder: (m) => ParticipationMonth(
+                items: const [],
+                summary: MonthSummary(
+                  year: m.year,
+                  month: m.month,
+                  guaranteedCount: 4,
+                  participatedCount: 1,
+                ),
+              ),
+            ),
+          ),
+          calendarEventsProvider.overrideWith(
+            (r) => FakeCalendarEventsNotifier(monthBuilder: (_) => const []),
+          ),
+        ],
         child: MaterialApp(
           theme: AppTheme.dark(),
           locale: const Locale('ko', 'KR'),
@@ -70,9 +94,10 @@ void main() {
   final admin = FakeAuthNotifier.fakeAdmin;
 
   group('달력 | 투표 전환', () {
-    testWidgets('처음에는 달력이 보이고 전환 조각은 달력, 투표 두 개다', (tester) async {
+    testWidgets('처음에는 새 달력이 보이고 전환 조각은 달력, 투표 두 개다', (tester) async {
       await open(tester, member);
-      expect(find.byType(TableCalendar), findsOneWidget);
+      expect(find.byType(ScheduleCalendarView), findsOneWidget);
+      expect(find.byType(SmashCalendar), findsOneWidget);
       expect(find.byType(PollListView), findsNothing);
       final control = tester.widget<SmashSegmentedControl<ScheduleView>>(
         find.byType(SmashSegmentedControl<ScheduleView>),
@@ -81,24 +106,42 @@ void main() {
       expect(control.selected, ScheduleView.calendar);
     });
 
-    testWidgets('투표를 고르면 투표 화면만 만들어지고, 달력을 고르면 달력으로 돌아온다', (tester) async {
+    testWidgets('투표를 고르면 투표 목록이 보이고, 달력은 살아 있지만 보이지 않는다', (tester) async {
       await open(tester, member);
       await pickView(tester, '투표');
       expect(find.byType(PollListView), findsOneWidget);
-      expect(find.byType(TableCalendar), findsNothing, reason: '고른 화면만 만든다');
+      expect(
+        find.byType(SmashCalendar),
+        findsNothing,
+        reason: '보이지 않는 화면은 그려지지 않는다',
+      );
+      expect(
+        find.byType(SmashCalendar, skipOffstage: false),
+        findsOneWidget,
+        reason: '달력은 살아 있다',
+      );
       await pickView(tester, '달력');
-      expect(find.byType(TableCalendar), findsOneWidget);
+      expect(find.byType(SmashCalendar), findsOneWidget);
       expect(find.byType(PollListView), findsNothing);
     });
 
-    testWidgets('일정 탭을 벗어났다 돌아오면 달력부터 다시 시작한다 (상태를 유지하지 않는다)', (tester) async {
+    testWidgets('전환했다 돌아와도 달력의 달과 고른 날이 그대로이다', (tester) async {
       await open(tester, member);
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+      expect(find.text('2027년 1월'), findsOneWidget);
       await pickView(tester, '투표');
-      await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
-      await tester.pumpAndSettle();
-      expect(find.byType(TableCalendar), findsOneWidget);
+      await pickView(tester, '달력');
+      expect(find.text('2027년 1월'), findsOneWidget);
+    });
+
+    testWidgets('투표를 한 번도 열지 않았으면 투표 목록은 만들어지지 않는다', (tester) async {
+      await open(tester, member);
+      expect(
+        find.byType(PollListView, skipOffstage: false),
+        findsNothing,
+        reason: '열기 전에는 만들지 않는다',
+      );
     });
 
     testWidgets('처음 보일 화면을 정할 수 있다 (갤러리와 테스트용)', (tester) async {
@@ -120,6 +163,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('POLLS'), findsOneWidget);
       expect(find.text('CAL'), findsNothing);
+      expect(find.text('CAL', skipOffstage: false), findsNothing);
     });
 
     testWidgets('스크린리더: 전환 그룹은 "일정 보기"로 읽히고 선택된 조각이 구분된다', (tester) async {
@@ -130,30 +174,22 @@ void main() {
     });
   });
 
-  group('투표 보기: 새 투표 목록', () {
-    testWidgets('큰 제목은 일정 하나이고 옛 앱바와 옛 탭이 없다 (새 화면이라 어두운 틀이 없다)', (
-      tester,
-    ) async {
+  group('새 화면 (옛 틀이 없다)', () {
+    testWidgets('큰 제목은 일정 하나이고 옛 앱바와 옛 탭, 어두운 틀이 없다', (tester) async {
       await open(tester, member);
-      await pickView(tester, '투표');
       expect(find.byType(SmashLargeTitlePage), findsOneWidget);
       expect(tabTitle(tester), '일정');
       expect(find.byType(AppBar), findsNothing);
       expect(find.byType(TabBar), findsNothing);
-      expect(
-        find.byType(LegacyTabFrame),
-        findsNothing,
-        reason: '투표는 새 화면이라 옛 틀이 없다',
-      );
     });
 
-    testWidgets('달력 쪽은 아직 옛 어두운 틀 안에 있다 (S5까지)', (tester) async {
+    testWidgets('투표 쪽도 새 투표 목록이고 옛 앱바가 없다', (tester) async {
       await open(tester, member);
-      expect(find.byType(LegacyTabFrame), findsOneWidget);
-      expect(find.byType(TableCalendar), findsOneWidget);
+      await pickView(tester, '투표');
+      expect(find.byType(AppBar), findsNothing);
     });
 
-    testWidgets('임원: "투표 만들기" 버튼을 누르면 투표 만들기 화면이 열리고 뒤로 가면 투표 목록이다', (
+    testWidgets('임원: 투표 쪽에서 "투표 만들기"를 누르면 만들기 화면이 열리고 뒤로 가면 투표 목록이다', (
       tester,
     ) async {
       await open(tester, admin);
@@ -176,8 +212,9 @@ void main() {
       expect(find.widgetWithText(SmashButton, '투표 만들기'), findsNothing);
     });
 
-    testWidgets('투표 목록을 여는 것만으로 오류(넘침)가 나지 않는다', (tester) async {
+    testWidgets('달력과 투표를 여는 것만으로 오류(넘침)가 나지 않는다', (tester) async {
       await open(tester, admin);
+      expect(tester.takeException(), isNull);
       await pickView(tester, '투표');
       expect(tester.takeException(), isNull);
     });

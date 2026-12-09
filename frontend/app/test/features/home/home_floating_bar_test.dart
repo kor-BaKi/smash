@@ -7,7 +7,6 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_page.dart';
-import 'package:app/features/home/page/legacy_tab_frame.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -192,41 +191,6 @@ void main() {
         );
         expect(tester.takeException(), isNull);
       });
-    }
-
-    for (final (name, tab, view) in [
-      ('일정(달력)', HomeTab.schedule, ScheduleView.calendar),
-    ]) {
-      testWidgets(
-        '옛 화면 $name ${device.$1}: 옛 내용은 막대 위에서 끝나고 어두운 바탕만 막대 뒤로 이어진다',
-        (tester) async {
-          await ignoringLegacyErrors(() async {
-            await open(tester, tab, device: device, view: view);
-          });
-          final frame = find.byType(LegacyTabFrame);
-          expect(frame, findsOneWidget);
-          final backdrop = find
-              .descendant(of: frame, matching: find.byType(ColoredBox))
-              .first;
-          expect(
-            tester.getRect(backdrop).bottom,
-            device.$2.height,
-            reason: '어두운 바탕은 화면 끝까지 (막대 뒤로 이어진다)',
-          );
-          expect(tester.widget<ColoredBox>(backdrop).color, AppColors.bg);
-          final safe = find
-              .descendant(of: frame, matching: find.byType(SafeArea))
-              .first;
-          final content = find
-              .descendant(of: safe, matching: find.byType(Scaffold))
-              .first;
-          expect(
-            tester.getRect(content).bottom,
-            lessThanOrEqualTo(capsuleTop(tester)),
-            reason: '옛 화면은 막대 위에서 끝난다',
-          );
-        },
-      );
     }
   }
 }

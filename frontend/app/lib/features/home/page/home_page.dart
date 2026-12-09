@@ -7,6 +7,7 @@ import '../provider/auth_provider.dart';
 import 'admin_menu_page.dart';
 import 'home_tab_view.dart';
 import 'profile_page.dart';
+import '../widget/home_tab_scope.dart';
 import 'schedule_tab.dart';
 
 /// 홈 하단 탭. 부원은 홈, 일정, 내 정보 3개이고 운영진은 일정 다음에 "운영" 탭이 하나 더 있다 (4개, 내 정보는 항상 마지막).
@@ -39,8 +40,8 @@ List<HomeTab> homeTabsFor({required bool isAdmin}) => [
 typedef HomeTabBuilder =
     Widget Function(BuildContext context, HomeTab tab, UserInfo user);
 
-/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 운영, 내 정보는 새 디자인이고,
-/// 일정(달력, 투표)만 아직 옛 디자인(어두운 화면, 자기 Scaffold)이다. 투표는 S4, 달력은 S5에서 교체한다. 정산은 S3c에서 새로 만든다.
+/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 일정(달력, 투표), 운영, 내 정보 모두 새 디자인이다.
+/// 정산은 S3c에서 새로 만든다.
 Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
     HomeTab.home => const HomeTabView(),
@@ -52,7 +53,9 @@ Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
 
 /// 로그인한 뒤의 첫 화면: 하단 탭이 있는 앱 셸.
 ///
-/// - 탭 전환은 지금 탭의 내용만 새로 만든다 (다른 탭으로 갔다 오면 처음부터 다시 불러온다. 탭 상태를 유지하지 않는다)
+/// - **일정 탭만 상태를 유지한다**: 한 번 열린 뒤에는 다른 탭으로 가도 살려 두어서 보고 있던 달, 고른 날, 달력|투표 전환, 스크롤
+///   위치가 그대로이다 (보이지 않는 동안은 그리지도 읽히지도 않는다). 다시 보이면 서버 값으로 조용히 맞춘다 ([HomeTabScope]).
+///   나머지 탭(홈, 운영, 내 정보)은 지금 탭의 내용만 만들고, 갔다 오면 처음부터 다시 불러온다
 /// - 상단 앱바는 없다. 각 탭 화면이 큰 제목을 그리고, 스크롤하면 작은 상단 바로 바뀐다 (홈은 인사말이 큰 제목이다).
 ///   모두 첫 화면이라 뒤로 가기 화살표가 없다
 /// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(운영진 → 회원) 홈으로 돌아간다
@@ -77,6 +80,37 @@ class HomePage extends ConsumerStatefulWidget {
 class _HomePageState extends ConsumerState<HomePage> {
   late HomeTab _selected = widget.initialTab;
 
+  /// 일정 탭이 한 번이라도 열렸는가 (열린 뒤에는 계속 살려 둔다)
+  late bool _scheduleOpened = widget.initialTab == HomeTab.schedule;
+
+  /// 일정 탭은 살려 두고 숨기기만 한다. 다른 탭은 지금 탭 하나만 만든다
+  Widget _body(BuildContext context, UserInfo user) {
+    final scheduleActive = _selected == HomeTab.schedule;
+    if (scheduleActive) _scheduleOpened = true;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_scheduleOpened)
+          Offstage(
+            key: const ValueKey('tab-layer|schedule'),
+            offstage: !scheduleActive,
+            child: TickerMode(
+              enabled: scheduleActive,
+              child: HomeTabScope(
+                active: scheduleActive,
+                child: widget.tabBuilder(context, HomeTab.schedule, user),
+              ),
+            ),
+          ),
+        if (!scheduleActive)
+          KeyedSubtree(
+            key: ValueKey(_selected),
+            child: widget.tabBuilder(context, _selected, user),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider.select((state) => state.user));
@@ -94,10 +128,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       destinations: [for (final tab in tabs) tab.destination],
       selectedIndex: tabs.indexOf(_selected),
       onSelected: (index) => setState(() => _selected = tabs[index]),
-      body: KeyedSubtree(
-        key: ValueKey(_selected),
-        child: widget.tabBuilder(context, _selected, user),
-      ),
+      body: _body(context, user),
     );
   }
 }
