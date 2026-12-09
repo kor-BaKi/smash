@@ -62,6 +62,19 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 
+    // 내 참여 기록 (기간 안, 취소된 활동 제외). 활동, 조, 이월 대상 활동을 한 번에 가져와 N+1이 없다
+    @Query("SELECT p FROM Participation p " +
+            "JOIN FETCH p.activity a " +
+            "JOIN FETCH a.group " +
+            "LEFT JOIN FETCH p.carryoverTarget " +
+            "WHERE p.user.id = :userId " +
+            "AND a.activityDate BETWEEN :start AND :end " +
+            "AND a.isCancelled = false")
+    List<Participation> findMineInPeriod(
+            @Param("userId") Long userId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
     List<Participation> findByActivity(Activity activity);
 
     @Query("SELECT p FROM Participation p WHERE p.activity.id IN :activityIds AND p.user.id = :userId")

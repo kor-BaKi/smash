@@ -26,6 +26,16 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 
+    // 그 달 조의 정규 활동 수 (취소 제외). findRegularActivitiesByGroupAndMonth(...).size()와 같은 값을 엔티티 없이 센다
+    @Query("SELECT COUNT(a) FROM Activity a WHERE a.group.id = :groupId " +
+            "AND a.activityDate BETWEEN :start AND :end " +
+            "AND a.isCancelled = false " +
+            "AND a.activityType = 'REGULAR'")
+    int countRegularActivitiesByGroupAndMonth(
+            @Param("groupId") Long groupId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
     @Query("SELECT a FROM Activity a WHERE a.group.id = :groupId " +
             "AND a.activityDate BETWEEN :start AND :end " +
             "AND a.isCancelled = false")
