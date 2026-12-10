@@ -943,16 +943,16 @@ void main() {
       );
     });
 
-    testWidgets('입력 중인지 알 수 있는 한 곳이 있는가: 지금은 없다 (화면을 나갈 때 확인 창도 없다, 예전과 같다)', (
-      tester,
-    ) async {
-      final source = File(
-        'lib/features/home/page/poll_create_page.dart',
-      ).readAsStringSync();
-      expect(source.contains('PopScope'), isFalse);
-      expect(source.contains('hasInput'), isFalse);
-      expect(source.contains('isDirty'), isFalse);
-    });
+    testWidgets(
+      '입력 중 보호가 있다 (S2c): 나갈 때 확인은 SmashLeaveGuard가 한다 (자세한 동작은 input_protection_test)',
+      (tester) async {
+        final source = File(
+          'lib/features/home/page/poll_create_page.dart',
+        ).readAsStringSync();
+        expect(source.contains('SmashLeaveGuard('), isTrue);
+        expect(source.contains('isDirty'), isTrue);
+      },
+    );
 
     for (final width in [320.0, 360.0, 390.0]) {
       testWidgets('폭 $width, 글자 2.0, 선택지 많음: 넘치지 않고 누르는 것은 높이 48 이상이다', (

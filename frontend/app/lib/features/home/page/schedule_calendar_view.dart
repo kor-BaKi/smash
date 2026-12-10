@@ -48,7 +48,11 @@ class ScheduleCalendarView extends ConsumerStatefulWidget {
     super.key,
     this.initialMonth,
     this.initialSelectedDay,
+    this.initialEventSheet,
   });
+
+  /// 열자마자 행사 추가 시트를 이 값으로 연다 (갤러리와 테스트용. 고른 날에 연다)
+  final ScheduleEventSheetPreset? initialEventSheet;
 
   /// 처음 보이는 달과 고른 날 (갤러리와 테스트가 상태를 서버 없이 보려는 것). 없으면 오늘이 있는 달과 오늘이다
   final DateTime? initialMonth;
@@ -83,6 +87,9 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
       setState(() => _pollsRequested = true);
       _loadMonth(_month);
       ref.read(pollProvider.notifier).loadPolls();
+      final sheet = widget.initialEventSheet;
+      final day = _selected;
+      if (sheet != null && day != null) _addEvent(day, sheet);
     });
   }
 
@@ -151,10 +158,16 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
     if (mounted) ref.read(pollProvider.notifier).loadPolls();
   }
 
-  Future<void> _addEvent(DateTime day) async {
+  Future<void> _addEvent(
+    DateTime day, [
+    ScheduleEventSheetPreset? preset,
+  ]) async {
     await showAddEventSheet(
       context,
       day: day,
+      initialTitle: preset?.title ?? '',
+      initialMemo: preset?.memo ?? '',
+      askLeaveOnOpen: preset?.askLeaveOnOpen ?? false,
       onSubmit: (title, memo) =>
           ref.read(calendarEventsProvider.notifier).create(title, day, memo),
     );

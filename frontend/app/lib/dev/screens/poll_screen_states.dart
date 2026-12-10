@@ -568,6 +568,23 @@ final pollCreateScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
+      '입력 중 나가려 하면 확인 (나갈까요? 작성 중인 내용이 사라져요)',
+      overrides: _base(
+        const PollState(),
+        user: _admin(),
+        extra: [
+          _createPresetProvider.overrideWithValue(
+            const PollCreatePreset(
+              title: 'MT 날짜 정하기',
+              description: '가능한 날짜를 골라 주세요',
+              options: ['12월 20일 토요일', '12월 21일 일요일'],
+              askLeaveOnOpen: true,
+            ),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
       '등록 중 (버튼에 처리 중 표시)',
       overrides: _base(
         const PollState(isSubmitting: true),

@@ -8,6 +8,7 @@ import '../../features/home/model/participation_model.dart';
 import '../../features/home/model/poll_model.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/schedule_calendar_view.dart';
+import '../../features/home/page/schedule_event_sheet.dart';
 import '../../features/home/page/schedule_tab.dart';
 import '../../features/home/provider/activity_provider.dart';
 import '../../features/home/provider/auth_provider.dart';
@@ -26,10 +27,11 @@ import 'screen_entry.dart';
 final _galleryToday = DateTime(2026, 12, 9);
 
 class _Preset {
-  const _Preset({this.month, this.selected});
+  const _Preset({this.month, this.selected, this.eventSheet});
 
   final DateTime? month;
   final DateTime? selected;
+  final ScheduleEventSheetPreset? eventSheet;
 }
 
 final _presetProvider = Provider<_Preset>((ref) => const _Preset());
@@ -204,6 +206,7 @@ Widget _scheduleTab(BuildContext context, HomeTab tab, UserInfo user) {
       calendarBuilder: (_) => ScheduleCalendarView(
         initialMonth: preset.month,
         initialSelectedDay: preset.selected,
+        initialEventSheet: preset.eventSheet,
       ),
     ),
     _ => const SizedBox.shrink(),
@@ -373,6 +376,22 @@ final scheduleCalendarScreenEntry = ScreenEntry(
         user: galleryAdminWithGroup,
         participation: _loaded(_ordinary()),
         preset: _Preset(month: _d(2026, 12, 1), selected: _d(2026, 12, 19)),
+      ),
+    ),
+    ScreenState(
+      '임원: 행사 추가 시트에서 나가려 하면 확인 (나갈까요? 작성 중인 내용이 사라져요)',
+      overrides: _overrides(
+        user: galleryAdminWithGroup,
+        participation: _loaded(_ordinary()),
+        preset: _Preset(
+          month: _d(2026, 12, 1),
+          selected: _d(2026, 12, 19),
+          eventSheet: const ScheduleEventSheetPreset(
+            title: '송년회',
+            memo: '저녁 6시, 학교 앞 식당',
+            askLeaveOnOpen: true,
+          ),
+        ),
       ),
     ),
     ScreenState(

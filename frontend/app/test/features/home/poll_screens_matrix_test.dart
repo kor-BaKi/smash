@@ -24,7 +24,7 @@ void main() {
     ('상세', pollDetailScreenEntry, 23),
     ('결과', pollResultScreenEntry, 9),
     ('투표자', pollVotersScreenEntry, 6),
-    ('만들기', pollCreateScreenEntry, 9),
+    ('만들기', pollCreateScreenEntry, 10),
   ];
 
   test('행렬이 검증하는 상태 개수가 계획과 같다', () {
@@ -43,10 +43,12 @@ void main() {
       final isSheet = name == '결과' || name == '투표자';
       for (final width in [320.0, 360.0, 390.0]) {
         for (final scale in [1.0, 2.0]) {
-          // 입력이 없는 확인 대화상자는 키보드가 올라올 일이 없다 (키보드 칸은 건너뛴다)
+          // 확인 대화상자는 키보드가 올라올 일이 없다: 입력이 없거나, 나가기 확인은 키보드를 먼저 내린다 (키보드 칸은 건너뛴다)
           for (final keyboard in [
             0.0,
-            if (!state.label.contains('투표 종료 확인')) ScreenConditions.keyboardUp,
+            if (!state.label.contains('투표 종료 확인') &&
+                !state.label.contains('나가려 하면'))
+              ScreenConditions.keyboardUp,
           ]) {
             final c = ScreenConditions(
               width: width,
@@ -117,7 +119,7 @@ void main() {
               }
 
               // 만들기: 키보드가 올라와도 등록 버튼이 스크롤로 키보드 위에 닿는다
-              if (name == '만들기') {
+              if (name == '만들기' && !state.label.contains('나가려 하면')) {
                 final submit = find.widgetWithText(SmashButton, '등록');
                 await tester.scrollUntilVisible(
                   submit,

@@ -80,6 +80,9 @@ class FakeCalendarEventsNotifier extends CalendarEventsNotifier {
   bool createResult;
   bool deleteResult;
 
+  /// 행사 추가를 가짜로 처리한다 (없으면 [createResult]를 바로 돌려준다. 진행 중 모습을 만들 때 쓴다)
+  Future<bool> Function()? onCreate;
+
   final List<(String month, bool refresh)> loadCalls = [];
   final List<(String title, DateTime day, String? memo)> createCalls = [];
   final List<int> deleteCalls = [];
@@ -101,6 +104,7 @@ class FakeCalendarEventsNotifier extends CalendarEventsNotifier {
   @override
   Future<bool> create(String title, DateTime day, String? memo) async {
     createCalls.add((title, day, memo));
+    if (onCreate != null) return onCreate!();
     if (!createResult) return false;
     final month = DateTime(day.year, day.month, 1);
     setMonth(month, [

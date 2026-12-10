@@ -8,7 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/screen_pump.dart';
 
-/// 일정 탭 달력(갤러리 16가지 상태)을 기기 폭 320/360/390 × 글자 1.0/2.0 × 키보드(없음/올라옴)로 검증한다.
+/// 일정 탭 달력(갤러리 17가지 상태)을 기기 폭 320/360/390 × 글자 1.0/2.0 × 키보드(없음/올라옴)로 검증한다.
 ///
 /// 칸마다: 오류(넘침) 없음, 글자는 폭 안, 누르는 것은 높이 48 이상이고 폭 안, 날짜 칸은 너비 44 이상(폭 320 포함),
 /// 달력 격자의 글자는 1.3배를 넘지 않고(글자 2.0배에서도) 아래 목록은 그대로 따른다.
@@ -19,10 +19,10 @@ void main() {
   });
 
   test('갤러리 상태 개수와 이름 규칙', () {
-    expect(scheduleCalendarScreenEntry.states.length, 16);
+    expect(scheduleCalendarScreenEntry.states.length, 17);
     expect(
       scheduleCalendarScreenEntry.states.map((s) => s.label).toSet().length,
-      16,
+      17,
     );
     expect(
       scheduleCalendarScreenEntry.states.last.label,
@@ -34,7 +34,11 @@ void main() {
     final animates = state.label.contains('불러오는 중');
     for (final width in [320.0, 360.0, 390.0]) {
       for (final scale in [1.0, 2.0]) {
-        for (final keyboard in [0.0, ScreenConditions.keyboardUp]) {
+        for (final keyboard in [
+          0.0,
+          // 나가기 확인은 키보드를 먼저 내리므로 키보드가 올라온 채로 뜨지 않는다
+          if (!state.label.contains('나가려 하면')) ScreenConditions.keyboardUp,
+        ]) {
           final c = ScreenConditions(
             width: width,
             textScale: scale,
