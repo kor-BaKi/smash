@@ -7,6 +7,7 @@ import '../provider/auth_provider.dart';
 import 'admin_menu_page.dart';
 import 'home_tab_view.dart';
 import 'profile_page.dart';
+import '../../push/push_state.dart';
 import '../widget/home_tab_scope.dart';
 import 'schedule_tab.dart';
 
@@ -79,6 +80,28 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   late HomeTab _selected = widget.initialTab;
+
+  @override
+  void initState() {
+    super.initState();
+    // 푸시 알림이 시킨 일: 홈 탭을 고르고, 대상을 찾지 못했다는 안내를 보인다.
+    // 알림으로 앱이 시작됐을 때는 홈 셸보다 먼저 값이 정해져 있을 수 있어서 처음 값도 읽는다
+    // (값을 되돌리는 일은 화면을 그리는 중에 할 수 없어서 그린 다음에 한다)
+    ref.listenManual<bool>(pushShowHomeTabProvider, (previous, next) {
+      if (!next) return;
+      setState(() => _selected = HomeTab.home);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(pushShowHomeTabProvider.notifier).state = false;
+      });
+    }, fireImmediately: true);
+    ref.listenManual<PushNotice?>(pushNoticeProvider, (previous, next) {
+      if (next == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(pushNoticeProvider.notifier).state = null;
+        if (mounted) showSmashSnackBar(context, next.message);
+      });
+    }, fireImmediately: true);
+  }
 
   /// 일정 탭이 한 번이라도 열렸는가 (열린 뒤에는 계속 살려 둔다)
   late bool _scheduleOpened = widget.initialTab == HomeTab.schedule;

@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app.dart';
+import '../home/provider/activity_provider.dart';
+import '../home/provider/auth_provider.dart';
+import '../home/provider/poll_provider.dart';
+import 'push_source.dart';
+import 'push_state.dart';
+import 'push_target.dart';
+
+/// 푸시 알림을 눌렀을 때의 이동과, 앱을 보는 중에 온 알림의 조용한 갱신.
+///
+/// | 앱 상태 | 받는 곳 | 하는 일 |
+/// |---|---|---|
+/// | 꺼져 있다가 알림을 눌러 시작 | [PushSource.initialMessage] | 로그인이 확인된 뒤 대상 화면으로 이동 |
+/// | 백그라운드에서 알림을 눌러 복귀 | [PushSource.opened] | 대상 화면으로 이동 |
+/// | 앱을 보는 중에 알림 도착 | [PushSource.foreground] | 화면을 바꾸지 않고 해당 데이터만 조용히 갱신 |
+///
+/// - **이동은 항상 "홈 탭 위에 대상 화면을 쌓는" 모양**이다: 뒤로 가면 홈 탭이다. 열려 있던 다른 화면(시트, 쌓인 화면)은 먼저 닫는다
+/// - 로그인이 풀려 있으면 로그인 화면이 뜨고, **로그인하면 원래 가려던 곳으로** 간다 (한 번만. 앱이 완전히 꺼지면 사라진다)
+/// - 모르는 종류나 잘못된 알림은 앱을 열기만 하고 어디로도 보내지 않는다
+/// - 알림 세 종류는 모두 부원도 받는 것이라 권한 확인은 서버(화면의 API 오류)에 맡긴다. 임원 전용 알림이 생기면 여기서 막는다
+class PushController {
+  PushController(this._ref, this._source);
+
+  final Ref _ref;
+  final PushSource _source;
+
+  StreamSubscription<Map<String, Object?>>? _openedSub;
+  StreamSubscription<Map<String, Object?>>? _foregroundSub;
+
+  /// 로그인이 풀려 있어서 기다리는 이동
+  PushTarget? _pending;
+  int _noticeSeq = 0;
+  bool _disposed = false;
+
+  /// 받기를 시작한다 (프로바이더가 만들어질 때 한 번)
+  void start() {
+    _openedSub = _source.opened.listen(handleOpened);
+    _foregroundSub = _source.foreground.listen(handleForeground);
+    _source
+        .initialMessage()
+        .then((data) {
+          if (!_disposed && data != null) handleOpened(data);
+        })
+        .catchError((Object _) {});
+    // 로그인되면 기다리던 이동을 한다
+    _ref.listen<bool>(authProvider.select((state) => state.isLoggedIn), (
+      previous,
+      next,
+    ) {
+      if (next) _dispatchPending();
+    });
+  }
+
+  void dispose() {
+    _disposed = true;
+    _openedSub?.cancel();
+    _foregroundSub?.cancel();
+  }
+
+  /// 알림을 눌러서 들어왔다 (시작이나 백그라운드 복귀)
+  void handleOpened(Map<String, Object?> data) {
+    final target = PushTarget.fromData(data);
+    if (target == null) return;
+    _pending = target;
+    _dispatchPending();
+  }
+
+  /// 앱을 보는 중에 알림이 왔다: 화면은 바꾸지 않고 해당 데이터만 조용히 맞춘다
+  void handleForeground(Map<String, Object?> data) {
+    if (!_ref.read(authProvider).isLoggedIn) return;
+    switch (PushTarget.fromData(data)) {
+      case PollPushTarget():
+        _ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
+      case ActivityPushTarget():
+        _ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
+      case SettlementPushTarget():
+      // 정산은 열 때 서버에서 받는다
+      case null:
+        break;
+    }
+  }
+
+  void _dispatchPending() {
+    final target = _pending;
+    if (target == null) return;
+    // 로그인이 풀려 있으면 기다린다 (라우터가 로그인 화면을 보인다. 로그인하면 이어서 간다)
+    if (!_ref.read(authProvider).isLoggedIn) return;
+    _pending = null;
+    _go(target);
+  }
+
+  void _notify(String message) {
+    _ref.read(pushNoticeProvider.notifier).state = PushNotice(
+      message,
+      ++_noticeSeq,
+    );
+  }
+
+  Future<void> _go(PushTarget target) async {
+    final router = _ref.read(routerProvider);
+    // 열려 있던 쌓인 화면, 시트, 대화상자를 닫고 홈 탭을 맨 아래로 둔다
+    router.routerDelegate.navigatorKey.currentState?.popUntil(
+      (route) => route.isFirst,
+    );
+    _ref.read(pushShowHomeTabProvider.notifier).state = true;
+    router.go('/home');
+    switch (target) {
+      case PollPushTarget(:final pollId):
+        router.push('/home/poll/$pollId');
+      case SettlementPushTarget(:final activityId, :final transportGroupId):
+        router.push('/home/settlement/$activityId/$transportGroupId');
+      case ActivityPushTarget(:final activityId):
+        // 오늘 활동 카드가 있는 홈 탭에 둔다. 그 활동이 목록에 없으면(지났거나 취소) 알려 준다
+        final notifier = _ref.read(activityProvider.notifier);
+        await notifier.loadTodayActivities(silent: true);
+        if (_disposed) return;
+        final state = _ref.read(activityProvider);
+        final found = state.activities.any((a) => a.activityId == activityId);
+        if (!found && state.loadError == null) {
+          _notify(PushMessages.activityGone);
+        }
+    }
+  }
+}
+
+/// 로그인한 사용자가 바뀌어도 하나만 있고, 라우터가 만들 때 함께 시작한다
+final pushControllerProvider = Provider<PushController>((ref) {
+  final controller = PushController(ref, ref.watch(pushSourceProvider));
+  controller.start();
+  ref.onDispose(controller.dispose);
+  return controller;
+});

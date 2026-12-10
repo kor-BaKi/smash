@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/theme/app_theme.dart';
+import 'features/home/page/poll_detail_page.dart';
+import 'features/push/push_controller.dart';
+import 'features/push/settlement_link_page.dart';
 import 'features/auth/page/signup_page.dart';
 import 'features/home/provider/auth_provider.dart';
 
@@ -22,6 +25,8 @@ final routerProvider = Provider<GoRouter>((ref) {
   // ref.listen(provider) : 값이 바뀔 때 함수를 부른다 (이 Provider를 다시 만들지는 않는다)
   // ref.read(provider) : 지금 값을 한 번 읽는다
   final refresh = _AuthRefresh();
+  // 푸시 알림을 눌렀을 때의 이동을 받기 시작한다 (라우터와 함께 한 번)
+  ref.read(pushControllerProvider);
   ref.listen<bool>(
     authProvider.select((state) => state.isLoggedIn),
     (previous, next) => refresh.notify(),
@@ -44,13 +49,36 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginPage(),
-      ),
+      GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
         path: '/home',
         builder: (context, state) => const HomePage(),
+        routes: [
+          // 푸시 알림이 여는 화면들: 홈 탭 위에 쌓이고, 뒤로 가면 홈 탭이다
+          GoRoute(
+            path: 'poll/:pollId',
+            redirect: (context, state) =>
+                int.tryParse(state.pathParameters['pollId'] ?? '') == null
+                ? '/home'
+                : null,
+            builder: (context, state) => PollDetailPage(
+              pollId: int.parse(state.pathParameters['pollId']!),
+            ),
+          ),
+          GoRoute(
+            path: 'settlement/:activityId/:groupId',
+            redirect: (context, state) =>
+                int.tryParse(state.pathParameters['activityId'] ?? '') ==
+                        null ||
+                    int.tryParse(state.pathParameters['groupId'] ?? '') == null
+                ? '/home'
+                : null,
+            builder: (context, state) => SettlementLinkPage(
+              activityId: int.parse(state.pathParameters['activityId']!),
+              groupId: int.parse(state.pathParameters['groupId']!),
+            ),
+          ),
+        ],
       ),
       ...signupRoutes(),
     ],

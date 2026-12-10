@@ -29,6 +29,9 @@ class PollState {
   /// [errorMessage]와 달리 다른 상태 변경으로 지워지지 않는다 (화면이 어떤 문구를 보일지 정하는 데 쓴다)
   final String? createErrorCode;
 
+  /// 마지막 상세 불러오기를 서버가 "없는 투표"(404)로 답했다 (상세 화면이 안내를 남기고 닫는다)
+  final bool detailNotFound;
+
   const PollState({
     this.polls = const [],
     this.openPolls = const [],
@@ -40,6 +43,7 @@ class PollState {
     this.isSubmitting = false,
     this.errorMessage,
     this.createErrorCode,
+    this.detailNotFound = false,
   });
 
   PollState copyWith({
@@ -55,6 +59,7 @@ class PollState {
     String? errorMessage,
     String? createErrorCode,
     bool clearCreateError = false,
+    bool? detailNotFound,
   }) {
     return PollState(
       polls: polls ?? this.polls,
@@ -69,6 +74,7 @@ class PollState {
       createErrorCode: clearCreateError
           ? null
           : (createErrorCode ?? this.createErrorCode),
+      detailNotFound: detailNotFound ?? this.detailNotFound,
     );
   }
 }
@@ -163,7 +169,11 @@ class PollNotifier extends StateNotifier<PollState> {
 
   // 상세 조회
   Future<void> loadDetail(int pollId) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    state = state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      detailNotFound: false,
+    );
     try {
       final data = await PollApi.getDetail(pollId);
       state = state.copyWith(
@@ -171,7 +181,11 @@ class PollNotifier extends StateNotifier<PollState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: '투표를 불러오지 못했습니다.');
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: '투표를 불러오지 못했습니다.',
+        detailNotFound: e is DioException && e.response?.statusCode == 404,
+      );
     }
   }
 

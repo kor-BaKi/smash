@@ -7,6 +7,7 @@ import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/poll_model.dart';
+import '../../push/push_state.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
 import 'poll_widgets.dart';
@@ -215,8 +216,23 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
     }
   }
 
+  /// 서버가 "없는 투표"라고 답했다 (삭제됨, 잘못된 알림): 오류 화면 대신 안내를 남기고 닫는다
+  void _closeBecauseMissing() {
+    ref.read(pushNoticeProvider.notifier).state = PushNotice(
+      PushMessages.pollNotFound,
+      DateTime.now().microsecondsSinceEpoch,
+    );
+    Navigator.of(context).maybePop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(pollProvider.select((s) => s.detailNotFound), (
+      previous,
+      next,
+    ) {
+      if (next && mounted) _closeBecauseMissing();
+    });
     final state = ref.watch(pollProvider);
     final selected = state.selectedPoll;
     // 다른 투표를 보다 온 값이 남아 있을 수 있다: 이 화면의 투표일 때만 쓴다
