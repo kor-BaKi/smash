@@ -24,7 +24,6 @@ const migratedScreens = <String>[
   'lib/features/home/page/schedule_tab.dart', // S3a-1 일정 탭의 달력 | 투표 전환 (S5: 둘 다 새 화면)
   'lib/features/home/page/schedule_calendar_view.dart', // S5 일정 탭의 달력
   'lib/features/home/page/schedule_event_sheet.dart', // S5 행사 추가 시트 (S2c: 입력 중 보호)
-  'lib/features/push/settlement_link_page.dart', // S2c 정산 알림이 여는 화면
   'lib/features/settlement/settlement_page.dart', // S3c 택시 정산 화면
   'lib/features/settlement/settlement_create_form.dart', // S3c 정산 등록과 확인 시트
   'lib/features/settlement/settlement_views.dart', // S3c 결제자 화면과 탑승자 화면

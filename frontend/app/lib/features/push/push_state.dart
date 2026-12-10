@@ -20,5 +20,4 @@ final pushNoticeProvider = StateProvider<PushNotice?>((ref) => null);
 abstract final class PushMessages {
   static const pollNotFound = '찾을 수 없는 투표예요. 삭제되었을 수 있어요.';
   static const activityGone = '지금 보이는 활동이 아니에요. 이미 지났거나 취소되었을 수 있어요.';
-  static const settlementNotFound = '정산 정보를 찾을 수 없어요. 호차가 바뀌었거나 없어졌을 수 있어요.';
 }

@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/home/page/poll_detail_page.dart';
 import 'features/push/push_controller.dart';
-import 'features/push/settlement_link_page.dart';
+import 'features/settlement/settlement_page.dart';
 import 'features/auth/page/signup_page.dart';
 import 'features/home/provider/auth_provider.dart';
 
@@ -73,7 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                     int.tryParse(state.pathParameters['groupId'] ?? '') == null
                 ? '/home'
                 : null,
-            builder: (context, state) => SettlementLinkPage(
+            builder: (context, state) => SettlementPage(
               activityId: int.parse(state.pathParameters['activityId']!),
               groupId: int.parse(state.pathParameters['groupId']!),
             ),

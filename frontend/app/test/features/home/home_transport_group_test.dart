@@ -10,7 +10,7 @@ import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/model/transport_model.dart';
 import 'package:app/features/home/page/home_transport_group.dart';
-import 'package:app/features/home/page/taxi_settlement_page.dart';
+import 'package:app/features/settlement/settlement_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
@@ -221,7 +221,7 @@ void main() {
       await tester.tap(find.text('택시비 정산'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(TaxiSettlementPage), findsOneWidget);
+      expect(find.byType(SettlementPage), findsOneWidget);
     });
 
     testWidgets('대기와 배정됨은 아이콘과 문구가 다르다 (색뿐이 아니다)', (tester) async {

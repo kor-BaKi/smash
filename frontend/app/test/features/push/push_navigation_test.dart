@@ -14,12 +14,12 @@ import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/poll_widgets.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
-import 'package:app/features/home/page/taxi_settlement_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:app/features/push/push_source.dart';
+import 'package:app/features/settlement/settlement_page.dart';
 import 'package:app/features/push/push_state.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -48,10 +48,14 @@ void main() {
   /// 서버가 가진 투표: id → (종료 여부)
   Map<int, bool> serverPolls = {};
 
+  /// 정산 조회 응답 (null이면 404: 아직 정산 없음)
+  Map<String, Object?>? settlementJson;
+
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
     original = ApiClient.instance.httpClientAdapter;
     serverPolls = {1: false};
+    settlementJson = null;
   });
   tearDown(() async {
     ApiClient.instance.httpClientAdapter = original;
@@ -90,6 +94,14 @@ void main() {
       jsonResponse(200, {'success': true, 'data': data});
 
   Future<ResponseBody> server(RequestOptions o) async {
+    if (o.method == 'GET' && o.path.endsWith('/settlement')) {
+      final json = settlementJson;
+      if (json != null) return ok(json);
+      return jsonResponse(404, {
+        'success': false,
+        'error': {'code': 'RESOURCE_NOT_FOUND', 'message': '정산 정보가 없습니다.'},
+      });
+    }
     final detail = RegExp(r'/polls/(\d+)$').firstMatch(o.path);
     if (o.method == 'GET' && detail != null) {
       final id = int.parse(detail.group(1)!);
@@ -302,7 +314,7 @@ void main() {
     });
   });
 
-  group('정산 알림 (SETTLEMENT) → 정산 화면 (옛 디자인)', () {
+  group('정산 알림 (SETTLEMENT) → 새 정산 화면', () {
     final groups = [
       TransportGroupInfo(
         groupId: 3,
@@ -314,20 +326,16 @@ void main() {
       ),
     ];
 
-    testWidgets('활동의 호차 목록에서 호차 번호를 찾아 정산 화면을 열고, 뒤로 가면 홈 탭이다', (tester) async {
+    testWidgets('정산 화면이 열리고(정산이 아직 없으면 등록 화면), 뒤로 가면 홈 탭이다', (tester) async {
       await start(tester, groups: groups);
       await tapAndSettle(tester, FakePushSource.settlement(1, 3));
-      expect(find.byType(TaxiSettlementPage), findsOneWidget);
-      expect(find.textContaining('2호차'), findsWidgets);
-      final page = tester.widget<TaxiSettlementPage>(
-        find.byType(TaxiSettlementPage),
-      );
+      expect(find.byType(SettlementPage), findsOneWidget);
+      final page = tester.widget<SettlementPage>(find.byType(SettlementPage));
       expect(page.activityId, 1);
       expect(page.groupId, 3);
-      expect(page.groupNumber, 2);
-      expect(page.myUserId, galleryMemberWithGroup.id);
+      expect(find.textContaining('2호차 탑승자 2명'), findsOneWidget);
       await back(tester);
-      expect(find.byType(TaxiSettlementPage), findsNothing);
+      expect(find.byType(SettlementPage), findsNothing);
       expect(find.byType(HomeTabView), findsOneWidget);
     });
 
@@ -337,22 +345,45 @@ void main() {
         groups: groups,
         initial: FakePushSource.settlement(1, 3),
       );
-      expect(find.byType(TaxiSettlementPage), findsOneWidget);
+      expect(find.byType(SettlementPage), findsOneWidget);
     });
 
-    testWidgets('그 호차가 없으면(바뀌었거나 사라짐) 안내와 함께 홈으로 돌아온다', (tester) async {
+    testWidgets('정산이 있으면 탑승자 화면에 결제자와 금액이 크게 보인다', (tester) async {
+      settlementJson = {
+        'id': 5,
+        'payerName': '결제자',
+        'payerUserId': 9,
+        'totalAmount': 6000,
+        'amountPerPerson': 3000,
+        'accountBank': '국민은행',
+        'accountNumber': '123-456',
+        'payments': [
+          {'userId': 1, 'userName': '테스트', 'isPaid': false, 'paidAt': null},
+        ],
+      };
+      await start(tester, groups: groups);
+      await tapAndSettle(tester, FakePushSource.settlement(1, 3));
+      expect(find.text('결제자님께 3,000원을 보내 주세요'), findsOneWidget);
+      await back(tester);
+      expect(find.byType(HomeTabView), findsOneWidget);
+    });
+
+    testWidgets('그 호차가 없으면(바뀌었거나 사라짐) 정산 화면 안에서 안내하고, 뒤로 가면 홈 탭이다', (
+      tester,
+    ) async {
       await start(tester, groups: const []);
       await tapAndSettle(tester, FakePushSource.settlement(1, 3));
-      expect(find.byType(TaxiSettlementPage), findsNothing);
+      expect(find.byType(SettlementPage), findsOneWidget);
+      expect(find.text('호차를 찾을 수 없어요'), findsOneWidget);
+      await back(tester);
+      expect(find.byType(SettlementPage), findsNothing);
       expect(find.byType(HomeTabView), findsOneWidget);
-      expect(text(PushMessages.settlementNotFound), findsOneWidget);
     });
 
     testWidgets('다른 호차 id면 찾지 못한 것으로 본다', (tester) async {
       await start(tester, groups: groups);
       await tapAndSettle(tester, FakePushSource.settlement(1, 4));
-      expect(find.byType(TaxiSettlementPage), findsNothing);
-      expect(text(PushMessages.settlementNotFound), findsOneWidget);
+      expect(find.text('호차를 찾을 수 없어요'), findsOneWidget);
     });
   });
 
@@ -401,7 +432,7 @@ void main() {
         await tapAndSettle(tester, data);
         expect(find.byType(HomeTabView), findsOneWidget);
         expect(find.byType(PollDetailPage), findsNothing);
-        expect(find.byType(TaxiSettlementPage), findsNothing);
+        expect(find.byType(SettlementPage), findsNothing);
         expect(http.requests.length, before, reason: '아무것도 부르지 않는다');
       });
     }
