@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:dio/dio.dart';
+
 import '../../../core/api/poll_api.dart';
 import '../model/poll_model.dart';
 
@@ -23,6 +25,10 @@ class PollState {
   final bool isSubmitting;
   final String? errorMessage;
 
+  /// 마지막 투표 만들기가 서버에서 거절된 이유의 코드 (예: `INVALID_CLOSE_TIME`). 성공하거나 다시 만들기를 시작하면 비워진다.
+  /// [errorMessage]와 달리 다른 상태 변경으로 지워지지 않는다 (화면이 어떤 문구를 보일지 정하는 데 쓴다)
+  final String? createErrorCode;
+
   const PollState({
     this.polls = const [],
     this.openPolls = const [],
@@ -33,6 +39,7 @@ class PollState {
     this.isLoading = false,
     this.isSubmitting = false,
     this.errorMessage,
+    this.createErrorCode,
   });
 
   PollState copyWith({
@@ -46,6 +53,8 @@ class PollState {
     bool? isLoading,
     bool? isSubmitting,
     String? errorMessage,
+    String? createErrorCode,
+    bool clearCreateError = false,
   }) {
     return PollState(
       polls: polls ?? this.polls,
@@ -53,14 +62,47 @@ class PollState {
       openLoaded: openLoaded ?? this.openLoaded,
       openLoading: openLoading ?? this.openLoading,
       openFailed: openFailed ?? this.openFailed,
-      selectedPoll: clearSelected
-          ? null
-          : (selectedPoll ?? this.selectedPoll),
+      selectedPoll: clearSelected ? null : (selectedPoll ?? this.selectedPoll),
       isLoading: isLoading ?? this.isLoading,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       errorMessage: errorMessage,
+      createErrorCode: clearCreateError
+          ? null
+          : (createErrorCode ?? this.createErrorCode),
     );
   }
+}
+
+/// 서버가 거절한 응답의 오류 코드 (`{success:false, error:{code}}`). 응답이 없거나 모양이 다르면 null
+String? serverErrorCodeOf(Object? error) {
+  if (error is! DioException) return null;
+  final data = error.response?.data;
+  if (data is Map && data['error'] is Map) {
+    final code = (data['error'] as Map)['code'];
+    if (code is String) return code;
+  }
+  return null;
+}
+
+/// 투표 바꾸기([PollNotifier.changeVote]) 결과
+enum PollChangeResult {
+  /// 새 선택지로 바뀌었다
+  success,
+
+  /// 내 투표를 지우지 못했다: 아무것도 바뀌지 않았고 내 기존 투표가 그대로이다
+  deleteFailed,
+
+  /// 지우기를 서버가 마감, 종료로 거절했다: 내 기존 투표가 그대로이다 (화면은 마감 상태로 바꿔 보인다)
+  closed,
+
+  /// 지우기는 됐는데 새 투표가 실패했다: 서버에는 내 투표가 없다 (앱은 그 상태로 바꿔 보인다)
+  voteFailed,
+
+  /// 지우기는 됐는데 새 투표를 서버가 마감, 종료로 거절했다 (그 사이에 마감됐다): 서버에는 내 투표가 없다
+  voteFailedClosed,
+
+  /// 다른 투표 요청이 진행 중이라 아무것도 하지 않았다 (연타)
+  busy,
 }
 
 class PollNotifier extends StateNotifier<PollState> {
@@ -129,10 +171,7 @@ class PollNotifier extends StateNotifier<PollState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: '투표를 불러오지 못했습니다.',
-      );
+      state = state.copyWith(isLoading: false, errorMessage: '투표를 불러오지 못했습니다.');
     }
   }
 
@@ -145,19 +184,67 @@ class PollNotifier extends StateNotifier<PollState> {
       // 상세 + 목록 둘 다 갱신
       state = state.copyWith(
         selectedPoll: updated,
-        polls: state.polls
-            .map((p) => p.id == pollId ? updated : p)
-            .toList(),
+        polls: state.polls.map((p) => p.id == pollId ? updated : p).toList(),
         openPolls: state.openPolls
             .map((p) => p.id == pollId ? updated : p)
             .toList(),
         isSubmitting: false,
       );
     } catch (e) {
-      state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: '투표에 실패했습니다.',
-      );
+      state = state.copyWith(isSubmitting: false, errorMessage: '투표에 실패했습니다.');
+    }
+  }
+
+  /// 한 투표의 상세와 모든 목록(전체, 열린 투표, 상세)에 서버가 준 투표 한 건을 반영한다
+  void _apply(PollInfo updated) {
+    state = state.copyWith(
+      selectedPoll: updated,
+      polls: state.polls.map((p) => p.id == updated.id ? updated : p).toList(),
+      openPolls: state.openPolls
+          .map((p) => p.id == updated.id ? updated : p)
+          .toList(),
+    );
+  }
+
+  /// 서버에서 투표 한 건을 조용히 다시 받아 반영한다 (실패해도 아무것도 바꾸지 않고 오류도 켜지 않는다)
+  Future<void> _refreshQuietly(int pollId) async {
+    try {
+      _apply(PollInfo.fromJson(await PollApi.getDetail(pollId)));
+    } catch (_) {}
+  }
+
+  /// 투표 바꾸기: 서버 규칙대로 **내 투표를 지운 뒤(DELETE) 새 선택지로 투표(POST)** 한다. 보내는 값과 경로는 기존과 같다.
+  ///
+  /// - 두 호출 사이에는 화면의 투표를 바꾸지 않는다 ("투표 안 한 상태"가 잠깐 보이지 않는다). 둘 다 성공했을 때만 새 투표를 반영한다
+  /// - 지우기가 실패하면 아무것도 바뀌지 않았다 ([PollChangeResult.deleteFailed], 마감이면 [PollChangeResult.closed]로 상세를 다시 받는다)
+  /// - 지우기는 됐는데 새 투표가 실패하면 서버에는 내 투표가 없다: 지운 결과를 화면에 반영하고 서버에서 다시 받아 실제 상태를 보인다
+  ///   ([PollChangeResult.voteFailed], 마감이면 [PollChangeResult.voteFailedClosed])
+  /// - 진행 중에 다시 부르면 아무것도 하지 않는다 ([PollChangeResult.busy])
+  Future<PollChangeResult> changeVote(int pollId, int optionId) async {
+    if (state.isSubmitting) return PollChangeResult.busy;
+    state = state.copyWith(isSubmitting: true, errorMessage: null);
+    final PollInfo afterDelete;
+    try {
+      afterDelete = PollInfo.fromJson(await PollApi.cancelVote(pollId));
+    } catch (e) {
+      final closed = serverErrorCodeOf(e) == 'POLL_CLOSED';
+      if (closed) await _refreshQuietly(pollId);
+      state = state.copyWith(isSubmitting: false, errorMessage: null);
+      return closed ? PollChangeResult.closed : PollChangeResult.deleteFailed;
+    }
+    try {
+      final updated = PollInfo.fromJson(await PollApi.vote(pollId, optionId));
+      _apply(updated);
+      state = state.copyWith(isSubmitting: false, errorMessage: null);
+      return PollChangeResult.success;
+    } catch (e) {
+      // 서버에는 내 투표가 없다: 지운 결과를 먼저 보이고, 서버에서 다시 받아 맞춘다
+      _apply(afterDelete);
+      await _refreshQuietly(pollId);
+      state = state.copyWith(isSubmitting: false, errorMessage: null);
+      return serverErrorCodeOf(e) == 'POLL_CLOSED'
+          ? PollChangeResult.voteFailedClosed
+          : PollChangeResult.voteFailed;
     }
   }
 
@@ -170,7 +257,11 @@ class PollNotifier extends StateNotifier<PollState> {
     required List<String> options,
     bool sendNotification = false,
   }) async {
-    state = state.copyWith(isSubmitting: true, errorMessage: null);
+    state = state.copyWith(
+      isSubmitting: true,
+      errorMessage: null,
+      clearCreateError: true,
+    );
     try {
       await PollApi.create(
         title: title,
@@ -189,6 +280,7 @@ class PollNotifier extends StateNotifier<PollState> {
       state = state.copyWith(
         isSubmitting: false,
         errorMessage: '투표 생성에 실패했습니다.',
+        createErrorCode: serverErrorCodeOf(e),
       );
       return false;
     }
@@ -202,9 +294,7 @@ class PollNotifier extends StateNotifier<PollState> {
       final updated = PollInfo.fromJson(data);
       state = state.copyWith(
         selectedPoll: updated,
-        polls: state.polls
-            .map((p) => p.id == pollId ? updated : p)
-            .toList(),
+        polls: state.polls.map((p) => p.id == pollId ? updated : p).toList(),
         openPolls: state.openPolls
             .map((p) => p.id == pollId ? updated : p)
             .toList(),

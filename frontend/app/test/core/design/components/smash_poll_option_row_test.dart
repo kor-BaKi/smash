@@ -330,7 +330,9 @@ void main() {
       expect(face(tester), SmashColors.background);
     });
 
-    testWidgets('내 선택의 면: 막대가 없으면 연한 청록(투표색), 막대가 있으면 회색 면 위에 막대다', (tester) async {
+    testWidgets('내 선택의 면: 막대가 없으면 연한 청록(투표색), 막대가 있으면 회색 면 위에 막대다', (
+      tester,
+    ) async {
       await pump(
         tester,
         row(
@@ -352,7 +354,9 @@ void main() {
       expect(tester.getSize(rowFinder()).height, 48);
     });
 
-    testWidgets('빈 동그라미 색은 보조 글자색이다 (회색 면과 결과 막대 위에서 3:1을 넘기려고)', (tester) async {
+    testWidgets('빈 동그라미 색은 보조 글자색이다 (회색 면과 결과 막대 위에서 3:1을 넘기려고)', (
+      tester,
+    ) async {
       await pump(tester, row(onSelect: () {}));
       expect(
         tester.widget<Icon>(iconIn(Icons.radio_button_unchecked)).color,
@@ -371,9 +375,7 @@ void main() {
       expect(tester.getSize(rowFinder()), before);
     });
 
-    testWidgets('이름은 줄 왼쪽에서 여백 16 + 아이콘 자리 20 + 간격 8만큼 떨어져 있다', (
-      tester,
-    ) async {
+    testWidgets('이름은 줄 왼쪽에서 여백 16 + 아이콘 자리 20 + 간격 8만큼 떨어져 있다', (tester) async {
       await pump(tester, row(onSelect: () {}));
       final left =
           tester
@@ -836,6 +838,74 @@ void main() {
       for (final e in find.byType(SmashPollOptionRow).evaluate()) {
         expect(tester.getSize(find.byWidget(e.widget)).width, 360);
       }
+    });
+  });
+
+  group('새로 고른 선택지 (isChosen): 투표를 바꿀 때', () {
+    testWidgets('채운 동그라미와 굵은 글자로 구분되고 스크린리더는 "선택함"이라고 읽는다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+        tester,
+        SmashPollOptionRow(label: _name, isChosen: true, onSelect: () {}),
+      );
+      expect(iconIn(Icons.radio_button_checked), findsOneWidget);
+      expect(iconIn(Icons.radio_button_unchecked), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('$_name, 선택함')), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('고르지 않은 줄은 빈 동그라미이고 누르면 onSelect가 불린다', (tester) async {
+      var taps = 0;
+      await pump(
+        tester,
+        SmashPollOptionRow(label: _name, onSelect: () => taps++),
+      );
+      expect(iconIn(Icons.radio_button_unchecked), findsOneWidget);
+      await tester.tap(rowFinder());
+      expect(taps, 1);
+    });
+
+    testWidgets(
+      '내 투표(isMine)와 새로 고른 것(isChosen)이 같은 줄이면 채운 동그라미이고, 다른 줄이면 내 투표는 체크이다',
+      (tester) async {
+        await pump(
+          tester,
+          SmashPollOptionRow(
+            label: _name,
+            isMine: true,
+            isChosen: true,
+            onSelect: () {},
+            result: const SmashPollResult(votes: 1, totalVotes: 2),
+          ),
+        );
+        expect(iconIn(Icons.radio_button_checked), findsOneWidget);
+        expect(iconIn(Icons.check_circle), findsNothing);
+        await pump(
+          tester,
+          SmashPollOptionRow(
+            label: _name,
+            isMine: true,
+            onSelect: () {},
+            result: const SmashPollResult(votes: 1, totalVotes: 2),
+          ),
+        );
+        expect(iconIn(Icons.check_circle), findsOneWidget);
+      },
+    );
+
+    testWidgets('폭 320, 글자 2.0에서도 넘치지 않는다', (tester) async {
+      await pump(
+        tester,
+        SmashPollOptionRow(
+          label: _name,
+          isChosen: true,
+          onSelect: () {},
+          result: const SmashPollResult(votes: 12, totalVotes: 20),
+        ),
+        width: 320,
+        scale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 }

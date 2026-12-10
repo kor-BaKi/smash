@@ -298,7 +298,7 @@ void main() {
       await openFromList(
         tester,
         (o) async =>
-            o.method == 'POST' ? err(400, 'INVALID_CLOSE_TIME') : ok([poll(9)]),
+            o.method == 'POST' ? err(400, 'INVALID_INPUT') : ok([poll(9)]),
       );
       await fillAndSubmit(tester);
       expect(find.byType(PollCreatePage), findsOneWidget);

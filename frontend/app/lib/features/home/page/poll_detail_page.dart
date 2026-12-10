@@ -13,9 +13,30 @@ import 'poll_widgets.dart';
 
 /// 갤러리와 테스트가 상세 안의 상태(투표를 보내는 중인 선택지)를 서버 없이 보이려고 미리 넣는 값
 class PollDetailPreset {
-  const PollDetailPreset({this.pendingOptionId, this.openCloseConfirm = false});
+  const PollDetailPreset({
+    this.pendingOptionId,
+    this.openCloseConfirm = false,
+    this.revoting = false,
+    this.choiceOptionId,
+    this.changing = false,
+    this.deleteFailedNotice = false,
+    this.lostVoteNotice,
+  });
 
   final int? pendingOptionId;
+
+  /// 열자마자 "다시 투표"를 눌러 선택지를 다시 고르는 상태이다 ([choiceOptionId]가 처음 고른 것, 없으면 내 투표)
+  final bool revoting;
+  final int? choiceOptionId;
+
+  /// 투표를 바꾸는 중(진행 표시)인 모습이다 ([revoting]과 [choiceOptionId]가 함께 필요하다)
+  final bool changing;
+
+  /// 내 투표를 지우지 못했다는 안내가 보이는 모습이다
+  final bool deleteFailedNotice;
+
+  /// 바꾸다 실패해 투표가 없는 상태가 되었다는 안내가 보이는 모습이다 (마감 때문이면 true를 넘겨 구분한다)
+  final bool? lostVoteNotice;
 
   /// 열자마자 임원의 "투표 종료" 확인 대화상자를 연다
   final bool openCloseConfirm;
@@ -34,6 +55,11 @@ class PollDetailPreset {
 /// - 기명 투표는 선택지 아래에 투표한 사람 이름이 보인다 (예전 상세와 같은 공개 범위: 투표 전에도 보인다). 익명이면 이름이 없다
 /// - 임원에게는 맨 아래에 따로 "투표 종료하기"가 있고, 확인 대화상자를 거친다 (진행 중인 투표에만). 부원에게는 보이지 않는다
 /// - 불러오기 실패는 안내와 "다시 시도"다
+/// - **다시 투표**: 투표했고 투표가 열려 있을 때만(서버 값 기준) 선택지 아래에 "다시 투표"가 있다. 누르면 선택지를 다시 고르는
+///   상태가 되고(처음에는 내 현재 선택지가 골라진 상태, 내 투표는 체크로 구분) 다른 선택지를 골라야 "투표 바꾸기"가 켜진다.
+///   "취소"로 그대로 닫는다. 바꾸기는 내 투표를 지운 뒤 새로 투표하는 두 호출이고, 둘 다 끝나기 전에는 화면의 내 투표가 바뀌지 않는다
+///   (투표 안 한 상태가 깜박이지 않는다). 지우기가 실패하면 "내 투표는 그대로예요", 지운 뒤 새 투표가 실패하면 서버에서 다시 받아
+///   투표하지 않은 상태로 보이고 다시 투표하라고 안내한다. 진행 중에는 모든 버튼이 잠긴다. 마감, 종료, 투표 전에는 버튼이 없다
 class PollDetailPage extends ConsumerStatefulWidget {
   const PollDetailPage({super.key, required this.pollId, this.preset});
 
@@ -49,6 +75,19 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
 
   /// 처리 중인 선택지 (투표하는 중이면 진행 표시가 보인다)
   late int? _pendingOptionId = widget.preset?.pendingOptionId;
+
+  /// 선택지를 다시 고르는 중인가, 그때 새로 고른 선택지
+  late bool _revoting = widget.preset?.revoting ?? false;
+  late int? _choice = widget.preset?.choiceOptionId;
+
+  /// 투표를 바꾸는 중(두 호출 진행 중)인가
+  late bool _changing = widget.preset?.changing ?? false;
+
+  /// 내 투표를 지우지 못했다는 안내 (다시 고르는 상태 안에 보인다)
+  late bool _deleteFailed = widget.preset?.deleteFailedNotice ?? false;
+
+  /// 바꾸다 투표가 없는 상태가 되었다는 안내: null이면 없음, true이면 마감 때문, false이면 실패 때문
+  late bool? _lostVote = widget.preset?.lostVoteNotice;
 
   @override
   void initState() {
@@ -68,7 +107,10 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
   }
 
   Future<void> _vote(PollInfo poll, int optionId) async {
-    setState(() => _pendingOptionId = optionId);
+    setState(() {
+      _pendingOptionId = optionId;
+      _lostVote = null;
+    });
     await ref.read(pollProvider.notifier).vote(poll.id, optionId);
     if (!mounted) return;
     final failed = ref.read(pollProvider).errorMessage != null;
@@ -79,6 +121,77 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
         '투표를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
         tone: SmashSnackTone.error,
       );
+    }
+  }
+
+  void _startRevote(PollInfo poll) {
+    setState(() {
+      _revoting = true;
+      _choice = poll.myVotedOptionId;
+      _deleteFailed = false;
+    });
+  }
+
+  void _cancelRevote() {
+    setState(() {
+      _revoting = false;
+      _choice = null;
+      _deleteFailed = false;
+    });
+  }
+
+  /// 투표 바꾸기: 같은 선택지면 아무 호출도 만들지 않고 닫는다. 아니면 지운 뒤 새로 투표한다 (결과별 처리는 아래)
+  Future<void> _changeVote(PollInfo poll) async {
+    final choice = _choice;
+    if (_changing || choice == null) return;
+    if (choice == poll.myVotedOptionId) {
+      _cancelRevote();
+      return;
+    }
+    setState(() {
+      _changing = true;
+      _deleteFailed = false;
+    });
+    final result = await ref
+        .read(pollProvider.notifier)
+        .changeVote(poll.id, choice);
+    if (!mounted) return;
+    switch (result) {
+      case PollChangeResult.busy:
+        setState(() => _changing = false);
+      case PollChangeResult.success:
+        setState(() {
+          _changing = false;
+          _revoting = false;
+          _choice = null;
+        });
+        showSmashSnackBar(context, '투표를 바꿨어요.', tone: SmashSnackTone.success);
+      case PollChangeResult.deleteFailed:
+        // 아무것도 바뀌지 않았다: 내 투표는 그대로이고 다시 고르는 상태에 남는다
+        setState(() {
+          _changing = false;
+          _deleteFailed = true;
+        });
+      case PollChangeResult.closed:
+        setState(() {
+          _changing = false;
+          _revoting = false;
+          _choice = null;
+        });
+        showSmashSnackBar(
+          context,
+          '투표가 마감되어 바꿀 수 없어요. 내 투표는 그대로예요.',
+          tone: SmashSnackTone.error,
+        );
+      case PollChangeResult.voteFailed:
+      case PollChangeResult.voteFailedClosed:
+        // 서버에는 내 투표가 없다: 서버에서 받은 투표하지 않은 상태를 보이고 안내한다
+        setState(() {
+          _changing = false;
+          _revoting = false;
+          _choice = null;
+          _lostVote = result == PollChangeResult.voteFailedClosed;
+        });
     }
   }
 
@@ -160,7 +273,12 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
     final phase = pollPhaseOf(poll);
     final hasVoted = poll.myVotedOptionId != null;
     final showResults = hasVoted || phase != PollPhase.open;
-    final busy = state.isSubmitting || _pendingOptionId != null;
+    final busy = state.isSubmitting || _pendingOptionId != null || _changing;
+    // 다시 고르는 상태는 내가 투표했고 투표가 열려 있을 때만 이어진다 (서버 값이 바뀌면 자동으로 풀린다)
+    final canRevote = hasVoted && phase == PollPhase.open;
+    final revoting = _revoting && canRevote;
+    final changed =
+        revoting && _choice != null && _choice != poll.myVotedOptionId;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -193,7 +311,21 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
             message: pollPhaseNotice(phase),
           ),
           const SizedBox(height: SmashSpacing.md),
-        ] else if (!hasVoted) ...[
+        ] else if (_lostVote != null && !hasVoted) ...[
+          SmashInlineNotice(
+            tone: SmashNoticeTone.danger,
+            message: '투표를 바꾸지 못했어요. 지금은 투표하지 않은 상태예요. 다시 투표해 주세요.',
+          ),
+          const SizedBox(height: SmashSpacing.md),
+        ],
+        if (phase != PollPhase.open && _lostVote == true && !hasVoted) ...[
+          const SmashInlineNotice(
+            tone: SmashNoticeTone.danger,
+            message: '투표가 마감되어 바꾸지 못했어요. 바꾸는 중에 마감되어 지금은 투표하지 않은 상태예요.',
+          ),
+          const SizedBox(height: SmashSpacing.md),
+        ],
+        if (phase == PollPhase.open && !hasVoted) ...[
           Row(
             children: [
               const ExcludeSemantics(
@@ -211,8 +343,41 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           ),
           const SizedBox(height: SmashSpacing.sm),
         ],
+        if (revoting) ...[
+          Row(
+            children: [
+              const ExcludeSemantics(
+                child: Icon(
+                  Icons.touch_app_outlined,
+                  size: 18,
+                  color: SmashColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: SmashSpacing.xs),
+              Expanded(
+                child: SmashLabel(
+                  '다른 선택지를 고르면 투표를 바꿀 수 있어요',
+                  style: SmashText.caption,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: SmashSpacing.sm),
+        ],
         for (final option in poll.options) ...[
-          if (showResults)
+          if (revoting)
+            SmashPollOptionRow(
+              label: option.content,
+              isMine: option.id == poll.myVotedOptionId,
+              isChosen: option.id == _choice,
+              isLoading: _changing && option.id == _choice,
+              result: SmashPollResult(
+                votes: option.voteCount,
+                totalVotes: poll.totalVotes,
+              ),
+              onSelect: busy ? null : () => setState(() => _choice = option.id),
+            )
+          else if (showResults)
             SmashPollOptionRow(
               label: option.content,
               isMine: option.id == poll.myVotedOptionId,
@@ -228,6 +393,36 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
               onSelect: busy ? null : () => _vote(poll, option.id),
             ),
           const SizedBox(height: SmashSpacing.sm),
+        ],
+        if (revoting) ...[
+          if (_deleteFailed) ...[
+            const SmashInlineNotice(
+              tone: SmashNoticeTone.danger,
+              message: '투표를 바꾸지 못했어요. 내 투표는 그대로예요. 잠시 후 다시 시도해 주세요.',
+            ),
+            const SizedBox(height: SmashSpacing.sm),
+          ],
+          const SizedBox(height: SmashSpacing.xs),
+          SmashButton(
+            label: '투표 바꾸기',
+            isLoading: _changing,
+            onPressed: changed && !busy ? () => _changeVote(poll) : null,
+          ),
+          const SizedBox(height: SmashSpacing.sm),
+          SmashButton(
+            label: '취소',
+            variant: SmashButtonVariant.secondary,
+            onPressed: busy ? null : _cancelRevote,
+          ),
+        ] else if (canRevote) ...[
+          const SizedBox(height: SmashSpacing.xs),
+          SmashButton(
+            label: '다시 투표',
+            icon: Icons.how_to_vote_outlined,
+            variant: SmashButtonVariant.secondary,
+            size: SmashButtonSize.medium,
+            onPressed: busy ? null : () => _startRevote(poll),
+          ),
         ],
         // 기명 투표만: 이름은 선택지 줄이 아니라 이 단추가 여는 투표자 시트에서 본다
         PollVotersEntry(poll: poll),

@@ -207,7 +207,7 @@ final _detailPresetProvider = Provider<PollDetailPreset?>((ref) => null);
 final pollDetailScreenEntry = ScreenEntry(
   name: '투표 상세 (S4)',
   description:
-      '진행 중(투표 전, 투표 후), 마감, 종료, 기명, 익명, 선택지 많음, 긴 선택지 이름, 처리 중, 불러오기 실패, 임원의 투표 종료 확인',
+      '진행 중(투표 전, 투표 후와 다시 투표 단추), 다시 고르는 상태, 바꾸는 중, 바꾸기 실패(지우지 못함, 지운 뒤 새 투표 실패, 바꾸는 중 마감), 마감, 종료, 기명, 익명, 선택지 많음, 긴 선택지 이름, 처리 중, 불러오기 실패, 임원의 투표 종료 확인',
   path: '/poll',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -295,6 +295,80 @@ final pollDetailScreenEntry = ScreenEntry(
         ],
       ),
     ),
+    ScreenState(
+      '다시 고르는 상태 (처음에는 내 선택지가 골라져 있고 바꾸기는 꺼짐)',
+      overrides: _base(
+        PollState(selectedPoll: _open(voted: 0), polls: [_open(voted: 0)]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(revoting: true),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '다시 고르는 상태, 다른 선택지를 고름 (투표 바꾸기가 켜짐)',
+      overrides: _base(
+        PollState(selectedPoll: _open(voted: 0), polls: [_open(voted: 0)]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(revoting: true, choiceOptionId: 11),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '바꾸는 중 (진행 표시, 모든 단추가 잠김)',
+      overrides: _base(
+        PollState(selectedPoll: _open(voted: 0), polls: [_open(voted: 0)]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(
+              revoting: true,
+              choiceOptionId: 11,
+              changing: true,
+            ),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '바꾸기 실패 1: 내 투표를 지우지 못함 (내 투표는 그대로)',
+      overrides: _base(
+        PollState(selectedPoll: _open(voted: 0), polls: [_open(voted: 0)]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(
+              revoting: true,
+              choiceOptionId: 11,
+              deleteFailedNotice: true,
+            ),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '바꾸기 실패 2: 지운 뒤 새 투표가 실패 (투표하지 않은 상태, 다시 투표 안내)',
+      overrides: _base(
+        PollState(selectedPoll: _open(), polls: [_open()]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(lostVoteNotice: false),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '바꾸기 실패 3: 바꾸는 중 마감됨 (투표하지 않은 상태로 결과만)',
+      overrides: _base(
+        PollState(selectedPoll: _expired(id: 1), polls: [_expired(id: 1)]),
+        extra: [
+          _detailPresetProvider.overrideWithValue(
+            const PollDetailPreset(lostVoteNotice: true),
+          ),
+        ],
+      ),
+    ),
     ScreenState('불러오는 중', overrides: _base(const PollState(isLoading: true))),
     ScreenState(
       '불러오기 실패 (다시 시도)',
@@ -302,7 +376,8 @@ final pollDetailScreenEntry = ScreenEntry(
     ),
     ScreenState(
       '직접 눌러 보기 (가짜 서버)',
-      hint: '선택지를 눌러 투표해 보세요 (가짜 서버가 득표 수를 바꿔요). 임원 화면에서는 투표 종료하기도 눌러 볼 수 있어요',
+      hint:
+          '선택지를 눌러 투표해 보세요 (가짜 서버가 득표 수를 바꿔요). 투표한 뒤에는 "다시 투표"로 다른 선택지를 골라 바꿀 수 있어요. 임원 화면에서는 투표 종료하기도 눌러 볼 수 있어요',
       overrides: _base(
         PollState(selectedPoll: _open(), polls: [_open()]),
         user: _admin(),
@@ -450,6 +525,43 @@ final pollCreateScreenEntry = ScreenEntry(
               hasDeadline: true,
               closedAt: DateTime(2026, 12, 20, 23, 59),
               sendNotification: false,
+            ),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '마감 시간 설정을 켰는데 시각이 비어 있음 (오류: 마감 시각을 골라 주세요)',
+      overrides: _base(
+        const PollState(),
+        user: _admin(),
+        extra: [
+          _createPresetProvider.overrideWithValue(
+            const PollCreatePreset(
+              title: 'MT 날짜 정하기',
+              options: ['토요일', '일요일'],
+              hasDeadline: true,
+              submitOnOpen: true,
+            ),
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '지난 시각을 골라 서버가 거절 (오류: 마감 시각은 지금보다 늦게 정해 주세요, 입력은 그대로)',
+      overrides: _base(
+        const PollState(),
+        user: _admin(),
+        extra: [
+          _createPresetProvider.overrideWithValue(
+            PollCreatePreset(
+              title: 'MT 날짜 정하기',
+              description: '가능한 날짜를 골라 주세요',
+              options: const ['토요일', '일요일'],
+              anonymous: true,
+              hasDeadline: true,
+              closedAt: DateTime(2026, 12, 1, 10, 0),
+              closeTimeRejected: true,
             ),
           ),
         ],

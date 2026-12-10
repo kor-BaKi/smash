@@ -271,6 +271,53 @@ class FakePollNotifier extends PollNotifier {
     );
   }
 
+  /// 투표 바꾸기 호출 기록 (투표 id, 새 선택지 id)
+  final List<(int pollId, int optionId)> changeCalls = [];
+
+  /// 투표 바꾸기를 가짜로 처리한다 (없으면 성공하고 새 선택지로 바뀐다)
+  Future<PollChangeResult> Function(
+    FakePollNotifier self,
+    int pollId,
+    int optionId,
+  )?
+  onChangeVote;
+
+  @override
+  Future<PollChangeResult> changeVote(int pollId, int optionId) async {
+    changeCalls.add((pollId, optionId));
+    if (state.isSubmitting) return PollChangeResult.busy;
+    if (onChangeVote != null) return onChangeVote!(this, pollId, optionId);
+    final p = _find(pollId);
+    if (p == null) return PollChangeResult.success;
+    final mine = p.myVotedOptionId;
+    replacePoll(
+      PollInfo(
+        id: p.id,
+        title: p.title,
+        description: p.description,
+        isAnonymous: p.isAnonymous,
+        isClosed: p.isClosed,
+        isExpired: p.isExpired,
+        closedAt: p.closedAt,
+        createdAt: p.createdAt,
+        myVotedOptionId: optionId,
+        options: [
+          for (final o in p.options)
+            PollOptionResult(
+              id: o.id,
+              content: o.content,
+              orderIndex: o.orderIndex,
+              voteCount: o.id == optionId
+                  ? o.voteCount + 1
+                  : (o.id == mine ? o.voteCount - 1 : o.voteCount),
+              voters: o.voters,
+            ),
+        ],
+      ),
+    );
+    return PollChangeResult.success;
+  }
+
   @override
   Future<void> close(int pollId) async {
     closeCalls.add(pollId);

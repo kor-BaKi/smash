@@ -52,6 +52,7 @@ class SmashPollOptionRow extends StatelessWidget {
     required this.label,
     this.result,
     this.isMine = false,
+    this.isChosen = false,
     this.onSelect,
     this.isLoading = false,
   });
@@ -65,6 +66,10 @@ class SmashPollOptionRow extends StatelessWidget {
   /// 내가 고른 선택지인지
   final bool isMine;
 
+  /// 투표를 바꾸려고 새로 고른 선택지인지 (선택 중인 표시: 채운 동그라미, 굵은 글자). [isMine]과 같이 쓸 수 있다
+  /// (내 지금 투표는 체크로, 새로 고른 것은 채운 동그라미로 구분한다. 둘이 같은 줄이면 채운 동그라미가 보인다)
+  final bool isChosen;
+
   /// 눌러서 고른다. null이면 누를 수 없다 (이미 투표했거나 마감)
   final VoidCallback? onSelect;
 
@@ -75,17 +80,20 @@ class SmashPollOptionRow extends StatelessWidget {
   static const double _markSize = 20;
   static const double _markGap = SmashSpacing.sm;
   static const double _gap = SmashSpacing.md;
+
   /// 포커스 링 굵기 (평소에는 테두리가 없다)
   static const double _focusRing = 2;
 
   bool get _selectable => onSelect != null;
 
-  TextStyle get _labelStyle => (isMine ? SmashText.bodyStrong : SmashText.body);
+  TextStyle get _labelStyle =>
+      (isMine || isChosen ? SmashText.bodyStrong : SmashText.body);
 
   /// 스크린리더가 읽는 말
   String get _readAs {
     final parts = <String>[label];
     if (isMine) parts.add('내가 투표함');
+    if (isChosen) parts.add('선택함');
     final r = result;
     if (r != null) {
       parts.add('${r.votes}명');
@@ -100,7 +108,7 @@ class SmashPollOptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final face = LayoutBuilder(builder: _buildFace);
     return Semantics(
-      selected: isMine,
+      selected: isMine || isChosen,
       child: (_selectable || isLoading)
           ? SmashPressable(
               onPressed: isLoading ? _noop : onSelect,
@@ -194,7 +202,7 @@ class SmashPollOptionRow extends StatelessWidget {
         SmashLabel(
           label,
           style: _labelStyle.copyWith(
-            color: isMine ? SmashColors.poll : SmashColors.text,
+            color: isMine || isChosen ? SmashColors.poll : SmashColors.text,
           ),
         ),
         if (r != null && r.voters.isNotEmpty)
@@ -272,6 +280,13 @@ class SmashPollOptionRow extends StatelessWidget {
           strokeWidth: 2,
           valueColor: AlwaysStoppedAnimation(SmashColors.poll),
         ),
+      );
+    }
+    if (isChosen) {
+      return const Icon(
+        Icons.radio_button_checked,
+        size: _markSize,
+        color: SmashColors.poll,
       );
     }
     if (isMine) {

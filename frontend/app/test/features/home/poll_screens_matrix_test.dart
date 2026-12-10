@@ -21,10 +21,10 @@ void main() {
 
   final entries = <(String, ScreenEntry, int)>[
     ('목록', pollListScreenEntry, 9),
-    ('상세', pollDetailScreenEntry, 17),
+    ('상세', pollDetailScreenEntry, 23),
     ('결과', pollResultScreenEntry, 9),
     ('투표자', pollVotersScreenEntry, 6),
-    ('만들기', pollCreateScreenEntry, 7),
+    ('만들기', pollCreateScreenEntry, 9),
   ];
 
   test('행렬이 검증하는 상태 개수가 계획과 같다', () {
@@ -38,6 +38,7 @@ void main() {
       final animates =
           state.label.contains('불러오는 중') ||
           state.label.contains('처리 중') ||
+          state.label.contains('바꾸는 중') ||
           state.label.contains('등록 중');
       final isSheet = name == '결과' || name == '투표자';
       for (final width in [320.0, 360.0, 390.0]) {
