@@ -25,6 +25,12 @@ const migratedScreens = <String>[
   'lib/features/home/page/schedule_calendar_view.dart', // S5 일정 탭의 달력
   'lib/features/home/page/schedule_event_sheet.dart', // S5 행사 추가 시트 (S2c: 입력 중 보호)
   'lib/features/push/settlement_link_page.dart', // S2c 정산 알림이 여는 화면
+  'lib/features/settlement/settlement_page.dart', // S3c 택시 정산 화면
+  'lib/features/settlement/settlement_create_form.dart', // S3c 정산 등록과 확인 시트
+  'lib/features/settlement/settlement_views.dart', // S3c 결제자 화면과 탑승자 화면
+  'lib/features/settlement/settlement_widgets.dart', // S3c 정산 화면이 같이 쓰는 부품
+  'lib/features/settlement/settlement_math.dart', // S3c 금액 계산, 검증 문구
+  'lib/features/settlement/settlement_toss.dart', // S3c 토스 송금 주소와 열기 실패 안내
   'lib/features/push/push_state.dart', // S2c 알림 이동의 안내 문구
   'lib/features/home/schedule_calendar_text.dart', // S5 달력의 문구와 표시 모양
 ];

@@ -7,6 +7,7 @@ import 'poll_screen_states.dart';
 import 'profile_tab_states.dart';
 import 'schedule_calendar_states.dart';
 import 'screen_entry.dart';
+import 'settlement_states.dart';
 import 'signup_screen_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
@@ -16,6 +17,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   signupScreenEntry,
   homeShellScreenEntry,
   scheduleCalendarScreenEntry,
+  settlementScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,
   adminTabScreenEntry,
