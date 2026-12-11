@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -35,13 +37,23 @@ public class TaxiSettlementService {
             Long activityId, Long groupId,
             TaxiSettlementRequest request, Long payerId
     ) {
+        // 호차를 가장 먼저 쓰기 잠금으로 읽는다: 같은 활동의 호차 재배정과 초기화는 이 잠금이 풀릴 때까지 기다리고,
+        // 이미 끝났다면 호차가 없어져 아래에서 404가 된다. 잠금 읽기로 시작하므로 이후 읽기는 먼저 끝난 정산 등록도 본다
+        Optional<TransportGroup> lockedGroup = transportGroupRepository.findByIdForUpdate(groupId);
+
         Activity activity = activityRepository.findById(activityId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 활동입니다."));
 
-        TransportGroup group = transportGroupRepository.findById(groupId)
+        TransportGroup group = lockedGroup
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 호차입니다."));
+
+        // 경로의 활동과 호차의 활동이 같아야 한다 (다르면 없는 호차와 같게 404)
+        if (group.getActivity() == null
+                || !Objects.equals(group.getActivity().getId(), activityId)) {
+            throw new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 호차입니다.");
+        }
 
         User payer = userRepository.findById(payerId)
                 .orElseThrow(() -> new BusinessException(
@@ -56,6 +68,10 @@ public class TaxiSettlementService {
             throw new BusinessException("ALREADY_EXISTS", "이미 정산이 등록되어 있습니다.");
         }
 
+        // 입력 검증 (멤버와 중복 검사 뒤: 먼저 권한과 중복을 알리고, 그다음 값의 오류를 알린다)
+        SettlementPolicy.Validated input = SettlementPolicy.validate(
+                request.getTotalAmount(), request.getAccountBank(), request.getAccountNumber());
+
         // 탑승자 수로 1인당 금액 계산
         List<TransportMember> members =
                 transportMemberRepository.findByTransportGroup(group);
@@ -64,7 +80,7 @@ public class TaxiSettlementService {
             throw new BusinessException("INVALID_REQUEST", "호차에 탑승자가 없습니다.");
         }
 
-        int amountPerPerson = request.getTotalAmount() / members.size();
+        int amountPerPerson = input.totalAmount() / members.size();
 
         TaxiSettlement settlement;
         try {
@@ -73,10 +89,10 @@ public class TaxiSettlementService {
                             .transportGroup(group)
                             .activity(activity)
                             .payer(payer)
-                            .totalAmount(request.getTotalAmount())
+                            .totalAmount(input.totalAmount())
                             .amountPerPerson(amountPerPerson)
-                            .accountBank(request.getAccountBank())
-                            .accountNumber(request.getAccountNumber())
+                            .accountBank(input.bank())
+                            .accountNumber(input.account())
                             .build()
             );
         } catch (DataIntegrityViolationException e) {
@@ -133,7 +149,7 @@ public class TaxiSettlementService {
         TaxiSettlement settlement = settlementRepository
                 .findByTransportGroup(group)
                 .orElseThrow(() -> new BusinessException(
-                        "RESOURCE_NOT_FOUND", "정산 정보가 없습니다."));
+                        "SETTLEMENT_NOT_FOUND", "정산 정보가 없습니다."));
 
         List<TaxiSettlementPayment> payments =
                 paymentRepository.findBySettlement(settlement);

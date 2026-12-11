@@ -78,14 +78,16 @@ public class GlobalExceptionHandler {
     private HttpStatus resolveHttpStatus(String code) {
         return switch (code) {
             // 404 — 리소스를 찾을 수 없음
-            case "RESOURCE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "RESOURCE_NOT_FOUND",
+                 "SETTLEMENT_NOT_FOUND"   -> HttpStatus.NOT_FOUND;
 
             // 409 — 충돌 (이미 존재하거나 상태 불일치)
             case "OVERLAPPING_PERIOD",
                  "ALREADY_EXISTS",
                  "ALREADY_REGISTERED",
                  "ALREADY_ASSIGNED",
-                 "ASSIGNMENT_CONFLICT"    -> HttpStatus.CONFLICT;
+                 "ASSIGNMENT_CONFLICT",
+                 "SETTLEMENT_EXISTS"      -> HttpStatus.CONFLICT;
 
             // 401 — 인증 실패
             case "INVALID_REFRESH_TOKEN"  -> HttpStatus.UNAUTHORIZED;

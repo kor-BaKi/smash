@@ -31,6 +31,7 @@ class TransportServiceTest {
     @Mock TransportMemberRepository transportMemberRepository;
     @Mock ActivityRepository activityRepository;
     @Mock UserRepository userRepository;
+    @Mock TaxiSettlementRepository taxiSettlementRepository;
 
     @InjectMocks TransportService transportService;
 
@@ -107,7 +108,7 @@ class TransportServiceTest {
         TransportGroup group = mock(TransportGroup.class);
         given(activityRepository.findById(1L))
                 .willReturn(Optional.of(activity));
-        given(transportGroupRepository.findByActivityOrderByGroupNumber(activity))
+        given(transportGroupRepository.findByActivityIdForUpdate(1L))
                 .willReturn(List.of(group));
 
         // when

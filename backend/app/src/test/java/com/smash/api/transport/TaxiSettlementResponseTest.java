@@ -65,7 +65,10 @@ class TaxiSettlementResponseTest {
         payer = user(PAYER_ID, "김결제");
         rider = user(RIDER_ID, "이동승");
 
+        given(activity.getId()).willReturn(1L);
+        given(group.getActivity()).willReturn(activity);
         given(transportGroupRepository.findById(1L)).willReturn(Optional.of(group));
+        given(transportGroupRepository.findByIdForUpdate(1L)).willReturn(Optional.of(group));
         given(activityRepository.findById(1L)).willReturn(Optional.of(activity));
         given(userRepository.findById(PAYER_ID)).willReturn(Optional.of(payer));
         given(transportMemberRepository.existsByTransportGroupAndUserId(group, PAYER_ID)).willReturn(true);
