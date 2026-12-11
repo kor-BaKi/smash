@@ -30,6 +30,11 @@ const migratedScreens = <String>[
   'lib/features/settlement/settlement_widgets.dart', // S3c 정산 화면이 같이 쓰는 부품
   'lib/features/settlement/settlement_math.dart', // S3c 금액 계산, 검증 문구
   'lib/features/settlement/settlement_toss.dart', // S3c 토스 송금 주소와 열기 실패 안내
+  'lib/features/transport/assign_page.dart', // S8-1 호차 배정
+  'lib/features/transport/assign_widgets.dart', // S8-1 호차 배정
+  'lib/features/transport/assign_sheets.dart', // S8-1 호차 배정
+  'lib/features/transport/assign_model.dart', // S8-1 호차 배정
+  'lib/features/transport/assign_provider.dart', // S8-1 호차 배정
   'lib/features/push/push_state.dart', // S2c 알림 이동의 안내 문구
   'lib/features/home/schedule_calendar_text.dart', // S5 달력의 문구와 표시 모양
 ];
