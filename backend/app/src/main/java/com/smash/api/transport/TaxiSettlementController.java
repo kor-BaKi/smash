@@ -2,6 +2,7 @@ package com.smash.api.transport;
 
 import com.smash.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -17,7 +18,7 @@ public class TaxiSettlementController {
     public ResponseEntity<ApiResponse<TaxiSettlementResponse>> create(
             @PathVariable Long activityId,
             @PathVariable Long groupId,
-            @RequestBody TaxiSettlementRequest request,
+            @RequestBody @Valid TaxiSettlementRequest request,
             @AuthenticationPrincipal Long userId
 
     ) {

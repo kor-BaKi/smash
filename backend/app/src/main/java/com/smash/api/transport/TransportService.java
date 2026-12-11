@@ -3,6 +3,7 @@ package com.smash.api.transport;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
+import com.smash.domain.transport.TaxiSettlementRepository;
 import com.smash.domain.transport.TransportGroup;
 import com.smash.domain.transport.TransportGroupRepository;
 import com.smash.domain.transport.TransportMember;
@@ -23,6 +24,12 @@ public class TransportService {
     private final TransportMemberRepository transportMemberRepository;
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
+    private final TaxiSettlementRepository taxiSettlementRepository;
+
+    /** 정산이 등록된 호차가 있어 재배정과 초기화를 막을 때의 응답 (409) */
+    static final String SETTLEMENT_EXISTS_CODE = "SETTLEMENT_EXISTS";
+    static final String SETTLEMENT_EXISTS_MESSAGE =
+            "정산이 등록된 호차가 있어서 바꿀 수 없어요. 결제자가 정산을 삭제한 뒤에 바꿀 수 있어요.";
 
 
     // 택시 그룹 배정 (ADMIN)
@@ -33,11 +40,13 @@ public class TransportService {
             Long activityId,
             TransportGroupRequest request
     ) {
+        // 호차를 쓰기 잠금으로 가장 먼저 읽고, 정산이 있으면 아무것도 지우기 전에 거절한다
+        List<TransportGroup> existing =         // 이 활동의 기존 그룹 목록을 가져옴 -> [1호차, 2호차]
+                transportGroupRepository.findByActivityIdForUpdate(activityId);
+        rejectIfSettlementExists(existing);
         Activity activity = getActivity(activityId);
 
         // 기존 배정 초기화
-        List<TransportGroup> existing =         // 이 활동의 기존 그룹 목록을 가져옴 -> [1호차, 2호차]
-                transportGroupRepository.findByActivityOrderByGroupNumber(activity);
         for (TransportGroup group : existing) {    // 2. 각 그룹의 탑승자(자식)를 먼저 삭제
             // 1호차 탑승자 삭제 → 2호차 탑승자 삭제
             transportMemberRepository.deleteByTransportGroup(group);
@@ -93,14 +102,25 @@ public class TransportService {
     }
 
     // 택시 그룹 초기화 (ADMIN)
+    // 한 트랜잭션: 호차 잠금과 정산 검사, 멤버와 호차 삭제가 전부 성공하거나 전부 취소된다 (멤버만 지워지는 일이 없다)
+    @Transactional
     public void reset(Long activityId) {
-        Activity activity = getActivity(activityId);
         List<TransportGroup> groups =
-                transportGroupRepository.findByActivityOrderByGroupNumber(activity);
+                transportGroupRepository.findByActivityIdForUpdate(activityId);
+        rejectIfSettlementExists(groups);
+        Activity activity = getActivity(activityId);
         for (TransportGroup group : groups) {
             transportMemberRepository.deleteByTransportGroup(group);
         }
         transportGroupRepository.deleteByActivity(activity);
+    }
+
+    /** 호차 중 하나라도 정산이 있으면 거절한다. 삭제는 이 검사를 통과한 뒤에만 시작한다 */
+    private void rejectIfSettlementExists(List<TransportGroup> groups) {
+        if (groups.isEmpty()) return;
+        if (!taxiSettlementRepository.findByTransportGroupIn(groups).isEmpty()) {
+            throw new BusinessException(SETTLEMENT_EXISTS_CODE, SETTLEMENT_EXISTS_MESSAGE);
+        }
     }
 
     private Activity getActivity(Long activityId) {

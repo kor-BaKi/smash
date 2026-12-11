@@ -71,8 +71,12 @@ class TaxiSettlementNotificationTest {
         TransportMember payerMember = member(payer);
         TransportMember riderMember = member(rider);
 
+        Activity activity = mock(Activity.class);
+        given(activity.getId()).willReturn(ACTIVITY_ID);
+        given(group.getActivity()).willReturn(activity);
         given(transportGroupRepository.findById(GROUP_ID)).willReturn(Optional.of(group));
-        given(activityRepository.findById(ACTIVITY_ID)).willReturn(Optional.of(mock(Activity.class)));
+        given(transportGroupRepository.findByIdForUpdate(GROUP_ID)).willReturn(Optional.of(group));
+        given(activityRepository.findById(ACTIVITY_ID)).willReturn(Optional.of(activity));
         given(userRepository.findById(PAYER_ID)).willReturn(Optional.of(payer));
         given(transportMemberRepository.existsByTransportGroupAndUserId(group, PAYER_ID)).willReturn(true);
         given(settlementRepository.findByTransportGroup(group)).willReturn(Optional.empty());

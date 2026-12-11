@@ -47,12 +47,17 @@ class TaxiSettlementServiceTest {
     private static final Long OUTSIDER_ID = 99L;
 
     private TransportGroup group;
+    private Activity activity;
     private TaxiSettlement settlement;
 
     @BeforeEach
     void setUp() {
         group = mock(TransportGroup.class);
+        activity = mock(Activity.class);
+        given(activity.getId()).willReturn(1L);
+        given(group.getActivity()).willReturn(activity);
         given(transportGroupRepository.findById(1L)).willReturn(Optional.of(group));
+        given(transportGroupRepository.findByIdForUpdate(1L)).willReturn(Optional.of(group));
 
         User payer = mock(User.class);
         given(payer.getId()).willReturn(PAYER_ID);
@@ -84,7 +89,7 @@ class TaxiSettlementServiceTest {
     @Test
     @DisplayName("정산 생성: 호차 멤버가 아니면 FORBIDDEN")
     void create_notMember_forbidden() {
-        given(activityRepository.findById(1L)).willReturn(Optional.of(mock(Activity.class)));
+        given(activityRepository.findById(1L)).willReturn(Optional.of(activity));
         given(userRepository.findById(OUTSIDER_ID)).willReturn(Optional.of(mock(User.class)));
         given(transportMemberRepository.existsByTransportGroupAndUserId(group, OUTSIDER_ID))
                 .willReturn(false);
@@ -147,7 +152,7 @@ class TaxiSettlementServiceTest {
     void create_duplicateRequest_convertedToAlreadyExists() {
         User payer = mock(User.class);
         given(payer.getId()).willReturn(PAYER_ID);
-        given(activityRepository.findById(1L)).willReturn(Optional.of(mock(Activity.class)));
+        given(activityRepository.findById(1L)).willReturn(Optional.of(activity));
         given(userRepository.findById(PAYER_ID)).willReturn(Optional.of(payer));
         given(transportMemberRepository.existsByTransportGroupAndUserId(group, PAYER_ID))
                 .willReturn(true);
@@ -159,6 +164,8 @@ class TaxiSettlementServiceTest {
 
         TaxiSettlementRequest request = mock(TaxiSettlementRequest.class);
         given(request.getTotalAmount()).willReturn(10000);
+        given(request.getAccountBank()).willReturn("국민은행");
+        given(request.getAccountNumber()).willReturn("123-456-789");
 
         Throwable thrown = catchThrowable(
                 () -> settlementService.create(1L, 1L, request, PAYER_ID));
