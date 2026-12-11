@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/screen_pump.dart';
 
-/// 실제 `routerProvider`(app.dart)로 본 운영 탭: 임원에게만 보이고, 타일은 10개이며 큰 제목 "운영"이다.
+/// 실제 `routerProvider`(app.dart)로 본 운영 탭: 임원에게만 보이고, 타일은 11개이며 큰 제목 "운영"이다.
 void main() {
   setUpAll(loadPretendard);
 
@@ -60,7 +60,7 @@ void main() {
     expect(find.byType(SmashMenuTile), findsNothing);
   });
 
-  testWidgets('임원: 운영 탭이 있고 누르면 큰 제목 "운영"과 타일 10개(5묶음)가 보인다', (tester) async {
+  testWidgets('임원: 운영 탭이 있고 누르면 큰 제목 "운영"과 타일 11개(5묶음)가 보인다', (tester) async {
     await start(tester, AuthState(user: galleryAdminWithGroup));
     expect(navLabels(tester), ['홈', '일정', '운영', '내 정보']);
     await tester.tap(find.bySemanticsLabel(RegExp('^운영, ')));
@@ -84,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(titles, adminMenuSections.map((s) => s.title).toSet());
-    expect(seen.length, 10);
+    expect(seen.length, 11);
     expect(
       seen,
       adminMenuSections.expand((s) => s.items).map((i) => i.label).toSet(),

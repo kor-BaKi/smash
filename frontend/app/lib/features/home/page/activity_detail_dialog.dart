@@ -1,4 +1,4 @@
-import 'package:app/features/home/page/transport_group_page.dart';
+import 'package:app/features/transport/assign_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -238,7 +238,10 @@ class _DetailBody extends ConsumerWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => TransportGroupPage(activityId: activityId),
+                    builder: (_) => TransportAssignPage(
+                      initialActivityId: activityId,
+                      initialLabel: detail.groupLabel,
+                    ),
                   ),
                 );
               },

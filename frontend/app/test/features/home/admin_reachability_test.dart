@@ -20,6 +20,7 @@ import 'package:app/features/home/page/member_management_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/page/schedule_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
+import 'package:app/features/transport/assign_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:dio/dio.dart';
@@ -34,11 +35,11 @@ import '../../support/fake_http.dart';
 import '../../support/pump.dart';
 import '../../support/screen_pump.dart';
 
-/// 운영 기능 10개와 부원 기능이 실제 화면까지 닿는지 확인한다 (a~e).
+/// 운영 기능 11개와 부원 기능이 실제 화면까지 닿는지 확인한다 (a~e).
 ///   a. 묶음과 항목 집합이 맞고 예전 10개 기능이 하나도 빠지지 않았다
 ///   b. 항목 이름 → 연결된 화면 클래스가 맞다 (소스 확인)
-///   c. 항목을 누르면 화면이 위에 쌓이고 뒤로 가면 운영 탭으로 돌아온다 (가짜 화면으로 10개 모두)
-///   d. 실제 화면까지: 실제 routerProvider 경로(로그인한 임원 → /home → 운영 탭)에서 10개를 모두 열고 닫는다
+///   c. 항목을 누르면 화면이 위에 쌓이고 뒤로 가면 운영 탭으로 돌아온다 (가짜 화면으로 11개 모두)
+///   d. 실제 화면까지: 실제 routerProvider 경로(로그인한 임원 → /home → 운영 탭)에서 11개를 모두 열고 닫는다
 ///   e. 하위 기능 연결(사진, 지원자, 가능 요일 배정, 호차)과 부원 쪽 도달(투표, 알림 설정, 비밀번호 변경, 로그아웃, 탈퇴)
 void main() {
   setUpAll(() async {
@@ -60,6 +61,7 @@ void main() {
   /// 항목 이름 → 연결된 화면 클래스
   const pageOf = <String, Type>{
     '날짜별 활동 관리': ActivityAdminPage,
+    '호차 배정': TransportAssignPage,
     '출석 현황': AttendancePage,
     '부원 관리': MemberManagementPage,
     '조 편성 관리': GroupManagementPage,
@@ -73,6 +75,7 @@ void main() {
 
   const classNameOf = <String, String>{
     '날짜별 활동 관리': 'ActivityAdminPage',
+    '호차 배정': 'TransportAssignPage',
     '출석 현황': 'AttendancePage',
     '부원 관리': 'MemberManagementPage',
     '조 편성 관리': 'GroupManagementPage',
@@ -86,7 +89,7 @@ void main() {
 
   final allItems = adminMenuSections.expand((s) => s.items).toList();
 
-  /// 목록은 화면보다 길어서(묶음 5개, 항목 10개) 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다
+  /// 목록은 화면보다 길어서(묶음 5개, 항목 11개) 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다
   Future<void> reveal(WidgetTester tester, String text) async {
     await tester.scrollUntilVisible(
       find.text(text),
@@ -99,7 +102,7 @@ void main() {
   }
 
   group('a. 묶음과 항목 집합', () {
-    test('5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정)에 항목이 1/1/2/3/3개씩 있다', () {
+    test('5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정)에 항목이 2/1/2/3/3개씩 있다', () {
       expect(adminMenuSections.map((s) => s.title), [
         '활동과 사진',
         '출석',
@@ -107,13 +110,13 @@ void main() {
         '모집',
         '학기와 재정',
       ]);
-      expect(adminMenuSections.map((s) => s.items.length), [1, 1, 2, 3, 3]);
+      expect(adminMenuSections.map((s) => s.items.length), [2, 1, 2, 3, 3]);
     });
 
-    test('기능 10개가 하나도 빠지지 않고 중복도 없다 (연결된 화면 종류도 10가지)', () {
+    test('기능 11개가 하나도 빠지지 않고 중복도 없다 (연결된 화면 종류도 11가지)', () {
       expect(allItems.map((i) => i.label).toSet(), pageOf.keys.toSet());
-      expect(allItems.length, 10);
-      expect(pageOf.values.toSet().length, 10);
+      expect(allItems.length, 11);
+      expect(pageOf.values.toSet().length, 11);
     });
   });
 
@@ -125,14 +128,14 @@ void main() {
       final blocks = RegExp(
         r"label: '([^']+)',[\s\S]*?builder: \(_\) => const (\w+)\(\)",
       ).allMatches(source).toList();
-      expect(blocks.length, 10);
+      expect(blocks.length, 11);
       final found = {for (final m in blocks) m.group(1)!: m.group(2)!};
       expect(found, classNameOf);
-      expect(found.values.toSet().length, 10, reason: '한 화면이 두 항목에 연결되지 않는다');
+      expect(found.values.toSet().length, 11, reason: '한 화면이 두 항목에 연결되지 않는다');
     });
   });
 
-  group('c. 누르면 화면이 위에 쌓이고 뒤로 가면 돌아온다 (가짜 화면, 10개 모두)', () {
+  group('c. 누르면 화면이 위에 쌓이고 뒤로 가면 돌아온다 (가짜 화면, 11개 모두)', () {
     final stubs = [
       for (final section in adminMenuSections)
         AdminMenuSection(
@@ -196,7 +199,7 @@ void main() {
     });
   });
 
-  group('d. 실제 routerProvider 경로에서 실제 화면까지 (10개 모두)', () {
+  group('d. 실제 routerProvider 경로에서 실제 화면까지 (11개 모두)', () {
     Future<GoRouter> startApp(WidgetTester tester, UserInfo user) async {
       tester.view.physicalSize = const Size(402, 874);
       tester.view.devicePixelRatio = 1.0;
@@ -321,14 +324,13 @@ void main() {
       );
       expect(
         read('activity_detail_dialog.dart'),
-        contains('TransportGroupPage('),
-        reason: '호차: 일정 탭 날짜 상세 → 호차',
+        contains('TransportAssignPage('),
+        reason: '호차: 일정 탭 날짜 상세 → 호차 배정(새 화면)',
       );
       for (final name in [
         'activity_photo_page.dart',
         'applicant_page.dart',
         'assignment_page.dart',
-        'transport_group_page.dart',
       ]) {
         expect(
           File('lib/features/home/page/$name').existsSync(),

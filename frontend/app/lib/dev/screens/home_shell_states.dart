@@ -213,7 +213,7 @@ final homeShellScreenEntry = ScreenEntry(
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.home),
     ),
     ScreenState(
-      '임원 운영 탭 (10개 항목)',
+      '임원 운영 탭 (11개 항목)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(
@@ -265,7 +265,7 @@ final adminTabScreenEntry = ScreenEntry(
   stubPaths: const ['/login'],
   states: [
     ScreenState(
-      '기본 (묶음 5개, 기능 10개)',
+      '기본 (묶음 5개, 기능 11개)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(

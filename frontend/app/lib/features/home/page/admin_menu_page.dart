@@ -13,6 +13,7 @@ import 'group_management_page.dart';
 import 'invite_code_page.dart';
 import 'member_management_page.dart';
 import 'schedule_page.dart';
+import '../../transport/assign_page.dart';
 
 /// 운영 메뉴의 항목 하나. 누르면 [builder]가 만드는 (아직 옛 디자인인) 화면이 위에 쌓인다.
 class AdminMenuItem {
@@ -38,7 +39,7 @@ class AdminMenuSection {
   final List<AdminMenuItem> items;
 }
 
-/// 운영 메뉴: 업무 5묶음, 기능 10개 (예전 왼쪽 위 메뉴의 기능이 하나도 빠지지 않는다).
+/// 운영 메뉴: 업무 5묶음, 기능 11개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"이 더해졌다).
 /// 항목 이름은 연결된 화면의 이름을 따르되 "정규활동 일정"만 "정규활동 요일"로 바꿨다(화면 안의 제목은 운영 화면을 옮기는 S8에서 함께 바꾼다).
 /// 설명은 각 화면이 실제로 하는 일을 코드에서 확인해서 적었다 (`admin_menu_page_test`의 설명 목록과 화면 기능 근거 주석 참고).
 final List<AdminMenuSection> adminMenuSections = [
@@ -51,6 +52,13 @@ final List<AdminMenuSection> adminMenuSections = [
         // activity_admin_page: 날짜 고르기, 활동 취소/복구, 정규활동 <-> 자유활동 전환, 사진 올리기(ActivityPhotoPage)
         description: '활동을 바꾸고 사진을 올려요',
         builder: (_) => const ActivityAdminPage(),
+      ),
+      AdminMenuItem(
+        icon: Icons.local_taxi_outlined,
+        label: '호차 배정',
+        // transport_assign_page(새 화면): 오늘 활동의 호차를 사람을 눌러 넣고 빼서 정하고, 저장하거나 전체 초기화
+        description: '활동 당일 호차를 나눠요',
+        builder: (_) => const TransportAssignPage(),
       ),
     ],
   ),
@@ -139,7 +147,7 @@ final List<AdminMenuSection> adminMenuSections = [
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 기능 10개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
+/// 운영진의 "운영" 탭 화면. 운영 기능 11개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
 /// - 묶음마다 구역 제목과 그 아래 타일들이다. 구조(묶음, 기능, 순서, 이동 경로)는 [adminMenuSections]가 정한다
 /// - **배치**: 폭이 충분하고 글자가 크지 않으면 2열 격자다. 한 묶음의 마지막 줄에 타일이 하나만 남으면 그 타일은

@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/pump.dart';
 import '../../support/screen_pump.dart';
 
-/// 운영 탭 화면: 업무 5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정), 기능 10개, 누르면 화면이 위에 쌓인다.
-/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다).
+/// 운영 탭 화면: 업무 5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정), 기능 11개, 누르면 화면이 위에 쌓인다.
+/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다). 새 화면 "호차 배정"(S8-1)이 하나 더해졌다.
 void main() {
   setUpAll(loadPretendard);
 
   /// 새 5묶음: 묶음 이름 → 항목 이름 (순서가 업무 빈도순이다)
   const expectedSections = {
-    '활동과 사진': ['날짜별 활동 관리'],
+    '활동과 사진': ['날짜별 활동 관리', '호차 배정'],
     '출석': ['출석 현황'],
     '부원과 조': ['부원 관리', '조 편성 관리'],
     '모집': ['지원서 관리', '지원 폼 관리', '가입코드 관리'],
@@ -37,10 +37,14 @@ void main() {
   ];
   const renamed = {'정규활동 일정': '정규활동 요일'};
 
+  /// 예전 Drawer에 없던 새 항목
+  const added = ['호차 배정'];
+
   /// 항목마다 확정한 설명 (각 화면의 실제 기능을 코드에서 확인해서 적었다. 근거는 admin_menu_page.dart의 항목별 주석).
   /// 타일은 칸이 좁아서 D5에서 한 줄에 가깝게 짧게 다시 썼다
   const descriptions = {
     '날짜별 활동 관리': '활동을 바꾸고 사진을 올려요',
+    '호차 배정': '활동 당일 호차를 나눠요',
     '출석 현황': '조별 출석과 미달자를 봐요',
     '부원 관리': '부원의 조를 바꾸고 배정해요',
     '조 편성 관리': '조와 조장, 부조장을 정해요',
@@ -52,7 +56,7 @@ void main() {
     '회비 관리': '조별 회비 납부를 확인해요',
   };
 
-  test('5묶음의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (기능 10개)', () {
+  test('5묶음의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (기능 11개)', () {
     expect(
       adminMenuSections.map((s) => s.title).toList(),
       expectedSections.keys.toList(),
@@ -64,7 +68,7 @@ void main() {
         reason: section.title,
       );
     }
-    expect(adminMenuSections.expand((s) => s.items).length, 10);
+    expect(adminMenuSections.expand((s) => s.items).length, 11);
   });
 
   test('예전 Drawer의 기능 10개가 하나도 빠지지 않았다 (이름이 바뀐 것은 정규활동 요일뿐)', () {
@@ -73,7 +77,10 @@ void main() {
         .map((i) => i.label)
         .toList();
     expect(now.toSet().length, now.length, reason: '중복 없음');
-    final expected = [for (final name in oldDrawerItems) renamed[name] ?? name];
+    final expected = [
+      for (final name in oldDrawerItems) renamed[name] ?? name,
+      ...added,
+    ];
     expect(now.toSet(), expected.toSet());
     expect(renamed.length, 1);
     expect(now, isNot(contains('정규활동 일정')));
@@ -91,7 +98,7 @@ void main() {
         reason: '${item.label}: 해요체로 끝난다',
       );
     }
-    expect(descriptions.length, 10);
+    expect(descriptions.length, 11);
   });
 
   test('항목마다 아이콘이 있고 서로 다르며 하단 막대의 아이콘과도 겹치지 않는다 (묶음 순서대로)', () {
@@ -101,6 +108,7 @@ void main() {
         .toList();
     expect(icons, [
       Icons.event_note_outlined, // 날짜별 활동 관리
+      Icons.local_taxi_outlined, // 호차 배정
       Icons.fact_check_outlined, // 출석 현황
       Icons.manage_accounts_outlined, // 부원 관리
       Icons.groups_outlined, // 조 편성 관리
@@ -111,7 +119,7 @@ void main() {
       Icons.sports_tennis_outlined, // 자유활동 기간 설정
       Icons.wallet_outlined, // 회비 관리
     ]);
-    expect(icons.toSet().length, 10, reason: '기능마다 다른 아이콘');
+    expect(icons.toSet().length, 11, reason: '기능마다 다른 아이콘');
     // 하단 막대(홈, 일정, 운영, 내 정보)와 홈의 응답 아이콘과 겹치지 않는다
     final taken = <IconData>{
       Icons.home,
@@ -263,7 +271,7 @@ void main() {
     expect(Theme.of(inner).colorScheme.primary, SmashColors.brand);
   });
 
-  testWidgets('항목 10개가 모두 스크롤로 닿는다', (tester) async {
+  testWidgets('항목 11개가 모두 스크롤로 닿는다', (tester) async {
     await show(tester);
     for (final label in expectedSections.values.expand((l) => l)) {
       await tester.ensureVisible(find.text(label));
@@ -286,15 +294,16 @@ void main() {
 
     testWidgets('폭 360, 글자 1.0: 하나뿐인 묶음은 가로 타일이다', (tester) async {
       await show(tester, width: 360);
-      expect(layouts(tester, ['날짜별 활동 관리', '출석 현황']), [
-        SmashMenuTileLayout.wide,
-        SmashMenuTileLayout.wide,
-      ]);
-      expect(rectOf(tester, '날짜별 활동 관리').width, closeTo(360 - 32, 0.5));
+      expect(layouts(tester, ['출석 현황']), [SmashMenuTileLayout.wide]);
+      expect(rectOf(tester, '출석 현황').width, closeTo(360 - 32, 0.5));
     });
 
     testWidgets('폭 360, 글자 1.0: 둘인 묶음은 같은 높이의 2열 타일이다', (tester) async {
       await show(tester, width: 360);
+      expect(layouts(tester, ['날짜별 활동 관리', '호차 배정']), [
+        SmashMenuTileLayout.compact,
+        SmashMenuTileLayout.compact,
+      ]);
       expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
         SmashMenuTileLayout.compact,
         SmashMenuTileLayout.compact,
@@ -387,7 +396,7 @@ void main() {
     for (final scale in [1.3, 2.0]) {
       testWidgets('글자 $scale배는 폭 390에서도 1열 가로 타일이다', (tester) async {
         await show(tester, width: 390, scale: scale);
-        expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+        expect(layouts(tester, ['날짜별 활동 관리', '호차 배정']), [
           SmashMenuTileLayout.wide,
           SmashMenuTileLayout.wide,
         ]);
@@ -406,7 +415,7 @@ void main() {
   });
 
   group('타일 누르기', () {
-    testWidgets('10개 기능을 모두 누르면 각자 기존 화면(builder)이 위에 쌓이고 뒤로 가면 돌아온다', (
+    testWidgets('11개 기능을 모두 누르면 각자 기존 화면(builder)이 위에 쌓이고 뒤로 가면 돌아온다', (
       tester,
     ) async {
       final all = adminMenuSections.expand((s) => s.items).toList();
@@ -430,7 +439,7 @@ void main() {
           ),
       ];
       await show(tester, sections: sections);
-      expect(all.length, 10);
+      expect(all.length, 11);
       for (final item in all) {
         await tester.ensureVisible(find.byKey(ValueKey(item.label)));
         await tester.pump();
@@ -457,6 +466,7 @@ void main() {
     ) async {
       const expected = {
         '날짜별 활동 관리': 'ActivityAdminPage',
+        '호차 배정': 'TransportAssignPage',
         '출석 현황': 'AttendancePage',
         '부원 관리': 'MemberManagementPage',
         '조 편성 관리': 'GroupManagementPage',
