@@ -6,7 +6,7 @@ import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/activity_admin_model.dart';
-import '../transport/assign_page.dart';
+import '../home/page/participation_sheet.dart';
 import 'activity_confirm_sheet.dart';
 import 'activity_day_model.dart';
 import 'activity_day_provider.dart';
@@ -14,14 +14,21 @@ import 'activity_photos_page.dart';
 
 /// 갤러리에서 확인 시트나 안내를 바로 보이려는 값 (앱에서는 쓰지 않는다)
 class ActivityDayPreset {
-  const ActivityDayPreset({this.openConfirm, this.snack});
+  const ActivityDayPreset({
+    this.openConfirm,
+    this.snack,
+    this.openRecord = false,
+  });
+
+  /// 열자마자 첫 활동의 참여 현황 시트를 연다
+  final bool openRecord;
 
   /// 열자마자 첫 활동의 확인 시트를 연다: 'cancel', 'restore', 'toFree', 'toRegular'
   final String? openConfirm;
   final String? snack;
 }
 
-/// 운영 탭의 "날짜별 활동 관리": 한 날짜의 활동을 보고, 취소와 복구, 정규와 자유 전환, 사진, 호차 배정으로 간다.
+/// 운영 탭의 "날짜별 활동 관리": 한 날짜의 활동을 보고, 취소와 복구, 정규와 자유 전환, 사진, 참여 현황으로 간다.
 ///
 /// - 처음에는 서버가 정한 오늘이 열린다. 위쪽에서 하루씩, 한 주 안에서, 달력으로 날짜를 옮기고 "오늘로" 돌아온다
 /// - 활동마다 카드: 시간과 조, 정규/자유와 취소됨(아이콘과 글자), 응답 인원. 취소된 활동은 흐리게 보이고 복구만 할 수 있다
@@ -141,30 +148,41 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
     if (picked != null && mounted) _notifier.openDate(picked);
   }
 
+  /// "12월 10일 목 1-3시" (취소된 활동은 뒤에 "취소됨")
+  String _recordTitle(ActivitySummaryItem a) =>
+      a.isCancelled ? '${a.title} · 취소됨' : a.title;
+
+  void _openRecord(ActivitySummaryItem a) {
+    showActivityRecordSheet(
+      context,
+      activityId: a.activityId,
+      title: _recordTitle(a),
+    );
+  }
+
   void _openPhotos(ActivitySummaryItem a) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => ActivityPhotosPage(
           activityId: a.activityId,
-          activityTitle:
-              '${dayShort(parseServerDay(a.activityDate) ?? DateTime.now())} ${a.groupLabel}',
-        ),
-      ),
-    );
-  }
-
-  void _openTransport(ActivitySummaryItem a) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => TransportAssignPage(
-          initialActivityId: a.activityId,
-          initialLabel: a.groupLabel,
+          activityTitle: a.title,
         ),
       ),
     );
   }
 
   void _openPresetOnce(ActivityDayState state) {
+    if (!_presetShown &&
+        (widget.preset?.openRecord ?? false) &&
+        state.phase == DayPhase.ready &&
+        state.activities.isNotEmpty) {
+      _presetShown = true;
+      final first = state.activities.first;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openRecord(first);
+      });
+      return;
+    }
     final kind = widget.preset?.openConfirm;
     if (_presetShown ||
         kind == null ||
@@ -283,7 +301,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
     );
   }
 
-  Widget _card(ActivitySummaryItem a, bool busy, bool isToday) {
+  Widget _card(ActivitySummaryItem a, bool busy) {
     final cancelled = a.isCancelled;
     return Opacity(
       opacity: cancelled ? 0.72 : 1,
@@ -371,6 +389,14 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                       onPressed: busy ? null : () => _restore(a),
                     ),
                   SmashButton(
+                    label: '참여 현황',
+                    icon: Icons.groups_outlined,
+                    variant: SmashButtonVariant.secondary,
+                    size: SmashButtonSize.medium,
+                    expanded: false,
+                    onPressed: busy ? null : () => _openRecord(a),
+                  ),
+                  SmashButton(
                     label: '사진',
                     icon: Icons.photo_library_outlined,
                     variant: SmashButtonVariant.secondary,
@@ -378,15 +404,6 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                     expanded: false,
                     onPressed: busy ? null : () => _openPhotos(a),
                   ),
-                  if (!cancelled && isToday)
-                    SmashButton(
-                      label: '호차 배정',
-                      icon: Icons.local_taxi_outlined,
-                      variant: SmashButtonVariant.secondary,
-                      size: SmashButtonSize.medium,
-                      expanded: false,
-                      onPressed: busy ? null : () => _openTransport(a),
-                    ),
                   if (!cancelled)
                     SmashButton(
                       label: a.isFree ? '정규 활동으로 바꾸기' : '자유 활동으로 바꾸기',
@@ -466,7 +483,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
         return [
           SmashSectionHeader(title: '활동 ${state.activities.length}개'),
           for (final a in state.activities) ...[
-            _card(a, state.busyIds.contains(a.activityId), state.isToday),
+            _card(a, state.busyIds.contains(a.activityId)),
             gap,
           ],
         ];

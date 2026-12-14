@@ -45,7 +45,8 @@ void main() {
           state.label.contains('불러오는 중') ||
           state.label.contains('올리는 중') ||
           state.label.contains('처리 중');
-      final overlay = state.label.contains('확인 시트');
+      final overlay =
+          state.label.contains('확인 시트') || state.label.contains('참여 현황 시트');
       for (final width in [320.0, 360.0, 390.0]) {
         for (final scale in [1.0, 2.0]) {
           final c = ScreenConditions(width: width, textScale: scale);

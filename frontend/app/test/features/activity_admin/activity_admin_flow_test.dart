@@ -172,11 +172,43 @@ void main() {
       expect(find.text('이 날은 활동이 없어요'), findsOneWidget);
     });
 
-    testWidgets('오늘에는 "오늘" 배지와 호차 배정이 있고, 다른 날에는 둘 다 없다', (tester) async {
+    testWidgets('오늘에는 "오늘" 배지가 있고 "오늘로" 단추는 없다', (tester) async {
       await openDay(tester, [act(1)]);
       expect(find.text('오늘'), findsWidgets);
-      expect(button('호차 배정'), findsOneWidget);
       expect(button('오늘로'), findsNothing);
+    });
+
+    testWidgets('카드에는 호차 배정이 없다 (정규, 자유, 취소된 활동, 오늘과 다른 날)', (tester) async {
+      final items = [act(1), act(2, type: 'FREE'), act(3, cancelled: true)];
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      for (final today in [true, false]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              activityDayProvider.overrideWith(
+                (r) => FakeActivityDayNotifier(
+                  initial: ActivityDayState(
+                    phase: DayPhase.ready,
+                    selectedDate: DateTime(2026, 12, 10),
+                    serverToday: DateTime(2026, today ? 12 : 11, 10),
+                    activities: items,
+                  ),
+                ),
+              ),
+            ],
+            child: UniqueKeyed(
+              child: MaterialApp(home: const ActivityDayPage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(SmashButton, '참여 현황'), findsNWidgets(3));
+        expect(button('호차 배정'), findsNothing);
+        expect(find.textContaining('호차'), findsNothing);
+        expect(find.byIcon(Icons.local_taxi_outlined), findsNothing);
+      }
     });
 
     testWidgets('하루 뒤 단추는 그 날짜로 불러온다', (tester) async {
@@ -259,7 +291,7 @@ void main() {
           child: MaterialApp(
             home: const ActivityPhotosPage(
               activityId: 1,
-              activityTitle: '12월 10일 목 목 1-3시',
+              activityTitle: '12월 10일 목 1-3시',
             ),
           ),
         ),
@@ -363,4 +395,15 @@ void main() {
       expect(find.byType(AttendanceStatusPage), findsNothing);
     });
   });
+}
+
+/// 같은 테스트에서 화면을 다시 띄울 때 상태를 새로 시작하게 하는 겉싸개
+class UniqueKeyed extends StatelessWidget {
+  const UniqueKeyed({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      KeyedSubtree(key: UniqueKey(), child: child);
 }

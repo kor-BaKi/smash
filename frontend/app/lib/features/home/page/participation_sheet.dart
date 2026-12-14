@@ -32,12 +32,17 @@ class ParticipationSheetPreset {
 /// - 임원에게는 맨 아래에 호차 배정 단추가 있다. 누르면 시트가 닫히고 true를 돌려준다 (부르는 쪽이 호차 배정 화면을 연다)
 ///
 /// [title]은 "12월 10일 목 1-3시"처럼 활동 이름이다. [groupId]는 활동의 조이다.
+///
+/// [recordOnly]가 true이면 응답 기록만 보이는 시트이다 (날짜별 활동 관리에서 여는 시트): 칸은 참여와 불참 둘뿐이고(미응답 없음),
+/// 조 부원 목록과 호차를 부르지 않으며, 호차 배정 단추가 없다. 보이는 것과 부르는 것은 부원이 여는 시트와 같다
+/// (임원 부가 기능은 [isAdmin]이 켠다). 기본값 false라서 홈에서 여는 시트는 그대로이다
 Future<bool> showParticipationSheet(
   BuildContext context, {
   required int activityId,
   required int groupId,
   required String title,
   required bool isAdmin,
+  bool recordOnly = false,
   ParticipationSheetPreset? preset,
 }) async {
   final result = await showSmashSheet<bool>(
@@ -45,12 +50,35 @@ Future<bool> showParticipationSheet(
     // 제목 줄(제목, 날짜, 닫기)은 본문에서 직접 그린다
     showCloseButton: false,
     builder: (_) => ParticipationSheetBody(
-      keyOf: (activityId: activityId, groupId: groupId, isAdmin: isAdmin),
+      keyOf: (
+        activityId: activityId,
+        groupId: groupId,
+        isAdmin: isAdmin && !recordOnly,
+      ),
       activityTitle: title,
       preset: preset,
     ),
   );
   return result ?? false;
+}
+
+/// 날짜별 활동 관리의 "참여 현황": 활동 하나의 응답 기록만 보인다 (`GET /activities/{id}` 한 번).
+/// 조는 쓰지 않는다 (미응답 계산을 하지 않는다)
+Future<void> showActivityRecordSheet(
+  BuildContext context, {
+  required int activityId,
+  required String title,
+  ParticipationSheetPreset? preset,
+}) async {
+  await showParticipationSheet(
+    context,
+    activityId: activityId,
+    groupId: 0,
+    title: title,
+    isAdmin: true,
+    recordOnly: true,
+    preset: preset,
+  );
 }
 
 class ParticipationSheetBody extends ConsumerStatefulWidget {

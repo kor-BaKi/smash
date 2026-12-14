@@ -73,6 +73,12 @@ extension AdminActivityView on ActivitySummaryItem {
 
   int get respondedCount => participatingCount + absentCount;
 
+  /// "12월 10일 목 1-3시": 날짜는 서버 값이고, 조 이름(서버 값)에 요일이 이미 들어 있어서 날짜 뒤에 요일을 더 붙이지 않는다
+  String get title {
+    final d = parseServerDay(activityDate);
+    return d == null ? groupLabel : '${d.month}월 ${d.day}일 $groupLabel';
+  }
+
   /// 서버에 보낼 바꿀 값: 정규는 자유로, 자유는 정규로
   String get otherType => isFree ? regularType : freeType;
 }

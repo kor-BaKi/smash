@@ -20,6 +20,8 @@ import '../../features/home/model/activity_photo_model.dart';
 import '../../features/home/model/attendance_model.dart';
 import '../../features/home/model/availability_model.dart';
 import '../../features/home/provider/auth_provider.dart';
+import '../../features/home/provider/participation_sheet_provider.dart';
+import 'fake_participation_sheet.dart';
 import 'fake_activity_admin.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
@@ -68,6 +70,52 @@ ActivityDayState _day(
   loadError: error,
 );
 
+ParticipantInfo _pp(int id, String name, [String? travel]) =>
+    ParticipantInfo(userId: id, name: name, travelType: travel);
+
+/// 날짜별 활동 관리에서 연 시트가 받는 응답 (정규, 이월, 타조참, 자유참석, 불참이 모두 있고, 탈퇴한 회원도 있다)
+final ActivityDetail _recordDetail = ActivityDetail(
+  activityId: 1,
+  activityDate: '2026-12-10',
+  groupLabel: '목 1-3시',
+  activityType: 'REGULAR',
+  isCancelled: false,
+  summary: ActivitySummary(
+    regular: 3,
+    carryover: 1,
+    otherGroup: 1,
+    freeAttend: 1,
+    absent: 2,
+  ),
+  participants: ActivityParticipants(
+    regular: [
+      _pp(5, '이구름', 'TOGETHER'),
+      _pp(3, '김하늘', 'TOGETHER'),
+      _pp(4, '탈퇴한 회원', 'ALONE'),
+    ],
+    carryover: [_pp(8, '한솔', 'TOGETHER')],
+    otherGroup: [_pp(10, '윤서진', 'ALONE')],
+    freeAttend: [_pp(7, '정다온')],
+    absent: [_pp(13, '신지안'), _pp(11, '강하준')],
+  ),
+);
+
+List<Override> _recordOverrides(
+  ActivityDayState s,
+  ParticipationSheetState sheet, {
+  ActivityDayPreset? preset,
+}) => [
+  ..._dayOverrides(s, preset: preset),
+  participationSheetProvider.overrideWith(
+    (ref, key) => FakeParticipationSheetNotifier(key, initial: sheet),
+  ),
+];
+
+final _recordReady = ParticipationSheetState(
+  phase: SheetPhase.ready,
+  detail: _recordDetail,
+);
+
 final _dayPreset = Provider<ActivityDayPreset?>((ref) => null);
 
 List<Override> _dayOverrides(ActivityDayState s, {ActivityDayPreset? preset}) =>
@@ -84,7 +132,7 @@ List<Override> _dayOverrides(ActivityDayState s, {ActivityDayPreset? preset}) =>
 final activityDayScreenEntry = ScreenEntry(
   name: '날짜별 활동 관리 (S9-1)',
   description:
-      '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 호차 배정으로 간다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다',
+      '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 참여 현황으로 간다. 호차 배정은 운영 탭의 호차 배정 메뉴와 홈의 참여 현황 시트에서 연다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다',
   path: '/admin/activity-day',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -153,6 +201,30 @@ final activityDayScreenEntry = ScreenEntry(
       overrides: _dayOverrides(
         _day([_act(1, '목 1-3시', type: 'FREE', regular: 0, freeAttend: 8)]),
         preset: const ActivityDayPreset(openConfirm: 'toRegular'),
+      ),
+    ),
+    ScreenState(
+      '참여 현황 시트 (날짜별 활동 관리에서 연 시트: 칸 둘, 호차 배정 없음)',
+      overrides: _recordOverrides(
+        _day([_act(1, '목 1-3시')]),
+        _recordReady,
+        preset: const ActivityDayPreset(openRecord: true),
+      ),
+    ),
+    ScreenState(
+      '참여 현황 시트 불러오기 실패',
+      overrides: _recordOverrides(
+        _day([_act(1, '목 1-3시')]),
+        const ParticipationSheetState(phase: SheetPhase.failed),
+        preset: const ActivityDayPreset(openRecord: true),
+      ),
+    ),
+    ScreenState(
+      '취소된 활동의 참여 현황 시트',
+      overrides: _recordOverrides(
+        _day([_act(1, '목 1-3시', cancelled: true)]),
+        _recordReady,
+        preset: const ActivityDayPreset(openRecord: true),
       ),
     ),
     ScreenState(
@@ -249,7 +321,7 @@ final activityPhotosScreenEntry = ScreenEntry(
     child: Consumer(
       builder: (context, ref, _) => ActivityPhotosPage(
         activityId: 1,
-        activityTitle: '12월 10일 목 목 1-3시',
+        activityTitle: '12월 10일 목 1-3시',
         preset: ref.watch(_photosPreset),
       ),
     ),
