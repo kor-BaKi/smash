@@ -323,9 +323,9 @@ void main() {
         reason: '가능 요일 자동 배정: 부원 관리 → 자동 배정',
       );
       expect(
-        read('activity_detail_dialog.dart'),
+        read('home_tab_view.dart'),
         contains('TransportAssignPage('),
-        reason: '호차: 일정 탭 날짜 상세 → 호차 배정(새 화면)',
+        reason: '호차: 홈 활동 카드의 참여 현황 시트 → 호차 배정(새 화면)',
       );
       for (final name in [
         'activity_photo_page.dart',

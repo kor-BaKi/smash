@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/activity_api.dart';
 import '../activity_failure.dart';
-import '../model/activity_detail_model.dart';
 import '../model/activity_model.dart';
 import '../model/carryover_candidate_model.dart';
 
@@ -15,9 +14,6 @@ class ActivityState {
 
   /// 이월 후보를 불러오지 못했다 (이월 시트가 "다시 시도"를 보인다)
   final bool candidatesFailed;
-  final ActivityDetail? selectedDetail;
-  final bool isLoadingDetail;
-  final List<ActivityParticipant>? participants;
 
   /// 활동 목록을 한 번이라도 서버에서 받았는가 (첫 불러오기와 빈 날을 구분한다)
   final bool hasLoaded;
@@ -39,9 +35,6 @@ class ActivityState {
     this.carryoverCandidates = const [],
     this.isLoadingCandidates = false,
     this.candidatesFailed = false,
-    this.selectedDetail,
-    this.isLoadingDetail = false,
-    this.participants,
     this.hasLoaded = false,
     this.loadError,
     this.failure,
@@ -56,9 +49,6 @@ class ActivityState {
     List<CarryoverCandidate>? carryoverCandidates,
     bool? isLoadingCandidates,
     bool? candidatesFailed,
-    ActivityDetail? selectedDetail,
-    bool? isLoadingDetail,
-    List<ActivityParticipant>? participants,
     bool? hasLoaded,
     Object? loadError,
     bool clearLoadError = false,
@@ -74,9 +64,6 @@ class ActivityState {
       carryoverCandidates: carryoverCandidates ?? this.carryoverCandidates,
       isLoadingCandidates: isLoadingCandidates ?? this.isLoadingCandidates,
       candidatesFailed: candidatesFailed ?? this.candidatesFailed,
-      selectedDetail: selectedDetail ?? this.selectedDetail,
-      isLoadingDetail: isLoadingDetail ?? this.isLoadingDetail,
-      participants: participants ?? this.participants,
       hasLoaded: hasLoaded ?? this.hasLoaded,
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
       failure: clearFailure ? null : (failure ?? this.failure),
@@ -199,7 +186,9 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     } catch (e) {
       final failure = await _fail(
         e,
-        type == 'CARRYOVER' ? ActivityAction.carryover : ActivityAction.participate,
+        type == 'CARRYOVER'
+            ? ActivityAction.carryover
+            : ActivityAction.participate,
         announce: announce,
       );
       _setBusy(activityId, false);
@@ -239,18 +228,6 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     }
   }
 
-  Future<void> loadParticipants(int activityId) async {
-    try {
-      final data = await ActivityApi.getParticipants(activityId);
-      final participants = data
-          .map((json) => ActivityParticipant.fromJson(json))
-          .toList();
-      state = state.copyWith(participants: participants);
-    } catch (e) {
-      state = state.copyWith(errorMessage: '참여자 목록을 불러오지 못했습니다.');
-    }
-  }
-
   // 응답 취소 ("다시 선택"). 성공하면 null. 서버 응답을 기다리는 동안 화면은 그대로다
   Future<ActivityFailure?> cancelParticipation(int activityId) async {
     if (state.busyActivityIds.contains(activityId)) return null;
@@ -266,27 +243,10 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     _setBusy(activityId, false);
     return null;
   }
-
-  // 활동 상세(투표 결과) 조회 - 추가
-  Future<void> loadActivityDetail(int activityId) async {
-    state = state.copyWith(isLoadingDetail: true, errorMessage: null);
-
-    try {
-      final data = await ActivityApi.getActivityDetail(activityId);
-      state = state.copyWith(
-        selectedDetail: ActivityDetail.fromJson(data),
-        isLoadingDetail: false,
-      );
-    } catch (e) {
-      state = state.copyWith(
-        isLoadingDetail: false,
-        errorMessage: '투표 결과를 불러오지 못했습니다.',
-      );
-    }
-  }
 }
 
-final activityProvider =
-    StateNotifierProvider<ActivityNotifier, ActivityState>((ref) {
-      return ActivityNotifier();
-    });
+final activityProvider = StateNotifierProvider<ActivityNotifier, ActivityState>(
+  (ref) {
+    return ActivityNotifier();
+  },
+);

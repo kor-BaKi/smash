@@ -9,7 +9,7 @@ import 'package:app/features/home/activity_failure.dart';
 import 'package:app/features/home/model/activity_model.dart';
 import 'package:app/features/home/model/carryover_candidate_model.dart';
 import 'package:app/features/home/model/poll_model.dart';
-import 'package:app/features/home/page/activity_detail_dialog.dart';
+import 'package:app/features/home/page/participation_sheet.dart';
 import 'package:app/features/home/page/home_need_group_notice.dart';
 import 'package:app/features/home/page/home_tab_view.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
@@ -125,7 +125,9 @@ void main() {
     });
 
     for (final width in [320.0, 360.0, 390.0]) {
-      testWidgets('긴 이름의 인사말은 폭 $width, 글자 2.0배에서도 잘리지 않고 끝까지 보인다', (tester) async {
+      testWidgets('긴 이름의 인사말은 폭 $width, 글자 2.0배에서도 잘리지 않고 끝까지 보인다', (
+        tester,
+      ) async {
         const name = '아주아주긴이름을가진부원';
         await open(
           tester,
@@ -419,11 +421,12 @@ void main() {
       expect(find.text('이동 방법을 골라 주세요'), findsOneWidget);
     });
 
-    testWidgets('참여 현황 보기는 참여 현황 대화상자를 연다', (tester) async {
+    testWidgets('참여 현황 보기는 참여 현황 시트를 연다 (옛 대화상자가 아니다)', (tester) async {
       await open(tester, activities: [galleryActivity()]);
       await tester.tap(text('참여 현황 보기'));
       await tester.pumpAndSettle();
-      expect(find.byType(ActivityDetailDialog), findsOneWidget);
+      expect(find.byType(ParticipationSheetBody), findsOneWidget);
+      expect(find.text('참여 현황'), findsOneWidget);
     });
 
     testWidgets('처리 중인 활동은 버튼이 눌러지지 않고 다른 활동은 눌러진다', (tester) async {
@@ -507,7 +510,9 @@ void main() {
       buttons: const ['CARRYOVER', 'OTHER_GROUP'],
     );
 
-    testWidgets('서버가 거꾸로 줘도 1-3시 조 카드 아래에 3-5시 조 카드가 있다 (접지 않는다)', (tester) async {
+    testWidgets('서버가 거꾸로 줘도 1-3시 조 카드 아래에 3-5시 조 카드가 있다 (접지 않는다)', (
+      tester,
+    ) async {
       await open(tester, activities: [slot2, slot1]);
       expect(find.byType(HomeActivityCard), findsNWidgets(2));
       expect(text('수 1-3시 정규활동'), findsOneWidget);

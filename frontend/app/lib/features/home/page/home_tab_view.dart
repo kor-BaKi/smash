@@ -13,10 +13,11 @@ import '../provider/poll_provider.dart';
 import '../activity_order.dart';
 import '../widget/home_activity_card.dart';
 import '../widget/home_poll_card.dart';
-import 'activity_detail_dialog.dart';
+import '../../transport/assign_page.dart';
 import 'carryover_sheet.dart';
 import 'home_need_group_notice.dart';
 import 'home_transport_group.dart';
+import 'participation_sheet.dart';
 import 'travel_sheet.dart';
 
 /// 홈 탭 내용 (D4): 머리말, (조가 없으면) 조 미배정 안내, 오늘 활동 카드들, 진행 중인 투표.
@@ -104,6 +105,37 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     showTravelTypeSheet(context, activityId: activityId);
   }
 
+  /// "참여 현황 보기": 응답 현황 시트. 임원이 "호차 배정"을 누르면 시트가 닫히고 호차 배정 화면이 열린다
+  /// (돌아오면 홈이 그대로 보인다)
+  Future<void> _showParticipants(TodayActivity activity) async {
+    final title = _activityTitle(activity);
+    final openTransport = await showParticipationSheet(
+      context,
+      activityId: activity.activityId,
+      groupId: activity.groupId,
+      title: title,
+      isAdmin: ref.read(authProvider).user?.isAdmin ?? false,
+    );
+    if (!openTransport || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TransportAssignPage(
+          initialActivityId: activity.activityId,
+          initialLabel: activity.groupLabel,
+        ),
+      ),
+    );
+  }
+
+  /// "12월 10일 목 1-3시" (날짜는 서버가 준 값을 그대로 읽는다)
+  String _activityTitle(TodayActivity activity) {
+    final m = RegExp(
+      r'^\d{4}-(\d{2})-(\d{2})',
+    ).firstMatch(activity.activityDate);
+    if (m == null) return activity.groupLabel;
+    return '${int.parse(m.group(1)!)}월 ${int.parse(m.group(2)!)}일 ${activity.groupLabel}';
+  }
+
   Widget _card(TodayActivity activity, bool busy) {
     final responded = activity.myParticipation != null;
     return HomeActivityCard(
@@ -115,10 +147,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
           .read(activityProvider.notifier)
           .cancelParticipation(activity.activityId),
       onChangeTravel: () => _askTravel(activity.activityId),
-      onShowParticipants: () => showDialog<void>(
-        context: context,
-        builder: (_) => ActivityDetailDialog(activityId: activity.activityId),
-      ),
+      onShowParticipants: () => _showParticipants(activity),
       canCarryover: ref.read(authProvider).user?.groupId != null,
       transport: responded
           ? HomeTransportGroup(activityId: activity.activityId)
