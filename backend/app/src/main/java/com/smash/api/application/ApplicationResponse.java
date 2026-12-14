@@ -24,6 +24,9 @@ public class ApplicationResponse {
     private List<AnswerResponse> answers;
     private List<MemoResponse> memos;
 
+    /** 같은 학번의 계정(users)이 이미 있는가 (이미 부원). 목록과 상세에 있는 추가 필드이다 */
+    private boolean alreadyMember;
+
     @Builder
     @Getter
     public static class AnswerResponse {
@@ -37,7 +40,8 @@ public class ApplicationResponse {
     public static ApplicationResponse of(
             Application application,
             List<ApplicationAnswer> answers,
-            List<ApplicationMemo> memos) {
+            List<ApplicationMemo> memos,
+            boolean alreadyMember) {
         return ApplicationResponse.builder()
                 .id(application.getId())
                 .name(application.getName())
@@ -58,11 +62,12 @@ public class ApplicationResponse {
                 .memos(memos.stream()
                         .map(MemoResponse::of)
                         .toList())
+                .alreadyMember(alreadyMember)
                 .build();
     }
 
     // 목록 조회용 (답변 X)
-    public static ApplicationResponse ofSimple(Application application) {
+    public static ApplicationResponse ofSimple(Application application, boolean alreadyMember) {
         return ApplicationResponse.builder()
                 .id(application.getId())
                 .name(application.getName())
@@ -73,6 +78,7 @@ public class ApplicationResponse {
                 .status(application.getStatus().name())
                 .memo(application.getMemo())
                 .createdAt(application.getCreatedAt())
+                .alreadyMember(alreadyMember)
                 .build();
     }
 

@@ -162,33 +162,37 @@ class ApplicationServiceTest {
     }
 
     @Test
-    @DisplayName("이미 등록된 학번 합격 처리 시 users 중복 등록 방지")
-    void acceptAll_alreadyRegistered_skipsUserRegistration() {
+    @DisplayName("전체 합격: 이미 부원인 지원서는 건너뛰고 상태를 바꾸지 않으며 users를 만들지 않는다")
+    void acceptAll_alreadyRegistered_skipsAndKeepsPending() {
         // given
-        Application application = spy(Application.builder()
+        Application application = Application.builder()
                 .form(form)
                 .name("김동현")
                 .studentNo("2020012060")
                 .department("디지털보안학과")
                 .phone("010-1234-5678")
                 .availabilities("MON:SLOT_13_15")
-                .build());
-
-        // PENDING 상태 강제 설정
-        given(application.getStatus()).willReturn(ApplicationStatus.PENDING);
+                .build();
+        setId(application, 7L);
+        setStatus(application, ApplicationStatus.PENDING);
 
         given(formRepository.findTopByOrderByCreatedAtDesc())
                 .willReturn(Optional.of(form));
-        given(applicationRepository.findByFormOrderByCreatedAtDesc(form))
+        given(applicationRepository.findByFormAndStatusForUpdate(form, ApplicationStatus.PENDING))
                 .willReturn(List.of(application));
-        given(userRepository.existsByStudentNo("2020012060"))
-                .willReturn(true);
+        given(userRepository.findExistingStudentNos(any()))
+                .willReturn(List.of("2020012060"));
 
         // when
-        applicationService.acceptAll();
+        AcceptAllResponse result = applicationService.acceptAll();
 
         // then
         verify(userRepository, never()).save(any());
+        assertThat(application.getStatus()).isEqualTo(ApplicationStatus.PENDING);
+        assertThat(result.getAccepted()).isZero();
+        assertThat(result.getSkipped()).isEqualTo(1);
+        assertThat(result.getSkippedAlreadyMember()).isEqualTo(1);
+        assertThat(result.getSkippedApplicationIds()).containsExactly(7L);
     }
 
     @Test
@@ -245,6 +249,22 @@ class ApplicationServiceTest {
             throw new RuntimeException(e);
         }
         return request;
+    }
+
+    private void setId(Application application, Long id) {
+        try {
+            setField(application, "id", id);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void setStatus(Application application, ApplicationStatus status) {
+        try {
+            setField(application, "status", status);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
     private void setField(Object obj, String fieldName, Object value)

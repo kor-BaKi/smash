@@ -24,7 +24,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import java.util.List;
 import java.util.Optional;
@@ -244,9 +246,11 @@ public class ApplicationService {
     @Transactional
     public List<ApplicationResponse> getApplications() {
         ApplicationForm form = getLatestForm();
-        return applicationRepository.findByFormOrderByCreatedAtDesc(form)
-                .stream()
-                .map(ApplicationResponse::ofSimple)
+        List<Application> applications = applicationRepository.findByFormOrderByCreatedAtDesc(form);
+        // 이미 부원인 학번은 지원서마다 조회하지 않고 한 번에 가져온다
+        Set<String> memberStudentNos = findMemberStudentNos(applications);
+        return applications.stream()
+                .map(a -> ApplicationResponse.ofSimple(a, memberStudentNos.contains(a.getStudentNo())))
                 .toList();
     }
 
@@ -258,7 +262,8 @@ public class ApplicationService {
                 answerRepository.findByApplicationOrderByQuestionOrderIndex(application);
         List<ApplicationMemo> memos =
                 memoRepository.findByApplicationOrderByCreatedAtAsc(application);
-        return ApplicationResponse.of(application, answers, memos);
+        boolean alreadyMember = userRepository.existsByStudentNo(application.getStudentNo());
+        return ApplicationResponse.of(application, answers, memos, alreadyMember);
     }
 
     // 합격 처리
@@ -353,30 +358,47 @@ public class ApplicationService {
         memoRepository.deleteById(memoId);
     }
 
-    // 전체 합격 처리
+    // 전체 합격 처리: 처리 대기 지원서를 합격 처리하고 부원 계정을 만든다.
+    // 이미 부원인 지원서(같은 학번의 계정이 있음)는 상태를 바꾸지 않고 건너뛴다
     @Transactional
-    public Map<String, Integer> acceptAll() {
+    public AcceptAllResponse acceptAll() {
         ApplicationForm form = getLatestForm();
+        // 잠그고 읽어서 전체 합격이 동시에 두 번 돌아도 같은 지원서를 두 번 처리하지 않는다
         List<Application> pendingApplications = applicationRepository
-                .findByFormOrderByCreatedAtDesc(form)
-                .stream()
-                .filter(a -> a.getStatus() == ApplicationStatus.PENDING)
-                .toList();
+                .findByFormAndStatusForUpdate(form, ApplicationStatus.PENDING);
+
+        Set<String> memberStudentNos = findMemberStudentNos(pendingApplications);
 
         int accepted = 0;
-        int skipped = 0;
+        List<Long> skippedIds = new java.util.ArrayList<>();
 
         for (Application application : pendingApplications) {
-            application.accept();
-            if (!userRepository.existsByStudentNo(application.getStudentNo())) {
-                registerUser(application);
-                accepted++;
-            } else {
-                skipped++;
+            if (memberStudentNos.contains(application.getStudentNo())) {
+                skippedIds.add(application.getId());
+                continue;
             }
+            application.accept();
+            registerUser(application);
+            memberStudentNos.add(application.getStudentNo());
+            accepted++;
         }
 
-        return Map.of("accepted", accepted, "skipped", skipped);
+        return AcceptAllResponse.builder()
+                .accepted(accepted)
+                .skipped(skippedIds.size())
+                .skippedAlreadyMember(skippedIds.size())
+                .skippedApplicationIds(skippedIds)
+                .build();
+    }
+
+    // 지원서들의 학번 중 이미 users에 있는 것 (쿼리 한 번)
+    private Set<String> findMemberStudentNos(List<Application> applications) {
+        if (applications.isEmpty()) return new HashSet<>();
+        List<String> studentNos = applications.stream()
+                .map(Application::getStudentNo)
+                .distinct()
+                .toList();
+        return new HashSet<>(userRepository.findExistingStudentNos(studentNos));
     }
 
     @Transactional
