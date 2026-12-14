@@ -12,7 +12,14 @@ import 'activity_photos_provider.dart';
 
 /// 갤러리에서 한 장면을 바로 보이려는 값 (앱에서는 쓰지 않는다)
 class ActivityPhotosPreset {
-  const ActivityPhotosPreset({this.snack, this.openDeleteConfirm = false});
+  const ActivityPhotosPreset({
+    this.snack,
+    this.openDeleteConfirm = false,
+    this.autoSave = false,
+  });
+
+  /// 사진을 받으면 저장을 한 번 자동으로 누른다 (저장 중, 성공, 권한 거부, 실패 장면을 바로 보이려는 것)
+  final bool autoSave;
 
   final String? snack;
 
@@ -320,6 +327,54 @@ class _ActivityPhotoViewerPageState
     extends ConsumerState<ActivityPhotoViewerPage> {
   late int _currentId = widget.initialPhotoId;
   bool _presetShown = false;
+  bool _autoSaved = false;
+  bool _saving = false;
+
+  /// 사진마다 한 번만 받고(다시 그려도 다시 받지 않는다), 받은 원본 바이트를 저장 단추가 쓴다
+  final Map<int, Future<Uint8List>> _futures = {};
+  final Map<int, Uint8List> _bytes = {};
+  final Set<int> _failed = {};
+
+  Future<Uint8List> _futureFor(ActivityPhotoInfo photo) {
+    return _futures.putIfAbsent(photo.id, () {
+      final f = ref.read(photoBytesLoaderProvider)(photo.url);
+      f.then(
+        (b) {
+          if (mounted) setState(() => _bytes[photo.id] = b);
+        },
+        onError: (Object _) {
+          if (mounted) setState(() => _failed.add(photo.id));
+        },
+      );
+      return f;
+    });
+  }
+
+  /// 지금 보고 있는 사진의 원본 바이트를 갤러리에 저장한다. 저장 중에는 다시 눌러도 무시한다
+  Future<void> _save(ActivityPhotoInfo photo) async {
+    final bytes = _bytes[photo.id];
+    if (bytes == null || _saving) return;
+    setState(() => _saving = true);
+    final result = await savePhotoBytes(ref.read(photoSaverProvider), bytes);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    switch (result) {
+      case PhotoSaveResult.done:
+        showSmashSnackBar(context, '사진을 저장했어요.');
+      case PhotoSaveResult.denied:
+        showSmashSnackBar(
+          context,
+          '사진 저장 권한이 필요해요. 설정에서 허용해 주세요.',
+          tone: SmashSnackTone.error,
+        );
+      case PhotoSaveResult.failed:
+        showSmashSnackBar(
+          context,
+          '저장하지 못했어요. 다시 시도해 주세요.',
+          tone: SmashSnackTone.error,
+        );
+    }
+  }
 
   int _indexOf(List<ActivityPhotoInfo> photos) {
     final i = photos.indexWhere((p) => p.id == _currentId);
@@ -362,7 +417,6 @@ class _ActivityPhotoViewerPageState
   Widget build(BuildContext context) {
     final state = ref.watch(activityPhotosProvider(widget.activityId));
     final photos = state.photos;
-    final loader = ref.read(photoBytesLoaderProvider);
     if (photos.isEmpty) {
       return Theme(
         data: SmashTheme.light(),
@@ -378,6 +432,15 @@ class _ActivityPhotoViewerPageState
     final index = _indexOf(photos);
     final photo = photos[index];
     final deleting = state.deletingIds.contains(photo.id);
+    final future = _futureFor(photo);
+    final ready = _bytes.containsKey(photo.id);
+    final loadFailed = _failed.contains(photo.id);
+    if (ready && !_autoSaved && (widget.preset?.autoSave ?? false)) {
+      _autoSaved = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _save(photo);
+      });
+    }
     if (!_presetShown && (widget.preset?.openDeleteConfirm ?? false)) {
       _presetShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -391,59 +454,93 @@ class _ActivityPhotoViewerPageState
           title: '사진 ${index + 1} / ${photos.length}',
           onBack: () => Navigator.of(context).maybePop(),
         ),
+        // 글자가 크면 단추가 많아 화면을 다 덮으므로 높이를 줄이고 넘치면 안에서 스크롤한다 (안내 막대가 보일 자리를 남긴다)
         bottom: SmashBottomBar(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SmashLabel(
-                '${photo.uploadedBy}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
-                style: SmashText.caption.copyWith(
-                  color: SmashColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: SmashSpacing.sm),
-              Row(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: SmashButton(
-                      label: '이전',
-                      icon: Icons.chevron_left,
-                      variant: SmashButtonVariant.secondary,
-                      size: SmashButtonSize.medium,
-                      onPressed: index > 0
-                          ? () => setState(
-                              () => _currentId = photos[index - 1].id,
-                            )
-                          : null,
+                  SmashLabel(
+                    '${photo.uploadedBy}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
+                    style: SmashText.caption.copyWith(
+                      color: SmashColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: SmashSpacing.sm),
-                  Expanded(
-                    child: SmashButton(
-                      label: '다음',
-                      icon: Icons.chevron_right,
-                      variant: SmashButtonVariant.secondary,
-                      size: SmashButtonSize.medium,
-                      onPressed: index < photos.length - 1
-                          ? () => setState(
-                              () => _currentId = photos[index + 1].id,
-                            )
-                          : null,
+                  const SizedBox(height: SmashSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SmashButton(
+                          label: '이전',
+                          icon: Icons.chevron_left,
+                          variant: SmashButtonVariant.secondary,
+                          size: SmashButtonSize.medium,
+                          onPressed: index > 0
+                              ? () => setState(
+                                  () => _currentId = photos[index - 1].id,
+                                )
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: SmashSpacing.sm),
+                      Expanded(
+                        child: SmashButton(
+                          label: '다음',
+                          icon: Icons.chevron_right,
+                          variant: SmashButtonVariant.secondary,
+                          size: SmashButtonSize.medium,
+                          onPressed: index < photos.length - 1
+                              ? () => setState(
+                                  () => _currentId = photos[index + 1].id,
+                                )
+                              : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: SmashSpacing.sm),
+                  SmashButton(
+                    label: '사진 저장',
+                    icon: Icons.download_outlined,
+                    variant: SmashButtonVariant.secondary,
+                    size: SmashButtonSize.medium,
+                    isLoading: _saving,
+                    onPressed: (ready && !_saving && !deleting)
+                        ? () => _save(photo)
+                        : null,
+                  ),
+                  if (!ready)
+                    Padding(
+                      padding: const EdgeInsets.only(top: SmashSpacing.xs),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: SmashLabel(
+                          loadFailed
+                              ? '사진을 불러오지 못해서 저장할 수 없어요.'
+                              : '사진을 불러오는 중이라 아직 저장할 수 없어요.',
+                          style: SmashText.caption.copyWith(
+                            color: SmashColors.textSecondary,
+                          ),
+                        ),
+                      ),
                     ),
+                  const SizedBox(height: SmashSpacing.sm),
+                  SmashButton(
+                    label: '이 사진 지우기',
+                    icon: Icons.delete_outline,
+                    variant: SmashButtonVariant.danger,
+                    size: SmashButtonSize.medium,
+                    isLoading: deleting,
+                    onPressed: deleting ? null : () => _delete(photo),
                   ),
                 ],
               ),
-              const SizedBox(height: SmashSpacing.sm),
-              SmashButton(
-                label: '이 사진 지우기',
-                icon: Icons.delete_outline,
-                variant: SmashButtonVariant.danger,
-                size: SmashButtonSize.medium,
-                isLoading: deleting,
-                onPressed: deleting ? null : () => _delete(photo),
-              ),
-            ],
+            ),
           ),
         ),
         body: Center(
@@ -453,10 +550,20 @@ class _ActivityPhotoViewerPageState
               label: '활동 사진 ${photos.length}장 중 ${index + 1}번째',
               child: FutureBuilder<Uint8List>(
                 key: ValueKey(photo.id),
-                future: loader(photo.url),
+                future: future,
                 builder: (context, snap) {
                   if (snap.hasData) {
-                    return Image.memory(snap.data!, fit: BoxFit.contain);
+                    return Image.memory(
+                      snap.data!,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stack) => const Padding(
+                        padding: EdgeInsets.all(SmashSpacing.lg),
+                        child: SmashStateMessage(
+                          icon: Icons.broken_image_outlined,
+                          title: '사진을 표시하지 못했어요',
+                        ),
+                      ),
+                    );
                   }
                   if (snap.hasError) {
                     return const Padding(

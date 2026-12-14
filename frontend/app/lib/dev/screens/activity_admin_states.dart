@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 
 import '../../core/design/colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -285,9 +286,32 @@ ActivityPhotoInfo _ph(int id) => ActivityPhotoInfo(
 
 final _photosPreset = Provider<ActivityPhotosPreset?>((ref) => null);
 
+/// 갤러리용 가짜 저장: 실제 갤러리를 쓰지 않는다
+Future<void> _saveOk(Uint8List bytes) async {}
+
+Future<void> _saveDenied(Uint8List bytes) async => throw GalException(
+  type: GalExceptionType.accessDenied,
+  platformException: PlatformException(code: 'ACCESS_DENIED'),
+  stackTrace: StackTrace.empty,
+);
+
+Future<void> _saveFailed(Uint8List bytes) async => throw GalException(
+  type: GalExceptionType.unexpected,
+  platformException: PlatformException(code: 'UNEXPECTED'),
+  stackTrace: StackTrace.empty,
+);
+
+/// 끝나지 않는 저장 (저장 중 장면)
+Future<void> _saveForever(Uint8List bytes) => Completer<void>().future;
+
+/// 끝나지 않는 사진 받기 (사진 바이트 미준비 장면)
+Future<Uint8List> _loadForever(String url) => Completer<Uint8List>().future;
+
 List<Override> _photoOverrides(
   ActivityPhotosState s, {
   ActivityPhotosPreset? preset,
+  PhotoSaver saver = _saveOk,
+  PhotoBytesLoader loader = galleryPhotoBytes,
 }) => [
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: _admin)),
@@ -295,7 +319,8 @@ List<Override> _photoOverrides(
   activityPhotosProvider.overrideWith(
     (ref, id) => FakeActivityPhotosNotifier(id, initial: s),
   ),
-  photoBytesLoaderProvider.overrideWithValue(galleryPhotoBytes),
+  photoBytesLoaderProvider.overrideWithValue(loader),
+  photoSaverProvider.overrideWithValue(saver),
   photoPickerProvider.overrideWithValue(() async => const []),
   _photosPreset.overrideWithValue(preset),
 ];
@@ -377,7 +402,8 @@ final activityPhotosScreenEntry = ScreenEntry(
 
 final activityPhotoViewerScreenEntry = ScreenEntry(
   name: '활동 사진 크게 보기 (S9-1)',
-  description: '사진을 크게 보고, 이전/다음으로 넘기고, 지우기 전에 확인 시트를 거친다',
+  description:
+      '사진을 크게 보고, 이전/다음으로 넘기고, 기기 갤러리(SMASH 앨범)에 원본을 저장하고, 지우기 전에 확인 시트를 거친다. 저장은 사진을 다 받은 뒤에만 누를 수 있다',
   path: '/admin/activity-photo-viewer',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -391,6 +417,41 @@ final activityPhotoViewerScreenEntry = ScreenEntry(
   ),
   states: [
     ScreenState('크게 보기', overrides: _photoOverrides(_photosReady(5))),
+    ScreenState(
+      '저장 중 (저장 단추 잠김, 진행 표시)',
+      overrides: _photoOverrides(
+        _photosReady(5),
+        preset: const ActivityPhotosPreset(autoSave: true),
+        saver: _saveForever,
+      ),
+    ),
+    ScreenState(
+      '저장 성공 안내',
+      overrides: _photoOverrides(
+        _photosReady(5),
+        preset: const ActivityPhotosPreset(autoSave: true),
+      ),
+    ),
+    ScreenState(
+      '저장 권한 거부 안내',
+      overrides: _photoOverrides(
+        _photosReady(5),
+        preset: const ActivityPhotosPreset(autoSave: true),
+        saver: _saveDenied,
+      ),
+    ),
+    ScreenState(
+      '저장 실패 안내',
+      overrides: _photoOverrides(
+        _photosReady(5),
+        preset: const ActivityPhotosPreset(autoSave: true),
+        saver: _saveFailed,
+      ),
+    ),
+    ScreenState(
+      '사진 바이트 미준비 (저장 못 함, 이유 안내)',
+      overrides: _photoOverrides(_photosReady(5), loader: _loadForever),
+    ),
     ScreenState(
       '지우기 확인 시트',
       overrides: _photoOverrides(

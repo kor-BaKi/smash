@@ -296,6 +296,8 @@ void main() {
       await tester.tap(record());
       await tester.pumpAndSettle();
       expect(inSheet(find.text('활동을 찾을 수 없어요')), findsOneWidget);
+      expect(inSheet(find.textContaining('목록에서 다시 확인해 주세요')), findsOneWidget);
+      expect(inSheet(find.textContaining('홈에서')), findsNothing);
     });
   });
 
@@ -370,6 +372,46 @@ void main() {
         'GET /admin/groups/5/members',
         'GET /activities/1/transport-groups',
       });
+    });
+  });
+
+  group('홈에서 여는 시트의 404 안내는 그대로', () {
+    testWidgets('활동을 찾을 수 없으면 "홈에서 다시 확인해 주세요"', (tester) async {
+      serve(detailStatus: 404);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(
+              (r) => FakeAuthNotifier(
+                initial: AuthState(user: galleryMemberWithGroup),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => showParticipationSheet(
+                    context,
+                    activityId: 1,
+                    groupId: 5,
+                    title: '12월 10일 목 1-3시',
+                    isAdmin: false,
+                  ),
+                  child: const Text('열기'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('홈에서 다시 확인해 주세요'), findsOneWidget);
+      expect(find.textContaining('목록에서'), findsNothing);
     });
   });
 

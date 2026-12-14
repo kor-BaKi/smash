@@ -57,6 +57,7 @@ Future<bool> showParticipationSheet(
       ),
       activityTitle: title,
       preset: preset,
+      recordOnly: recordOnly,
     ),
   );
   return result ?? false;
@@ -87,10 +88,14 @@ class ParticipationSheetBody extends ConsumerStatefulWidget {
     required this.keyOf,
     required this.activityTitle,
     this.preset,
+    this.recordOnly = false,
   });
 
   final ParticipationSheetKey keyOf;
   final String activityTitle;
+
+  /// 날짜별 활동 관리에서 연 시트이면 true (찾을 수 없을 때 안내 문구만 다르다)
+  final bool recordOnly;
   final ParticipationSheetPreset? preset;
 
   @override
@@ -415,7 +420,9 @@ class _ParticipationSheetBodyState
         child: _message(
           icon: Icons.event_busy_outlined,
           title: '활동을 찾을 수 없어요',
-          message: '활동이 바뀌었거나 없어졌을 수 있어요. 홈에서 다시 확인해 주세요.',
+          message: widget.recordOnly
+              ? '활동이 바뀌었거나 없어졌을 수 있어요. 목록에서 다시 확인해 주세요.'
+              : '활동이 바뀌었거나 없어졌을 수 있어요. 홈에서 다시 확인해 주세요.',
         ),
       );
     } else {

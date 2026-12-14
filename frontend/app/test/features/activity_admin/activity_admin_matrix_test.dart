@@ -51,6 +51,14 @@ void main() {
         for (final scale in [1.0, 2.0]) {
           final c = ScreenConditions(width: width, textScale: scale);
           testWidgets('${entry.name} | ${state.label} | $c', (tester) async {
+            // 가짜 사진을 미리 만들어 둔다 (그림 만들기는 실제 비동기가 필요하다)
+            await tester.runAsync(() async {
+              for (var i = 1; i <= 7; i++) {
+                await galleryPhotoBytes(
+                  'https://example.test/files/photos/$i.jpg',
+                );
+              }
+            });
             await pumpScreen(
               tester,
               entry,

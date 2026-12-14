@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/activity_photo_api.dart';
@@ -26,6 +27,43 @@ typedef PhotoBytesLoader = Future<Uint8List> Function(String url);
 final photoBytesLoaderProvider = Provider<PhotoBytesLoader>(
   (ref) => ActivityPhotoApi.fetchPhotoBytes,
 );
+
+/// 사진 바이트를 기기 갤러리에 저장하는 함수. 권한이 없으면 [GalException](accessDenied)을 던진다. 테스트와 갤러리는 이것을 바꿔 끼운다
+typedef PhotoSaver = Future<void> Function(Uint8List bytes);
+
+/// 원본 바이트를 그대로 SMASH 앨범에 저장한다 (다시 압축하지 않는다)
+Future<void> _saveWithGal(Uint8List bytes) =>
+    Gal.putImageBytes(bytes, album: 'SMASH');
+
+final photoSaverProvider = Provider<PhotoSaver>((ref) => _saveWithGal);
+
+enum PhotoSaveResult {
+  /// 저장했다
+  done,
+
+  /// 사진 접근 권한이 없다 (설정에서 허용해야 한다)
+  denied,
+
+  /// 그 밖의 이유로 저장하지 못했다
+  failed,
+}
+
+/// [saver]로 저장하고 결과를 종류로 나눈다 (예외를 삼키지 않고 권한 거부와 실패를 구분한다)
+Future<PhotoSaveResult> savePhotoBytes(
+  PhotoSaver saver,
+  Uint8List bytes,
+) async {
+  try {
+    await saver(bytes);
+    return PhotoSaveResult.done;
+  } on GalException catch (e) {
+    return e.type == GalExceptionType.accessDenied
+        ? PhotoSaveResult.denied
+        : PhotoSaveResult.failed;
+  } catch (_) {
+    return PhotoSaveResult.failed;
+  }
+}
 
 enum PhotosPhase { loading, ready, failed, gone }
 
