@@ -465,9 +465,9 @@ void main() {
       tester,
     ) async {
       const expected = {
-        '날짜별 활동 관리': 'ActivityAdminPage',
+        '날짜별 활동 관리': 'ActivityDayPage',
         '호차 배정': 'TransportAssignPage',
-        '출석 현황': 'AttendancePage',
+        '출석 현황': 'AttendanceStatusPage',
         '부원 관리': 'MemberManagementPage',
         '조 편성 관리': 'GroupManagementPage',
         '지원서 관리': 'ApplicationListPage',

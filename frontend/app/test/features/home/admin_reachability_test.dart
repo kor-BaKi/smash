@@ -6,11 +6,11 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/model/auth_model.dart';
-import 'package:app/features/home/page/activity_admin_page.dart';
+import 'package:app/features/activity_admin/activity_day_page.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/application_form_page.dart';
 import 'package:app/features/home/page/application_list_page.dart';
-import 'package:app/features/home/page/attendance_page.dart';
+import 'package:app/features/activity_admin/attendance_page.dart';
 import 'package:app/features/home/page/dues_page.dart';
 import 'package:app/features/home/page/free_period_page.dart';
 import 'package:app/features/home/page/group_management_page.dart';
@@ -37,7 +37,7 @@ import '../../support/screen_pump.dart';
 
 /// 운영 기능 11개와 부원 기능이 실제 화면까지 닿는지 확인한다 (a~e).
 ///   a. 묶음과 항목 집합이 맞고 예전 10개 기능이 하나도 빠지지 않았다
-///   b. 항목 이름 → 연결된 화면 클래스가 맞다 (소스 확인)
+///   b. 항목 이름 → 연결된 화면 클래스가 맞다 (소스 확인; 사진은 새 화면 ActivityPhotosPage)
 ///   c. 항목을 누르면 화면이 위에 쌓이고 뒤로 가면 운영 탭으로 돌아온다 (가짜 화면으로 11개 모두)
 ///   d. 실제 화면까지: 실제 routerProvider 경로(로그인한 임원 → /home → 운영 탭)에서 11개를 모두 열고 닫는다
 ///   e. 하위 기능 연결(사진, 지원자, 가능 요일 배정, 호차)과 부원 쪽 도달(투표, 알림 설정, 비밀번호 변경, 로그아웃, 탈퇴)
@@ -60,9 +60,9 @@ void main() {
 
   /// 항목 이름 → 연결된 화면 클래스
   const pageOf = <String, Type>{
-    '날짜별 활동 관리': ActivityAdminPage,
+    '날짜별 활동 관리': ActivityDayPage,
     '호차 배정': TransportAssignPage,
-    '출석 현황': AttendancePage,
+    '출석 현황': AttendanceStatusPage,
     '부원 관리': MemberManagementPage,
     '조 편성 관리': GroupManagementPage,
     '지원서 관리': ApplicationListPage,
@@ -74,9 +74,9 @@ void main() {
   };
 
   const classNameOf = <String, String>{
-    '날짜별 활동 관리': 'ActivityAdminPage',
+    '날짜별 활동 관리': 'ActivityDayPage',
     '호차 배정': 'TransportAssignPage',
-    '출석 현황': 'AttendancePage',
+    '출석 현황': 'AttendanceStatusPage',
     '부원 관리': 'MemberManagementPage',
     '조 편성 관리': 'GroupManagementPage',
     '지원서 관리': 'ApplicationListPage',
@@ -308,8 +308,10 @@ void main() {
       String read(String name) =>
           File('lib/features/home/page/$name').readAsStringSync();
       expect(
-        read('activity_admin_page.dart'),
-        contains('ActivityPhotoPage('),
+        File(
+          'lib/features/activity_admin/activity_day_page.dart',
+        ).readAsStringSync(),
+        contains('ActivityPhotosPage('),
         reason: '활동 사진: 날짜별 활동 관리 → 사진',
       );
       expect(
@@ -327,11 +329,14 @@ void main() {
         contains('TransportAssignPage('),
         reason: '호차: 홈 활동 카드의 참여 현황 시트 → 호차 배정(새 화면)',
       );
-      for (final name in [
-        'activity_photo_page.dart',
-        'applicant_page.dart',
-        'assignment_page.dart',
-      ]) {
+      expect(
+        File(
+          'lib/features/activity_admin/activity_photos_page.dart',
+        ).existsSync(),
+        isTrue,
+        reason: 'activity_photos_page.dart',
+      );
+      for (final name in ['applicant_page.dart', 'assignment_page.dart']) {
         expect(
           File('lib/features/home/page/$name').existsSync(),
           isTrue,

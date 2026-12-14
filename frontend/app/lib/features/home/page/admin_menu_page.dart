@@ -3,16 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
-import 'activity_admin_page.dart';
 import 'application_form_page.dart';
 import 'application_list_page.dart';
-import 'attendance_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'group_management_page.dart';
 import 'invite_code_page.dart';
 import 'member_management_page.dart';
 import 'schedule_page.dart';
+import '../../activity_admin/activity_day_page.dart';
+import '../../activity_admin/attendance_page.dart';
 import '../../transport/assign_page.dart';
 
 /// 운영 메뉴의 항목 하나. 누르면 [builder]가 만드는 (아직 옛 디자인인) 화면이 위에 쌓인다.
@@ -49,9 +49,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.event_note_outlined,
         label: '날짜별 활동 관리',
-        // activity_admin_page: 날짜 고르기, 활동 취소/복구, 정규활동 <-> 자유활동 전환, 사진 올리기(ActivityPhotoPage)
+        // activity_day_page(새 화면): 날짜 옮기기, 활동 취소/복구, 정규활동 <-> 자유활동 전환(확인 시트), 사진(ActivityPhotosPage), 호차 배정 입구
         description: '활동을 바꾸고 사진을 올려요',
-        builder: (_) => const ActivityAdminPage(),
+        builder: (_) => const ActivityDayPage(),
       ),
       AdminMenuItem(
         icon: Icons.local_taxi_outlined,
@@ -68,9 +68,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.fact_check_outlined,
         label: '출석 현황',
-        // attendance_page: 달 고르기 + 탭 조별 현황 / 미달자 / 타조참
+        // attendance_page(새 화면): 달 고르기 + 조별 현황 / 미달 / 타조참
         description: '조별 출석과 미달자를 봐요',
-        builder: (_) => const AttendancePage(),
+        builder: (_) => const AttendanceStatusPage(),
       ),
     ],
   ),
