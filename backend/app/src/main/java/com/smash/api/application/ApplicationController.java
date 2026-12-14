@@ -137,7 +137,7 @@ public class ApplicationController {
 
     // 전체 합격 처리
     @PatchMapping("/api/v1/admin/applications/accept-all")
-    public ResponseEntity<ApiResponse<Map<String, Integer>>> acceptAll() {
+    public ResponseEntity<ApiResponse<AcceptAllResponse>> acceptAll() {
         return ResponseEntity.ok(ApiResponse.success(
                 applicationService.acceptAll()));
     }

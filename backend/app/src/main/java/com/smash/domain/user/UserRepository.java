@@ -2,8 +2,10 @@ package com.smash.domain.user;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -13,6 +15,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByStudentNo(String studentNo);
 
     boolean existsByStudentNo(String studentNo);
+
+    // 주어진 학번 중 이미 users에 있는 것만 한 번에 가져온다 (지원서 목록과 전체 합격에서 지원서마다 조회하지 않으려고).
+    // 개별 합격의 existsByStudentNo와 같은 기준이다: 상태(승인 대기, 거절, 활성)와 삭제 표시와 무관하게 같은 학번이 있으면 이미 부원이다
+    @Query("SELECT u.studentNo FROM User u WHERE u.studentNo IN :studentNos")
+    List<String> findExistingStudentNos(@Param("studentNos") Collection<String> studentNos);
 
     int countByGroupId(Long groupId);
 
