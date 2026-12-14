@@ -1,0 +1,509 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/design/colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../features/activity_admin/activity_day_page.dart';
+import '../../features/activity_admin/activity_day_provider.dart';
+import '../../features/activity_admin/activity_photos_page.dart';
+import '../../features/activity_admin/activity_photos_provider.dart';
+import '../../features/activity_admin/attendance_page.dart';
+import '../../features/activity_admin/attendance_provider.dart';
+import '../../features/auth/model/auth_model.dart';
+import '../../features/home/model/activity_admin_model.dart';
+import '../../features/home/model/activity_detail_model.dart';
+import '../../features/home/model/activity_photo_model.dart';
+import '../../features/home/model/attendance_model.dart';
+import '../../features/home/model/availability_model.dart';
+import '../../features/home/provider/auth_provider.dart';
+import 'fake_activity_admin.dart';
+import 'fake_auth.dart';
+import 'home_tab_states.dart';
+import 'screen_entry.dart';
+
+final UserInfo _admin = galleryAdminWithGroup;
+
+ActivitySummaryItem _act(
+  int id,
+  String label, {
+  String type = 'REGULAR',
+  bool cancelled = false,
+  int regular = 9,
+  int carryover = 1,
+  int otherGroup = 1,
+  int freeAttend = 0,
+  int absent = 3,
+}) => ActivitySummaryItem(
+  activityId: id,
+  activityDate: '2026-12-10',
+  groupLabel: label,
+  activityType: type,
+  isCancelled: cancelled,
+  summary: ActivitySummary(
+    regular: regular,
+    carryover: carryover,
+    otherGroup: otherGroup,
+    freeAttend: freeAttend,
+    absent: absent,
+  ),
+);
+
+ActivityDayState _day(
+  List<ActivitySummaryItem> items, {
+  DayPhase phase = DayPhase.ready,
+  DateTime? date,
+  DateTime? today,
+  Set<int> busy = const {},
+  Object? error,
+}) => ActivityDayState(
+  phase: phase,
+  selectedDate: date ?? DateTime(2026, 12, 10),
+  serverToday: today ?? DateTime(2026, 12, 10),
+  activities: items,
+  busyIds: busy,
+  loadError: error,
+);
+
+final _dayPreset = Provider<ActivityDayPreset?>((ref) => null);
+
+List<Override> _dayOverrides(ActivityDayState s, {ActivityDayPreset? preset}) =>
+    [
+      authProvider.overrideWith(
+        (ref) => FakeAuthNotifier(initial: AuthState(user: _admin)),
+      ),
+      activityDayProvider.overrideWith(
+        (ref) => FakeActivityDayNotifier(initial: s),
+      ),
+      _dayPreset.overrideWithValue(preset),
+    ];
+
+final activityDayScreenEntry = ScreenEntry(
+  name: '날짜별 활동 관리 (S9-1)',
+  description:
+      '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 호차 배정으로 간다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다',
+  path: '/admin/activity-day',
+  builder: (_) => Theme(
+    data: AppTheme.dark(),
+    child: Consumer(
+      builder: (context, ref, _) =>
+          ActivityDayPage(preset: ref.watch(_dayPreset)),
+    ),
+  ),
+  states: [
+    ScreenState(
+      '오늘 기본 (정규 활동 둘)',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시'), _act(2, '목 3-5시', regular: 7, absent: 5)]),
+      ),
+    ),
+    ScreenState('활동이 하나', overrides: _dayOverrides(_day([_act(1, '목 1-3시')]))),
+    ScreenState(
+      '활동 없는 날',
+      overrides: _dayOverrides(_day([], date: DateTime(2026, 12, 9))),
+    ),
+    ScreenState(
+      '아직 오는 날 (활동 없음)',
+      overrides: _dayOverrides(_day([], date: DateTime(2026, 12, 17))),
+    ),
+    ScreenState(
+      '취소된 활동',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시', cancelled: true), _act(2, '목 3-5시')]),
+      ),
+    ),
+    ScreenState(
+      '자유 활동',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시', type: 'FREE', regular: 0, freeAttend: 8)]),
+      ),
+    ),
+    ScreenState(
+      '처리 중 (그 활동의 단추가 잠김)',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시'), _act(2, '목 3-5시')], busy: {1}),
+      ),
+    ),
+    ScreenState(
+      '활동 취소 확인 시트',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시')]),
+        preset: const ActivityDayPreset(openConfirm: 'cancel'),
+      ),
+    ),
+    ScreenState(
+      '활동 복구 확인 시트',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시', cancelled: true)]),
+        preset: const ActivityDayPreset(openConfirm: 'restore'),
+      ),
+    ),
+    ScreenState(
+      '자유 활동으로 바꾸기 확인 시트',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시')]),
+        preset: const ActivityDayPreset(openConfirm: 'toFree'),
+      ),
+    ),
+    ScreenState(
+      '정규 활동으로 바꾸기 확인 시트',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시', type: 'FREE', regular: 0, freeAttend: 8)]),
+        preset: const ActivityDayPreset(openConfirm: 'toRegular'),
+      ),
+    ),
+    ScreenState(
+      '불러오는 중',
+      overrides: _dayOverrides(const ActivityDayState(phase: DayPhase.loading)),
+    ),
+    ScreenState(
+      '불러오기 실패',
+      overrides: _dayOverrides(const ActivityDayState(phase: DayPhase.failed)),
+    ),
+    ScreenState(
+      '바꾸기 실패 안내',
+      overrides: _dayOverrides(
+        _day([_act(1, '목 1-3시')]),
+        preset: const ActivityDayPreset(
+          snack: '바꾸지 못했어요. 서버의 활동은 그대로예요. 잠시 후 다시 시도해 주세요.',
+        ),
+      ),
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------- 사진
+
+final Map<int, Future<Uint8List>> _photoCache = {};
+
+/// 갤러리용 가짜 사진 (주소마다 세 가지 색 중 하나). 같은 색은 한 번만 만든다
+Future<Uint8List> galleryPhotoBytes(String url) {
+  final seed = url.hashCode.abs() % 3;
+  return _photoCache.putIfAbsent(seed, () async {
+    final colors = [
+      [SmashColors.brand, SmashColors.brandTint],
+      [const Color(0xFF3B5BA9), const Color(0xFFC9D6F2)],
+      [const Color(0xFF8A5A00), const Color(0xFFF2DDB0)],
+    ][seed];
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const w = 800.0, h = 600.0;
+    const rect = Rect.fromLTWH(0, 0, w, h);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = ui.Gradient.linear(rect.topLeft, rect.bottomRight, colors),
+    );
+    final image = await recorder.endRecording().toImage(w.toInt(), h.toInt());
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return data!.buffer.asUint8List();
+  });
+}
+
+ActivityPhotoInfo _ph(int id) => ActivityPhotoInfo(
+  id: id,
+  url: 'https://example.test/files/photos/$id.jpg',
+  uploadedBy: '임원',
+  createdAt: '2026-12-10T15:${(10 + id).toString().padLeft(2, '0')}',
+);
+
+final _photosPreset = Provider<ActivityPhotosPreset?>((ref) => null);
+
+List<Override> _photoOverrides(
+  ActivityPhotosState s, {
+  ActivityPhotosPreset? preset,
+}) => [
+  authProvider.overrideWith(
+    (ref) => FakeAuthNotifier(initial: AuthState(user: _admin)),
+  ),
+  activityPhotosProvider.overrideWith(
+    (ref, id) => FakeActivityPhotosNotifier(id, initial: s),
+  ),
+  photoBytesLoaderProvider.overrideWithValue(galleryPhotoBytes),
+  photoPickerProvider.overrideWithValue(() async => const []),
+  _photosPreset.overrideWithValue(preset),
+];
+
+ActivityPhotosState _photosReady(
+  int n, {
+  bool uploading = false,
+  int uploadingCount = 0,
+}) => ActivityPhotosState(
+  phase: PhotosPhase.ready,
+  photos: [for (var i = 1; i <= n; i++) _ph(i)],
+  uploading: uploading,
+  uploadingCount: uploadingCount,
+);
+
+final activityPhotosScreenEntry = ScreenEntry(
+  name: '활동 사진 (S9-1)',
+  description:
+      '임원 전용 기록. 격자로 보고, 누르면 크게 보며 지울 수 있다. 올리기는 여러 장을 한 번에 보낸다. 지우기는 확인 시트를 거친다',
+  path: '/admin/activity-photos',
+  builder: (_) => Theme(
+    data: AppTheme.dark(),
+    child: Consumer(
+      builder: (context, ref, _) => ActivityPhotosPage(
+        activityId: 1,
+        activityTitle: '12월 10일 목 목 1-3시',
+        preset: ref.watch(_photosPreset),
+      ),
+    ),
+  ),
+  states: [
+    ScreenState('사진 7장', overrides: _photoOverrides(_photosReady(7))),
+    ScreenState('사진 없음', overrides: _photoOverrides(_photosReady(0))),
+    ScreenState(
+      '올리는 중 (3장)',
+      overrides: _photoOverrides(
+        _photosReady(4, uploading: true, uploadingCount: 3),
+      ),
+    ),
+    ScreenState(
+      '올리기 실패 안내',
+      overrides: _photoOverrides(
+        _photosReady(4),
+        preset: const ActivityPhotosPreset(
+          snack: '사진을 올리지 못했어요. 서버의 사진 목록을 다시 확인했어요. 잠시 후 다시 올려 주세요.',
+        ),
+      ),
+    ),
+    ScreenState(
+      '형식 오류 안내',
+      overrides: _photoOverrides(
+        _photosReady(4),
+        preset: const ActivityPhotosPreset(
+          snack: 'JPG, PNG, GIF, WEBP 이미지만 올릴 수 있어요. 다른 형식은 빼고 다시 골라 주세요.',
+        ),
+      ),
+    ),
+    ScreenState(
+      '권한 없음 안내',
+      overrides: _photoOverrides(
+        _photosReady(4),
+        preset: const ActivityPhotosPreset(
+          snack: '사진 접근 권한이 없어요. 설정에서 사진 접근을 허용해 주세요.',
+        ),
+      ),
+    ),
+    ScreenState(
+      '불러오는 중',
+      overrides: _photoOverrides(const ActivityPhotosState()),
+    ),
+    ScreenState(
+      '불러오기 실패',
+      overrides: _photoOverrides(
+        const ActivityPhotosState(phase: PhotosPhase.failed),
+      ),
+    ),
+  ],
+);
+
+final activityPhotoViewerScreenEntry = ScreenEntry(
+  name: '활동 사진 크게 보기 (S9-1)',
+  description: '사진을 크게 보고, 이전/다음으로 넘기고, 지우기 전에 확인 시트를 거친다',
+  path: '/admin/activity-photo-viewer',
+  builder: (_) => Theme(
+    data: AppTheme.dark(),
+    child: Consumer(
+      builder: (context, ref, _) => ActivityPhotoViewerPage(
+        activityId: 1,
+        initialPhotoId: 2,
+        preset: ref.watch(_photosPreset),
+      ),
+    ),
+  ),
+  states: [
+    ScreenState('크게 보기', overrides: _photoOverrides(_photosReady(5))),
+    ScreenState(
+      '지우기 확인 시트',
+      overrides: _photoOverrides(
+        _photosReady(5),
+        preset: const ActivityPhotosPreset(openDeleteConfirm: true),
+      ),
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------- 출석
+
+final _groups = [
+  GroupItem(id: 1, label: '화 1-3시', dayOfWeek: 'TUE', timeSlot: 'S1'),
+  GroupItem(id: 2, label: '목 1-3시', dayOfWeek: 'THU', timeSlot: 'S1'),
+  GroupItem(id: 3, label: '목 3-5시', dayOfWeek: 'THU', timeSlot: 'S2'),
+];
+
+GroupAttendance _att() => GroupAttendance(
+  groupId: 2,
+  groupLabel: '목 1-3시',
+  year: 2026,
+  month: 12,
+  guaranteedCount: 3,
+  members: [
+    MemberAttendance(
+      userId: 1,
+      name: '강하준',
+      fulfilled: 3,
+      guaranteed: 3,
+      shortfall: 0,
+      isShortfall: false,
+    ),
+    MemberAttendance(
+      userId: 2,
+      name: '김하늘',
+      fulfilled: 1,
+      guaranteed: 3,
+      shortfall: 2,
+      isShortfall: true,
+    ),
+    MemberAttendance(
+      userId: 3,
+      name: '박바다',
+      fulfilled: 2,
+      guaranteed: 3,
+      shortfall: 1,
+      isShortfall: true,
+    ),
+    MemberAttendance(
+      userId: 4,
+      name: '이구름',
+      fulfilled: 3,
+      guaranteed: 3,
+      shortfall: 0,
+      isShortfall: false,
+    ),
+  ],
+);
+
+List<Override> _attOverrides(AttendanceViewState s) => [
+  authProvider.overrideWith(
+    (ref) => FakeAuthNotifier(initial: AuthState(user: _admin)),
+  ),
+  attendanceViewProvider.overrideWith((ref) => FakeAttendanceNotifier(s)),
+];
+
+AttendanceViewState _attState({
+  AttendanceTab tab = AttendanceTab.group,
+  int? group = 2,
+  Section<GroupAttendance>? groupSection,
+  Section<List<ShortfallMember>>? shortfall,
+  Section<List<OtherGroupMember>>? other,
+}) => AttendanceViewState(
+  year: 2026,
+  month: 12,
+  serverMonth: DateTime(2026, 12),
+  groups: Section(status: LoadStatus.ready, data: _groups),
+  selectedGroupId: group,
+  group: groupSection ?? Section(status: LoadStatus.ready, data: _att()),
+  shortfall:
+      shortfall ??
+      Section(
+        status: LoadStatus.ready,
+        data: [
+          ShortfallMember(
+            userId: 2,
+            name: '김하늘',
+            groupLabel: '목 1-3시',
+            fulfilled: 1,
+            guaranteed: 3,
+            shortfall: 2,
+          ),
+          ShortfallMember(
+            userId: 3,
+            name: '박바다',
+            groupLabel: '목 1-3시',
+            fulfilled: 2,
+            guaranteed: 3,
+            shortfall: 1,
+          ),
+        ],
+      ),
+  otherGroup:
+      other ??
+      Section(
+        status: LoadStatus.ready,
+        data: [
+          OtherGroupMember(
+            userId: 5,
+            name: '최노을',
+            count: 2,
+            activities: [
+              OtherGroupActivity(
+                activityId: 11,
+                date: '2026-12-03',
+                groupLabel: '화 1-3시',
+              ),
+              OtherGroupActivity(
+                activityId: 12,
+                date: '2026-12-10',
+                groupLabel: '목 3-5시',
+              ),
+            ],
+          ),
+        ],
+      ),
+  tab: tab,
+);
+
+final attendanceScreenEntry = ScreenEntry(
+  name: '출석 현황 (S9-1)',
+  description:
+      '임원이 달을 고르고 조별 충족, 미달 부원, 타조참 기록을 본다 (읽기 전용). 이름은 가나다 순, 학번은 보이지 않는다',
+  path: '/admin/attendance-status',
+  builder: (_) =>
+      Theme(data: AppTheme.dark(), child: const AttendanceStatusPage()),
+  states: [
+    ScreenState('조별 (미달 있음)', overrides: _attOverrides(_attState())),
+    ScreenState(
+      '조를 아직 안 고름',
+      overrides: _attOverrides(
+        _attState(group: null, groupSection: const Section()),
+      ),
+    ),
+    ScreenState(
+      '미달 부원',
+      overrides: _attOverrides(_attState(tab: AttendanceTab.shortfall)),
+    ),
+    ScreenState(
+      '타조참',
+      overrides: _attOverrides(_attState(tab: AttendanceTab.otherGroup)),
+    ),
+    ScreenState(
+      '빈 달 (미달 없음)',
+      overrides: _attOverrides(
+        _attState(
+          tab: AttendanceTab.shortfall,
+          shortfall: const Section(status: LoadStatus.ready, data: []),
+        ),
+      ),
+    ),
+    ScreenState(
+      '빈 달 (타조참 없음)',
+      overrides: _attOverrides(
+        _attState(
+          tab: AttendanceTab.otherGroup,
+          other: const Section(status: LoadStatus.ready, data: []),
+        ),
+      ),
+    ),
+    ScreenState(
+      '조별 불러오기 실패',
+      overrides: _attOverrides(
+        _attState(groupSection: const Section(status: LoadStatus.failed)),
+      ),
+    ),
+    ScreenState(
+      '미달 불러오기 실패',
+      overrides: _attOverrides(
+        _attState(
+          tab: AttendanceTab.shortfall,
+          shortfall: const Section(status: LoadStatus.failed),
+        ),
+      ),
+    ),
+  ],
+);

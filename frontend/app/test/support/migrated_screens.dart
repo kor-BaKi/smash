@@ -39,4 +39,12 @@ const migratedScreens = <String>[
   'lib/features/transport/assign_provider.dart', // S8-1 호차 배정
   'lib/features/push/push_state.dart', // S2c 알림 이동의 안내 문구
   'lib/features/home/schedule_calendar_text.dart', // S5 달력의 문구와 표시 모양
+  'lib/features/activity_admin/activity_day_page.dart', // S9-1 날짜별 활동 관리
+  'lib/features/activity_admin/activity_day_model.dart', // S9-1 날짜 계산과 표시
+  'lib/features/activity_admin/activity_day_provider.dart', // S9-1 날짜별 활동 관리 상태
+  'lib/features/activity_admin/activity_confirm_sheet.dart', // S9-1 취소, 전환, 삭제 확인 시트
+  'lib/features/activity_admin/activity_photos_page.dart', // S9-1 활동 사진과 크게 보기
+  'lib/features/activity_admin/activity_photos_provider.dart', // S9-1 활동 사진 상태
+  'lib/features/activity_admin/attendance_page.dart', // S9-1 출석 현황
+  'lib/features/activity_admin/attendance_provider.dart', // S9-1 출석 현황 상태
 ];

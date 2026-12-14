@@ -10,6 +10,7 @@ import 'schedule_calendar_states.dart';
 import 'screen_entry.dart';
 import 'settlement_states.dart';
 import 'signup_screen_states.dart';
+import 'activity_admin_states.dart';
 import 'transport_assign_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
@@ -21,6 +22,10 @@ final List<ScreenEntry> screenGalleryEntries = [
   scheduleCalendarScreenEntry,
   settlementScreenEntry,
   transportAssignScreenEntry,
+  activityDayScreenEntry,
+  activityPhotosScreenEntry,
+  activityPhotoViewerScreenEntry,
+  attendanceScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,
   participationSheetScreenEntry,
