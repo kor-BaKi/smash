@@ -3,6 +3,7 @@ import 'home_sheets_states.dart';
 import 'home_shell_states.dart';
 import 'home_tab_states.dart';
 import 'login_screen_states.dart';
+import 'participation_sheet_states.dart';
 import 'poll_screen_states.dart';
 import 'profile_tab_states.dart';
 import 'schedule_calendar_states.dart';
@@ -22,6 +23,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   transportAssignScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,
+  participationSheetScreenEntry,
   adminTabScreenEntry,
   profileTabScreenEntry,
   pollListScreenEntry,

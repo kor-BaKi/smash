@@ -31,6 +31,8 @@ const migratedScreens = <String>[
   'lib/features/settlement/settlement_math.dart', // S3c 금액 계산, 검증 문구
   'lib/features/settlement/settlement_toss.dart', // S3c 토스 송금 주소와 열기 실패 안내
   'lib/features/transport/assign_page.dart', // S8-1 호차 배정
+  'lib/features/home/page/participation_sheet.dart', // S8-1b 참여 현황 시트
+  'lib/features/home/model/participation_sheet_model.dart', // S8-1b 응답 종류 이름과 이동 방법 말
   'lib/features/transport/assign_widgets.dart', // S8-1 호차 배정
   'lib/features/transport/assign_sheets.dart', // S8-1 호차 배정
   'lib/features/transport/assign_model.dart', // S8-1 호차 배정
