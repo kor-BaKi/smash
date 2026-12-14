@@ -301,7 +301,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
     );
   }
 
-  Widget _card(ActivitySummaryItem a, bool busy) {
+  Widget _card(ActivitySummaryItem a, bool busy, ActivityDayState day) {
     final cancelled = a.isCancelled;
     return Opacity(
       opacity: cancelled ? 0.72 : 1,
@@ -312,6 +312,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
             a.groupLabel,
             if (cancelled) '취소된 활동',
             a.isFree ? '자유 활동' : '정규 활동',
+            if (day.isPast) '지난 활동',
             '응답 ${a.respondedCount}명, 참여 ${a.participatingCount}명, 불참 ${a.absentCount}명',
           ].join(', '),
           child: Column(
@@ -362,6 +363,33 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                   ],
                 ),
               ),
+              if (!day.canChange) ...[
+                const SizedBox(height: SmashSpacing.sm),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(
+                        Icons.lock_outline,
+                        size: 16,
+                        color: SmashColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: SmashSpacing.xs),
+                    Expanded(
+                      child: SmashLabel(
+                        day.isPast
+                            ? '지난 활동은 바꿀 수 없어요.'
+                            : '오늘 날짜를 확인하지 못해서 지금은 바꿀 수 없어요. 아래로 당겨서 새로고침해 주세요.',
+                        style: SmashText.caption.copyWith(
+                          color: SmashColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (busy) ...[
                 const SizedBox(height: SmashSpacing.sm),
                 Semantics(
@@ -380,7 +408,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                 spacing: SmashSpacing.sm,
                 runSpacing: SmashSpacing.sm,
                 children: [
-                  if (cancelled)
+                  if (cancelled && day.canChange)
                     SmashButton(
                       label: '활동 복구',
                       icon: Icons.undo,
@@ -404,7 +432,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                     expanded: false,
                     onPressed: busy ? null : () => _openPhotos(a),
                   ),
-                  if (!cancelled)
+                  if (!cancelled && day.canChange)
                     SmashButton(
                       label: a.isFree ? '정규 활동으로 바꾸기' : '자유 활동으로 바꾸기',
                       icon: Icons.swap_horiz,
@@ -413,7 +441,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
                       expanded: false,
                       onPressed: busy ? null : () => _switchType(a),
                     ),
-                  if (!cancelled)
+                  if (!cancelled && day.canChange)
                     SmashButton(
                       label: '활동 취소',
                       icon: Icons.event_busy_outlined,
@@ -483,7 +511,7 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
         return [
           SmashSectionHeader(title: '활동 ${state.activities.length}개'),
           for (final a in state.activities) ...[
-            _card(a, state.busyIds.contains(a.activityId)),
+            _card(a, state.busyIds.contains(a.activityId), state),
             gap,
           ],
         ];

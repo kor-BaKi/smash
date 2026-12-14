@@ -73,6 +73,17 @@ class ActivityDayState {
     return d != null && t != null && d.isAfter(t);
   }
 
+  /// 지금 보는 날짜가 서버의 오늘보다 앞인가 (지난 날짜). 서버의 오늘을 모르면 false
+  bool get isPast {
+    final d = selectedDate;
+    final t = serverToday;
+    return d != null && t != null && d.isBefore(t);
+  }
+
+  /// 활동을 취소, 복구, 전환할 수 있는가. 서버가 준 오늘이 있고 지난 날짜가 아닐 때만 true이다
+  /// (지난 활동의 보장 횟수와 출석 기록이 실수로 바뀌지 않게 앱에서 막는다. 서버의 오늘을 아직 모르면 막아 둔다)
+  bool get canChange => serverToday != null && !isPast;
+
   ActivitySummaryItem? activityById(int id) {
     for (final a in activities) {
       if (a.activityId == id) return a;
@@ -153,7 +164,7 @@ class ActivityDayNotifier extends StateNotifier<ActivityDayState> {
           : parseServerDay(items.first.activityDate);
       final today = date == null
           ? (itemDay ?? headerDay)
-          : (state.serverToday ?? headerDay);
+          : (headerDay ?? state.serverToday);
       state = state.copyWith(
         phase: DayPhase.ready,
         selectedDate: date ?? itemDay ?? headerDay ?? state.selectedDate,
@@ -205,7 +216,9 @@ class ActivityDayNotifier extends StateNotifier<ActivityDayState> {
     bool Function(ActivitySummaryItem) matches,
     Future<void> Function() request,
   ) async {
-    if (state.busyIds.contains(id) || state.activityById(id) == null) {
+    if (!state.canChange ||
+        state.busyIds.contains(id) ||
+        state.activityById(id) == null) {
       return DayActionResult.ignored;
     }
     state = state.copyWith(
@@ -251,7 +264,12 @@ class ActivityDayNotifier extends StateNotifier<ActivityDayState> {
               )
               .toList()
             ..sort((a, b) => a.groupLabel.compareTo(b.groupLabel));
-      state = state.copyWith(activities: items, phase: DayPhase.ready);
+      final headerDay = serverDayFromHeader(response.headers.value('date'));
+      state = state.copyWith(
+        activities: items,
+        phase: DayPhase.ready,
+        serverToday: headerDay,
+      );
       return true;
     } catch (_) {
       return false;

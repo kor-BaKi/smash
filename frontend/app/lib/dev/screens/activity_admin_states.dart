@@ -40,9 +40,10 @@ ActivitySummaryItem _act(
   int otherGroup = 1,
   int freeAttend = 0,
   int absent = 3,
+  String date = '2026-12-10',
 }) => ActivitySummaryItem(
   activityId: id,
-  activityDate: '2026-12-10',
+  activityDate: date,
   groupLabel: label,
   activityType: type,
   isCancelled: cancelled,
@@ -133,7 +134,7 @@ List<Override> _dayOverrides(ActivityDayState s, {ActivityDayPreset? preset}) =>
 final activityDayScreenEntry = ScreenEntry(
   name: '날짜별 활동 관리 (S9-1)',
   description:
-      '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 참여 현황으로 간다. 호차 배정은 운영 탭의 호차 배정 메뉴와 홈의 참여 현황 시트에서 연다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다',
+      '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 참여 현황으로 간다. 호차 배정은 운영 탭의 호차 배정 메뉴와 홈의 참여 현황 시트에서 연다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다. 서버의 오늘보다 앞선 날짜의 활동은 참여 현황과 사진만 보이고 바꿀 수 없다',
   path: '/admin/activity-day',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -202,6 +203,47 @@ final activityDayScreenEntry = ScreenEntry(
       overrides: _dayOverrides(
         _day([_act(1, '목 1-3시', type: 'FREE', regular: 0, freeAttend: 8)]),
         preset: const ActivityDayPreset(openConfirm: 'toRegular'),
+      ),
+    ),
+    ScreenState(
+      '지난 날짜 (정규: 참여 현황과 사진만, 안내 문구)',
+      overrides: _dayOverrides(
+        _day([
+          _act(1, '목 1-3시', date: '2026-12-03'),
+        ], date: DateTime(2026, 12, 3)),
+      ),
+    ),
+    ScreenState(
+      '지난 날짜 (자유 활동)',
+      overrides: _dayOverrides(
+        _day([
+          _act(
+            1,
+            '목 1-3시',
+            type: 'FREE',
+            regular: 0,
+            freeAttend: 8,
+            date: '2026-12-03',
+          ),
+        ], date: DateTime(2026, 12, 3)),
+      ),
+    ),
+    ScreenState(
+      '지난 날짜 (취소된 활동: 복구 없음)',
+      overrides: _dayOverrides(
+        _day([
+          _act(1, '목 1-3시', cancelled: true, date: '2026-12-03'),
+        ], date: DateTime(2026, 12, 3)),
+      ),
+    ),
+    ScreenState(
+      '오늘 날짜를 아직 모름 (바꾸기 잠김, 안내)',
+      overrides: _dayOverrides(
+        ActivityDayState(
+          phase: DayPhase.ready,
+          selectedDate: DateTime(2026, 12, 10),
+          activities: [_act(1, '목 1-3시')],
+        ),
       ),
     ),
     ScreenState(
