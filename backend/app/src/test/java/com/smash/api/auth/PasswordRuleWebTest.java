@@ -60,7 +60,7 @@ class PasswordRuleWebTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
                 .andExpect(jsonPath("$.error.message").value(PasswordPolicy.MESSAGE));
-        verify(authService, never()).signup(any());
+        verify(authService, never()).signup(any(), any());
     }
 
     @ParameterizedTest
@@ -72,7 +72,7 @@ class PasswordRuleWebTest {
                         .content(json(Map.of("code", "SMASH2025", "studentNo", "20250001", "password", password))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
-        verify(authService).signup(any());
+        verify(authService).signup(any(), any());
     }
 
     @ParameterizedTest

@@ -2,6 +2,7 @@
 package com.smash.api.auth;
 import com.smash.auth.JwtProvider;
 import com.smash.auth.LoginAttemptService;
+import com.smash.auth.SignupAttemptService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.invite.InviteCodeRepository;
 import com.smash.domain.token.RefreshToken;
@@ -30,10 +31,36 @@ public class AuthService {
     private final InviteCodeRepository inviteCodeRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final LoginAttemptService loginAttemptService;
+    private final SignupAttemptService signupAttemptService;
 
 
+    /**
+     * 가입: 임원이 미리 만든 계정(합격이나 직접 등록으로 생긴 가입 전 계정)을 가입코드와 학번으로 활성화한다.
+     * 실패한 시도는 학번과 요청자 IP 기준으로 세고, 많으면 잠시 막는다 (성공한 가입은 세지 않는다).
+     * [clientIp]는 요청자의 IP이고 알 수 없으면 null이다 (그러면 학번 기준만 쓴다)
+     */
     @Transactional
-    public AuthResponse signup(SignupRequest request) {
+    public AuthResponse signup(SignupRequest request, String clientIp) {
+        String studentNo = request.getStudentNo();
+
+        if (signupAttemptService.isLocked(studentNo, clientIp)) {
+            throw new BusinessException(
+                    "TOO_MANY_ATTEMPTS", "가입 시도가 너무 많습니다. 잠시 후 시도해 주세요."
+            );
+        }
+
+        AuthResponse response;
+        try {
+            response = doSignup(request);
+        } catch (BusinessException e) {
+            signupAttemptService.recordFailure(studentNo, clientIp);
+            throw e;
+        }
+        signupAttemptService.recordSuccess(studentNo);
+        return response;
+    }
+
+    private AuthResponse doSignup(SignupRequest request) {
 
         inviteCodeRepository.findByCodeAndIsActiveTrue(request.getCode())
                 .orElseThrow(() -> new BusinessException(
@@ -43,6 +70,13 @@ public class AuthService {
         User user = userRepository.findByStudentNo(request.getStudentNo())
                 .orElseThrow(() -> new BusinessException(
                         "STUDENT_NO_NOT_FOUND", "사전 등록된 학번이 없습니다."));
+
+        // 삭제(탈퇴, 내보내기)된 계정은 없는 계정과 같게 거절한다 (학번이 있었는지 알려 주지 않는다).
+        // 삭제된 가입 전 계정은 학번이 withdrawn-{id}로 바뀌고 상태는 그대로이므로 이 검사가 없으면 가입이 통과한다
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException(
+                    "STUDENT_NO_NOT_FOUND", "사전 등록된 학번이 없습니다.");
+        }
 
         if (user.getStatus() == Status.ACTIVE) {
             throw new BusinessException("ALREADY_REGISTERED", "이미 가입된 학번입니다.");
