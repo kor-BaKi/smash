@@ -202,7 +202,7 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
       note = '이미 부원이에요. 같은 학번의 계정이 있어서 합격시킬 수 없어요.';
       noteIcon = Icons.how_to_reg_outlined;
     } else if (r.status == ApplicationStatus.accepted) {
-      note = '합격했어요. 지원자가 앱에서 가입하면 부원이 돼요. 가입 전 지원자는 지원자 관리에서 볼 수 있어요.';
+      note = '합격했어요. 지원자가 앱에서 가입하면 부원이 돼요. 아직 가입하지 않았다면 가입 대기 관리에서 볼 수 있어요.';
       noteIcon = Icons.check;
     } else if (r.status == ApplicationStatus.rejected) {
       note = '불합격이에요. 불합격 취소를 누르면 처리 대기로 돌아가요.';

@@ -118,7 +118,7 @@ ActivityConfirmData acceptConfirm(String name) => ActivityConfirmData(
     (Icons.person_add_alt_1_outlined, '부원 계정이 만들어져요. 지원자가 앱에서 가입하면 부원이 돼요.'),
     (Icons.calendar_month_outlined, '지원서의 희망 활동 시간이 가능 요일로 함께 등록돼요.'),
     (Icons.notifications_off_outlined, '지원자에게 알림은 가지 않아요.'),
-    (Icons.block, '합격을 되돌리는 버튼은 없어요. 잘못 합격시켰다면 지원자 관리에서 계정을 지워야 해요.'),
+    (Icons.block, '합격을 되돌리는 버튼은 없어요. 잘못 합격시켰다면 가입 대기 관리에서 계정을 지워야 해요.'),
   ],
   confirmLabel: '합격 처리하기',
 );

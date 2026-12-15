@@ -318,8 +318,8 @@ void main() {
         File(
           'lib/features/applications/applications_page.dart',
         ).readAsStringSync(),
-        contains('ApplicantPage()'),
-        reason: '지원자: 지원서 관리 → 지원자 등록',
+        contains('WaitingMembersPage()'),
+        reason: '가입 대기: 지원서 관리 → 가입 대기 관리',
       );
       expect(
         read('member_management_page.dart'),
@@ -338,7 +338,7 @@ void main() {
         isTrue,
         reason: 'activity_photos_page.dart',
       );
-      for (final name in ['applicant_page.dart', 'assignment_page.dart']) {
+      for (final name in ['assignment_page.dart']) {
         expect(
           File('lib/features/home/page/$name').existsSync(),
           isTrue,

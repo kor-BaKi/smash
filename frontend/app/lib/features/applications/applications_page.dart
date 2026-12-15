@@ -6,9 +6,9 @@ import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
-import '../home/page/applicant_page.dart';
 import 'application_detail_page.dart';
 import 'application_models.dart';
+import '../waiting_members/waiting_members_page.dart';
 import 'application_widgets.dart';
 import 'applications_provider.dart';
 
@@ -188,9 +188,11 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     );
   }
 
-  void _openApplicants() {
+  void _openWaitingMembers() {
     Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ApplicantPage()))
+        .push<void>(
+          MaterialPageRoute(builder: (_) => const WaitingMembersPage()),
+        )
         .then((_) {
           if (mounted) _n.refresh();
         });
@@ -539,10 +541,10 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
               if (state.phase == ListPhase.ready) ...[
                 const SizedBox(height: SmashSpacing.md),
                 SmashButton(
-                  label: '지원자 관리',
+                  label: '가입 대기 관리',
                   icon: Icons.person_add_alt_outlined,
                   variant: SmashButtonVariant.secondary,
-                  onPressed: _openApplicants,
+                  onPressed: _openWaitingMembers,
                 ),
               ],
             ],
