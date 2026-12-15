@@ -44,14 +44,6 @@ class ApplicationApi {
     await _dio.patch('/admin/applications/$id/cancel-reject');
   }
 
-  // 메모 수정
-  static Future<void> updateMemo(int id, String memo) async {
-    await _dio.patch(
-      '/admin/applications/$id/memo',
-      queryParameters: {'memo': memo},
-    );
-  }
-
   // 메모 추가
   static Future<void> addMemo(int applicationId, String content) async {
     await _dio.post(

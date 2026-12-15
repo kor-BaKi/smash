@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
-import 'application_form_page.dart';
+import '../../application_form/application_form_manage_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'group_management_page.dart';
@@ -105,10 +105,10 @@ final List<AdminMenuSection> adminMenuSections = [
       ),
       AdminMenuItem(
         icon: Icons.edit_note_outlined,
-        label: '지원 폼 관리',
-        // application_form_page: 새 학기 폼 만들기(이전 질문 복사), 질문 추가/삭제, 지원 기간 설정
-        description: '지원 질문과 기간을 정해요',
-        builder: (_) => const ApplicationFormPage(),
+        label: '지원서 양식 관리',
+        // application_form_manage_page(새 화면): 지금 양식 상태와 지원 접수 스위치, 지원 주소 복사와 QR, 질문 추가/지우기/위아래 옮기기, 지원 기간 안내, 새 양식 만들기(이전 질문 복사)
+        description: '지원서 질문과 기간을 정해요',
+        builder: (_) => const ApplicationFormManagePage(),
       ),
       AdminMenuItem(
         icon: Icons.key_outlined,

@@ -18,7 +18,7 @@ void main() {
     '활동과 사진': ['날짜별 활동 관리', '호차 배정'],
     '출석': ['출석 현황'],
     '부원과 조': ['부원 관리', '조 편성 관리'],
-    '모집': ['지원서 관리', '지원 폼 관리', '가입코드 관리'],
+    '모집': ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
     '학기와 재정': ['정규활동 요일', '자유활동 기간 설정', '회비 관리'],
   };
 
@@ -27,7 +27,7 @@ void main() {
     '부원 관리',
     '조 편성 관리',
     '지원서 관리',
-    '지원 폼 관리',
+    '지원서 양식 관리',
     '가입코드 관리',
     '정규활동 일정',
     '날짜별 활동 관리',
@@ -49,7 +49,7 @@ void main() {
     '부원 관리': '부원의 조를 바꾸고 배정해요',
     '조 편성 관리': '조와 조장, 부조장을 정해요',
     '지원서 관리': '지원서를 보고 합격을 정해요',
-    '지원 폼 관리': '지원 질문과 기간을 정해요',
+    '지원서 양식 관리': '지원서 질문과 기간을 정해요',
     '가입코드 관리': '가입코드를 발급하고 켜고 꺼요',
     '정규활동 요일': '활동이 생기는 요일을 켜고 꺼요',
     '자유활동 기간 설정': '자유활동 기간을 추가하고 지워요',
@@ -113,7 +113,7 @@ void main() {
       Icons.manage_accounts_outlined, // 부원 관리
       Icons.groups_outlined, // 조 편성 관리
       Icons.assignment_outlined, // 지원서 관리
-      Icons.edit_note_outlined, // 지원 폼 관리
+      Icons.edit_note_outlined, // 지원서 양식 관리
       Icons.key_outlined, // 가입코드 관리
       Icons.date_range_outlined, // 정규활동 요일
       Icons.sports_tennis_outlined, // 자유활동 기간 설정
@@ -321,7 +321,7 @@ void main() {
       (tester) async {
         await show(tester, width: 360);
         for (final labels in [
-          ['지원서 관리', '지원 폼 관리', '가입코드 관리'],
+          ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
           ['정규활동 요일', '자유활동 기간 설정', '회비 관리'],
         ]) {
           await tester.ensureVisible(find.byKey(ValueKey(labels.last)));
@@ -471,7 +471,7 @@ void main() {
         '부원 관리': 'MemberManagementPage',
         '조 편성 관리': 'GroupManagementPage',
         '지원서 관리': 'ApplicationsPage',
-        '지원 폼 관리': 'ApplicationFormPage',
+        '지원서 양식 관리': 'ApplicationFormManagePage',
         '가입코드 관리': 'InviteCodePage',
         '정규활동 요일': 'SchedulePage',
         '자유활동 기간 설정': 'FreePeriodPage',
