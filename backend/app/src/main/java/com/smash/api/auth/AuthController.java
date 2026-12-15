@@ -1,6 +1,8 @@
 package com.smash.api.auth;
 
 import com.smash.common.response.ApiResponse;
+import com.smash.auth.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +19,9 @@ public class AuthController {
 
     @PostMapping("/signup")
     public ResponseEntity<ApiResponse<AuthResponse>> signup(
-            @RequestBody @Valid SignupRequest request) {
-        AuthResponse response = authService.signup(request);
+            @RequestBody @Valid SignupRequest request,
+            HttpServletRequest httpRequest) {
+        AuthResponse response = authService.signup(request, ClientIpResolver.resolve(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
