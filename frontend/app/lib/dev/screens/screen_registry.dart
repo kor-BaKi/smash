@@ -13,6 +13,7 @@ import 'signup_screen_states.dart';
 import 'activity_admin_states.dart';
 import 'applications_states.dart';
 import 'waiting_members_states.dart';
+import 'application_form_states.dart';
 import 'transport_assign_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
@@ -31,6 +32,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   applicationsScreenEntry,
   applicationReviewScreenEntry,
   waitingMembersScreenEntry,
+  applicationFormScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,
   participationSheetScreenEntry,

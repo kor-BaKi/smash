@@ -136,21 +136,12 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     if (!ok || !mounted) return;
     final result = await _n.setFormOpen(open);
     if (!mounted) return;
-    switch (result) {
-      case FormToggleResult.done:
-        _toast(open ? '지원을 다시 받아요.' : '지원을 마감했어요.');
-      case FormToggleResult.failedRechecked:
-        _toast(
-          '바꾸지 못했어요. 서버의 접수 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.',
-          tone: SmashSnackTone.error,
-        );
-      case FormToggleResult.failedUnverified:
-        _toast(
-          '바꾸지 못했고 접수 상태도 확인하지 못했어요. 당겨서 새로고침해 주세요.',
-          tone: SmashSnackTone.error,
-        );
-      case FormToggleResult.ignored:
-        break;
+    final message = formToggleMessage(result, open);
+    if (message != null) {
+      _toast(
+        message.text,
+        tone: message.error ? SmashSnackTone.error : SmashSnackTone.info,
+      );
     }
   }
 
