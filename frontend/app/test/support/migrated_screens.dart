@@ -47,4 +47,10 @@ const migratedScreens = <String>[
   'lib/features/activity_admin/activity_photos_provider.dart', // S9-1 활동 사진 상태
   'lib/features/activity_admin/attendance_page.dart', // S9-1 출석 현황
   'lib/features/activity_admin/attendance_provider.dart', // S9-1 출석 현황 상태
+  'lib/features/applications/applications_page.dart', // S9-2a 지원서 목록
+  'lib/features/applications/application_detail_page.dart', // S9-2a 지원서 상세
+  'lib/features/applications/application_widgets.dart', // S9-2a 상태 알약과 확인 시트 문구
+  'lib/features/applications/application_models.dart', // S9-2a 지원서 모델
+  'lib/features/applications/applications_provider.dart', // S9-2a 지원서 목록 상태
+  'lib/features/applications/application_detail_provider.dart', // S9-2a 지원서 상세 상태
 ];
