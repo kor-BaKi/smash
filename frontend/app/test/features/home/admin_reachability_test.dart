@@ -7,9 +7,9 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/activity_admin/activity_day_page.dart';
+import 'package:app/features/applications/applications_page.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/application_form_page.dart';
-import 'package:app/features/home/page/application_list_page.dart';
 import 'package:app/features/activity_admin/attendance_page.dart';
 import 'package:app/features/home/page/dues_page.dart';
 import 'package:app/features/home/page/free_period_page.dart';
@@ -65,7 +65,7 @@ void main() {
     '출석 현황': AttendanceStatusPage,
     '부원 관리': MemberManagementPage,
     '조 편성 관리': GroupManagementPage,
-    '지원서 관리': ApplicationListPage,
+    '지원서 관리': ApplicationsPage,
     '지원 폼 관리': ApplicationFormPage,
     '가입코드 관리': InviteCodePage,
     '정규활동 요일': SchedulePage,
@@ -79,7 +79,7 @@ void main() {
     '출석 현황': 'AttendanceStatusPage',
     '부원 관리': 'MemberManagementPage',
     '조 편성 관리': 'GroupManagementPage',
-    '지원서 관리': 'ApplicationListPage',
+    '지원서 관리': 'ApplicationsPage',
     '지원 폼 관리': 'ApplicationFormPage',
     '가입코드 관리': 'InviteCodePage',
     '정규활동 요일': 'SchedulePage',
@@ -315,7 +315,9 @@ void main() {
         reason: '활동 사진: 날짜별 활동 관리 → 사진',
       );
       expect(
-        read('application_list_page.dart'),
+        File(
+          'lib/features/applications/applications_page.dart',
+        ).readAsStringSync(),
         contains('ApplicantPage()'),
         reason: '지원자: 지원서 관리 → 지원자 등록',
       );

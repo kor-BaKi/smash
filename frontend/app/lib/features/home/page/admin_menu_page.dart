@@ -4,7 +4,6 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import 'application_form_page.dart';
-import 'application_list_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'group_management_page.dart';
@@ -12,6 +11,7 @@ import 'invite_code_page.dart';
 import 'member_management_page.dart';
 import 'schedule_page.dart';
 import '../../activity_admin/activity_day_page.dart';
+import '../../applications/applications_page.dart';
 import '../../activity_admin/attendance_page.dart';
 import '../../transport/assign_page.dart';
 
@@ -99,9 +99,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.assignment_outlined,
         label: '지원서 관리',
-        // application_list_page: 탭 미처리 / 합격 / 불합격, 이름 또는 학번 검색, 전체 합격 처리, 엑셀 내보내기
+        // applications_page(새 화면): 처리 대기 / 합격 / 불합격 칩, 이름 또는 학번 검색, 전체 합격(확인 시트), 엑셀 내보내기, 지원 접수 열기와 마감
         description: '지원서를 보고 합격을 정해요',
-        builder: (_) => const ApplicationListPage(),
+        builder: (_) => const ApplicationsPage(),
       ),
       AdminMenuItem(
         icon: Icons.edit_note_outlined,

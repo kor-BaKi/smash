@@ -470,7 +470,7 @@ void main() {
         '출석 현황': 'AttendanceStatusPage',
         '부원 관리': 'MemberManagementPage',
         '조 편성 관리': 'GroupManagementPage',
-        '지원서 관리': 'ApplicationListPage',
+        '지원서 관리': 'ApplicationsPage',
         '지원 폼 관리': 'ApplicationFormPage',
         '가입코드 관리': 'InviteCodePage',
         '정규활동 요일': 'SchedulePage',
