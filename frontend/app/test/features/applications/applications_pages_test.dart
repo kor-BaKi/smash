@@ -1,3 +1,4 @@
+import '../../support/typing.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_applications.dart';
 import 'package:app/features/applications/application_detail_page.dart';
@@ -661,6 +662,15 @@ void main() {
         const ApplicationDetailState(phase: DetailPhase.gone),
       );
       expect(find.text('지원서를 찾을 수 없어요'), findsOneWidget);
+    });
+  });
+
+  group('iOS에서 첫 글자를 써도 키보드가 내려가지 않는다', () {
+    testWidgets('지원서 상세: 메모 입력창', (tester) async {
+      await asIOS(() async {
+        await openDetail(tester, detail(rec(1, '김서연')));
+        await expectTypingKeepsInput(tester, find.byType(TextField), '라켓 지참');
+      });
     });
   });
 }

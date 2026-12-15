@@ -1,3 +1,4 @@
+import '../../support/typing.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_waiting_members.dart';
 import 'package:app/features/auth/auth_messages.dart';
@@ -611,6 +612,26 @@ void main() {
         settle: false,
       );
       expect(tester.widget<SmashButton>(button('한 명 직접 등록')).onPressed, isNull);
+    });
+  });
+
+  group('iOS에서 첫 글자를 써도 키보드가 내려가지 않는다', () {
+    testWidgets('직접 등록 시트: 이름 입력창', (tester) async {
+      await asIOS(() async {
+        await open(tester, ready(items()));
+        await tester.tap(button('한 명 직접 등록'));
+        await tester.pumpAndSettle();
+        await expectTypingKeepsInput(
+          tester,
+          find
+              .descendant(
+                of: find.byType(SmashSheetFrame),
+                matching: find.byType(TextField),
+              )
+              .first,
+          '홍길동',
+        );
+      });
     });
   });
 }

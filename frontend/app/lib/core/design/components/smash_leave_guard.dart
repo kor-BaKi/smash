@@ -109,31 +109,35 @@ class _SmashLeaveGuardState extends State<SmashLeaveGuard> {
       },
       child: widget.child,
     );
-    if (!blocked || !ios) return body;
-    // iOS: 막힌 동안은 기본 뒤로 밀기가 꺼지므로, 왼쪽 가장자리에서 오른쪽으로 밀면 같은 확인을 띄운다
+    if (!ios) return body;
+    // iOS: 막힌 동안은 기본 뒤로 밀기가 꺼지므로, 왼쪽 가장자리에서 오른쪽으로 밀면 같은 확인을 띄운다.
+    // 막힘 여부와 상관없이 항상 Stack으로 감싸고 [body]를 첫 자리에 둔다: 입력이 처음 바뀌는 순간(첫 글자)에
+    // 감싸는 위젯이 바뀌면 안쪽 입력창이 새로 만들어져 포커스와 키보드를 잃는다. 가장자리 영역만 막힌 동안 붙는다
     return Stack(
       fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
       children: [
         body,
-        Positioned(
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: SmashLeaveGuard.edgeWidth,
-          child: GestureDetector(
-            key: const ValueKey('leave-guard-edge'),
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (_) => _edgeDx = 0,
-            onHorizontalDragUpdate: (details) => _edgeDx += details.delta.dx,
-            onHorizontalDragEnd: (details) {
-              // 충분히 밀었거나(40) 빠르게 튕겼으면 나가려는 것이다
-              if (_edgeDx > 40 || (details.primaryVelocity ?? 0) > 300) {
-                _attempt();
-              }
-              _edgeDx = 0;
-            },
+        if (blocked)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: SmashLeaveGuard.edgeWidth,
+            child: GestureDetector(
+              key: const ValueKey('leave-guard-edge'),
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _edgeDx = 0,
+              onHorizontalDragUpdate: (details) => _edgeDx += details.delta.dx,
+              onHorizontalDragEnd: (details) {
+                // 충분히 밀었거나(40) 빠르게 튕겼으면 나가려는 것이다
+                if (_edgeDx > 40 || (details.primaryVelocity ?? 0) > 300) {
+                  _attempt();
+                }
+                _edgeDx = 0;
+              },
+            ),
           ),
-        ),
       ],
     );
   }

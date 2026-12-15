@@ -1,3 +1,4 @@
+import '../../support/typing.dart';
 import 'dart:async';
 
 import 'package:app/core/design/components/components.dart';
@@ -632,6 +633,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(copied, 'https://cju-smash.duckdns.org/apply.html');
       expect(find.text('지원 화면 주소를 복사했어요.'), findsOneWidget);
+    });
+  });
+
+  group('iOS에서 첫 글자를 써도 키보드가 내려가지 않는다', () {
+    testWidgets('질문 추가 시트: 질문 입력창', (tester) async {
+      await asIOS(() async {
+        await open(tester, ready(form()));
+        await tester.tap(button('질문 추가'));
+        await tester.pumpAndSettle();
+        await expectTypingKeepsInput(
+          tester,
+          find
+              .descendant(
+                of: find.byType(SmashSheetFrame),
+                matching: find.byType(TextField),
+              )
+              .first,
+          '지원 동기',
+        );
+      });
     });
   });
 }
