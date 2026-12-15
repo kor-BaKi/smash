@@ -53,4 +53,9 @@ const migratedScreens = <String>[
   'lib/features/applications/application_models.dart', // S9-2a 지원서 모델
   'lib/features/applications/applications_provider.dart', // S9-2a 지원서 목록 상태
   'lib/features/applications/application_detail_provider.dart', // S9-2a 지원서 상세 상태
+  'lib/features/waiting_members/waiting_members_page.dart', // S9-2b 가입 대기 관리
+  'lib/features/waiting_members/waiting_register_sheet.dart', // S9-2b 한 명 직접 등록 시트
+  'lib/features/waiting_members/waiting_member_widgets.dart', // S9-2b 상태 알약과 확인 시트 문구
+  'lib/features/waiting_members/waiting_member_models.dart', // S9-2b 가입 대기 모델
+  'lib/features/waiting_members/waiting_members_provider.dart', // S9-2b 가입 대기 상태
 ];
