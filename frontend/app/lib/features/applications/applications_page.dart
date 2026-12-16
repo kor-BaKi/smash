@@ -11,6 +11,7 @@ import 'application_models.dart';
 import '../waiting_members/waiting_members_page.dart';
 import 'application_widgets.dart';
 import 'applications_provider.dart';
+import '../application_form/form_availability_flow.dart';
 import 'form_accept_status.dart';
 
 /// 갤러리에서 한 장면을 바로 보이려는 값 (앱에서는 쓰지 않는다)
@@ -21,6 +22,7 @@ class ApplicationsPreset {
     this.openAcceptAll = false,
     this.result,
     this.snack,
+    this.openForm,
   });
 
   final ApplicationStatus? filter;
@@ -32,6 +34,9 @@ class ApplicationsPreset {
   /// 열자마자 전체 합격 결과 시트를 보인다
   final AcceptAllResult? result;
   final String? snack;
+
+  /// 열자마자 지원 접수 흐름의 한 장면을 연다: 'close'(끄기 확인 시트), 'reopen'("언제까지 더 받을까요?" 시트)
+  final String? openForm;
 }
 
 /// 운영 탭의 "지원서 관리": 지원서를 상태별로 보고, 열어서 처리하고, 전체 합격과 엑셀 내보내기를 한다.
@@ -72,6 +77,9 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
       _n.load();
       final snack = widget.preset?.snack;
       if (snack != null) showSmashSnackBar(context, snack);
+      final openForm = widget.preset?.openForm;
+      if (openForm == 'close') _flow.onSwitch(false);
+      if (openForm == 'reopen') _flow.reopen();
     });
   }
 
@@ -129,22 +137,16 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     }
   }
 
-  Future<void> _toggleForm(bool open) async {
-    final ok = await showActivityConfirmSheet(
-      context,
-      open ? openFormConfirm() : closeFormConfirm(),
-    );
-    if (!ok || !mounted) return;
-    final result = await _n.setFormOpen(open);
-    if (!mounted) return;
-    final message = formToggleMessage(result, open);
-    if (message != null) {
-      _toast(
-        message.text,
-        tone: message.error ? SmashSnackTone.error : SmashSnackTone.info,
-      );
-    }
-  }
+  late final FormAvailabilityFlow _flow = FormAvailabilityFlow(
+    ops: _ApplicationsOps(ref),
+    context: () => context,
+    mounted: () => mounted,
+    toast: (text, {bool error = false}) =>
+        _toast(text, tone: error ? SmashSnackTone.error : SmashSnackTone.info),
+  );
+
+  /// 지원 접수 스위치. 지원서 양식 관리 화면과 같은 흐름(확인 시트, 결과 문구, 기간이 끝난 뒤 다시 여는 시트)을 쓴다
+  Future<void> _toggleForm(bool wantOn) => _flow.onSwitch(wantOn);
 
   Future<void> _export() async {
     if (ref.read(applicationsProvider).exporting) return;
@@ -641,4 +643,44 @@ class _ResultLine extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// 지원 접수 흐름이 지원서 관리 화면의 서버 쓰기를 부르는 입구
+class _ApplicationsOps implements FormFlowOps {
+  _ApplicationsOps(this.ref);
+
+  final WidgetRef ref;
+
+  ApplicationsState get _s => ref.read(applicationsProvider);
+  ApplicationsNotifier get _n => ref.read(applicationsProvider.notifier);
+
+  @override
+  FormAvailability? get availability {
+    final open = _s.formOpen;
+    if (open == null) return null;
+    return _s.formAvailability ??
+        FormAvailability.fallback(isActive: open, accepting: open);
+  }
+
+  @override
+  DateTime? get start => _s.formPeriod?.start;
+
+  @override
+  DateTime? get end => _s.formPeriod?.end;
+
+  @override
+  DateTime? get serverToday => _s.formServerToday;
+
+  @override
+  Object? get lastError => _n.lastFormError;
+
+  @override
+  Future<FormToggleResult> setOpen(bool open) => _n.setFormOpen(open);
+
+  @override
+  Future<({FormToggleResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) => _n.savePeriod(start, end, alsoOpen: alsoOpen);
 }

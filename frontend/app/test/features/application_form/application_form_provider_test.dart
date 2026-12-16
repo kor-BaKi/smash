@@ -352,6 +352,197 @@ void main() {
     });
   });
 
+  group('기간 저장과 접수 켜기', () {
+    List<String> writes(FakeHttpAdapter h) => [
+      for (final r in h.requests)
+        if (r.method != 'GET') '${r.method} ${path(r)}',
+    ];
+
+    test(
+      '기간 저장 뒤 접수 켜기: PATCH period, PATCH toggle?isActive=true 순서이고 각각 뒤에 다시 받는다',
+      () async {
+        var active = false;
+        var end = '2026-12-10T00:00:00';
+        final http = serve(
+          form: () => {...formJson(active: active), 'endDate': end},
+          onWrite: (o) async {
+            if (path(o) == '/admin/application-form/period') {
+              end = (o.data as Map)['endDate'] as String;
+            } else {
+              active = o.queryParameters['isActive'] as bool;
+            }
+            return ok(null);
+          },
+        );
+        final n = FormManagementNotifier();
+        await n.load();
+        http.requests.clear();
+        final r = await n.savePeriod(
+          DateTime(2026, 12, 1, 9),
+          DateTime(2026, 12, 24),
+          alsoOpen: true,
+        );
+        expect(r.result, FormWriteResult.done);
+        expect(r.periodSaved, isTrue);
+        expect(writes(http), [
+          'PATCH /admin/application-form/period',
+          'PATCH /admin/application-form/toggle',
+        ]);
+        final period = http.requests.firstWhere(
+          (o) => path(o) == '/admin/application-form/period',
+        );
+        expect(period.data, {
+          'startDate': '2026-12-01T09:00:00.000',
+          'endDate': '2026-12-24T00:00:00.000',
+        });
+        final toggle = http.requests.firstWhere(
+          (o) => path(o) == '/admin/application-form/toggle',
+        );
+        expect(toggle.queryParameters, {'isActive': true});
+        final order = [for (final r in http.requests) '${r.method} ${path(r)}'];
+        expect(
+          order.indexOf('PATCH /admin/application-form/period') <
+              order.indexOf('PATCH /admin/application-form/toggle'),
+          isTrue,
+        );
+        expect(
+          order
+              .skip(order.indexOf('PATCH /admin/application-form/period') + 1)
+              .first,
+          'GET /admin/application-form',
+          reason: '기간 저장 뒤에 서버 양식을 다시 받는다',
+        );
+        expect(
+          order.last == 'GET /admin/applications' ||
+              order.last == 'GET /admin/application-form',
+          isTrue,
+        );
+        expect(n.state.form!.isActive, isTrue);
+      },
+    );
+
+    test('접수도 함께 켜기가 꺼져 있으면 기간만 저장하고 toggle은 부르지 않는다', () async {
+      final http = serve(form: () => formJson(active: false));
+      final n = FormManagementNotifier();
+      await n.load();
+      http.requests.clear();
+      final r = await n.savePeriod(null, null, alsoOpen: false);
+      expect(r.result, FormWriteResult.done);
+      expect(writes(http), ['PATCH /admin/application-form/period']);
+      expect(http.requests.firstWhere((o) => o.method == 'PATCH').data, {
+        'startDate': null,
+        'endDate': null,
+      });
+    });
+
+    test('기간 저장이 실패하면 접수 켜기는 부르지 않는다 (periodSaved false)', () async {
+      final http = serve(
+        form: () => formJson(active: false),
+        onWrite: (o) async => err(500, 'SERVER_ERROR'),
+      );
+      final n = FormManagementNotifier();
+      await n.load();
+      http.requests.clear();
+      final r = await n.savePeriod(
+        null,
+        DateTime(2026, 12, 24),
+        alsoOpen: true,
+      );
+      expect(r.periodSaved, isFalse);
+      expect(r.result, FormWriteResult.failedRechecked);
+      expect(writes(http), ['PATCH /admin/application-form/period']);
+      expect(
+        http.count('/admin/application-form') > 0,
+        isTrue,
+        reason: '실패해도 서버 값을 다시 받는다',
+      );
+    });
+
+    test('기간은 저장됐고 접수 켜기가 실패하면 periodSaved true로 알리고 서버 값을 다시 받는다', () async {
+      var end = '2026-12-10T00:00:00';
+      final http = serve(
+        form: () => {...formJson(active: false), 'endDate': end},
+        onWrite: (o) async {
+          if (path(o) == '/admin/application-form/period') {
+            end = (o.data as Map)['endDate'] as String;
+            return ok(null);
+          }
+          return err(500, 'SERVER_ERROR');
+        },
+      );
+      final n = FormManagementNotifier();
+      await n.load();
+      final r = await n.savePeriod(
+        null,
+        DateTime(2026, 12, 24),
+        alsoOpen: true,
+      );
+      expect(r.periodSaved, isTrue);
+      expect(r.result, FormWriteResult.failedRechecked);
+      expect(n.state.form!.endDate, '2026-12-24T00:00:00.000');
+      expect(writes(http).length, 2);
+    });
+
+    test('기간 저장 응답을 놓쳤어도 서버가 이미 그 기간이면 처리된 것으로 보고 접수 켜기로 이어진다', () async {
+      String? start = '2026-12-01T09:00:00';
+      var end = '2026-12-10T00:00:00';
+      var active = false;
+      serve(
+        form: () => {
+          ...formJson(active: active),
+          'startDate': start,
+          'endDate': end,
+        },
+        onWrite: (o) async {
+          if (path(o) == '/admin/application-form/period') {
+            start = (o.data as Map)['startDate'] as String?;
+            end = (o.data as Map)['endDate'] as String;
+            throw DioException(
+              requestOptions: o,
+              type: DioExceptionType.receiveTimeout,
+            );
+          }
+          active = true;
+          return ok(null);
+        },
+      );
+      final n = FormManagementNotifier();
+      await n.load();
+      final r = await n.savePeriod(
+        null,
+        DateTime(2026, 12, 24),
+        alsoOpen: true,
+      );
+      expect(r.periodSaved, isTrue);
+      expect(r.result, FormWriteResult.done);
+      expect(n.state.form!.isActive, isTrue);
+    });
+
+    test('불러올 때 응답 머리글의 서버 오늘을 한국 날짜로 담는다', () async {
+      final http = FakeHttpAdapter((o) async {
+        if (o.path.endsWith('/admin/application-form')) {
+          return ResponseBody.fromString(
+            jsonEncode({'success': true, 'data': formJson()}),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+              'date': ['Tue, 15 Dec 2026 16:30:00 GMT'],
+            },
+          );
+        }
+        return err(500);
+      });
+      ApiClient.instance.httpClientAdapter = http;
+      final n = FormManagementNotifier();
+      await n.load();
+      expect(
+        n.state.serverToday,
+        DateTime(2026, 12, 16),
+        reason: 'UTC 16:30은 한국 다음 날 01:30',
+      );
+    });
+  });
+
   group('이중 실행 방지와 실패 뒤 재확인', () {
     test('처리 중에 같은 동작을 또 눌러도 서버에는 한 번만 간다', () async {
       final gate = Completer<void>();

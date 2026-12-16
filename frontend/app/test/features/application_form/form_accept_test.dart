@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/features/application_form/form_models.dart';
 import 'package:app/features/application_form/form_provider.dart';
+import 'package:app/features/application_form/form_period_sheet.dart';
 import 'package:app/features/applications/form_accept_status.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -118,33 +119,69 @@ void main() {
     });
 
     test('저장된 마감이 00:00이면 전날 끝까지로 보인다', () {
-      expect(deadlineLabel(DateTime(2026, 12, 26)), '12/25 끝까지');
-      expect(deadlineLabel(DateTime(2027, 1, 1)), '12/31 끝까지');
+      expect(deadlineLabel(DateTime(2026, 12, 26)), '12/25(금) 끝까지');
+      expect(deadlineLabel(DateTime(2027, 1, 1)), '12/31(목) 끝까지');
       expect(deadlineDay(DateTime(2026, 12, 26)), DateTime(2026, 12, 25));
     });
 
     test('저장된 마감이 00:00이 아니면 정확한 시각으로 보인다 (손실 없음)', () {
-      expect(deadlineLabel(DateTime(2026, 12, 20, 18)), '12/20 18:00까지');
-      expect(deadlineLabel(DateTime(2026, 12, 20, 0, 30)), '12/20 00:30까지');
+      expect(deadlineLabel(DateTime(2026, 12, 20, 18)), '12/20(일) 18:00까지');
+      expect(deadlineLabel(DateTime(2026, 12, 20, 0, 30)), '12/20(일) 00:30까지');
       expect(isDayEndDeadline(DateTime(2026, 12, 20, 18)), isFalse);
       expect(isDayEndDeadline(DateTime(2026, 12, 21)), isTrue);
     });
 
+    test('요일은 월부터 일까지 한 글자로 붙는다', () {
+      const names = ['월', '화', '수', '목', '금', '토', '일'];
+      for (var i = 0; i < 7; i++) {
+        expect(
+          shortDateWd(DateTime(2026, 12, 21 + i)),
+          '12/${21 + i}(${names[i]})',
+        );
+      }
+      expect(shortDateTimeWd(DateTime(2026, 1, 5, 9, 5)), '1/5(월) 09:05');
+    });
+
+    test('접수 예정 알약의 시작 시각은 요일 없이 그대로이다', () {
+      expect(
+        FormAvailability.notStarted.pillLabel(DateTime(2026, 12, 20)),
+        '접수 예정 · 12/20 00:00부터',
+      );
+    });
+
+    test('마감 시각을 직접 고를 때 00:00은 고를 수 없고 그 밖의 시각은 고를 수 있다', () {
+      final c = formEndConstraints(firstDay: DateTime(2026, 12, 16));
+      expect(c.isSelectable(DateTime(2026, 12, 25)), isFalse);
+      expect(c.isSelectable(DateTime(2026, 12, 25, 0, 0)), isFalse);
+      expect(c.isSelectable(DateTime(2026, 12, 25, 0, 1)), isTrue);
+      expect(c.isSelectable(DateTime(2026, 12, 25, 17)), isTrue);
+      expect(c.firstDate, DateTime(2026, 12, 16));
+    });
+
+    test('직접 고른 17:00과 날짜 단위 마감은 표시와 저장 값이 서로 다르다', () {
+      expect(deadlineLabel(DateTime(2026, 12, 25, 17)), '12/25(금) 17:00까지');
+      expect(
+        deadlineLabel(deadlineFromDay(DateTime(2026, 12, 25))),
+        '12/25(금) 끝까지',
+      );
+      expect(isDayEndDeadline(DateTime(2026, 12, 25, 17)), isFalse);
+    });
+
     test('시작 표시', () {
-      expect(startLabel(DateTime(2026, 12, 20)), '12/20 시작');
-      expect(startLabel(DateTime(2026, 12, 20, 9)), '12/20 09:00 시작');
+      expect(startLabel(DateTime(2026, 12, 20)), '12/20(일) 시작');
+      expect(startLabel(DateTime(2026, 12, 20, 9)), '12/20(일) 09:00 시작');
     });
 
     test('기간 요약은 사실만 말한다 (지났는지 판단하지 않는다)', () {
       expect(
         periodSummary(DateTime(2026, 12, 20), DateTime(2026, 12, 26)),
-        '접수 기간 12/20 시작 ~ 12/25 끝까지',
+        '접수 기간 12/20(일) 시작 ~ 12/25(금) 끝까지',
       );
-      expect(periodSummary(DateTime(2026, 12, 20), null), '접수 기간 12/20 시작');
-      expect(periodSummary(null, DateTime(2026, 12, 26)), '접수 기간 12/25 끝까지');
+      expect(periodSummary(DateTime(2026, 12, 20), null), '접수 기간 12/20(일) 시작');
+      expect(periodSummary(null, DateTime(2026, 12, 26)), '접수 기간 12/25(금) 끝까지');
       expect(
         periodSummary(null, DateTime(2026, 12, 20, 18)),
-        '접수 기간 12/20 18:00까지',
+        '접수 기간 12/20(일) 18:00까지',
       );
       expect(periodSummary(null, null), isNull);
       final text = periodSummary(DateTime(2026, 12, 1), DateTime(2026, 12, 2))!;

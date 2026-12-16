@@ -258,6 +258,24 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
         _same(after.start, start) && _same(after.end, end),
   );
 
+  /// 접수 기간 저장 뒤 [alsoOpen]이면 이어서 접수를 켠다. 각 호출은 [setPeriod]와 [setActive]이고 서버 호출은 그대로이다
+  /// (`PATCH .../period`, `PATCH .../toggle?isActive=true`, 이미 켜져 있어도 같은 값이라 안전하다).
+  /// 기간 저장이 끝나고 접수 켜기가 실패하면 `periodSaved`가 true이다. 각 단계 뒤에 서버 양식을 다시 받는다
+  Future<({FormWriteResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) async {
+    final first = await setPeriod(start, end);
+    final ok =
+        first == FormWriteResult.done ||
+        first == FormWriteResult.doneAfterError;
+    if (!ok) return (result: first, periodSaved: false);
+    if (!alsoOpen) return (result: first, periodSaved: true);
+    final second = await setActive(true);
+    return (result: second, periodSaved: true);
+  }
+
   static bool _same(DateTime? a, DateTime? b) =>
       (a == null && b == null) ||
       (a != null && b != null && a.isAtSameMomentAs(b));

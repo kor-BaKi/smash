@@ -110,6 +110,7 @@ ApplicationsState _ready(
   bool? formOpen = true,
   FormAvailability? formAvailability,
   FormPeriod? formPeriod,
+  DateTime? formServerToday,
   FormStatus formStatus = FormStatus.ready,
   bool acceptingAll = false,
   bool needsRecheck = false,
@@ -119,6 +120,7 @@ ApplicationsState _ready(
   formOpen: formOpen,
   formAvailability: formAvailability,
   formPeriod: formPeriod,
+  formServerToday: formServerToday,
   formStatus: formStatus,
   acceptingAll: acceptingAll,
   needsRecheck: needsRecheck,
@@ -248,6 +250,35 @@ final applicationsScreenEntry = ScreenEntry(
             end: DateTime(2026, 12, 10),
           ),
         ),
+      ),
+    ),
+    ScreenState(
+      '접수 끄기 확인 시트 (접수 중)',
+      overrides: _listOverrides(
+        _ready(
+          _items,
+          formAvailability: FormAvailability.open,
+          formPeriod: FormPeriod(
+            start: DateTime(2026, 12, 1),
+            end: DateTime(2026, 12, 26),
+          ),
+        ),
+        preset: const ApplicationsPreset(openForm: 'close'),
+      ),
+    ),
+    ScreenState(
+      '언제까지 더 받을까요? 시트 (접수 종료)',
+      overrides: _listOverrides(
+        _ready(
+          _items,
+          formAvailability: FormAvailability.ended,
+          formPeriod: FormPeriod(
+            start: DateTime(2026, 12, 1),
+            end: DateTime(2026, 12, 10),
+          ),
+          formServerToday: DateTime(2026, 12, 16),
+        ),
+        preset: const ApplicationsPreset(openForm: 'reopen'),
       ),
     ),
     ScreenState(

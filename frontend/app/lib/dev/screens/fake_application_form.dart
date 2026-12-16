@@ -8,11 +8,15 @@ class FakeFormManagementNotifier extends FormManagementNotifier {
     FormManagementState initial = const FormManagementState(),
     this.result = FormWriteResult.done,
     this.afterToggle,
+    this.periodSaved,
   }) {
     state = initial;
   }
 
   FormWriteResult result;
+
+  /// 기간 저장이 끝났는지 (접수 켜기만 실패한 경우를 만들 때). 없으면 결과가 done일 때만 true
+  bool? periodSaved;
 
   /// 있으면 접수 스위치를 바꾼 뒤 서버에서 다시 받은 양식처럼 상태를 바꾼다 (누른 값을 받아 새 양식을 돌려준다). 없으면 상태는 그대로이다
   ApplicationFormData Function(ApplicationFormData form, bool open)?
@@ -51,6 +55,26 @@ class FakeFormManagementNotifier extends FormManagementNotifier {
   Future<FormWriteResult> moveQuestion(int id, int delta) async {
     calls.add('move $id $delta');
     return result;
+  }
+
+  @override
+  Future<({FormWriteResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) async {
+    calls.add(
+      'savePeriod ${start == null ? 'null' : start.toIso8601String()} ${end == null ? 'null' : end.toIso8601String()} $alsoOpen',
+    );
+    final change = afterToggle;
+    final form = state.form;
+    if (change != null && form != null && alsoOpen) {
+      state = state.copyWith(form: change(form, true));
+    }
+    return (
+      result: result,
+      periodSaved: periodSaved ?? result == FormWriteResult.done,
+    );
   }
 
   @override

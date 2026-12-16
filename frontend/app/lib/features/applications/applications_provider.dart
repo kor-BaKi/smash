@@ -301,8 +301,9 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
     var failed = false;
     try {
       await ApplicationApi.toggleForm(open);
-    } catch (_) {
+    } catch (e) {
       failed = true;
+      lastFormError = e;
     }
     final form = await _fetchForm();
     if (form.error == null) {
@@ -317,6 +318,91 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
     }
     state = state.copyWith(toggling: false);
     return failed ? FormToggleResult.failedUnverified : FormToggleResult.done;
+  }
+
+  /// 마지막으로 실패한 접수 기간 저장이나 스위치 변경의 오류 (실패 안내문을 고를 때 읽는다)
+  Object? lastFormError;
+
+  void _applyForm(_FormFetch form) {
+    state = state.copyWith(
+      toggling: false,
+      formOpen: form.open,
+      formAvailability: form.availability,
+      formPeriod: form.period,
+      formServerToday: form.serverToday,
+    );
+  }
+
+  static bool _sameTime(DateTime? a, DateTime? b) =>
+      (a == null && b == null) ||
+      (a != null && b != null && a.isAtSameMomentAs(b));
+
+  /// 접수 기간 저장: `PATCH /admin/application-form/period`로 시작과 마감을 보내고, [alsoOpen]이면 이어서
+  /// `PATCH /admin/application-form/toggle?isActive=true`를 보낸다 (이미 켜져 있어도 같은 값이라 안전하다).
+  /// 각 호출 뒤에 서버 양식을 다시 받아 실제 상태를 보여 주고, 응답을 못 받았어도 다시 받은 값이 이미 원하는 대로면 처리된 것으로 본다.
+  /// 기간 저장이 끝나고 접수 켜기가 실패하면 `periodSaved`가 true이다
+  Future<({FormToggleResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) async {
+    if (state.toggling || state.formStatus != FormStatus.ready) {
+      return (result: FormToggleResult.ignored, periodSaved: false);
+    }
+    state = state.copyWith(toggling: true);
+    Object? error;
+    try {
+      await ApplicationApi.updatePeriod(
+        start?.toIso8601String(),
+        end?.toIso8601String(),
+      );
+    } catch (e) {
+      error = e;
+    }
+    var form = await _fetchForm();
+    if (form.error == null) _applyForm(form);
+    var saved = error == null;
+    if (!saved && form.error == null) {
+      saved =
+          _sameTime(form.period?.start, start) &&
+          _sameTime(form.period?.end, end);
+    }
+    if (!saved) {
+      lastFormError = error;
+      state = state.copyWith(toggling: false);
+      return (
+        result: form.error == null
+            ? FormToggleResult.failedRechecked
+            : FormToggleResult.failedUnverified,
+        periodSaved: false,
+      );
+    }
+    if (!alsoOpen) {
+      state = state.copyWith(toggling: false);
+      return (result: FormToggleResult.done, periodSaved: true);
+    }
+    error = null;
+    try {
+      await ApplicationApi.toggleForm(true);
+    } catch (e) {
+      error = e;
+    }
+    form = await _fetchForm();
+    if (form.error == null) _applyForm(form);
+    final opened =
+        error == null ||
+        (form.error == null && form.availability?.switchOn == true);
+    state = state.copyWith(toggling: false);
+    if (!opened) {
+      lastFormError = error;
+      return (
+        result: form.error == null
+            ? FormToggleResult.failedRechecked
+            : FormToggleResult.failedUnverified,
+        periodSaved: true,
+      );
+    }
+    return (result: FormToggleResult.done, periodSaved: true);
   }
 
   /// 엑셀 내보내기. 서버에서 받는 것과 기기에 저장하는 것의 실패를 구분한다

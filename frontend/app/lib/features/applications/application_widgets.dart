@@ -5,6 +5,7 @@ import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import 'application_models.dart';
 import 'applications_provider.dart' show FormToggleResult;
+import 'form_accept_status.dart' show FormAvailability;
 
 /// 상태 알약: 아이콘과 글자를 함께 쓴다 (색만으로 구분하지 않는다)
 class ApplicationStatusPill extends StatelessWidget {
@@ -154,17 +155,29 @@ ActivityConfirmData deleteMemoConfirm() => const ActivityConfirmData(
   destructive: true,
 );
 
-/// 지원 접수 열기와 닫기 (서버: 지원 폼의 접수 상태 값만 바꾼다. 지원서 제출은 이 값이 열려 있을 때만 받는다. `ApplicationService.submit`)
-ActivityConfirmData closeFormConfirm() => const ActivityConfirmData(
-  title: '지금 마감할까요?',
-  effects: [
-    (Icons.lock_outline, '지원자가 더 이상 지원서를 낼 수 없어요.'),
-    (Icons.description_outlined, '이미 낸 지원서는 그대로예요.'),
-    (Icons.undo, '언제든 다시 열 수 있어요.'),
-  ],
-  confirmLabel: '지금 마감하기',
-  destructive: true,
-);
+/// 지원 접수 끄기 확인 (서버: 접수 상태 값만 바꾼다. 지원서 제출은 이 값이 켜져 있고 기간 안일 때만 받는다. `ApplicationService.submit`).
+/// 켜져 있는 두 상태에서만 부른다: 접수 중(OPEN)은 "접수를 멈출까요?", 접수 예정(NOT_STARTED)은 "접수 예정을 끌까요?".
+/// 저장된 기간이 있으면 "다시 켜기 전까지는 접수 기간이 되어도 받지 않아요."를 알린다 (끈 접수는 기간이 되어도 자동으로 켜지지 않는다)
+ActivityConfirmData closeFormConfirm({
+  FormAvailability availability = FormAvailability.open,
+  bool hasPeriod = false,
+}) {
+  final scheduled = availability == FormAvailability.notStarted;
+  return ActivityConfirmData(
+    title: scheduled ? '접수 예정을 끌까요?' : '접수를 멈출까요?',
+    effects: [
+      if (!scheduled) ...[
+        (Icons.lock_outline, '지금부터 새 지원서를 받지 않아요.'),
+        (Icons.description_outlined, '이미 낸 지원서는 그대로예요.'),
+      ],
+      if (scheduled || hasPeriod)
+        (Icons.schedule, '다시 켜기 전까지는 접수 기간이 되어도 받지 않아요.'),
+      (Icons.undo, '언제든 다시 켤 수 있어요.'),
+    ],
+    confirmLabel: scheduled ? '접수 예정 끄기' : '접수 멈추기',
+    destructive: true,
+  );
+}
 
 /// 지원 접수 열기와 닫기 결과 안내. 지원서 관리와 지원서 양식 관리가 같은 문구를 쓴다. 안내가 없으면 null
 ({String text, bool error})? formToggleMessage(
@@ -173,7 +186,7 @@ ActivityConfirmData closeFormConfirm() => const ActivityConfirmData(
 ) {
   switch (result) {
     case FormToggleResult.done:
-      return (text: open ? '지원을 다시 받아요.' : '지원을 마감했어요.', error: false);
+      return (text: open ? '지원을 다시 받아요.' : '접수를 멈췄어요.', error: false);
     case FormToggleResult.failedRechecked:
       return (
         text: '바꾸지 못했어요. 서버의 접수 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.',

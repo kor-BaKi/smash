@@ -33,7 +33,10 @@ void main() {
           state.label.contains('처리 중') ||
           state.label.contains('단추 잠김');
       final overlay = state.label.contains('시트') || state.label.contains('메뉴');
-      final keyboards = state.label.contains('질문 추가 시트')
+      final keyboards =
+          (state.label.contains('질문 추가 시트') ||
+              state.label.contains('기간 시트') ||
+              state.label.contains('언제까지'))
           ? [0.0, ScreenConditions.keyboardUp]
           : [0.0];
       for (final width in [320.0, 360.0, 390.0]) {

@@ -72,6 +72,7 @@ FormManagementState _ready(
   form: form,
   counts: counts,
   busy: busy,
+  serverToday: DateTime(2026, 12, 16),
 );
 
 final DioException _notFound = DioException(
@@ -165,6 +166,88 @@ final applicationFormScreenEntry = ScreenEntry(
           ),
         ),
         preset: const ApplicationFormPreset(openAdd: true),
+      ),
+    ),
+    ScreenState(
+      '접수 끄기 확인 시트 (접수 중, 기간 저장됨)',
+      overrides: _overrides(
+        _ready(_form()),
+        preset: const ApplicationFormPreset(openConfirm: 'close'),
+      ),
+    ),
+    ScreenState(
+      '접수 끄기 확인 시트 (접수 예정)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            availability: FormAvailability.notStarted,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-26T00:00:00',
+          ),
+        ),
+        preset: const ApplicationFormPreset(openConfirm: 'close'),
+      ),
+    ),
+    ScreenState(
+      '언제까지 더 받을까요? 시트 (접수 종료)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            availability: FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T18:00:00',
+          ),
+        ),
+        preset: const ApplicationFormPreset(openReopen: true),
+      ),
+    ),
+    ScreenState(
+      '기간 시트 (접수도 함께 켜기 켜짐)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            active: false,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-26T00:00:00',
+          ),
+        ),
+        preset: const ApplicationFormPreset(openPeriod: true),
+      ),
+    ),
+    ScreenState(
+      '기간 시트 (접수도 함께 켜기 꺼짐)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            active: false,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-26T00:00:00',
+          ),
+        ),
+        preset: const ApplicationFormPreset(
+          openPeriod: true,
+          periodAlsoOpen: false,
+        ),
+      ),
+    ),
+    ScreenState(
+      '기간 시트 (마감 직접 시각 선택 17:00)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            active: false,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-25T17:00:00',
+          ),
+        ),
+        preset: const ApplicationFormPreset(openPeriod: true),
+      ),
+    ),
+    ScreenState(
+      '기간 시트 (접수 중: 함께 켜기 없음, 기존 18:00 마감)',
+      overrides: _overrides(
+        _ready(_form()),
+        preset: const ApplicationFormPreset(openPeriod: true),
       ),
     ),
     ScreenState(

@@ -9,6 +9,8 @@ class FakeApplicationsNotifier extends ApplicationsNotifier {
     ApplicationsState initial = const ApplicationsState(),
     this.onAcceptAll,
     this.availabilityAfterToggle,
+    this.periodSaved,
+    this.saveResult = FormToggleResult.done,
   }) {
     state = initial;
   }
@@ -17,6 +19,10 @@ class FakeApplicationsNotifier extends ApplicationsNotifier {
 
   /// 있으면 접수 스위치를 바꾼 뒤 서버에서 다시 받은 값처럼 상태를 바꾼다 (formOpen은 누른 값, formAvailability는 이 값). 없으면 상태는 그대로이다
   FormAvailability? availabilityAfterToggle;
+
+  /// 기간 저장의 결과와, 기간 저장이 끝났는지 (접수 켜기만 실패한 경우를 만들 때). 없으면 결과가 done일 때만 true
+  FormToggleResult saveResult;
+  bool? periodSaved;
   final List<String> calls = [];
 
   @override
@@ -29,6 +35,27 @@ class FakeApplicationsNotifier extends ApplicationsNotifier {
     calls.add('acceptAll');
     if (onAcceptAll != null) return onAcceptAll!();
     return const AcceptAllOutcome(AcceptAllKind.ignored);
+  }
+
+  @override
+  Future<({FormToggleResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) async {
+    calls.add(
+      'savePeriod ${start == null ? 'null' : start.toIso8601String()} ${end == null ? 'null' : end.toIso8601String()} $alsoOpen',
+    );
+    if (availabilityAfterToggle != null && alsoOpen) {
+      state = state.copyWith(
+        formOpen: true,
+        formAvailability: availabilityAfterToggle,
+      );
+    }
+    return (
+      result: saveResult,
+      periodSaved: periodSaved ?? saveResult == FormToggleResult.done,
+    );
   }
 
   @override

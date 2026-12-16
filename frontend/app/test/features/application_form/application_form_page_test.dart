@@ -45,11 +45,13 @@ void main() {
     ApplicationFormData f, {
     ApplicationCounts? counts = const ApplicationCounts(total: 24, pending: 9),
     bool busy = false,
+    DateTime? today,
   }) => FormManagementState(
     phase: FormPhase.ready,
     form: f,
     counts: counts,
     busy: busy,
+    serverToday: today,
   );
 
   Future<FakeFormManagementNotifier> open(
@@ -58,11 +60,16 @@ void main() {
     FormWriteResult result = FormWriteResult.done,
     double width = 390,
     bool settle = true,
+    bool? periodSaved,
   }) async {
     tester.view.physicalSize = Size(width, 3000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final fake = FakeFormManagementNotifier(initial: state, result: result);
+    final fake = FakeFormManagementNotifier(
+      initial: state,
+      result: result,
+      periodSaved: periodSaved,
+    );
     await tester.pumpWidget(
       ProviderScope(
         overrides: [formManagementProvider.overrideWith((r) => fake)],
@@ -80,6 +87,11 @@ void main() {
   }
 
   Finder button(String label) => find.widgetWithText(SmashButton, label);
+  Finder sheetSwitch(String label) => find.descendant(
+    of: find.widgetWithText(SmashSwitchRow, label),
+    matching: find.byType(Switch),
+  );
+
   Finder inSheet(Finder f) =>
       find.descendant(of: find.byType(SmashSheetFrame), matching: f);
 
@@ -101,7 +113,7 @@ void main() {
       expect(find.text('접수 중'), findsOneWidget);
       expect(find.text('질문 3개'), findsWidgets);
       expect(find.text('받은 지원서 24건, 처리 대기 9건'), findsOneWidget);
-      expect(find.text('마감 12/20 18:00까지'), findsOneWidget);
+      expect(find.text('마감 12/20(일) 18:00까지'), findsOneWidget);
       expect(find.text('주소 복사'), findsOneWidget);
       expect(find.textContaining('이름, 학번, 학과, 전화번호, 희망 활동 시간'), findsOneWidget);
       expect(find.textContaining('폼'), findsNothing);
@@ -342,39 +354,98 @@ void main() {
     });
   });
 
-  group('지원 접수 스위치', () {
+  group('지원 접수 스위치와 기간 저장', () {
     Finder sw() => find.descendant(
       of: find.widgetWithText(SmashSwitchRow, '지원 접수'),
       matching: find.byType(Switch),
     );
 
-    testWidgets('접수 중이면 켜져 있고, 지원서 관리와 같은 문구를 쓴다', (tester) async {
-      await open(tester, ready(form()));
-      expect(tester.widget<Switch>(sw()).value, isTrue);
-      expect(find.text('지금 지원서를 받고 있어요.'), findsOneWidget);
-    });
+    ApplicationFormData withState(
+      FormAvailability a, {
+      String? start = '2026-12-20T00:00:00',
+      String? end = '2026-12-26T00:00:00',
+    }) => ApplicationFormData(
+      id: 3,
+      isActive: a == FormAvailability.open || a == FormAvailability.notStarted,
+      availability: a,
+      questions: [q(1, '첫 질문')],
+      startDate: start,
+      endDate: end,
+    );
 
-    testWidgets('마감을 누르면 확인 시트가 먼저 뜨고, 확인해야 toggle false가 간다', (tester) async {
-      final fake = await open(tester, ready(form()));
+    ApplicationFormData Function(ApplicationFormData, bool) becomes(
+      FormAvailability next,
+    ) =>
+        (f, open) => ApplicationFormData(
+          id: f.id,
+          isActive: open,
+          availability: next,
+          questions: f.questions,
+          startDate: f.startDate,
+          endDate: f.endDate,
+        );
+
+    final today = DateTime(2026, 12, 16);
+
+    // ---------------------------------------------------------- 끄기
+
+    testWidgets('OPEN에서 끄기: 확인 시트가 먼저 뜨고 기간이 있으면 한 줄이 더 붙는다', (tester) async {
+      final fake = await open(tester, ready(withState(FormAvailability.open)));
       await tester.tap(sw());
       await tester.pumpAndSettle();
-      expect(find.text('지금 마감할까요?'), findsOneWidget);
-      expect(find.text('이미 낸 지원서는 그대로예요.'), findsOneWidget);
-      expect(fake.calls, isEmpty);
+      expect(find.text('접수를 멈출까요?'), findsOneWidget);
+      expect(find.text('지금부터 새 지원서를 받지 않아요.'), findsOneWidget);
+      expect(find.text('다시 켜기 전까지는 접수 기간이 되어도 받지 않아요.'), findsOneWidget);
+      expect(fake.calls, isEmpty, reason: '확인 전에는 호출이 없다');
       await tester.tap(find.text('돌아가기'));
       await tester.pumpAndSettle();
       expect(fake.calls, isEmpty);
 
       await tester.tap(sw());
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SmashButton, '지금 마감하기'));
+      await tester.tap(find.widgetWithText(SmashButton, '접수 멈추기'));
       await tester.pumpAndSettle();
       expect(fake.calls, ['toggle false']);
-      expect(find.text('지원을 마감했어요.'), findsOneWidget);
+      expect(find.text('접수를 멈췄어요.'), findsOneWidget);
     });
 
-    testWidgets('마감 상태에서 켜면 지원 받기 확인 뒤 toggle true가 간다', (tester) async {
-      final fake = await open(tester, ready(form(active: false)));
+    testWidgets('OPEN에서 끄기: 기간이 없으면 기간 줄이 없다', (tester) async {
+      await open(
+        tester,
+        ready(withState(FormAvailability.open, start: null, end: null)),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      expect(find.text('접수를 멈출까요?'), findsOneWidget);
+      expect(find.textContaining('접수 기간이 되어도'), findsNothing);
+    });
+
+    testWidgets('NOT_STARTED에서 끄기: 접수 예정을 끌까요? 와 기간 안내', (tester) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.notStarted)),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      expect(find.text('접수 예정을 끌까요?'), findsOneWidget);
+      expect(find.text('다시 켜기 전까지는 접수 기간이 되어도 받지 않아요.'), findsOneWidget);
+      expect(find.text('지금부터 새 지원서를 받지 않아요.'), findsNothing);
+      expect(fake.calls, isEmpty);
+      await tester.tap(find.widgetWithText(SmashButton, '접수 예정 끄기'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['toggle false']);
+    });
+
+    // ---------------------------------------------------------- 켜기
+
+    testWidgets('INACTIVE에서 켜기: 기존 확인 시트 뒤 toggle true, OPEN이면 평소 안내', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.inactive)),
+      );
+      fake.afterToggle = becomes(FormAvailability.open);
       await tester.tap(sw());
       await tester.pumpAndSettle();
       expect(find.text('지원을 다시 받을까요?'), findsOneWidget);
@@ -383,42 +454,485 @@ void main() {
       await tester.pumpAndSettle();
       expect(fake.calls, ['toggle true']);
       expect(find.text('지원을 다시 받아요.'), findsOneWidget);
+      expect(find.byType(SmashSheetFrame), findsNothing);
     });
 
-    testWidgets('실패하면 지원서 관리와 같은 실패 문구가 뜬다', (tester) async {
+    testWidgets('INACTIVE에서 켰더니 NOT_STARTED: 시작 시각을 알린다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.inactive)),
+      );
+      fake.afterToggle = becomes(FormAvailability.notStarted);
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '지원 받기'));
+      await tester.pumpAndSettle();
+      expect(find.text('접수를 켰어요. 12/20 00:00부터 받아요.'), findsOneWidget);
+    });
+
+    testWidgets('INACTIVE에서 켰더니 ENDED: 곧바로 언제까지 더 받을까요? 시트가 열린다', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.inactive,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      fake.afterToggle = becomes(FormAvailability.ended);
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '지원 받기'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['toggle true']);
+      expect(inSheet(find.text('언제까지 더 받을까요?')), findsOneWidget);
+      expect(
+        inSheet(find.text('접수 기간이 이미 지났어요. 언제까지 더 받을까요?')),
+        findsOneWidget,
+      );
+      expect(find.text('지원을 다시 받아요.'), findsNothing);
+
+      await tester.tap(inSheet(button('취소')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SmashSheetFrame), findsNothing);
+      expect(fake.calls, ['toggle true'], reason: '취소하면 그대로 둔다 (기간 저장 호출 없음)');
+      expect(find.text('접수 종료'), findsOneWidget);
+    });
+
+    // ---------------------------------------------------------- 종료 상태에서 다시 열기
+
+    testWidgets('ENDED에서 스위치를 누르면 확인 없이 바로 시트가 열린다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      expect(find.text('지원을 다시 받을까요?'), findsNothing);
+      expect(inSheet(find.text('언제까지 더 받을까요?')), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
+
+    testWidgets('시트의 마감 제안은 서버 오늘 기준이고 저장은 다음 날 00:00, 시작은 기존 값 그대로', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('12/23(수) 끝까지')), findsOneWidget);
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, [
+        'savePeriod 2026-12-01T09:00:00.000 2026-12-24T00:00:00.000 true',
+      ]);
+      expect(find.byType(SmashSheetFrame), findsNothing);
+      expect(find.text('기간을 저장하고 접수를 켰어요.'), findsOneWidget);
+    });
+
+    testWidgets('마감 정하지 않음을 고르면 endDate는 null로 저장한다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.ended,
+            start: null,
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(sheetSwitch('마감 정하지 않음'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null null true']);
+    });
+
+    testWidgets('서버 오늘을 모르면 마감을 제안하지 않고 날짜를 고르라고 한다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.ended, end: '2026-12-10T00:00:00')),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('마감 날짜를 골라 주세요.')), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
+
+    testWidgets('저장이 실패하면 시트가 남고 이유를 알리며, 기간을 못 저장했다고 말한다', (tester) async {
       await open(
         tester,
-        ready(form()),
+        ready(
+          withState(FormAvailability.ended, end: '2026-12-10T00:00:00'),
+          today: today,
+        ),
         result: FormWriteResult.failedRechecked,
       );
       await tester.tap(sw());
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SmashButton, '지금 마감하기'));
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SmashSheetFrame), findsOneWidget);
+      expect(inSheet(find.textContaining('기간을 저장하지 못했어요.')), findsOneWidget);
+    });
+
+    testWidgets('기간은 저장했는데 접수 켜기가 실패하면 그대로 알린다 (부분 실패)', (tester) async {
+      await open(
+        tester,
+        ready(
+          withState(FormAvailability.ended, end: '2026-12-10T00:00:00'),
+          today: today,
+        ),
+        result: FormWriteResult.failedRechecked,
+        periodSaved: true,
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('접수 켜기')));
       await tester.pumpAndSettle();
       expect(
-        find.text('바꾸지 못했어요. 서버의 접수 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.'),
+        inSheet(find.textContaining('기간은 저장했지만 접수를 켜지 못했어요.')),
         findsOneWidget,
       );
     });
 
-    testWidgets('확인하지 못한 실패는 새로고침을 안내한다', (tester) async {
+    testWidgets('저장 여부를 확인하지 못하면 새로고침을 안내한다', (tester) async {
       await open(
         tester,
-        ready(form()),
+        ready(
+          withState(FormAvailability.ended, end: '2026-12-10T00:00:00'),
+          today: today,
+        ),
         result: FormWriteResult.failedUnverified,
       );
       await tester.tap(sw());
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SmashButton, '지금 마감하기'));
+      await tester.tap(inSheet(button('접수 켜기')));
       await tester.pumpAndSettle();
-      expect(
-        find.text('바꾸지 못했고 접수 상태도 확인하지 못했어요. 당겨서 새로고침해 주세요.'),
-        findsOneWidget,
+      expect(inSheet(find.textContaining('당겨서 새로고침해 확인해 주세요')), findsOneWidget);
+    });
+
+    // ---------------------------------------------------------- 기간 바꾸기
+
+    testWidgets('기간 시트: 접수가 꺼져 있으면 접수도 함께 켜기가 기본 켜짐이고 저장하면 함께 켠다', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.inactive), today: today),
       );
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('접수도 함께 켜기')), findsOneWidget);
+      expect(inSheet(find.text(periodHelp)), findsOneWidget);
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, [
+        'savePeriod 2026-12-20T00:00:00.000 2026-12-26T00:00:00.000 true',
+      ]);
+      expect(find.text('기간을 저장하고 접수를 켰어요.'), findsOneWidget);
+    });
+
+    testWidgets('기간 시트: 접수도 함께 켜기를 끄면 기간만 저장한다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.inactive), today: today),
+      );
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      final alsoOpen = find.descendant(
+        of: find.widgetWithText(SmashSwitchRow, '접수도 함께 켜기'),
+        matching: find.byType(Switch),
+      );
+      await tester.tap(alsoOpen);
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, [
+        'savePeriod 2026-12-20T00:00:00.000 2026-12-26T00:00:00.000 false',
+      ]);
+      expect(find.text('기간을 저장했어요.'), findsOneWidget);
+    });
+
+    testWidgets('기간 시트: 이미 켜져 있으면(접수 중, 접수 예정) 함께 켜기 스위치가 없다', (tester) async {
+      for (final a in [FormAvailability.open, FormAvailability.notStarted]) {
+        await open(tester, ready(withState(a), today: today));
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        expect(find.text('접수도 함께 켜기'), findsNothing, reason: '$a');
+        await tester.tap(inSheet(button('취소')));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('기존 18:00 마감은 정확한 시각으로 보이고 다시 저장해도 그대로 보낸다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.inactive,
+            start: null,
+            end: '2026-12-20T18:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('12/20(일) 18:00까지')), findsOneWidget);
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null 2026-12-20T18:00:00.000 true']);
+    });
+
+    testWidgets('기간 시트: 바꾼 것이 있으면 나가기 전에 확인을 받는다', (tester) async {
+      await open(
+        tester,
+        ready(withState(FormAvailability.inactive), today: today),
+      );
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.byType(Switch)).first);
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('취소')));
+      await tester.pumpAndSettle();
+      expect(find.text('나갈까요?'), findsOneWidget);
+      await tester.tap(find.text('계속 바꾸기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SmashSheetFrame), findsOneWidget);
+    });
+
+    // ---------------------------------------------------------- 마감 시각 직접 고르기
+
+    Future<FakeFormManagementNotifier> openEdit(
+      WidgetTester tester, {
+      String? start = '2026-12-20T00:00:00',
+      String? end = '2026-12-26T00:00:00',
+    }) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(FormAvailability.inactive, start: start, end: end),
+          today: today,
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+      return fake;
+    }
+
+    testWidgets('저장된 마감이 17:00이면 시각 직접 정하기가 켜진 채 17:00이 채워져 열린다', (
+      tester,
+    ) async {
+      await openEdit(tester, start: null, end: '2026-12-25T17:00:00');
+      expect(tester.widget<Switch>(sheetSwitch('시각 직접 정하기')).value, isTrue);
+      expect(find.byType(SmashDateTimeField), findsWidgets);
+      expect(find.byType(SmashDateField), findsNothing);
+      expect(inSheet(find.text('12/25(금) 17:00까지')), findsOneWidget);
+    });
+
+    testWidgets('저장된 17:00을 건드리지 않고 저장하면 값이 그대로이다', (tester) async {
+      final fake = await openEdit(
+        tester,
+        start: null,
+        end: '2026-12-25T17:00:00',
+      );
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null 2026-12-25T17:00:00.000 true']);
+    });
+
+    testWidgets('저장된 마감이 00:00이면 끝까지 상태로 열리고 요일이 붙는다', (tester) async {
+      await openEdit(tester);
+      expect(tester.widget<Switch>(sheetSwitch('시각 직접 정하기')).value, isFalse);
+      expect(find.byType(SmashDateField), findsOneWidget);
+      expect(inSheet(find.text('12/25(금) 끝까지')), findsOneWidget);
+    });
+
+    testWidgets('17:00에서 끝까지로 되돌리면 그날 끝까지(다음 날 00:00)로 저장한다', (tester) async {
+      final fake = await openEdit(
+        tester,
+        start: null,
+        end: '2026-12-25T17:00:00',
+      );
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('12/25(금) 끝까지')), findsOneWidget);
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null 2026-12-26T00:00:00.000 true']);
+    });
+
+    testWidgets('끝까지에서 시각 직접 정하기를 켜면 같은 날 18시로 채우고 그대로 저장한다', (tester) async {
+      final fake = await openEdit(tester, start: null);
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('12/25(금) 18:00까지')), findsOneWidget);
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null 2026-12-25T18:00:00.000 true']);
+    });
+
+    testWidgets('시각을 켜고 끄기만 해도 바꾼 것으로 보고 나가기 전에 확인을 받는다', (tester) async {
+      await openEdit(tester);
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('취소')));
+      await tester.pumpAndSettle();
+      expect(find.text('나갈까요?'), findsOneWidget);
+    });
+
+    testWidgets('시각을 켰다가 다시 끄면 원래대로라 확인 없이 닫힌다', (tester) async {
+      await openEdit(tester);
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('취소')));
+      await tester.pumpAndSettle();
+      expect(find.text('나갈까요?'), findsNothing);
+      expect(find.byType(SmashSheetFrame), findsNothing);
+    });
+
+    testWidgets('마감이 시작보다 이르면 오류 문구가 뜨고 저장하지 않는다 (끝까지)', (tester) async {
+      final fake = await openEdit(
+        tester,
+        start: '2026-12-20T09:00:00',
+        end: '2026-12-20T00:00:00',
+      );
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('마감은 시작보다 뒤여야 해요.')), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
+
+    testWidgets('마감이 시작과 같으면 오류 문구가 뜬다 (직접 시각)', (tester) async {
+      final fake = await openEdit(
+        tester,
+        start: '2026-12-20T09:00:00',
+        end: '2026-12-20T09:00:00',
+      );
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('마감은 시작보다 뒤여야 해요.')), findsOneWidget);
+      expect(fake.calls, isEmpty);
+    });
+
+    testWidgets('마감 정하지 않음을 고르면 시각 직접 정하기가 잠기고 null로 저장한다', (tester) async {
+      final fake = await openEdit(
+        tester,
+        start: null,
+        end: '2026-12-25T17:00:00',
+      );
+      await tester.tap(sheetSwitch('마감 정하지 않음'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(sheetSwitch('시각 직접 정하기')).onChanged, isNull);
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['savePeriod null null true']);
+    });
+
+    testWidgets('다시 열기 시트: 시각 직접 정하기를 켜면 같은 날 18시이고 그 시각을 ISO로 보낸다', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(sheetSwitch('시각 직접 정하기')).value, isFalse);
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('12/23(수) 18:00까지')), findsOneWidget);
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, [
+        'savePeriod 2026-12-01T09:00:00.000 2026-12-23T18:00:00.000 true',
+      ]);
+    });
+
+    testWidgets('다시 열기 시트: 끝까지로 되돌리면 다음 날 00:00으로 보낸다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(
+          withState(
+            FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T00:00:00',
+          ),
+          today: today,
+        ),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, [
+        'savePeriod 2026-12-01T09:00:00.000 2026-12-24T00:00:00.000 true',
+      ]);
+    });
+
+    testWidgets('다시 열기 시트에서 서버 오늘을 모르면 시각 직접 정하기를 켜도 제안 없이 날짜 선택을 요구한다', (
+      tester,
+    ) async {
+      final fake = await open(
+        tester,
+        ready(withState(FormAvailability.ended, end: '2026-12-10T00:00:00')),
+      );
+      await tester.tap(sw());
+      await tester.pumpAndSettle();
+      await tester.tap(sheetSwitch('시각 직접 정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(button('접수 켜기')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('마감 시각을 골라 주세요.')), findsOneWidget);
+      expect(fake.calls, isEmpty);
     });
 
     testWidgets('처리 중에는 스위치가 잠긴다', (tester) async {
-      await open(tester, ready(form(), busy: true), settle: false);
+      await open(
+        tester,
+        ready(withState(FormAvailability.open), busy: true),
+        settle: false,
+      );
       expect(tester.widget<Switch>(sw()).onChanged, isNull);
     });
   });
@@ -670,7 +1184,7 @@ void main() {
       expect(find.byIcon(Icons.lock_outline), findsWidgets);
       expect(find.text('지금은 접수를 꺼 뒀어요.'), findsOneWidget);
       expect(tester.widget<Switch>(sw()).value, isFalse);
-      expect(find.text('접수 기간 12/20 시작 ~ 12/25 끝까지'), findsOneWidget);
+      expect(find.text('접수 기간 12/20(일) 시작 ~ 12/25(금) 끝까지'), findsOneWidget);
       expect(find.textContaining('지났'), findsNothing);
     });
 
@@ -719,8 +1233,8 @@ void main() {
       tester,
     ) async {
       await open(tester, ready(withState(FormAvailability.open)));
-      expect(find.text('시작 12/20 00:00'), findsOneWidget);
-      expect(find.text('마감 12/25 끝까지'), findsOneWidget);
+      expect(find.text('시작 12/20(일) 00:00'), findsOneWidget);
+      expect(find.text('마감 12/25(금) 끝까지'), findsOneWidget);
     });
 
     testWidgets('기존 18:00 마감은 정확한 시각으로 보인다', (tester) async {
@@ -728,7 +1242,7 @@ void main() {
         tester,
         ready(withState(FormAvailability.open, end: '2026-12-20T18:00:00')),
       );
-      expect(find.text('마감 12/20 18:00까지'), findsOneWidget);
+      expect(find.text('마감 12/20(일) 18:00까지'), findsOneWidget);
     });
 
     testWidgets('availability가 없는 양식(이전 서버)은 isActive와 accepting으로 보인다', (

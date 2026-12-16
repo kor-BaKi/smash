@@ -87,8 +87,18 @@ enum FormAvailability {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// "12/20" (연도 없이)
+/// "12/20" (연도와 요일 없이)
 String shortDate(DateTime d) => '${d.month}/${d.day}';
+
+const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+
+/// "12/20(토)" (연도 없이, 요일을 붙인다). 기간 줄과 기간 시트가 쓴다
+String shortDateWd(DateTime d) =>
+    '${shortDate(d)}(${_weekdays[d.weekday - 1]})';
+
+/// "12/20(토) 09:00"
+String shortDateTimeWd(DateTime d) =>
+    '${shortDateWd(d)} ${_two(d.hour)}:${_two(d.minute)}';
 
 /// "12/20 09:00"
 String shortDateTime(DateTime d) =>
@@ -109,15 +119,16 @@ DateTime deadlineDay(DateTime end) => _isMidnight(end)
     ? DateTime(end.year, end.month, end.day - 1)
     : DateTime(end.year, end.month, end.day);
 
-/// 마감 표시: 날짜 단위면 "12/25 끝까지", 아니면 정확한 시각 "12/20 18:00까지"
+/// 마감 표시: 날짜 단위(00:00)면 "12/25(금) 끝까지", 아니면 정확한 시각 "12/25(금) 17:00까지".
+/// 직접 고른 시각은 00:00을 고를 수 없다 (00:00은 전날 끝까지와 같은 값이라 구분이 안 된다)
 String deadlineLabel(DateTime end) => _isMidnight(end)
-    ? '${shortDate(deadlineDay(end))} 끝까지'
-    : '${shortDateTime(end)}까지';
+    ? '${shortDateWd(deadlineDay(end))} 끝까지'
+    : '${shortDateTimeWd(end)}까지';
 
-/// 시작 표시: 00:00이면 "12/20 시작", 아니면 "12/20 09:00 시작"
+/// 시작 표시: 00:00이면 "12/20(토) 시작", 아니면 "12/20(토) 09:00 시작"
 String startLabel(DateTime start) => _isMidnight(start)
-    ? '${shortDate(start)} 시작'
-    : '${shortDateTime(start)} 시작';
+    ? '${shortDateWd(start)} 시작'
+    : '${shortDateTimeWd(start)} 시작';
 
 /// 저장된 기간을 사실만 한 줄로 ("접수 기간 12/20 시작 ~ 12/25 끝까지"). 지났는지는 말하지 않는다. 기간이 없으면 null
 String? periodSummary(DateTime? start, DateTime? end) {

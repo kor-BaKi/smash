@@ -8,9 +8,10 @@ import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import '../applications/application_widgets.dart'
-    show closeFormConfirm, formToggleMessage, openFormConfirm;
+    show closeFormConfirm, openFormConfirm;
 import '../applications/applications_provider.dart' show FormToggleResult;
 import '../applications/form_accept_status.dart';
+import 'form_availability_flow.dart';
 import 'form_models.dart';
 import 'form_provider.dart';
 import 'form_sheets.dart';
@@ -26,6 +27,8 @@ class ApplicationFormPreset {
     this.openMenuIndex,
     this.openLink = false,
     this.openPeriod = false,
+    this.openReopen = false,
+    this.periodAlsoOpen = true,
     this.snack,
   });
 
@@ -33,13 +36,19 @@ class ApplicationFormPreset {
   final NewQuestionInput? addPrefill;
   final bool addSubmitOnOpen;
 
-  /// 'delete' (첫 질문), 'create' (새 양식), 'close' (접수 마감), 'open' (접수 열기)
+  /// 'delete' (첫 질문), 'create' (새 양식), 'close' (접수 끄기), 'open' (접수 켜기)
   final String? openConfirm;
 
   /// 열자마자 n번째 질문의 메뉴를 연다
   final int? openMenuIndex;
   final bool openLink;
   final bool openPeriod;
+
+  /// 열자마자 "언제까지 더 받을까요?" 시트를 연다
+  final bool openReopen;
+
+  /// 기간 시트의 "접수도 함께 켜기" 처음 값
+  final bool periodAlsoOpen;
   final String? snack;
 }
 
@@ -157,29 +166,16 @@ class _ApplicationFormManagePageState
   // ------------------------------------------------------------ 동작
 
   /// 지원 접수 열기와 마감. 확인 시트와 결과 문구는 지원서 관리 화면과 같은 것을 쓴다
-  Future<void> _toggleOpen(bool open) async {
-    final ok = await showActivityConfirmSheet(
-      context,
-      open ? openFormConfirm() : closeFormConfirm(),
-    );
-    if (!ok || !mounted) return;
-    final r = await _n.setActive(open);
-    if (!mounted) return;
-    final result = switch (r) {
-      FormWriteResult.done ||
-      FormWriteResult.doneAfterError => FormToggleResult.done,
-      FormWriteResult.failedUnverified => FormToggleResult.failedUnverified,
-      FormWriteResult.ignored => FormToggleResult.ignored,
-      _ => FormToggleResult.failedRechecked,
-    };
-    final message = formToggleMessage(result, open);
-    if (message != null) {
-      _toast(
-        message.text,
-        tone: message.error ? SmashSnackTone.error : SmashSnackTone.info,
-      );
-    }
-  }
+  late final FormAvailabilityFlow _flow = FormAvailabilityFlow(
+    ops: _FormOps(ref),
+    context: () => context,
+    mounted: () => mounted,
+    toast: (text, {bool error = false}) =>
+        _toast(text, tone: error ? SmashSnackTone.error : SmashSnackTone.info),
+  );
+
+  /// 지원 접수 스위치. 확인 시트와 결과 문구, 기간이 끝난 뒤 다시 여는 흐름은 지원서 관리 화면과 같은 코드를 쓴다
+  Future<void> _toggleOpen(bool wantOn) => _flow.onSwitch(wantOn);
 
   Future<void> _copyUrl() async {
     await Clipboard.setData(const ClipboardData(text: applyPageUrl));
@@ -272,18 +268,8 @@ class _ApplicationFormManagePageState
   }
 
   Future<void> _period() async {
-    final form = ref.read(formManagementProvider).form;
-    if (form == null) return;
-    await showPeriodSheet(
-      context,
-      start: form.start,
-      end: form.end,
-      onSubmit: (s, e) async => _outcome(
-        await _n.setPeriod(s, e),
-        '지원 기간을 저장했어요.',
-        '지원 기간을 저장하지 못했어요.',
-      ),
-    );
+    if (ref.read(formManagementProvider).form == null) return;
+    await _flow.editPeriod();
   }
 
   void _presetOnce(FormManagementState state) {
@@ -293,7 +279,8 @@ class _ApplicationFormManagePageState
         p.openConfirm == null &&
         p.openMenuIndex == null &&
         !p.openLink &&
-        !p.openPeriod) {
+        !p.openPeriod &&
+        !p.openReopen) {
       return;
     }
     _presetShown = true;
@@ -304,8 +291,10 @@ class _ApplicationFormManagePageState
         await _add(prefill: p.addPrefill, submitOnOpen: p.addSubmitOnOpen);
       } else if (p.openLink) {
         await _openLink();
+      } else if (p.openReopen) {
+        await _flow.reopen();
       } else if (p.openPeriod) {
-        await _period();
+        await _flow.editPeriod(initialAlsoOpen: p.periodAlsoOpen);
       } else if (p.openMenuIndex != null &&
           p.openMenuIndex! < form.questions.length) {
         await _openMenu(
@@ -321,7 +310,12 @@ class _ApplicationFormManagePageState
       } else if (p.openConfirm == 'close' || p.openConfirm == 'open') {
         await showActivityConfirmSheet(
           context,
-          p.openConfirm == 'open' ? openFormConfirm() : closeFormConfirm(),
+          p.openConfirm == 'open'
+              ? openFormConfirm()
+              : closeFormConfirm(
+                  availability: form.availability,
+                  hasPeriod: form.start != null || form.end != null,
+                ),
         );
       } else if (p.openConfirm == 'create') {
         await showNewFormSheet(
@@ -430,7 +424,7 @@ class _ApplicationFormManagePageState
   }
 
   static String _startText(DateTime? s) =>
-      s == null ? '정하지 않음' : shortDateTime(s);
+      s == null ? '정하지 않음' : shortDateTimeWd(s);
 
   static String _endText(DateTime? e) =>
       e == null ? '정하지 않음' : deadlineLabel(e);
@@ -734,5 +728,44 @@ class _ApplicationFormManagePageState
         ),
       ),
     );
+  }
+}
+
+/// 지원 접수 흐름이 양식 관리 화면의 서버 쓰기를 부르는 입구
+class _FormOps implements FormFlowOps {
+  _FormOps(this.ref);
+
+  final WidgetRef ref;
+
+  FormManagementState get _s => ref.read(formManagementProvider);
+  FormManagementNotifier get _n => ref.read(formManagementProvider.notifier);
+
+  @override
+  FormAvailability? get availability => _s.form?.availability;
+
+  @override
+  DateTime? get start => _s.form?.start;
+
+  @override
+  DateTime? get end => _s.form?.end;
+
+  @override
+  DateTime? get serverToday => _s.serverToday;
+
+  @override
+  Object? get lastError => _s.lastError;
+
+  @override
+  Future<FormToggleResult> setOpen(bool open) async =>
+      toggleResultOf(await _n.setActive(open));
+
+  @override
+  Future<({FormToggleResult result, bool periodSaved})> savePeriod(
+    DateTime? start,
+    DateTime? end, {
+    required bool alsoOpen,
+  }) async {
+    final r = await _n.savePeriod(start, end, alsoOpen: alsoOpen);
+    return (result: toggleResultOf(r.result), periodSaved: r.periodSaved);
   }
 }
