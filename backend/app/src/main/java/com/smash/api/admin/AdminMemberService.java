@@ -182,16 +182,41 @@ public class AdminMemberService {
 
     @Transactional
     public void deleteMember(Long userId, Long adminId) {
-        if (userId.equals(adminId)) {
-            throw new BusinessException(
-                    "INVALID_REQUEST", "본인 계정은 설정의 회원 탈퇴를 이용해 주세요."
-            );
-        }
+        assertNotSelf(userId, adminId);
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."
                 ));
         withdrawalService.eraseAccount(user);
+    }
+
+    // 가입 대기 계정(PENDING, REJECTED)만 지운다. 가입 대기 목록(GET /admin/members/pending)에 나오는 사람과 같은 기준이다.
+    // 활동 중인 부원(ACTIVE)은 이 경로로 지울 수 없다 (기존 deleteMember는 ACTIVE도 지우므로 그대로 둔다).
+    // 지우는 효과(익명화 등)는 deleteMember와 같은 WithdrawalService.eraseAccount를 쓴다.
+    @Transactional
+    public void deletePendingMember(Long userId, Long adminId) {
+        assertNotSelf(userId, adminId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "존재하지 않는 지원자입니다."));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException("ALREADY_DELETED", "이미 삭제된 계정입니다.");
+        }
+        if (user.getStatus() != Status.PENDING && user.getStatus() != Status.REJECTED) {
+            throw new BusinessException(
+                    "MEMBER_NOT_PENDING",
+                    "가입 대기 중인 계정만 지울 수 있습니다. 이미 가입한 부원은 부원 관리에서 처리해 주세요.");
+        }
+        withdrawalService.eraseAccount(user);
+    }
+
+    // 임원이 자기 자신을 지우는 요청은 막는다 (본인은 설정의 회원 탈퇴를 이용한다)
+    private void assertNotSelf(Long userId, Long adminId) {
+        if (userId.equals(adminId)) {
+            throw new BusinessException(
+                    "INVALID_REQUEST", "본인 계정은 설정의 회원 탈퇴를 이용해 주세요."
+            );
+        }
     }
 // /Users/baki/Desktop/project/smash/backend/app/src/main/java/com/smash/api/admin/AdminMemberService.java
     // 부원 상세 조회
