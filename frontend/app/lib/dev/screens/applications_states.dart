@@ -108,7 +108,8 @@ final List<ApplicationRecord> _items = [
 ApplicationsState _ready(
   List<ApplicationRecord> items, {
   bool? formOpen = true,
-  bool? formAccepting,
+  FormAvailability? formAvailability,
+  FormPeriod? formPeriod,
   FormStatus formStatus = FormStatus.ready,
   bool acceptingAll = false,
   bool needsRecheck = false,
@@ -116,7 +117,8 @@ ApplicationsState _ready(
   phase: ListPhase.ready,
   items: items,
   formOpen: formOpen,
-  formAccepting: formAccepting,
+  formAvailability: formAvailability,
+  formPeriod: formPeriod,
   formStatus: formStatus,
   acceptingAll: acceptingAll,
   needsRecheck: needsRecheck,
@@ -203,20 +205,49 @@ final applicationsScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '지원 접수 꺼짐 상태',
+      '지원 접수 꺼짐 (INACTIVE, 기간 없음)',
       overrides: _listOverrides(_ready(_items, formOpen: false)),
     ),
     ScreenState(
-      '지원 접수 켜짐, 기간 때문에 받지 않음',
+      '지원 접수 꺼짐 (INACTIVE, 기간 저장됨)',
       overrides: _listOverrides(
-        _ready(_items, formOpen: true, formAccepting: false),
+        _ready(
+          _items,
+          formOpen: false,
+          formAvailability: FormAvailability.inactive,
+          formPeriod: FormPeriod(
+            start: DateTime(2026, 12, 20),
+            end: DateTime(2026, 12, 26),
+          ),
+        ),
       ),
     ),
     ScreenState(
-      '스위치를 켠 직후 (기간 때문에 받지 않는다는 안내)',
+      '지원 접수 예정 (NOT_STARTED, 토글 켜짐)',
       overrides: _listOverrides(
-        _ready(_items, formOpen: true, formAccepting: false),
-        preset: const ApplicationsPreset(snack: outOfPeriodNotice),
+        _ready(
+          _items,
+          formOpen: true,
+          formAvailability: FormAvailability.notStarted,
+          formPeriod: FormPeriod(
+            start: DateTime(2026, 12, 20),
+            end: DateTime(2026, 12, 26),
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '지원 접수 종료 (ENDED, 토글 꺼진 모양)',
+      overrides: _listOverrides(
+        _ready(
+          _items,
+          formOpen: true,
+          formAvailability: FormAvailability.ended,
+          formPeriod: FormPeriod(
+            start: DateTime(2026, 12, 1),
+            end: DateTime(2026, 12, 10),
+          ),
+        ),
       ),
     ),
     ScreenState(

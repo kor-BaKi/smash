@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import '../applications/form_accept_status.dart';
 
 /// 질문 종류 (서버 값 TEXT / MULTILINE / SELECT)
@@ -67,22 +68,30 @@ class ApplicationFormData {
     required this.isActive,
     required this.questions,
     bool? accepting,
+    FormAvailability? availability,
     this.startDate,
     this.endDate,
-  }) : accepting = accepting ?? isActive;
+  }) : _accepting = accepting,
+       _availability = availability;
 
   final int id;
 
   /// 임원이 켠 접수 스위치 값
   final bool isActive;
 
-  /// 서버가 계산한 지금 접수 가능 여부 (스위치가 켜져 있어도 기간 밖이면 false).
-  /// 서버가 이전 버전이라 값이 없으면 [isActive]와 같다
-  final bool accepting;
+  final bool? _accepting;
+  final FormAvailability? _availability;
 
-  /// 접수 상태 세 가지 (받는 중, 꺼 둠, 기간 때문에 받지 않음)
-  FormAcceptStatus get acceptStatus =>
-      FormAcceptStatus.of(isActive: isActive, accepting: accepting);
+  /// 서버가 판단한 실제 접수 상태 (받는 중, 꺼 둠, 시작 전, 마감 지남). 서버가 이전 버전이면 isActive와 accepting으로 대신한다
+  FormAvailability get availability =>
+      _availability ??
+      FormAvailability.fallback(
+        isActive: isActive,
+        accepting: _accepting ?? isActive,
+      );
+
+  /// 지금 접수를 받는가 (availability가 OPEN)
+  bool get accepting => availability == FormAvailability.open;
   final List<FormQuestionItem> questions;
 
   /// 서버가 준 "2026-12-20T18:00:00" 모양 그대로 (없으면 null)
@@ -100,11 +109,11 @@ class ApplicationFormData {
       for (final q in (json['questions'] as List?) ?? const [])
         ?FormQuestionItem.tryFromJson(q as Map<String, dynamic>),
     ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
-    final accept = FormAcceptStatus.parse(json);
+    final accept = FormAvailability.parse(json);
     return ApplicationFormData(
       id: json['id'] as int,
       isActive: accept.isActive,
-      accepting: accept.accepting,
+      availability: accept.availability,
       questions: questions,
       startDate: json['startDate'] as String?,
       endDate: json['endDate'] as String?,

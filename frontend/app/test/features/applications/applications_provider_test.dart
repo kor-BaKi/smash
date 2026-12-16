@@ -6,6 +6,7 @@ import 'package:app/core/api/api_client.dart';
 import 'package:app/features/applications/application_detail_provider.dart';
 import 'package:app/features/applications/application_models.dart';
 import 'package:app/features/applications/applications_provider.dart';
+import 'package:app/features/applications/form_accept_status.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,10 @@ void main() {
       bool formOk = true,
       bool formOpen = true,
       Object? accepting = _absent,
+      Object? availability = _absent,
+      String? start,
+      String? end,
+      String? dateHeader,
       Future<ResponseBody> Function(RequestOptions)? onAcceptAll,
       Future<ResponseBody> Function(RequestOptions)? onList,
       Future<ResponseBody> Function(RequestOptions)? onToggle,
@@ -143,14 +148,28 @@ void main() {
               : ok(items ?? [app(1), app(2, member: true)]);
         }
         if (p == '/admin/application-form' && o.method == 'GET') {
-          return formOk
-              ? ok({
-                  'id': 1,
-                  'isActive': formOpen,
-                  if (!identical(accepting, _absent)) 'accepting': accepting,
-                  'questions': <Object?>[],
-                })
-              : err(500);
+          if (!formOk) return err(500);
+          final body = jsonEncode({
+            'success': true,
+            'data': {
+              'id': 1,
+              'isActive': formOpen,
+              if (!identical(accepting, _absent)) 'accepting': accepting,
+              if (!identical(availability, _absent))
+                'availability': availability,
+              'startDate': start,
+              'endDate': end,
+              'questions': <Object?>[],
+            },
+          });
+          return ResponseBody.fromString(
+            body,
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+              if (dateHeader != null) 'date': [dateHeader],
+            },
+          );
         }
         if (p == '/admin/applications/accept-all') {
           return onAcceptAll != null
@@ -186,43 +205,67 @@ void main() {
       expect(n.state.preview.willSkip, 1);
     });
 
-    test('accepting이 없는 이전 서버면 isActive 값으로 대신한다', () async {
-      serve(formOpen: true);
-      final n = ApplicationsNotifier();
-      await n.load();
-      expect(n.state.formOpen, isTrue);
-      expect(n.state.formAccepting, isTrue);
-      serve(formOpen: false);
-      final n2 = ApplicationsNotifier();
-      await n2.load();
-      expect(n2.state.formOpen, isFalse);
-      expect(n2.state.formAccepting, isFalse);
+    test('availability 네 가지를 읽고 기간과 서버의 오늘도 담는다', () async {
+      for (final (name, expected, open) in [
+        ('OPEN', FormAvailability.open, true),
+        ('INACTIVE', FormAvailability.inactive, false),
+        ('NOT_STARTED', FormAvailability.notStarted, true),
+        ('ENDED', FormAvailability.ended, true),
+      ]) {
+        serve(
+          formOpen: open,
+          availability: name,
+          start: '2026-12-20T00:00:00',
+          end: '2026-12-26T00:00:00',
+          dateHeader: 'Wed, 16 Dec 2026 03:00:00 GMT',
+        );
+        final n = ApplicationsNotifier();
+        await n.load();
+        expect(n.state.formAvailability, expected, reason: name);
+        expect(n.state.formOpen, open, reason: name);
+        expect(n.state.formPeriod!.start, DateTime(2026, 12, 20), reason: name);
+        expect(n.state.formPeriod!.end, DateTime(2026, 12, 26), reason: name);
+        expect(n.state.formServerToday, DateTime(2026, 12, 16), reason: name);
+      }
     });
 
-    test('accepting이 있으면 그 값을 따로 읽는다 (스위치는 켜져 있는데 기간 때문에 받지 않음)', () async {
-      serve(formOpen: true, accepting: false);
+    test(
+      'availability가 없으면 accepting으로, accepting도 없으면 isActive로 대신한다 (이전 서버)',
+      () async {
+        serve(formOpen: true);
+        final n = ApplicationsNotifier();
+        await n.load();
+        expect(n.state.formAvailability, FormAvailability.open);
+        serve(formOpen: false);
+        final n2 = ApplicationsNotifier();
+        await n2.load();
+        expect(n2.state.formAvailability, FormAvailability.inactive);
+        serve(formOpen: true, accepting: false);
+        final n3 = ApplicationsNotifier();
+        await n3.load();
+        expect(n3.state.formAvailability, FormAvailability.ended);
+        serve(formOpen: true, accepting: true);
+        final n4 = ApplicationsNotifier();
+        await n4.load();
+        expect(n4.state.formAvailability, FormAvailability.open);
+      },
+    );
+
+    test('모르는 availability 값이나 불리언이 아닌 accepting에도 깨지지 않는다', () async {
+      serve(formOpen: true, availability: 'PAUSED', accepting: 'x');
       final n = ApplicationsNotifier();
       await n.load();
-      expect(n.state.formOpen, isTrue);
-      expect(n.state.formAccepting, isFalse);
+      expect(n.state.formAvailability, FormAvailability.open);
     });
 
-    test('accepting이 불리언이 아니면 isActive로 대신한다 (깨지지 않는다)', () async {
-      serve(formOpen: true, accepting: 'x');
+    test('스위치를 켠 뒤 다시 받은 값을 그대로 담는다 (ENDED일 수 있다)', () async {
+      serve(formOpen: false, availability: 'INACTIVE');
       final n = ApplicationsNotifier();
       await n.load();
-      expect(n.state.formAccepting, isTrue);
-    });
-
-    test('스위치를 켠 뒤 다시 받은 값이 isActive true, accepting false면 그대로 담는다', () async {
-      final http = serve(formOpen: false, accepting: false);
-      final n = ApplicationsNotifier();
-      await n.load();
-      serve(formOpen: true, accepting: false);
+      serve(formOpen: true, availability: 'ENDED');
       expect(await n.setFormOpen(true), FormToggleResult.done);
       expect(n.state.formOpen, isTrue);
-      expect(n.state.formAccepting, isFalse);
-      expect(http.requests, isNotEmpty);
+      expect(n.state.formAvailability, FormAvailability.ended);
     });
 
     test('접수 상태를 못 받아도 목록은 보인다 (접수 상태만 실패)', () async {

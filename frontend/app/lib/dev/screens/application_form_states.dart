@@ -50,14 +50,14 @@ final List<FormQuestionItem> _many = [
 
 ApplicationFormData _form({
   bool active = true,
-  bool? accepting,
+  FormAvailability? availability,
   List<FormQuestionItem>? questions,
   String? start = '2026-12-01T09:00:00',
   String? end = '2026-12-20T18:00:00',
 }) => ApplicationFormData(
   id: 3,
   isActive: active,
-  accepting: accepting,
+  availability: availability,
   questions: questions ?? _few,
   startDate: start,
   endDate: end,
@@ -120,22 +120,50 @@ final applicationFormScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '접수 켜짐, 기간 때문에 받지 않음 (스위치는 켜짐)',
+      '접수 꺼짐 (INACTIVE, 기간 저장됨)',
       overrides: _overrides(
-        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
+        _ready(
+          _form(
+            active: false,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-26T00:00:00',
+          ),
+        ),
       ),
     ),
     ScreenState(
-      '스위치를 켠 직후 (기간 때문에 받지 않는다는 안내)',
+      '접수 예정 (NOT_STARTED, 토글 켜짐)',
       overrides: _overrides(
-        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
-        preset: const ApplicationFormPreset(snack: outOfPeriodNotice),
+        _ready(
+          _form(
+            availability: FormAvailability.notStarted,
+            start: '2026-12-20T00:00:00',
+            end: '2026-12-26T00:00:00',
+          ),
+        ),
       ),
     ),
     ScreenState(
-      '질문 추가 시트 (기간 때문에 받지 않음: 접수 중 안내 없음)',
+      '접수 종료 (ENDED, 토글 꺼진 모양)',
       overrides: _overrides(
-        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
+        _ready(
+          _form(
+            availability: FormAvailability.ended,
+            start: '2026-12-01T09:00:00',
+            end: '2026-12-10T18:00:00',
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '질문 추가 시트 (접수 예정: 접수 중 안내 없음)',
+      overrides: _overrides(
+        _ready(
+          _form(
+            availability: FormAvailability.notStarted,
+            start: '2026-12-20T00:00:00',
+          ),
+        ),
         preset: const ApplicationFormPreset(openAdd: true),
       ),
     ),

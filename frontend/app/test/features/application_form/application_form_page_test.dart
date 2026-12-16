@@ -101,7 +101,7 @@ void main() {
       expect(find.text('접수 중'), findsOneWidget);
       expect(find.text('질문 3개'), findsWidgets);
       expect(find.text('받은 지원서 24건, 처리 대기 9건'), findsOneWidget);
-      expect(find.textContaining('2026년 12월 20일 18:00'), findsOneWidget);
+      expect(find.text('마감 12/20 18:00까지'), findsOneWidget);
       expect(find.text('주소 복사'), findsOneWidget);
       expect(find.textContaining('이름, 학번, 학과, 전화번호, 희망 활동 시간'), findsOneWidget);
       expect(find.textContaining('폼'), findsNothing);
@@ -111,10 +111,7 @@ void main() {
       await open(tester, ready(form(active: false)));
       expect(find.text('접수 꺼짐'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline), findsWidgets);
-      expect(
-        find.textContaining('기간을 정하지 않으면 접수 스위치로만 열고 닫아요'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('기간을 정하지 않으면 스위치로만 열고 닫아요'), findsOneWidget);
       expect(find.textContaining('지원서 관리에서'), findsNothing);
     });
 
@@ -606,7 +603,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
       expect(find.text('지원 기간 안내'), findsWidgets);
-      expect(find.textContaining('마감 시각이 되면 자동으로 접수가 닫혀요'), findsWidgets);
+      expect(find.textContaining('시작·마감 시각에 맞춰 자동으로 열리고 닫혀요'), findsWidgets);
       await tester.tap(inSheet(button('취소')));
       await tester.pumpAndSettle();
       debugPrint(
@@ -640,14 +637,18 @@ void main() {
     });
   });
 
-  group('접수 상태 세 가지', () {
-    ApplicationFormData outOfPeriod() => ApplicationFormData(
+  group('접수 상태 네 가지', () {
+    ApplicationFormData withState(
+      FormAvailability a, {
+      String? start = '2026-12-20T00:00:00',
+      String? end = '2026-12-26T00:00:00',
+    }) => ApplicationFormData(
       id: 3,
-      isActive: true,
-      accepting: false,
+      isActive: a == FormAvailability.open || a == FormAvailability.notStarted,
+      availability: a,
       questions: [q(1, '첫 질문'), q(2, '둘째 질문')],
-      startDate: '2026-12-01T09:00:00',
-      endDate: '2026-12-10T18:00:00',
+      startDate: start,
+      endDate: end,
     );
 
     Finder sw() => find.descendant(
@@ -655,39 +656,84 @@ void main() {
       matching: find.byType(Switch),
     );
 
-    testWidgets('접수 중: 알약과 설명, 기간 안내', (tester) async {
-      await open(tester, ready(form()));
+    testWidgets('OPEN: 접수 중, 토글 켜짐', (tester) async {
+      await open(tester, ready(withState(FormAvailability.open)));
       expect(find.text('접수 중'), findsOneWidget);
       expect(find.byIcon(Icons.lock_open_outlined), findsWidgets);
       expect(find.text('지금 지원서를 받고 있어요.'), findsOneWidget);
-      expect(find.text(outOfPeriodNotice), findsNothing);
-      expect(find.text(periodHelp), findsOneWidget);
+      expect(tester.widget<Switch>(sw()).value, isTrue);
     });
 
-    testWidgets('접수 꺼짐: 알약과 설명, 스위치는 꺼짐', (tester) async {
-      await open(tester, ready(form(active: false)));
+    testWidgets('INACTIVE: 접수 꺼짐, 토글 꺼짐, 기간은 사실만 보인다', (tester) async {
+      await open(tester, ready(withState(FormAvailability.inactive)));
       expect(find.text('접수 꺼짐'), findsOneWidget);
       expect(find.byIcon(Icons.lock_outline), findsWidgets);
       expect(find.text('지금은 접수를 꺼 뒀어요.'), findsOneWidget);
       expect(tester.widget<Switch>(sw()).value, isFalse);
-      expect(find.text(outOfPeriodNotice), findsNothing);
+      expect(find.text('접수 기간 12/20 시작 ~ 12/25 끝까지'), findsOneWidget);
+      expect(find.textContaining('지났'), findsNothing);
     });
 
-    testWidgets('기간 때문에 받지 않음: 스위치는 켜져 있고 안내가 보인다', (tester) async {
-      await open(tester, ready(outOfPeriod()));
-      expect(find.text('기간 때문에 받지 않음'), findsOneWidget);
-      expect(find.byIcon(Icons.schedule), findsWidgets);
-      expect(find.text('접수는 켜져 있지만 지금은 받지 않아요.'), findsOneWidget);
-      expect(
-        tester.widget<Switch>(sw()).value,
-        isTrue,
-        reason: '스위치는 isActive를 따른다',
+    testWidgets('INACTIVE에 기간이 없으면 기간 줄이 없다', (tester) async {
+      await open(
+        tester,
+        ready(withState(FormAvailability.inactive, start: null, end: null)),
       );
-      expect(find.text(outOfPeriodNotice), findsOneWidget);
-      expect(find.text('접수 중'), findsNothing);
+      expect(find.textContaining('접수 기간 '), findsNothing);
     });
 
-    testWidgets('accepting이 없는 양식(이전 서버)은 isActive로 보인다', (tester) async {
+    testWidgets('NOT_STARTED: 접수 예정과 시작 시각, 토글 켜짐', (tester) async {
+      await open(tester, ready(withState(FormAvailability.notStarted)));
+      expect(find.text('접수 예정 · 12/20 00:00부터'), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsWidgets);
+      expect(find.text('시작 시각이 되면 지원서를 받아요.'), findsOneWidget);
+      expect(tester.widget<Switch>(sw()).value, isTrue);
+    });
+
+    testWidgets('ENDED: 접수 종료, 토글은 꺼진 모양이고 isActive가 true여도 마찬가지', (
+      tester,
+    ) async {
+      final f = ApplicationFormData(
+        id: 3,
+        isActive: true,
+        availability: FormAvailability.ended,
+        questions: [q(1, '첫 질문')],
+        startDate: '2026-12-01T09:00:00',
+        endDate: '2026-12-10T18:00:00',
+      );
+      await open(tester, ready(f));
+      expect(find.text('접수 종료'), findsOneWidget);
+      expect(find.byIcon(Icons.event_busy_outlined), findsWidgets);
+      expect(find.text('접수 기간이 끝났어요.'), findsOneWidget);
+      expect(tester.widget<Switch>(sw()).value, isFalse);
+    });
+
+    testWidgets('옛 "기간 때문에 받지 않음" 문구는 어느 상태에도 없다', (tester) async {
+      for (final a in FormAvailability.values) {
+        await open(tester, ready(withState(a)));
+        expect(find.textContaining('기간 때문에'), findsNothing, reason: '$a');
+      }
+    });
+
+    testWidgets('기간 줄은 새 형식이다 (마감 00:00은 전날 끝까지, 18:00은 정확한 시각)', (
+      tester,
+    ) async {
+      await open(tester, ready(withState(FormAvailability.open)));
+      expect(find.text('시작 12/20 00:00'), findsOneWidget);
+      expect(find.text('마감 12/25 끝까지'), findsOneWidget);
+    });
+
+    testWidgets('기존 18:00 마감은 정확한 시각으로 보인다', (tester) async {
+      await open(
+        tester,
+        ready(withState(FormAvailability.open, end: '2026-12-20T18:00:00')),
+      );
+      expect(find.text('마감 12/20 18:00까지'), findsOneWidget);
+    });
+
+    testWidgets('availability가 없는 양식(이전 서버)은 isActive와 accepting으로 보인다', (
+      tester,
+    ) async {
       await open(
         tester,
         ready(const ApplicationFormData(id: 1, isActive: true, questions: [])),
@@ -695,62 +741,30 @@ void main() {
       expect(find.text('접수 중'), findsOneWidget);
     });
 
-    testWidgets('스위치를 켠 뒤 isActive true, accepting false로 돌아오면 기간 안내를 알린다', (
-      tester,
-    ) async {
-      final fake = await open(tester, ready(form(active: false)));
-      fake.afterToggle = (f, open) => ApplicationFormData(
-        id: f.id,
-        isActive: open,
-        accepting: false,
-        questions: f.questions,
-        endDate: '2026-12-10T18:00:00',
-      );
-      await tester.tap(sw());
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SmashButton, '지원 받기'));
-      await tester.pumpAndSettle();
-      expect(fake.calls, ['toggle true']);
-      expect(find.text(outOfPeriodNotice), findsWidgets);
-      expect(find.text('지원을 다시 받아요.'), findsNothing);
-      expect(find.text('기간 때문에 받지 않음'), findsOneWidget);
-    });
+    for (final a in [
+      FormAvailability.notStarted,
+      FormAvailability.ended,
+      FormAvailability.inactive,
+    ]) {
+      testWidgets('접수 중 안내는 $a에는 붙지 않는다', (tester) async {
+        const warning = '접수 중이라 이미 열려 있는 지원 화면에서는 제출이 실패할 수 있어요.';
+        await open(tester, ready(withState(a)));
+        await tester.tap(button('질문 추가'));
+        await tester.pumpAndSettle();
+        expect(find.text(warning), findsNothing);
+      });
+    }
 
-    testWidgets('켠 뒤 accepting이 true이면 평소처럼 알린다', (tester) async {
-      final fake = await open(tester, ready(form(active: false)));
-      fake.afterToggle = (f, open) => ApplicationFormData(
-        id: f.id,
-        isActive: open,
-        accepting: open,
-        questions: f.questions,
-      );
-      await tester.tap(sw());
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SmashButton, '지원 받기'));
-      await tester.pumpAndSettle();
-      expect(find.text('지원을 다시 받아요.'), findsOneWidget);
-    });
-
-    testWidgets('접수 중 안내는 accepting일 때만 붙는다 (기간 때문에 받지 않을 때는 없음)', (
-      tester,
-    ) async {
+    testWidgets('접수 중 안내는 OPEN일 때 붙는다', (tester) async {
       const warning = '접수 중이라 이미 열려 있는 지원 화면에서는 제출이 실패할 수 있어요.';
-      await open(tester, ready(outOfPeriod()));
+      await open(tester, ready(withState(FormAvailability.open)));
       await tester.tap(button('질문 추가'));
       await tester.pumpAndSettle();
-      expect(find.text(warning), findsNothing);
-      await tester.tap(inSheet(button('취소')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.more_vert).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('질문 지우기'));
-      await tester.pumpAndSettle();
-      expect(find.text('이 질문을 지울까요?'), findsOneWidget);
-      expect(find.text(warning), findsNothing);
+      expect(inSheet(find.text(warning)), findsOneWidget);
     });
 
     testWidgets('기간 시트의 안내는 새 문구이다', (tester) async {
-      await open(tester, ready(form()));
+      await open(tester, ready(withState(FormAvailability.open)));
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
       expect(inSheet(find.text(periodHelp)), findsOneWidget);

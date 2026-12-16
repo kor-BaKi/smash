@@ -129,18 +129,6 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     }
   }
 
-  /// 서버 값을 다시 받은 지금, 스위치는 켜져 있는데 기간 때문에 받지 않는가
-  bool get _outOfPeriodNow {
-    final s = ref.read(applicationsProvider);
-    final open = s.formOpen;
-    if (open == null) return false;
-    return FormAcceptStatus.of(
-          isActive: open,
-          accepting: s.formAccepting ?? open,
-        ) ==
-        FormAcceptStatus.outOfPeriod;
-  }
-
   Future<void> _toggleForm(bool open) async {
     final ok = await showActivityConfirmSheet(
       context,
@@ -149,11 +137,7 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     if (!ok || !mounted) return;
     final result = await _n.setFormOpen(open);
     if (!mounted) return;
-    final message = formToggleMessage(
-      result,
-      open,
-      outOfPeriod: _outOfPeriodNow,
-    );
+    final message = formToggleMessage(result, open);
     if (message != null) {
       _toast(
         message.text,
@@ -248,10 +232,13 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     }
     final open = state.formOpen;
     if (open == null) return const SizedBox.shrink();
-    final status = FormAcceptStatus.of(
-      isActive: open,
-      accepting: state.formAccepting ?? open,
-    );
+    final availability =
+        state.formAvailability ??
+        FormAvailability.fallback(isActive: open, accepting: open);
+    final period = state.formPeriod;
+    final summary = availability == FormAvailability.inactive
+        ? periodSummary(period?.start, period?.end)
+        : null;
     return SmashPanel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -261,26 +248,26 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
             padding: const EdgeInsets.only(top: SmashSpacing.sm),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: FormAcceptPill(status: status),
+              child: FormAcceptPill(
+                availability: availability,
+                start: period?.start,
+              ),
             ),
           ),
           SmashSwitchRow(
             label: '지원 접수',
-            description: status.switchDescription,
-            value: open,
+            description: availability.switchDescription,
+            value: availability.switchOn,
             onChanged: state.toggling ? null : _toggleForm,
           ),
-          if (status == FormAcceptStatus.outOfPeriod)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(
-                SmashSpacing.md,
-                0,
-                SmashSpacing.md,
-                SmashSpacing.md,
-              ),
-              child: SmashInlineNotice(
-                message: outOfPeriodNotice,
-                tone: SmashNoticeTone.warning,
+          if (summary != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+              child: SmashLabel(
+                summary,
+                style: SmashText.caption.copyWith(
+                  color: SmashColors.textSecondary,
+                ),
               ),
             ),
         ],

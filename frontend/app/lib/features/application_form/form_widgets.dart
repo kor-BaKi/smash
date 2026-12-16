@@ -24,13 +24,6 @@ String questionSemantics(FormQuestionItem q, int index, int total) {
       : base;
 }
 
-/// 시각 한 줄: "12월 20일 18:00" (서버가 준 값 그대로의 날짜와 시각이고 앱 시계로 판단하지 않는다)
-String formatPeriod(DateTime? v) {
-  if (v == null) return '정하지 않음';
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${v.year}년 ${v.month}월 ${v.day}일 ${two(v.hour)}:${two(v.minute)}';
-}
-
 /// 지원 주소 시트: 주소와 QR을 보이고 주소를 복사한다
 Future<void> showApplyLinkSheet(
   BuildContext context, {

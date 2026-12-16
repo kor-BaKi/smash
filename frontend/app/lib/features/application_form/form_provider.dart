@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/application_api.dart';
 import '../../core/error/error_messages.dart';
+import '../activity_admin/activity_day_provider.dart' show serverDayFromHeader;
 import 'form_models.dart';
 
 enum FormPhase { loading, ready, failed }
@@ -39,6 +40,7 @@ class FormManagementState {
     this.loadError,
     this.busy = false,
     this.lastError,
+    this.serverToday,
   });
 
   final FormPhase phase;
@@ -52,6 +54,9 @@ class FormManagementState {
   final bool busy;
   final Object? lastError;
 
+  /// 서버의 오늘 (응답 머리글의 시각을 한국 날짜로). 앱은 자기 시계를 쓰지 않는다. 모르면 null
+  final DateTime? serverToday;
+
   FormManagementState copyWith({
     FormPhase? phase,
     ApplicationFormData? form,
@@ -62,6 +67,7 @@ class FormManagementState {
     bool? busy,
     Object? lastError,
     bool clearLastError = false,
+    DateTime? serverToday,
   }) {
     return FormManagementState(
       phase: phase ?? this.phase,
@@ -70,6 +76,7 @@ class FormManagementState {
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
       busy: busy ?? this.busy,
       lastError: clearLastError ? null : (lastError ?? this.lastError),
+      serverToday: serverToday ?? this.serverToday,
     );
   }
 }
@@ -97,11 +104,13 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
       state = state.copyWith(phase: FormPhase.loading, clearLoadError: true);
     }
     try {
-      final data = await ApplicationApi.getForm();
+      final response = await ApplicationApi.getFormResponse();
+      final data = (response.data as Map)['data'] as Map<String, dynamic>;
       final counts = await _fetchCounts();
       if (seq != _seq) return;
       state = state.copyWith(
         phase: FormPhase.ready,
+        serverToday: serverDayFromHeader(response.headers.value('date')),
         form: ApplicationFormData.fromJson(data),
         counts: counts,
         clearCounts: counts == null,
@@ -134,11 +143,13 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
   Future<bool> _reload() async {
     final seq = ++_seq;
     try {
-      final data = await ApplicationApi.getForm();
+      final response = await ApplicationApi.getFormResponse();
+      final data = (response.data as Map)['data'] as Map<String, dynamic>;
       final counts = await _fetchCounts();
       if (seq != _seq) return true;
       state = state.copyWith(
         phase: FormPhase.ready,
+        serverToday: serverDayFromHeader(response.headers.value('date')),
         form: ApplicationFormData.fromJson(data),
         counts: counts,
         clearCounts: counts == null,

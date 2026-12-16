@@ -172,13 +172,7 @@ class _ApplicationFormManagePageState
       FormWriteResult.ignored => FormToggleResult.ignored,
       _ => FormToggleResult.failedRechecked,
     };
-    final message = formToggleMessage(
-      result,
-      open,
-      outOfPeriod:
-          ref.read(formManagementProvider).form?.acceptStatus ==
-          FormAcceptStatus.outOfPeriod,
-    );
+    final message = formToggleMessage(result, open);
     if (message != null) {
       _toast(
         message.text,
@@ -356,7 +350,10 @@ class _ApplicationFormManagePageState
                 header: true,
                 child: SmashLabel('지금 양식', style: SmashText.heading),
               ),
-              FormAcceptPill(status: form.acceptStatus),
+              FormAcceptPill(
+                availability: form.availability,
+                start: form.start,
+              ),
             ],
           ),
           const SizedBox(height: SmashSpacing.sm),
@@ -375,10 +372,21 @@ class _ApplicationFormManagePageState
           const Divider(height: 1),
           SmashSwitchRow(
             label: '지원 접수',
-            description: form.acceptStatus.switchDescription,
-            value: form.isActive,
+            description: form.availability.switchDescription,
+            value: form.availability.switchOn,
             onChanged: state.busy ? null : _toggleOpen,
           ),
+          if (form.availability == FormAvailability.inactive &&
+              periodSummary(form.start, form.end) != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+              child: SmashLabel(
+                periodSummary(form.start, form.end)!,
+                style: SmashText.caption.copyWith(
+                  color: SmashColors.textSecondary,
+                ),
+              ),
+            ),
           const Divider(height: 1),
           const SizedBox(height: SmashSpacing.sm),
           Row(
@@ -387,7 +395,7 @@ class _ApplicationFormManagePageState
                 child: Semantics(
                   container: true,
                   label:
-                      '지원 기간, 시작 ${formatPeriod(form.start)}, 마감 ${formatPeriod(form.end)}',
+                      '지원 기간, 시작 ${_startText(form.start)}, 마감 ${_endText(form.end)}',
                   child: ExcludeSemantics(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,11 +403,11 @@ class _ApplicationFormManagePageState
                         SmashLabel('지원 기간 안내', style: SmashText.bodyStrong),
                         const SizedBox(height: 2),
                         SmashLabel(
-                          '시작 ${formatPeriod(form.start)}',
+                          '시작 ${_startText(form.start)}',
                           style: SmashText.tabular(SmashText.caption),
                         ),
                         SmashLabel(
-                          '마감 ${formatPeriod(form.end)}',
+                          '마감 ${_endText(form.end)}',
                           style: SmashText.tabular(SmashText.caption),
                         ),
                       ],
@@ -415,18 +423,17 @@ class _ApplicationFormManagePageState
             ],
           ),
           const SizedBox(height: SmashSpacing.sm),
-          if (form.acceptStatus == FormAcceptStatus.outOfPeriod) ...[
-            const SmashInlineNotice(
-              message: outOfPeriodNotice,
-              tone: SmashNoticeTone.warning,
-            ),
-            const SizedBox(height: SmashSpacing.xs),
-          ],
           const SmashInlineNotice(message: periodHelp),
         ],
       ),
     );
   }
+
+  static String _startText(DateTime? s) =>
+      s == null ? '정하지 않음' : shortDateTime(s);
+
+  static String _endText(DateTime? e) =>
+      e == null ? '정하지 않음' : deadlineLabel(e);
 
   Widget _link() => SmashPanel(
     child: Column(

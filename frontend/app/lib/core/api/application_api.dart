@@ -11,6 +11,11 @@ class ApplicationApi {
     return response.data['data'];
   }
 
+  // 현재 폼 조회 (임원) + 응답 머리글(서버의 오늘을 알려고 쓴다). 경로는 getForm과 같다
+  static Future<Response<dynamic>> getFormResponse() async {
+    return _dio.get('/admin/application-form');
+  }
+
   // 지원서 목록 조회
   static Future<List<dynamic>> getApplications() async {
     final response = await _dio.get('/admin/applications');
@@ -86,9 +91,7 @@ class ApplicationApi {
   }
 
   // 질문 삭제
-  static Future<Map<String, dynamic>> deleteQuestion(
-    int questionId,
-  ) async {
+  static Future<Map<String, dynamic>> deleteQuestion(int questionId) async {
     final response = await _dio.delete(
       '/admin/application-form/questions/$questionId',
     );
@@ -96,10 +99,7 @@ class ApplicationApi {
   }
 
   // 폼 기간 수정
-  static Future<void> updatePeriod(
-    String? startDate,
-    String? endDate,
-  ) async {
+  static Future<void> updatePeriod(String? startDate, String? endDate) async {
     await _dio.patch(
       '/admin/application-form/period',
       data: {'startDate': startDate, 'endDate': endDate},

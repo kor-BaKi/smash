@@ -5,7 +5,6 @@ import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import 'application_models.dart';
 import 'applications_provider.dart' show FormToggleResult;
-import 'form_accept_status.dart' show outOfPeriodNotice;
 
 /// 상태 알약: 아이콘과 글자를 함께 쓴다 (색만으로 구분하지 않는다)
 class ApplicationStatusPill extends StatelessWidget {
@@ -170,15 +169,10 @@ ActivityConfirmData closeFormConfirm() => const ActivityConfirmData(
 /// 지원 접수 열기와 닫기 결과 안내. 지원서 관리와 지원서 양식 관리가 같은 문구를 쓴다. 안내가 없으면 null
 ({String text, bool error})? formToggleMessage(
   FormToggleResult result,
-  bool open, {
-  bool outOfPeriod = false,
-}) {
+  bool open,
+) {
   switch (result) {
     case FormToggleResult.done:
-      // 켰는데 서버 값을 다시 받아 보니 스위치는 켜져 있고 접수 여부(accepting)는 false이면(기간 때문에 받지 않음) 켠 것만 알리지 않고 이유를 알린다
-      if (open && outOfPeriod) {
-        return (text: outOfPeriodNotice, error: true);
-      }
       return (text: open ? '지원을 다시 받아요.' : '지원을 마감했어요.', error: false);
     case FormToggleResult.failedRechecked:
       return (

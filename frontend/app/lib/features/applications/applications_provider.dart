@@ -6,12 +6,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/application_api.dart';
 import 'application_models.dart';
+import '../activity_admin/activity_day_provider.dart' show serverDayFromHeader;
 import 'form_accept_status.dart';
 
 enum ListPhase { loading, ready, failed }
 
 /// 지원 접수 상태(폼)를 아는가
 enum FormStatus { unknown, ready, failed }
+
+/// 저장된 접수 기간 (시작과 마감, 없으면 null). 서버가 준 "2026-12-20T18:00:00" 값을 그대로 읽은 것이다
+class FormPeriod {
+  const FormPeriod({this.start, this.end});
+
+  final DateTime? start;
+  final DateTime? end;
+}
+
+DateTime? _parseTime(Object? v) => v is String ? DateTime.tryParse(v) : null;
 
 /// 엑셀 파일을 서버에서 받는 함수와 기기에 저장하는 함수. 테스트와 갤러리는 이것을 바꿔 끼운다 (파일 저장기는 기기에 의존한다)
 typedef ApplicationExcelFetcher = Future<List<int>> Function();
@@ -81,7 +92,9 @@ class ApplicationsState {
     this.items = const [],
     this.loadError,
     this.formOpen,
-    this.formAccepting,
+    this.formAvailability,
+    this.formPeriod,
+    this.formServerToday,
     this.formStatus = FormStatus.unknown,
     this.toggling = false,
     this.acceptingAll = false,
@@ -96,8 +109,14 @@ class ApplicationsState {
   /// 지원 접수 중인가 (모르면 null)
   final bool? formOpen;
 
-  /// 서버가 계산한 실제 접수 여부 (스위치가 켜져 있어도 기간 밖이면 false. 없던 서버면 formOpen과 같다. 모르면 null)
-  final bool? formAccepting;
+  /// 서버가 판단한 실제 접수 상태 (받는 중, 꺼 둠, 시작 전, 마감 지남). 이전 서버면 isActive와 accepting으로 대신한 값. 모르면 null
+  final FormAvailability? formAvailability;
+
+  /// 저장된 접수 기간 (모르면 null)
+  final FormPeriod? formPeriod;
+
+  /// 서버의 오늘 (응답 머리글. 모르면 null)
+  final DateTime? formServerToday;
   final FormStatus formStatus;
   final bool toggling;
 
@@ -119,7 +138,9 @@ class ApplicationsState {
     Object? loadError,
     bool clearLoadError = false,
     bool? formOpen,
-    bool? formAccepting,
+    FormAvailability? formAvailability,
+    FormPeriod? formPeriod,
+    DateTime? formServerToday,
     FormStatus? formStatus,
     bool? toggling,
     bool? acceptingAll,
@@ -131,7 +152,9 @@ class ApplicationsState {
       items: items ?? this.items,
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
       formOpen: formOpen ?? this.formOpen,
-      formAccepting: formAccepting ?? this.formAccepting,
+      formAvailability: formAvailability ?? this.formAvailability,
+      formPeriod: formPeriod ?? this.formPeriod,
+      formServerToday: formServerToday ?? this.formServerToday,
       formStatus: formStatus ?? this.formStatus,
       toggling: toggling ?? this.toggling,
       acceptingAll: acceptingAll ?? this.acceptingAll,
@@ -164,7 +187,9 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
     if (form.error == null) {
       next = next.copyWith(
         formOpen: form.open,
-        formAccepting: form.accepting,
+        formAvailability: form.availability,
+        formPeriod: form.period,
+        formServerToday: form.serverToday,
         formStatus: FormStatus.ready,
       );
     } else if (next.formStatus != FormStatus.ready) {
@@ -200,11 +225,20 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
 
   Future<_FormFetch> _fetchForm() async {
     try {
-      final data = await ApplicationApi.getForm();
-      final v = FormAcceptStatus.parse(data);
-      return _FormFetch(v.isActive, v.accepting, null);
+      final response = await ApplicationApi.getFormResponse();
+      final data = (response.data as Map)['data'] as Map<String, dynamic>;
+      final v = FormAvailability.parse(data);
+      return _FormFetch(
+        open: v.isActive,
+        availability: v.availability,
+        period: FormPeriod(
+          start: _parseTime(data['startDate']),
+          end: _parseTime(data['endDate']),
+        ),
+        serverToday: serverDayFromHeader(response.headers.value('date')),
+      );
     } catch (e) {
-      return _FormFetch(null, null, e);
+      return _FormFetch(error: e);
     }
   }
 
@@ -275,7 +309,9 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
       state = state.copyWith(
         toggling: false,
         formOpen: form.open,
-        formAccepting: form.accepting,
+        formAvailability: form.availability,
+        formPeriod: form.period,
+        formServerToday: form.serverToday,
       );
       return failed ? FormToggleResult.failedRechecked : FormToggleResult.done;
     }
@@ -317,10 +353,18 @@ class _ListFetch {
 }
 
 class _FormFetch {
-  _FormFetch(this.open, this.accepting, this.error);
+  _FormFetch({
+    this.open,
+    this.availability,
+    this.period,
+    this.serverToday,
+    this.error,
+  });
 
   final bool? open;
-  final bool? accepting;
+  final FormAvailability? availability;
+  final FormPeriod? period;
+  final DateTime? serverToday;
   final Object? error;
 }
 

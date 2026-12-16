@@ -71,7 +71,7 @@ void main() {
     ApplicationExcelFetcher? fetch,
     ApplicationExcelSaver? save,
     double height = 2400,
-    bool? acceptingAfterToggle,
+    FormAvailability? availabilityAfterToggle,
   }) async {
     tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1.0;
@@ -79,7 +79,7 @@ void main() {
     final fake = FakeApplicationsNotifier(
       initial: state,
       onAcceptAll: onAcceptAll,
-      acceptingAfterToggle: acceptingAfterToggle,
+      availabilityAfterToggle: availabilityAfterToggle,
     );
     await tester.pumpWidget(
       ProviderScope(
@@ -668,82 +668,103 @@ void main() {
     });
   });
 
-  group('지원 접수 상태 세 가지', () {
-    ApplicationsState withForm({required bool open, bool? accepting}) =>
-        ApplicationsState(
-          phase: ListPhase.ready,
-          items: items(),
-          formOpen: open,
-          formAccepting: accepting,
-          formStatus: FormStatus.ready,
-        );
+  group('지원 접수 상태 네 가지', () {
+    ApplicationsState withForm({
+      required bool open,
+      FormAvailability? availability,
+      FormPeriod? period,
+    }) => ApplicationsState(
+      phase: ListPhase.ready,
+      items: items(),
+      formOpen: open,
+      formAvailability: availability,
+      formPeriod: period,
+      formStatus: FormStatus.ready,
+    );
 
-    testWidgets('접수 중', (tester) async {
-      await openList(tester, withForm(open: true, accepting: true));
+    final period = FormPeriod(
+      start: DateTime(2026, 12, 20),
+      end: DateTime(2026, 12, 26),
+    );
+
+    testWidgets('OPEN: 접수 중, 토글 켜짐', (tester) async {
+      await openList(
+        tester,
+        withForm(open: true, availability: FormAvailability.open),
+      );
       expect(find.text('접수 중'), findsOneWidget);
       expect(find.text('지금 지원서를 받고 있어요.'), findsOneWidget);
-      expect(find.text(outOfPeriodNotice), findsNothing);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     });
 
-    testWidgets('accepting을 모르면(이전 서버) 켜진 스위치는 접수 중으로 보인다', (tester) async {
+    testWidgets('INACTIVE: 접수 꺼짐, 토글 꺼짐, 기간은 사실만 보인다', (tester) async {
+      await openList(
+        tester,
+        withForm(
+          open: false,
+          availability: FormAvailability.inactive,
+          period: period,
+        ),
+      );
+      expect(find.text('접수 꺼짐'), findsOneWidget);
+      expect(find.text('지금은 접수를 꺼 뒀어요.'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(find.text('접수 기간 12/20 시작 ~ 12/25 끝까지'), findsOneWidget);
+    });
+
+    testWidgets('INACTIVE에 기간이 없으면 기간 줄이 없다', (tester) async {
+      await openList(
+        tester,
+        withForm(open: false, availability: FormAvailability.inactive),
+      );
+      expect(find.textContaining('접수 기간 '), findsNothing);
+    });
+
+    testWidgets('NOT_STARTED: 접수 예정과 시작 시각, 토글 켜짐', (tester) async {
+      await openList(
+        tester,
+        withForm(
+          open: true,
+          availability: FormAvailability.notStarted,
+          period: period,
+        ),
+      );
+      expect(find.text('접수 예정 · 12/20 00:00부터'), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsWidgets);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    });
+
+    testWidgets('ENDED: 접수 종료, isActive가 true여도 토글은 꺼진 모양', (tester) async {
+      await openList(
+        tester,
+        withForm(
+          open: true,
+          availability: FormAvailability.ended,
+          period: period,
+        ),
+      );
+      expect(find.text('접수 종료'), findsOneWidget);
+      expect(find.text('접수 기간이 끝났어요.'), findsOneWidget);
+      expect(find.byIcon(Icons.event_busy_outlined), findsWidgets);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    });
+
+    testWidgets('availability를 모르면(이전 서버) isActive로 보인다', (tester) async {
       await openList(tester, withForm(open: true));
       expect(find.text('접수 중'), findsOneWidget);
     });
 
-    testWidgets('accepting을 모르면(이전 서버) 꺼진 스위치는 접수 꺼짐으로 보인다', (tester) async {
+    testWidgets('availability를 모르고 꺼져 있으면 접수 꺼짐', (tester) async {
       await openList(tester, withForm(open: false));
       expect(find.text('접수 꺼짐'), findsOneWidget);
     });
 
-    testWidgets('접수 꺼짐: 스위치도 꺼져 있다', (tester) async {
-      await openList(tester, withForm(open: false, accepting: false));
-      expect(find.text('접수 꺼짐'), findsOneWidget);
-      expect(find.text('지금은 접수를 꺼 뒀어요.'), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
-      expect(find.text(outOfPeriodNotice), findsNothing);
-    });
-
-    testWidgets('기간 때문에 받지 않음: 스위치는 켜져 있고 안내가 보인다', (tester) async {
-      await openList(tester, withForm(open: true, accepting: false));
-      expect(find.text('기간 때문에 받지 않음'), findsOneWidget);
-      expect(find.byIcon(Icons.schedule), findsWidgets);
-      expect(find.text('접수는 켜져 있지만 지금은 받지 않아요.'), findsOneWidget);
-      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
-      expect(find.text(outOfPeriodNotice), findsOneWidget);
-    });
-
-    testWidgets('켠 뒤 기간 때문에 받지 않으면 이유를 알린다', (tester) async {
-      final fake = await openList(
-        tester,
-        withForm(open: false, accepting: false),
-        acceptingAfterToggle: false,
-      );
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      expect(find.text('지원을 다시 받을까요?'), findsOneWidget);
-      await tester.tap(button('지원 받기'));
-      await tester.pumpAndSettle();
-      expect(fake.calls, ['form true']);
-      expect(find.text('지원을 다시 받아요.'), findsNothing);
-      expect(
-        find.text(outOfPeriodNotice),
-        findsNWidgets(2),
-        reason: '스낵바와 화면 안 안내',
-      );
-    });
-
-    testWidgets('켠 뒤 accepting이 true이면 평소 문구이다', (tester) async {
+    testWidgets('옛 "기간 때문에 받지 않음" 문구는 없다', (tester) async {
       await openList(
         tester,
-        withForm(open: false, accepting: false),
-        acceptingAfterToggle: true,
+        withForm(open: true, availability: FormAvailability.ended),
       );
-      await tester.tap(find.byType(Switch));
-      await tester.pumpAndSettle();
-      await tester.tap(button('지원 받기'));
-      await tester.pumpAndSettle();
-      expect(find.text('지원을 다시 받아요.'), findsOneWidget);
-      expect(find.text(outOfPeriodNotice), findsNothing);
+      expect(find.textContaining('기간 때문에'), findsNothing);
     });
   });
 
