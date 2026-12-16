@@ -305,6 +305,12 @@ public class ApplicationService {
     public void accept(Long applicationId) {
         Application application = getApplicationById(applicationId);
 
+        // 탈퇴한 지원자의 익명화된 지원서는 합격 처리하지 않는다 (가입할 수 없는 계정이 만들어진다)
+        if (application.isAnonymized()) {
+            throw new BusinessException(
+                    "APPLICATION_ANONYMIZED", "탈퇴한 지원자의 지원서는 합격 처리할 수 없습니다.");
+        }
+
         // 중복 확인
         if (userRepository.existsByStudentNo(application.getStudentNo())) {
             throw new BusinessException("ALREADY_EXISTS", "이미 등록된 학번입니다.");
@@ -422,8 +428,15 @@ public class ApplicationService {
 
         int accepted = 0;
         List<Long> skippedIds = new java.util.ArrayList<>();
+        int skippedAnonymized = 0;
 
         for (Application application : pendingApplications) {
+            // 탈퇴한 지원자의 익명화된 지원서는 건너뛴다 (상태는 그대로 처리 대기)
+            if (application.isAnonymized()) {
+                skippedIds.add(application.getId());
+                skippedAnonymized++;
+                continue;
+            }
             if (memberStudentNos.contains(application.getStudentNo())) {
                 skippedIds.add(application.getId());
                 continue;
@@ -437,7 +450,8 @@ public class ApplicationService {
         return AcceptAllResponse.builder()
                 .accepted(accepted)
                 .skipped(skippedIds.size())
-                .skippedAlreadyMember(skippedIds.size())
+                .skippedAlreadyMember(skippedIds.size() - skippedAnonymized)
+                .skippedAnonymized(skippedAnonymized)
                 .skippedApplicationIds(skippedIds)
                 .build();
     }

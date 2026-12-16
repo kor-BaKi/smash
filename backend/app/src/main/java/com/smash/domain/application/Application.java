@@ -68,12 +68,21 @@ public class Application { // 지원서
 
     public void accept() { this.status = ApplicationStatus.ACCEPTED; }
     public void reject() { this.status = ApplicationStatus.REJECTED; }
+
+    /** 탈퇴로 개인정보가 지워진 지원서인가. 합격 처리하면 쓸모없는 가입 전 계정이 만들어지므로 합격 대상이 아니다 */
+    public boolean isAnonymized() {
+        return studentNo != null && studentNo.startsWith(ANONYMIZED_STUDENT_NO_PREFIX);
+    }
     public void updateMemo(String memo) { this.memo = memo; } // 메모 수정
+
+    /** 익명화된 지원서의 학번 앞부분 (실제 학번은 이렇게 시작하지 않는다). 익명화 여부는 이 학번으로 판별한다 */
+    public static final String ANONYMIZED_STUDENT_NO_PREFIX = "withdraw-app-";
+    public static final String ANONYMIZED_NAME = "탈퇴한 지원자";
 
     // 지원자 탈퇴 시 개인정보 지움 (필수 컬럼이라 대체 값 넣음)
     public void anonymize() {
-        this.name = "탈퇴한 지원자";
-        this.studentNo = "withdraw-app-" + this.id;
+        this.name = ANONYMIZED_NAME;
+        this.studentNo = ANONYMIZED_STUDENT_NO_PREFIX + this.id;
         this.department = "-";
         this.phone = "-";
         this.memo = null;
