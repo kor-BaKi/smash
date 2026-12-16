@@ -59,4 +59,16 @@ class ApplicationSafetyWebTest {
                 .andExpect(jsonPath("$.data.skippedAnonymized").value(1))
                 .andExpect(jsonPath("$.data.skippedApplicationIds[0]").value(8));
     }
+
+    @Test
+    @DisplayName("질문 삭제: 답변이 있는 질문은 409 QUESTION_HAS_ANSWERS와 한국어 문구")
+    void deleteQuestion_hasAnswers_is409() throws Exception {
+        when(service.deleteQuestion(4L)).thenThrow(new BusinessException(
+                "QUESTION_HAS_ANSWERS", "이미 답변이 있는 질문은 삭제할 수 없습니다."));
+
+        mvc.perform(delete("/api/v1/admin/application-form/questions/4"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("QUESTION_HAS_ANSWERS"))
+                .andExpect(jsonPath("$.error.message").value("이미 답변이 있는 질문은 삭제할 수 없습니다."));
+    }
 }

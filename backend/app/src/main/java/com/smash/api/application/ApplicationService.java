@@ -187,6 +187,13 @@ public class ApplicationService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 질문입니다."
                 ));
+
+        // 답변은 질문 행을 가리키는 외래 키라서, 답변이 있는 질문을 지우면 DB 오류(서버 오류 500)가 난다. 미리 명확한 오류로 거절한다.
+        // 질문, 답변, 질문 순서는 바뀌지 않는다
+        if (answerRepository.existsByQuestion(question)) {
+            throw new BusinessException(
+                    "QUESTION_HAS_ANSWERS", "이미 답변이 있는 질문은 삭제할 수 없습니다.");
+        }
         questionRepository.delete(question);
 
         ApplicationForm form = question.getForm();

@@ -6,4 +6,5 @@ import java.util.List;
 public interface ApplicationAnswerRepository extends JpaRepository<ApplicationAnswer, Long> {
     List<ApplicationAnswer> findByApplicationOrderByQuestionOrderIndex(Application application); // 지원서의 답변을 질문 순서대로 조회
     void deleteByApplication(Application application);
+    boolean existsByQuestion(FormQuestion question); // 이 질문에 대한 답변이 하나라도 있는가
 }
