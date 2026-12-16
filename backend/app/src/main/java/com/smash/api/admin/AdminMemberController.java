@@ -74,6 +74,7 @@ public class AdminMemberController {
             @PathVariable Long userId,
             @AuthenticationPrincipal Long adminId
             ) {
+        adminMemberService.deleteMember(userId, adminId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 

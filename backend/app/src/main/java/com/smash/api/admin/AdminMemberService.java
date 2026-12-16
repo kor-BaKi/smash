@@ -218,7 +218,6 @@ public class AdminMemberService {
             );
         }
     }
-// /Users/baki/Desktop/project/smash/backend/app/src/main/java/com/smash/api/admin/AdminMemberService.java
     // 부원 상세 조회
     @Transactional(readOnly = true)
     public MemberDetailResponse getMember(Long userId, Long adminId) {
