@@ -103,16 +103,24 @@ public class WithdrawalService {
         user.withdraw();
     }
 
-    // 마지막 임원은 삭제·탈퇴할 수 없다. 앱이 전용 안내를 보여줄 수 있도록 LAST_ADMIN 코드를 쓴다.
-    // (HTTP 상태는 기본 400, 메시지는 이전과 같아서 코드를 보지 않는 기존 앱도 그대로 동작한다)
-    private void assertNotLastAdmin(User user) {
+    /**
+     * 이 계정이 마지막 남은 임원인가: 계정이 임원이고, 삭제되지 않은 활동 중(ACTIVE) 임원이 하나 이하이다.
+     * 탈퇴, 임원의 부원 삭제, 역할 변경(임원 → 일반 부원)이 같은 기준을 쓴다 (어긋나지 않게 한 곳에 둔다)
+     */
+    public boolean isLastAdmin(User user) {
         if (user.getRole() != Role.ADMIN) {
-            return;
+            return false;
         }
         long activeAdmins = userRepository.findAllActiveMembers().stream()
                 .filter(u -> u.getRole() == Role.ADMIN)
                 .count();
-        if (activeAdmins <= 1) {
+        return activeAdmins <= 1;
+    }
+
+    // 마지막 임원은 삭제·탈퇴할 수 없다. 앱이 전용 안내를 보여줄 수 있도록 LAST_ADMIN 코드를 쓴다.
+    // (HTTP 상태는 기본 400, 메시지는 이전과 같아서 코드를 보지 않는 기존 앱도 그대로 동작한다)
+    private void assertNotLastAdmin(User user) {
+        if (isLastAdmin(user)) {
             throw new BusinessException(
                     "LAST_ADMIN", "마지막 임원은 탈퇴할 수 없습니다. 다른 임원을 먼저 지정해 주세요.");
         }

@@ -74,6 +74,16 @@ public class AdminMemberController {
             @PathVariable Long userId,
             @AuthenticationPrincipal Long adminId
             ) {
+        adminMemberService.deleteMember(userId, adminId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    // 가입 대기 계정 삭제 (PENDING, REJECTED만. GET /admin/members/pending 목록에 나오는 사람)
+    @DeleteMapping("/api/v1/admin/members/pending/{userId}")
+    public ResponseEntity<ApiResponse<Void>> deletePendingMember(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal Long adminId) {
+        adminMemberService.deletePendingMember(userId, adminId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 

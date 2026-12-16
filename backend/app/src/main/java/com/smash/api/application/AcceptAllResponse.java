@@ -19,8 +19,11 @@ public class AcceptAllResponse {
     /** 건너뛴 지원서 수 (상태는 그대로 처리 대기) */
     private int skipped;
 
-    /** 건너뛴 이유가 "이미 부원"(같은 학번의 계정이 이미 있음)인 수. 지금은 건너뛰는 이유가 이것뿐이라 skipped와 같다 */
+    /** 건너뛴 이유가 "이미 부원"(같은 학번의 계정이 이미 있음)인 수 */
     private int skippedAlreadyMember;
+
+    /** 건너뛴 이유가 "탈퇴한 지원자의 익명화된 지원서"인 수 (추가 필드. skipped = skippedAlreadyMember + skippedAnonymized) */
+    private int skippedAnonymized;
 
     /** 건너뛴 지원서 id */
     private List<Long> skippedApplicationIds;

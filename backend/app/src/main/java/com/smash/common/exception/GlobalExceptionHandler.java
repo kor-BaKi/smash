@@ -87,7 +87,11 @@ public class GlobalExceptionHandler {
                  "ALREADY_REGISTERED",
                  "ALREADY_ASSIGNED",
                  "ASSIGNMENT_CONFLICT",
-                 "SETTLEMENT_EXISTS"      -> HttpStatus.CONFLICT;
+                 "SETTLEMENT_EXISTS",
+                 "MEMBER_NOT_PENDING",
+                 "ALREADY_DELETED",
+                 "APPLICATION_ANONYMIZED",
+                 "QUESTION_HAS_ANSWERS"  -> HttpStatus.CONFLICT;
 
             // 401 — 인증 실패
             case "INVALID_REFRESH_TOKEN"  -> HttpStatus.UNAUTHORIZED;
