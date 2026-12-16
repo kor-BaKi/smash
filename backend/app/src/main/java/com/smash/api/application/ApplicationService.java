@@ -122,7 +122,7 @@ public class ApplicationService {
         }
 
         List<FormQuestion> questions = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, questions, form.isAcceptingAt(now()));
+        return ApplicationFormResponse.of(form, questions, form.availabilityAt(now()));
     }
 
     // 현재 폼 조회
@@ -130,7 +130,7 @@ public class ApplicationService {
     public ApplicationFormResponse getForm() {
         ApplicationForm form = getLatestForm();
         List<FormQuestion> questions = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, questions, form.isAcceptingAt(now()));
+        return ApplicationFormResponse.of(form, questions, form.availabilityAt(now()));
     }
 
     // 폼 활성 / 비활성 토글
@@ -177,7 +177,7 @@ public class ApplicationService {
         );
 
         List<FormQuestion> updated = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, updated, form.isAcceptingAt(now()));
+        return ApplicationFormResponse.of(form, updated, form.availabilityAt(now()));
     }
 
     // 질문 삭제
@@ -200,7 +200,7 @@ public class ApplicationService {
             );
         }
 
-        return ApplicationFormResponse.of(form, remaining, form.isAcceptingAt(now()));
+        return ApplicationFormResponse.of(form, remaining, form.availabilityAt(now()));
     }
 
     // 질문 순서 변경
@@ -215,7 +215,7 @@ public class ApplicationService {
         }
         ApplicationForm form = getLatestForm();
         List<FormQuestion> updated = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, updated, form.isAcceptingAt(now()));
+        return ApplicationFormResponse.of(form, updated, form.availabilityAt(now()));
     }
 
     // 지원서 (웹 폼)
