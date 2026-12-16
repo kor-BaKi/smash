@@ -243,7 +243,16 @@ public class AdminMemberService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
-        user.changeRole(Role.valueOf(role));
+        Role newRole = Role.valueOf(role);
+        // 마지막 임원을 임원이 아닌 역할로 내리면 관리자가 없어진다. 삭제·탈퇴와 같은 기준(isLastAdmin)으로 막는다.
+        // 활동 중인 임원에게만 적용한다 (삭제된 계정과 가입 대기 계정은 지금처럼 바뀐다)
+        if (user.getRole() == Role.ADMIN && newRole != Role.ADMIN
+                && user.getDeletedAt() == null && user.getStatus() == Status.ACTIVE
+                && withdrawalService.isLastAdmin(user)) {
+            throw new BusinessException(
+                    "LAST_ADMIN", "마지막 임원은 일반 부원으로 바꿀 수 없습니다. 다른 임원을 먼저 지정해 주세요.");
+        }
+        user.changeRole(newRole);
     }
 
     // 개인 메모 추가

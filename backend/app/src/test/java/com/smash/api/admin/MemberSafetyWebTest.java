@@ -96,4 +96,26 @@ class MemberSafetyWebTest {
         mvc.perform(get("/api/v1/admin/members/pending")).andExpect(status().isOk());
         verify(service).getPendingApplicants();
     }
+
+    @Test
+    @DisplayName("역할 변경: PATCH /api/v1/admin/members/{id}/role?role=MEMBER는 서비스를 부르고 200 (경로와 요청 그대로)")
+    void changeRole_ok() throws Exception {
+        mvc.perform(patch("/api/v1/admin/members/5/role").param("role", "MEMBER"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+        verify(service).changeRole(5L, "MEMBER");
+    }
+
+    @Test
+    @DisplayName("역할 변경: 마지막 임원이면 400 LAST_ADMIN과 한국어 문구 (삭제와 같은 코드)")
+    void changeRole_lastAdmin_is400() throws Exception {
+        doThrow(new BusinessException("LAST_ADMIN",
+                "마지막 임원은 일반 부원으로 바꿀 수 없습니다. 다른 임원을 먼저 지정해 주세요."))
+                .when(service).changeRole(5L, "MEMBER");
+        mvc.perform(patch("/api/v1/admin/members/5/role").param("role", "MEMBER"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("LAST_ADMIN"))
+                .andExpect(jsonPath("$.error.message")
+                        .value("마지막 임원은 일반 부원으로 바꿀 수 없습니다. 다른 임원을 먼저 지정해 주세요."));
+    }
 }
