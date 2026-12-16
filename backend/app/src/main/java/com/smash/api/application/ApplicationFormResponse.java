@@ -16,6 +16,7 @@ public class ApplicationFormResponse {
     private LocalDateTime endDate;   // 지원 마감일
     private List<QuestionResponse> questions; // 임원이 만든 질문 목록
     private String options;
+    private boolean accepting; // 서버가 계산한 "지금 접수 가능" (isActive와 기간을 함께 본 값)
 
     public Long getId() { return id; }
     public LocalDateTime getStartDate() { return startDate; }
@@ -25,6 +26,9 @@ public class ApplicationFormResponse {
 
     @JsonProperty("isActive")
     public boolean isActive() { return isActive; }
+
+    @JsonProperty("accepting")
+    public boolean isAccepting() { return accepting; }
 
     @Builder
     public static class QuestionResponse {
@@ -46,11 +50,12 @@ public class ApplicationFormResponse {
     }
 
     public static ApplicationFormResponse of(
-            ApplicationForm form, List<FormQuestion> questions
+            ApplicationForm form, List<FormQuestion> questions, boolean accepting
     ) {
         return ApplicationFormResponse.builder()
                 .id(form.getId())
                 .isActive(form.isActive())
+                .accepting(accepting)
                 .startDate(form.getStartDate())
                 .endDate(form.getEndDate())
                 .questions(questions.stream()

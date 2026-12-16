@@ -12,7 +12,6 @@ import com.smash.domain.user.Role;
 import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.apache.poi.ss.usermodel.*;
@@ -22,6 +21,8 @@ import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -33,7 +34,6 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
-@RequiredArgsConstructor
 public class ApplicationService {
 
     private final ApplicationFormRepository formRepository;
@@ -44,6 +44,44 @@ public class ApplicationService {
     private final MemberAvailabilityRepository availabilityRepository;
     private final GroupRepository groupRepository;
     private final ApplicationMemoRepository memoRepository;
+    private final Clock clock; // 접수 기간 판정에 쓰는 시계 (테스트에서 고정 시계를 넣는다)
+
+    /** 운영용: JVM 기본 시간대(SmashApplication에서 Asia/Seoul로 고정)의 시계를 쓴다. DB의 LocalDateTime(벽시계)과 같은 기준이다 */
+    @Autowired
+    public ApplicationService(
+            ApplicationFormRepository formRepository,
+            FormQuestionRepository questionRepository,
+            ApplicationRepository applicationRepository,
+            ApplicationAnswerRepository answerRepository,
+            UserRepository userRepository,
+            MemberAvailabilityRepository availabilityRepository,
+            GroupRepository groupRepository,
+            ApplicationMemoRepository memoRepository) {
+        this(formRepository, questionRepository, applicationRepository, answerRepository, userRepository,
+                availabilityRepository, groupRepository, memoRepository, Clock.systemDefaultZone());
+    }
+
+    /** 테스트용: 고정 시계를 넣는다 (AttemptCounter, SignupAttemptService와 같은 방식) */
+    ApplicationService(
+            ApplicationFormRepository formRepository,
+            FormQuestionRepository questionRepository,
+            ApplicationRepository applicationRepository,
+            ApplicationAnswerRepository answerRepository,
+            UserRepository userRepository,
+            MemberAvailabilityRepository availabilityRepository,
+            GroupRepository groupRepository,
+            ApplicationMemoRepository memoRepository,
+            Clock clock) {
+        this.formRepository = formRepository;
+        this.questionRepository = questionRepository;
+        this.applicationRepository = applicationRepository;
+        this.answerRepository = answerRepository;
+        this.userRepository = userRepository;
+        this.availabilityRepository = availabilityRepository;
+        this.groupRepository = groupRepository;
+        this.memoRepository = memoRepository;
+        this.clock = clock;
+    }
 
     // 폼 관리 (ADMIN)
 
@@ -84,7 +122,7 @@ public class ApplicationService {
         }
 
         List<FormQuestion> questions = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, questions);
+        return ApplicationFormResponse.of(form, questions, form.isAcceptingAt(now()));
     }
 
     // 현재 폼 조회
@@ -92,7 +130,7 @@ public class ApplicationService {
     public ApplicationFormResponse getForm() {
         ApplicationForm form = getLatestForm();
         List<FormQuestion> questions = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, questions);
+        return ApplicationFormResponse.of(form, questions, form.isAcceptingAt(now()));
     }
 
     // 폼 활성 / 비활성 토글
@@ -139,7 +177,7 @@ public class ApplicationService {
         );
 
         List<FormQuestion> updated = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, updated);
+        return ApplicationFormResponse.of(form, updated, form.isAcceptingAt(now()));
     }
 
     // 질문 삭제
@@ -162,7 +200,7 @@ public class ApplicationService {
             );
         }
 
-        return ApplicationFormResponse.of(form, remaining);
+        return ApplicationFormResponse.of(form, remaining, form.isAcceptingAt(now()));
     }
 
     // 질문 순서 변경
@@ -177,7 +215,7 @@ public class ApplicationService {
         }
         ApplicationForm form = getLatestForm();
         List<FormQuestion> updated = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, updated);
+        return ApplicationFormResponse.of(form, updated, form.isAcceptingAt(now()));
     }
 
     // 지원서 (웹 폼)
@@ -186,11 +224,9 @@ public class ApplicationService {
     @Transactional
     public ApplicationFormResponse getActiveForm() {
         ApplicationForm form = getLatestForm();
-        if (!form.isActive()) {
-            throw new BusinessException("FORM_NOT_ACTIVE", "현재 지원 기간이 아닙니다.");
-        }
+        requireAccepting(form);
         List<FormQuestion> questions = questionRepository.findByFormOrderByOrderIndex(form);
-        return ApplicationFormResponse.of(form, questions);
+        return ApplicationFormResponse.of(form, questions, form.isAcceptingAt(now()));
     }
 
     // 지원서 제출
@@ -198,9 +234,7 @@ public class ApplicationService {
     public void submit(ApplicationSubmitRequest request) {
         ApplicationForm form = getLatestForm();
 
-        if (!form.isActive()) {
-            throw new BusinessException("FORM_NOT_ACTIVE", "현재 지원 기간이 아닙니다.");
-        }
+        requireAccepting(form);
 
         // 중복 지원 방지
         if (applicationRepository.existsByFormAndStudentNo(form, request.getStudentNo())) {
@@ -330,6 +364,23 @@ public class ApplicationService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 지원서입니다."
                 ));
+    }
+
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    /**
+     * 지금 접수를 받을 수 있는 양식인지 확인한다 (지원서 제출과 웹 폼 조회가 같은 판정을 쓴다).
+     * 오류 코드는 기존 FORM_NOT_ACTIVE 하나로 두고(apply.html과 앱이 이 코드와 문구를 그대로 보인다), 문구로 이유를 구분한다
+     */
+    private void requireAccepting(ApplicationForm form) {
+        switch (form.availabilityAt(now())) {
+            case OPEN -> { }
+            case NOT_STARTED -> throw new BusinessException("FORM_NOT_ACTIVE", "아직 지원 기간이 아닙니다.");
+            case ENDED -> throw new BusinessException("FORM_NOT_ACTIVE", "지원 기간이 종료되었습니다.");
+            case INACTIVE -> throw new BusinessException("FORM_NOT_ACTIVE", "현재 지원 기간이 아닙니다.");
+        }
     }
 
     private ApplicationForm getLatestForm() {

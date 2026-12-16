@@ -1,5 +1,6 @@
 package com.smash.api.application;
 
+import java.time.Clock;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.application.*;
 import com.smash.domain.availability.MemberAvailability;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -39,6 +41,8 @@ class ApplicationServiceTest {
     @Mock UserRepository userRepository;
     @Mock MemberAvailabilityRepository availabilityRepository;
     @Mock GroupRepository groupRepository;
+
+    @Spy Clock clock = Clock.systemDefaultZone(); // 접수 기간 판정에 쓰는 시계 (기간이 없는 양식은 시계와 무관)
 
     @InjectMocks ApplicationService applicationService;
 
