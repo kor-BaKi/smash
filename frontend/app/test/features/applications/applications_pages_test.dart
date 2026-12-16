@@ -6,6 +6,7 @@ import 'package:app/features/applications/application_detail_provider.dart';
 import 'package:app/features/applications/application_models.dart';
 import 'package:app/features/applications/applications_page.dart';
 import 'package:app/features/applications/applications_provider.dart';
+import 'package:app/features/applications/form_accept_status.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +71,7 @@ void main() {
     ApplicationExcelFetcher? fetch,
     ApplicationExcelSaver? save,
     double height = 2400,
+    bool? acceptingAfterToggle,
   }) async {
     tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1.0;
@@ -77,6 +79,7 @@ void main() {
     final fake = FakeApplicationsNotifier(
       initial: state,
       onAcceptAll: onAcceptAll,
+      acceptingAfterToggle: acceptingAfterToggle,
     );
     await tester.pumpWidget(
       ProviderScope(
@@ -662,6 +665,85 @@ void main() {
         const ApplicationDetailState(phase: DetailPhase.gone),
       );
       expect(find.text('지원서를 찾을 수 없어요'), findsOneWidget);
+    });
+  });
+
+  group('지원 접수 상태 세 가지', () {
+    ApplicationsState withForm({required bool open, bool? accepting}) =>
+        ApplicationsState(
+          phase: ListPhase.ready,
+          items: items(),
+          formOpen: open,
+          formAccepting: accepting,
+          formStatus: FormStatus.ready,
+        );
+
+    testWidgets('접수 중', (tester) async {
+      await openList(tester, withForm(open: true, accepting: true));
+      expect(find.text('접수 중'), findsOneWidget);
+      expect(find.text('지금 지원서를 받고 있어요.'), findsOneWidget);
+      expect(find.text(outOfPeriodNotice), findsNothing);
+    });
+
+    testWidgets('accepting을 모르면(이전 서버) 켜진 스위치는 접수 중으로 보인다', (tester) async {
+      await openList(tester, withForm(open: true));
+      expect(find.text('접수 중'), findsOneWidget);
+    });
+
+    testWidgets('accepting을 모르면(이전 서버) 꺼진 스위치는 접수 꺼짐으로 보인다', (tester) async {
+      await openList(tester, withForm(open: false));
+      expect(find.text('접수 꺼짐'), findsOneWidget);
+    });
+
+    testWidgets('접수 꺼짐: 스위치도 꺼져 있다', (tester) async {
+      await openList(tester, withForm(open: false, accepting: false));
+      expect(find.text('접수 꺼짐'), findsOneWidget);
+      expect(find.text('지금은 접수를 꺼 뒀어요.'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(find.text(outOfPeriodNotice), findsNothing);
+    });
+
+    testWidgets('기간 때문에 받지 않음: 스위치는 켜져 있고 안내가 보인다', (tester) async {
+      await openList(tester, withForm(open: true, accepting: false));
+      expect(find.text('기간 때문에 받지 않음'), findsOneWidget);
+      expect(find.byIcon(Icons.schedule), findsWidgets);
+      expect(find.text('접수는 켜져 있지만 지금은 받지 않아요.'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+      expect(find.text(outOfPeriodNotice), findsOneWidget);
+    });
+
+    testWidgets('켠 뒤 기간 때문에 받지 않으면 이유를 알린다', (tester) async {
+      final fake = await openList(
+        tester,
+        withForm(open: false, accepting: false),
+        acceptingAfterToggle: false,
+      );
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      expect(find.text('지원을 다시 받을까요?'), findsOneWidget);
+      await tester.tap(button('지원 받기'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['form true']);
+      expect(find.text('지원을 다시 받아요.'), findsNothing);
+      expect(
+        find.text(outOfPeriodNotice),
+        findsNWidgets(2),
+        reason: '스낵바와 화면 안 안내',
+      );
+    });
+
+    testWidgets('켠 뒤 accepting이 true이면 평소 문구이다', (tester) async {
+      await openList(
+        tester,
+        withForm(open: false, accepting: false),
+        acceptingAfterToggle: true,
+      );
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+      await tester.tap(button('지원 받기'));
+      await tester.pumpAndSettle();
+      expect(find.text('지원을 다시 받아요.'), findsOneWidget);
+      expect(find.text(outOfPeriodNotice), findsNothing);
     });
   });
 

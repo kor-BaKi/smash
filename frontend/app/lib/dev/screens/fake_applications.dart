@@ -7,11 +7,15 @@ class FakeApplicationsNotifier extends ApplicationsNotifier {
   FakeApplicationsNotifier({
     ApplicationsState initial = const ApplicationsState(),
     this.onAcceptAll,
+    this.acceptingAfterToggle,
   }) {
     state = initial;
   }
 
   Future<AcceptAllOutcome> Function()? onAcceptAll;
+
+  /// 있으면 접수 스위치를 바꾼 뒤 서버에서 다시 받은 값처럼 상태를 바꾼다 (formOpen은 누른 값, formAccepting은 이 값). 없으면 상태는 그대로이다
+  bool? acceptingAfterToggle;
   final List<String> calls = [];
 
   @override
@@ -29,6 +33,12 @@ class FakeApplicationsNotifier extends ApplicationsNotifier {
   @override
   Future<FormToggleResult> setFormOpen(bool open) async {
     calls.add('form $open');
+    if (acceptingAfterToggle != null) {
+      state = state.copyWith(
+        formOpen: open,
+        formAccepting: acceptingAfterToggle,
+      );
+    }
     return FormToggleResult.done;
   }
 }

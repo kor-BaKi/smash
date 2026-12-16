@@ -7,11 +7,16 @@ class FakeFormManagementNotifier extends FormManagementNotifier {
   FakeFormManagementNotifier({
     FormManagementState initial = const FormManagementState(),
     this.result = FormWriteResult.done,
+    this.afterToggle,
   }) {
     state = initial;
   }
 
   FormWriteResult result;
+
+  /// 있으면 접수 스위치를 바꾼 뒤 서버에서 다시 받은 양식처럼 상태를 바꾼다 (누른 값을 받아 새 양식을 돌려준다). 없으면 상태는 그대로이다
+  ApplicationFormData Function(ApplicationFormData form, bool open)?
+  afterToggle;
   final List<String> calls = [];
 
   @override
@@ -22,6 +27,11 @@ class FakeFormManagementNotifier extends FormManagementNotifier {
   @override
   Future<FormWriteResult> setActive(bool open) async {
     calls.add('toggle $open');
+    final change = afterToggle;
+    final form = state.form;
+    if (change != null && form != null) {
+      state = state.copyWith(form: change(form, open));
+    }
     return result;
   }
 

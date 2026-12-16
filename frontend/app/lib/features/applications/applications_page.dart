@@ -11,6 +11,7 @@ import 'application_models.dart';
 import '../waiting_members/waiting_members_page.dart';
 import 'application_widgets.dart';
 import 'applications_provider.dart';
+import 'form_accept_status.dart';
 
 /// 갤러리에서 한 장면을 바로 보이려는 값 (앱에서는 쓰지 않는다)
 class ApplicationsPreset {
@@ -128,6 +129,18 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     }
   }
 
+  /// 서버 값을 다시 받은 지금, 스위치는 켜져 있는데 기간 때문에 받지 않는가
+  bool get _outOfPeriodNow {
+    final s = ref.read(applicationsProvider);
+    final open = s.formOpen;
+    if (open == null) return false;
+    return FormAcceptStatus.of(
+          isActive: open,
+          accepting: s.formAccepting ?? open,
+        ) ==
+        FormAcceptStatus.outOfPeriod;
+  }
+
   Future<void> _toggleForm(bool open) async {
     final ok = await showActivityConfirmSheet(
       context,
@@ -136,7 +149,11 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     if (!ok || !mounted) return;
     final result = await _n.setFormOpen(open);
     if (!mounted) return;
-    final message = formToggleMessage(result, open);
+    final message = formToggleMessage(
+      result,
+      open,
+      outOfPeriod: _outOfPeriodNow,
+    );
     if (message != null) {
       _toast(
         message.text,
@@ -231,13 +248,42 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     }
     final open = state.formOpen;
     if (open == null) return const SizedBox.shrink();
+    final status = FormAcceptStatus.of(
+      isActive: open,
+      accepting: state.formAccepting ?? open,
+    );
     return SmashPanel(
       padding: EdgeInsets.zero,
-      child: SmashSwitchRow(
-        label: '지원 접수',
-        description: open ? '지금 지원서를 받고 있어요.' : '지금은 마감했어요.',
-        value: open,
-        onChanged: state.toggling ? null : _toggleForm,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: SmashSpacing.sm),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FormAcceptPill(status: status),
+            ),
+          ),
+          SmashSwitchRow(
+            label: '지원 접수',
+            description: status.switchDescription,
+            value: open,
+            onChanged: state.toggling ? null : _toggleForm,
+          ),
+          if (status == FormAcceptStatus.outOfPeriod)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                SmashSpacing.md,
+                0,
+                SmashSpacing.md,
+                SmashSpacing.md,
+              ),
+              child: SmashInlineNotice(
+                message: outOfPeriodNotice,
+                tone: SmashNoticeTone.warning,
+              ),
+            ),
+        ],
       ),
     );
   }

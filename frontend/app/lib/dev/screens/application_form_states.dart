@@ -8,6 +8,7 @@ import '../../features/application_form/form_models.dart';
 import '../../features/application_form/form_provider.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
+import '../../features/applications/form_accept_status.dart';
 import 'fake_application_form.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
@@ -49,12 +50,14 @@ final List<FormQuestionItem> _many = [
 
 ApplicationFormData _form({
   bool active = true,
+  bool? accepting,
   List<FormQuestionItem>? questions,
   String? start = '2026-12-01T09:00:00',
   String? end = '2026-12-20T18:00:00',
 }) => ApplicationFormData(
   id: 3,
   isActive: active,
+  accepting: accepting,
   questions: questions ?? _few,
   startDate: start,
   endDate: end,
@@ -111,9 +114,29 @@ final applicationFormScreenEntry = ScreenEntry(
   states: [
     ScreenState('접수 중 (질문 3개)', overrides: _overrides(_ready(_form()))),
     ScreenState(
-      '접수 마감 (기간 없음)',
+      '접수 꺼짐 (기간 없음)',
       overrides: _overrides(
         _ready(_form(active: false, start: null, end: null)),
+      ),
+    ),
+    ScreenState(
+      '접수 켜짐, 기간 때문에 받지 않음 (스위치는 켜짐)',
+      overrides: _overrides(
+        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
+      ),
+    ),
+    ScreenState(
+      '스위치를 켠 직후 (기간 때문에 받지 않는다는 안내)',
+      overrides: _overrides(
+        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
+        preset: const ApplicationFormPreset(snack: outOfPeriodNotice),
+      ),
+    ),
+    ScreenState(
+      '질문 추가 시트 (기간 때문에 받지 않음: 접수 중 안내 없음)',
+      overrides: _overrides(
+        _ready(_form(accepting: false, end: '2026-12-10T18:00:00')),
+        preset: const ApplicationFormPreset(openAdd: true),
       ),
     ),
     ScreenState(

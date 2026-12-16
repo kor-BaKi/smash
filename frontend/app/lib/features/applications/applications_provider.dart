@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/application_api.dart';
 import 'application_models.dart';
+import 'form_accept_status.dart';
 
 enum ListPhase { loading, ready, failed }
 
@@ -80,6 +81,7 @@ class ApplicationsState {
     this.items = const [],
     this.loadError,
     this.formOpen,
+    this.formAccepting,
     this.formStatus = FormStatus.unknown,
     this.toggling = false,
     this.acceptingAll = false,
@@ -93,6 +95,9 @@ class ApplicationsState {
 
   /// 지원 접수 중인가 (모르면 null)
   final bool? formOpen;
+
+  /// 서버가 계산한 실제 접수 여부 (스위치가 켜져 있어도 기간 밖이면 false. 없던 서버면 formOpen과 같다. 모르면 null)
+  final bool? formAccepting;
   final FormStatus formStatus;
   final bool toggling;
 
@@ -114,6 +119,7 @@ class ApplicationsState {
     Object? loadError,
     bool clearLoadError = false,
     bool? formOpen,
+    bool? formAccepting,
     FormStatus? formStatus,
     bool? toggling,
     bool? acceptingAll,
@@ -125,6 +131,7 @@ class ApplicationsState {
       items: items ?? this.items,
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
       formOpen: formOpen ?? this.formOpen,
+      formAccepting: formAccepting ?? this.formAccepting,
       formStatus: formStatus ?? this.formStatus,
       toggling: toggling ?? this.toggling,
       acceptingAll: acceptingAll ?? this.acceptingAll,
@@ -155,7 +162,11 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
     final form = results[1] as _FormFetch;
     var next = state;
     if (form.error == null) {
-      next = next.copyWith(formOpen: form.open, formStatus: FormStatus.ready);
+      next = next.copyWith(
+        formOpen: form.open,
+        formAccepting: form.accepting,
+        formStatus: FormStatus.ready,
+      );
     } else if (next.formStatus != FormStatus.ready) {
       next = next.copyWith(formStatus: FormStatus.failed);
     }
@@ -190,9 +201,10 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
   Future<_FormFetch> _fetchForm() async {
     try {
       final data = await ApplicationApi.getForm();
-      return _FormFetch(data['isActive'] as bool?, null);
+      final v = FormAcceptStatus.parse(data);
+      return _FormFetch(v.isActive, v.accepting, null);
     } catch (e) {
-      return _FormFetch(null, e);
+      return _FormFetch(null, null, e);
     }
   }
 
@@ -260,7 +272,11 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
     }
     final form = await _fetchForm();
     if (form.error == null) {
-      state = state.copyWith(toggling: false, formOpen: form.open);
+      state = state.copyWith(
+        toggling: false,
+        formOpen: form.open,
+        formAccepting: form.accepting,
+      );
       return failed ? FormToggleResult.failedRechecked : FormToggleResult.done;
     }
     state = state.copyWith(toggling: false);
@@ -301,9 +317,10 @@ class _ListFetch {
 }
 
 class _FormFetch {
-  _FormFetch(this.open, this.error);
+  _FormFetch(this.open, this.accepting, this.error);
 
   final bool? open;
+  final bool? accepting;
   final Object? error;
 }
 

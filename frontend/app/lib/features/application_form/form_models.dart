@@ -1,3 +1,5 @@
+import '../applications/form_accept_status.dart';
+
 /// 질문 종류 (서버 값 TEXT / MULTILINE / SELECT)
 enum QuestionKind {
   text('TEXT', '한 줄 글'),
@@ -64,14 +66,23 @@ class ApplicationFormData {
     required this.id,
     required this.isActive,
     required this.questions,
+    bool? accepting,
     this.startDate,
     this.endDate,
-  });
+  }) : accepting = accepting ?? isActive;
 
   final int id;
 
-  /// 접수 중인가
+  /// 임원이 켠 접수 스위치 값
   final bool isActive;
+
+  /// 서버가 계산한 지금 접수 가능 여부 (스위치가 켜져 있어도 기간 밖이면 false).
+  /// 서버가 이전 버전이라 값이 없으면 [isActive]와 같다
+  final bool accepting;
+
+  /// 접수 상태 세 가지 (받는 중, 꺼 둠, 기간 때문에 받지 않음)
+  FormAcceptStatus get acceptStatus =>
+      FormAcceptStatus.of(isActive: isActive, accepting: accepting);
   final List<FormQuestionItem> questions;
 
   /// 서버가 준 "2026-12-20T18:00:00" 모양 그대로 (없으면 null)
@@ -89,9 +100,11 @@ class ApplicationFormData {
       for (final q in (json['questions'] as List?) ?? const [])
         ?FormQuestionItem.tryFromJson(q as Map<String, dynamic>),
     ]..sort((a, b) => a.orderIndex.compareTo(b.orderIndex));
+    final accept = FormAcceptStatus.parse(json);
     return ApplicationFormData(
       id: json['id'] as int,
-      isActive: (json['isActive'] ?? false) as bool,
+      isActive: accept.isActive,
+      accepting: accept.accepting,
       questions: questions,
       startDate: json['startDate'] as String?,
       endDate: json['endDate'] as String?,

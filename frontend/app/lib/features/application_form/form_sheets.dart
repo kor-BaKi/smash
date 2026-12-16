@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
+import '../applications/form_accept_status.dart';
 import 'form_models.dart';
 
 // ---------------------------------------------------------------- 확인 시트 (서버 코드로 확인한 영향)
@@ -440,7 +441,7 @@ class _AddQuestionSheetState extends State<_AddQuestionSheet> {
 typedef PeriodSubmit =
     Future<SaveOutcome> Function(DateTime? start, DateTime? end);
 
-/// 지원 기간 안내 시트. 서버는 이 시각으로 접수를 자동으로 열거나 닫지 않고 지원 화면에 마감 시각으로 보여 주기만 한다.
+/// 지원 기간 안내 시트. 서버가 이 시각으로 접수 가능 여부를 계산한다: 마감 시각 정각부터 닫히고, 시작 시각부터 받는다. 스위치 값은 바꾸지 않는다.
 /// 바꾼 것이 있으면 닫기 전에 확인이 뜨고([SmashLeaveGuard]), 저장에 성공하면 확인 없이 닫힌다
 Future<bool> showPeriodSheet(
   BuildContext context, {
@@ -534,7 +535,7 @@ class _PeriodSheetState extends State<_PeriodSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SmashLabel(
-              '지원 화면에 마감 시각으로 보여 주기만 해요. 접수는 이 시각에 자동으로 열리거나 닫히지 않으니, 열기와 마감은 지원 접수 스위치로 직접 해 주세요.',
+              periodHelp,
               style: SmashText.caption.copyWith(
                 color: SmashColors.textSecondary,
               ),

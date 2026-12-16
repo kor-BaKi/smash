@@ -130,6 +130,7 @@ void main() {
       List<Map<String, Object?>>? items,
       bool formOk = true,
       bool formOpen = true,
+      Object? accepting = _absent,
       Future<ResponseBody> Function(RequestOptions)? onAcceptAll,
       Future<ResponseBody> Function(RequestOptions)? onList,
       Future<ResponseBody> Function(RequestOptions)? onToggle,
@@ -143,7 +144,12 @@ void main() {
         }
         if (p == '/admin/application-form' && o.method == 'GET') {
           return formOk
-              ? ok({'id': 1, 'isActive': formOpen, 'questions': <Object?>[]})
+              ? ok({
+                  'id': 1,
+                  'isActive': formOpen,
+                  if (!identical(accepting, _absent)) 'accepting': accepting,
+                  'questions': <Object?>[],
+                })
               : err(500);
         }
         if (p == '/admin/applications/accept-all') {
@@ -178,6 +184,45 @@ void main() {
       expect(n.state.formOpen, isTrue);
       expect(n.state.preview.willAccept, 1);
       expect(n.state.preview.willSkip, 1);
+    });
+
+    test('accepting이 없는 이전 서버면 isActive 값으로 대신한다', () async {
+      serve(formOpen: true);
+      final n = ApplicationsNotifier();
+      await n.load();
+      expect(n.state.formOpen, isTrue);
+      expect(n.state.formAccepting, isTrue);
+      serve(formOpen: false);
+      final n2 = ApplicationsNotifier();
+      await n2.load();
+      expect(n2.state.formOpen, isFalse);
+      expect(n2.state.formAccepting, isFalse);
+    });
+
+    test('accepting이 있으면 그 값을 따로 읽는다 (스위치는 켜져 있는데 기간 때문에 받지 않음)', () async {
+      serve(formOpen: true, accepting: false);
+      final n = ApplicationsNotifier();
+      await n.load();
+      expect(n.state.formOpen, isTrue);
+      expect(n.state.formAccepting, isFalse);
+    });
+
+    test('accepting이 불리언이 아니면 isActive로 대신한다 (깨지지 않는다)', () async {
+      serve(formOpen: true, accepting: 'x');
+      final n = ApplicationsNotifier();
+      await n.load();
+      expect(n.state.formAccepting, isTrue);
+    });
+
+    test('스위치를 켠 뒤 다시 받은 값이 isActive true, accepting false면 그대로 담는다', () async {
+      final http = serve(formOpen: false, accepting: false);
+      final n = ApplicationsNotifier();
+      await n.load();
+      serve(formOpen: true, accepting: false);
+      expect(await n.setFormOpen(true), FormToggleResult.done);
+      expect(n.state.formOpen, isTrue);
+      expect(n.state.formAccepting, isFalse);
+      expect(http.requests, isNotEmpty);
     });
 
     test('접수 상태를 못 받아도 목록은 보인다 (접수 상태만 실패)', () async {
@@ -641,3 +686,5 @@ void main() {
     });
   });
 }
+
+const _absent = Object();

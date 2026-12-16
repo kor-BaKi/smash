@@ -12,6 +12,7 @@ import '../../features/home/provider/auth_provider.dart';
 import 'fake_applications.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
+import '../../features/applications/form_accept_status.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -107,6 +108,7 @@ final List<ApplicationRecord> _items = [
 ApplicationsState _ready(
   List<ApplicationRecord> items, {
   bool? formOpen = true,
+  bool? formAccepting,
   FormStatus formStatus = FormStatus.ready,
   bool acceptingAll = false,
   bool needsRecheck = false,
@@ -114,6 +116,7 @@ ApplicationsState _ready(
   phase: ListPhase.ready,
   items: items,
   formOpen: formOpen,
+  formAccepting: formAccepting,
   formStatus: formStatus,
   acceptingAll: acceptingAll,
   needsRecheck: needsRecheck,
@@ -200,8 +203,21 @@ final applicationsScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '지원 접수 마감 상태',
+      '지원 접수 꺼짐 상태',
       overrides: _listOverrides(_ready(_items, formOpen: false)),
+    ),
+    ScreenState(
+      '지원 접수 켜짐, 기간 때문에 받지 않음',
+      overrides: _listOverrides(
+        _ready(_items, formOpen: true, formAccepting: false),
+      ),
+    ),
+    ScreenState(
+      '스위치를 켠 직후 (기간 때문에 받지 않는다는 안내)',
+      overrides: _listOverrides(
+        _ready(_items, formOpen: true, formAccepting: false),
+        preset: const ApplicationsPreset(snack: outOfPeriodNotice),
+      ),
     ),
     ScreenState(
       '지원 접수 상태를 확인하지 못함',

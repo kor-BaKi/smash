@@ -10,6 +10,7 @@ import '../activity_admin/activity_confirm_sheet.dart';
 import '../applications/application_widgets.dart'
     show closeFormConfirm, formToggleMessage, openFormConfirm;
 import '../applications/applications_provider.dart' show FormToggleResult;
+import '../applications/form_accept_status.dart';
 import 'form_models.dart';
 import 'form_provider.dart';
 import 'form_sheets.dart';
@@ -97,8 +98,10 @@ class _ApplicationFormManagePageState
   }
 
   /// 지금 양식이 접수 중인가 (질문을 바꾸는 동작에 접수 중 안내를 붙일지 정한다)
+  /// 지금 실제로 접수를 받고 있는가 (서버가 계산한 accepting). 질문을 바꾸는 동작에 접수 중 안내를 붙일지 정한다.
+  /// 스위치만 켜져 있고 기간 때문에 받지 않을 때는 이미 열려 있는 지원 화면이 없으므로 붙이지 않는다
   bool get _formOpen =>
-      ref.read(formManagementProvider).form?.isActive ?? false;
+      ref.read(formManagementProvider).form?.accepting ?? false;
 
   Object? get _lastError => ref.read(formManagementProvider).lastError;
 
@@ -169,7 +172,13 @@ class _ApplicationFormManagePageState
       FormWriteResult.ignored => FormToggleResult.ignored,
       _ => FormToggleResult.failedRechecked,
     };
-    final message = formToggleMessage(result, open);
+    final message = formToggleMessage(
+      result,
+      open,
+      outOfPeriod:
+          ref.read(formManagementProvider).form?.acceptStatus ==
+          FormAcceptStatus.outOfPeriod,
+    );
     if (message != null) {
       _toast(
         message.text,
@@ -347,7 +356,7 @@ class _ApplicationFormManagePageState
                 header: true,
                 child: SmashLabel('지금 양식', style: SmashText.heading),
               ),
-              FormStatusPill(isActive: form.isActive),
+              FormAcceptPill(status: form.acceptStatus),
             ],
           ),
           const SizedBox(height: SmashSpacing.sm),
@@ -366,7 +375,7 @@ class _ApplicationFormManagePageState
           const Divider(height: 1),
           SmashSwitchRow(
             label: '지원 접수',
-            description: form.isActive ? '지금 지원서를 받고 있어요.' : '지금은 마감했어요.',
+            description: form.acceptStatus.switchDescription,
             value: form.isActive,
             onChanged: state.busy ? null : _toggleOpen,
           ),
@@ -406,12 +415,14 @@ class _ApplicationFormManagePageState
             ],
           ),
           const SizedBox(height: SmashSpacing.sm),
-          const SizedBox(height: SmashSpacing.xs),
-          SmashInlineNotice(
-            message: form.isActive
-                ? '기간은 지원 화면에 보여 주기만 해요. 접수는 이 시각에 자동으로 닫히지 않아서, 마감은 위 스위치로 직접 해 주세요.'
-                : '기간은 지원 화면에 보여 주기만 해요. 접수는 이 시각에 자동으로 열리지 않아서, 열려면 위 스위치를 켜 주세요.',
-          ),
+          if (form.acceptStatus == FormAcceptStatus.outOfPeriod) ...[
+            const SmashInlineNotice(
+              message: outOfPeriodNotice,
+              tone: SmashNoticeTone.warning,
+            ),
+            const SizedBox(height: SmashSpacing.xs),
+          ],
+          const SmashInlineNotice(message: periodHelp),
         ],
       ),
     );

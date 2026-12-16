@@ -237,7 +237,7 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
     );
   }
 
-  /// 지원 기간 안내 (시작과 마감 시각, 없으면 null). 서버는 이 값으로 접수를 자동으로 열거나 닫지 않는다
+  /// 지원 기간 (시작과 마감 시각, 없으면 null). 서버가 이 값으로 접수 가능 여부(accepting)를 계산한다. 스위치 값(isActive)은 바꾸지 않는다
   Future<FormWriteResult> setPeriod(DateTime? start, DateTime? end) => _write(
     () => ApplicationApi.updatePeriod(
       start?.toIso8601String(),

@@ -8,54 +8,6 @@ import 'form_models.dart';
 /// 지원자가 쓰는 공개 지원 화면 주소 (서버가 주는 웹 페이지 `apply.html`, 로그인이 필요 없다)
 const applyPageUrl = 'https://cju-smash.duckdns.org/apply.html';
 
-/// 접수 상태 알약: 아이콘과 글자를 함께 쓴다 (색만으로 구분하지 않는다)
-class FormStatusPill extends StatelessWidget {
-  const FormStatusPill({super.key, required this.isActive});
-
-  final bool isActive;
-
-  @override
-  Widget build(BuildContext context) {
-    final (background, foreground) = SmashBadge.colorsFor(
-      isActive ? SmashBadgeTone.info : SmashBadgeTone.neutral,
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(SmashRadius.full),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: SmashSpacing.sm,
-          vertical: 2,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ExcludeSemantics(
-              child: Icon(
-                isActive ? Icons.lock_open_outlined : Icons.lock_outline,
-                size: 14,
-                color: foreground,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: SmashLabel(
-                isActive ? '접수 중' : '접수 마감',
-                style: SmashText.caption.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// 질문 종류 아이콘
 IconData kindIcon(QuestionKind k) => switch (k) {
   QuestionKind.text => Icons.short_text,
