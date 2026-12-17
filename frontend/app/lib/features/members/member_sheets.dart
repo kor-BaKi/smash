@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
+import '../../core/format/phone_format.dart';
 import '../waiting_members/waiting_member_models.dart';
 import 'member_detail_provider.dart';
 import 'member_models.dart';
@@ -17,7 +18,8 @@ typedef MemberInfoSubmit =
 /// - 입력이 있는 화면이라 시트이고, 바깥을 누르거나 끌어서는 닫히지 않는다. "취소"와 안드로이드 뒤로 가기로만 닫는다.
 ///   **바꾼 내용이 있으면 닫기 전에 "나갈까요?" 확인이 뜬다** ([SmashLeaveGuard]). 저장에 성공하면 확인 없이 닫힌다
 /// - 전화번호는 가입 대기 직접 등록과 같은 규칙으로 확인한다 (`WaitingRegisterRules.phoneError`)
-/// - 바꾼 칸만 서버로 보낸다. 값을 모두 지우면 빈 글자를 보낸다 (서버가 지운다)
+/// - 바꾼 칸만 서버로 보낸다. 전화번호는 숫자만 보내고, 바꿨는지는 숫자만 남긴 값으로 비교한다 (하이픈만 달라지면 보내지 않는다).
+///   칸에는 화면에 보이는 모양(하이픈)으로 채운다. 값을 모두 지우면 빈 글자를 보낸다 (서버가 지운다)
 /// - 실패해도 입력은 지우지 않고 시트 안에 이유를 보인다
 /// - 저장했거나(done) 그 부원이 없어졌으면(gone) 그 결과를, 그냥 닫으면 null을 돌려준다
 Future<MemberActionResult?> showMemberInfoSheet(
@@ -76,17 +78,17 @@ class _InfoSheetState extends State<_InfoSheet> {
     text: widget.prefillDepartment ?? widget.department ?? '',
   );
   late final _phone = TextEditingController(
-    text: widget.prefillPhone ?? widget.phone ?? '',
+    text: widget.prefillPhone ?? formatPhone(widget.phone),
   );
   bool _submitting = false;
   String? _phoneError;
   String? _formError;
 
   String get _originalDepartment => (widget.department ?? '').trim();
-  String get _originalPhone => (widget.phone ?? '').trim();
 
   bool get _departmentChanged => _department.text.trim() != _originalDepartment;
-  bool get _phoneChanged => _phone.text.trim() != _originalPhone;
+  bool get _phoneChanged =>
+      phoneDigits(_phone.text) != phoneDigits(widget.phone);
   bool get _dirty => _departmentChanged || _phoneChanged;
 
   @override
@@ -117,7 +119,9 @@ class _InfoSheetState extends State<_InfoSheet> {
 
   Future<void> _submit() async {
     if (_submitting) return;
-    final phoneError = WaitingRegisterRules.phoneError(_phone.text);
+    final phoneError = _phoneChanged
+        ? WaitingRegisterRules.phoneError(_phone.text)
+        : null;
     if (phoneError != null) {
       setState(() {
         _phoneError = phoneError;
@@ -136,7 +140,7 @@ class _InfoSheetState extends State<_InfoSheet> {
     });
     final result = await widget.onSubmit(
       _departmentChanged ? _department.text.trim() : null,
-      _phoneChanged ? _phone.text.trim() : null,
+      _phoneChanged ? phoneDigits(_phone.text) : null,
     );
     if (!mounted) return;
     switch (result) {

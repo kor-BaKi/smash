@@ -29,7 +29,7 @@ class MembersPreset {
 /// - 서버가 주는 `GET /admin/members`에는 가입 전과 불합격 계정도 있다. 그 사람들은 가입 대기 관리의 몫이라 활동 중(ACTIVE)인 사람만 보인다.
 ///   모르는 상태의 계정은 활동 중인지 알 수 없어 넣지 않고, 몇 명이 빠졌는지 알린다
 /// - 검색(이름 또는 학번 부분 일치)은 입력하는 즉시, 필터 칩(전체, 임원, 미배정, 조별)과 함께 적용된다
-/// - 서버가 이름순으로 주는 그대로 보인다. 부원이 수백 명이어도 보이는 줄만 그리고(`SliverList.builder`), 조 이름은 맵으로 한 번에 찾는다
+/// - 이름순(가나다, 영문은 대소문자 구분 없이, 같으면 학번순)으로 앱이 직접 정렬한다. 필터 칩은 전체, 임원, 조별(요일 월→일, 시간순), 미배정(맨 끝) 순서이다. 부원이 수백 명이어도 보이는 줄만 그리고(`SliverList.builder`), 조 이름은 맵으로 한 번에 찾는다
 /// - 열 때, 앱으로 돌아올 때, 당겨서 새로고침할 때 서버 값을 받는다
 class MembersPage extends ConsumerStatefulWidget {
   const MembersPage({super.key, this.preset});
@@ -130,13 +130,13 @@ class _MembersPageState extends ConsumerState<MembersPage>
             const MemberFilter.admin(),
             Icons.admin_panel_settings_outlined,
           ),
+          for (final g in state.groups)
+            chip(g.label, MemberFilter.group(g.id), Icons.groups_outlined),
           chip(
             '미배정',
             const MemberFilter.unassigned(),
             Icons.warning_amber_outlined,
           ),
-          for (final g in state.groups)
-            chip(g.label, MemberFilter.group(g.id), Icons.groups_outlined),
         ],
       ),
     );
@@ -149,7 +149,7 @@ class _MembersPageState extends ConsumerState<MembersPage>
       child: Semantics(
         liveRegion: true,
         child: SmashLabel(
-          narrowed ? '$shown명 (활동 중 $total명 중)' : '활동 중 $total명',
+          narrowed ? '$shown명 · 전체 $total명' : '전체 $total명',
           style: SmashText.bodyStrong,
         ),
       ),

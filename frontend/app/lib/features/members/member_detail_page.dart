@@ -6,6 +6,7 @@ import '../../core/design/components/components.dart';
 import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
+import '../../core/format/phone_format.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import 'member_detail_provider.dart';
 import 'member_messages.dart';
@@ -452,8 +453,13 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
           ),
           _infoRow(
             label: '전화번호',
-            value: _textValue(phone, MemberMessages.noPhone, tabular: true),
-            semantics: '전화번호, ${phone ?? MemberMessages.noPhone}',
+            value: _textValue(
+              phone == null ? null : formatPhone(phone),
+              MemberMessages.noPhone,
+              tabular: true,
+            ),
+            semantics:
+                '전화번호, ${phone == null ? MemberMessages.noPhone : formatPhone(phone)}',
             trailing: phone == null
                 ? null
                 : SmashIconButton(

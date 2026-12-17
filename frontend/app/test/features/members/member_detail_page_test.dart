@@ -281,6 +281,26 @@ void main() {
       expect(find.text(MemberMessages.callFailed), findsOneWidget);
     });
 
+    for (final (stored, shown) in [
+      ('01012345678', '010-1234-5678'),
+      ('0101234567', '010-123-4567'),
+      ('010-12345678', '010-1234-5678'),
+      ('+82 10-1234-5678', '+82 10-1234-5678'),
+    ]) {
+      testWidgets('전화번호 "$stored"는 "$shown"로 보이고 전화 걸기는 숫자와 +만 쓴다', (
+        tester,
+      ) async {
+        await open(tester, ready(detail(phone: stored)));
+        expect(find.text(shown), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('전화번호로 전화 걸기'));
+        await tester.pump();
+        expect(
+          launched.single.toString(),
+          'tel:${stored.replaceAll(RegExp(r'[^0-9+]'), '')}',
+        );
+      });
+    }
+
     test('전화 걸기 주소는 숫자와 앞의 +만 남긴다', () {
       expect(memberCallUri('010-1234-5678').toString(), 'tel:01012345678');
       expect(memberCallUri('+82 10-1234-5678').toString(), 'tel:+821012345678');
@@ -406,6 +426,61 @@ void main() {
             .text,
         '체육교육과',
       );
+    });
+
+    testWidgets('칸에는 화면에 보이는 모양(하이픈)으로 채운다', (tester) async {
+      await open(tester, ready(detail(phone: '01012345678')));
+      await tester.tap(button('정보 수정'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(inSheet(find.byType(TextField)).at(1))
+            .controller!
+            .text,
+        '010-1234-5678',
+      );
+    });
+
+    testWidgets('하이픈만 달라진 입력은 바뀐 것이 아니라서 서버로 보내지 않고, 나갈까요 확인도 없다', (
+      tester,
+    ) async {
+      final fake = await open(tester, ready(detail(phone: '01012345678')));
+      await tester.tap(button('정보 수정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        inSheet(find.byType(TextField)).at(1),
+        '0101234-5678',
+      );
+      await tester.pump();
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, isEmpty);
+      expect(find.byType(SmashSheetFrame), findsNothing);
+      expect(find.text('나갈까요?'), findsNothing);
+    });
+
+    testWidgets('전화번호를 바꾸면 하이픈을 빼고 숫자만 보낸다', (tester) async {
+      final fake = await open(tester, ready(detail()));
+      await tester.tap(button('정보 수정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        inSheet(find.byType(TextField)).at(1),
+        ' 010-9999-8888 ',
+      );
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['saveInfo department=null phone=01099998888']);
+    });
+
+    testWidgets('형식에 맞지 않는 옛 값이 저장돼 있어도 전화번호를 안 바꾸면 학과만 저장된다', (tester) async {
+      final fake = await open(tester, ready(detail(phone: '+82 10-1234-5678')));
+      await tester.tap(button('정보 수정'));
+      await tester.pumpAndSettle();
+      await tester.enterText(inSheet(find.byType(TextField)).at(0), '체육교육과');
+      await tester.tap(inSheet(button('저장')));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['saveInfo department=체육교육과 phone=null']);
+      expect(find.text('전화번호는 숫자와 하이픈(-)만 쓸 수 있어요.'), findsNothing);
     });
 
     testWidgets('쓰다가 취소하면 나갈까요 확인이 뜬다', (tester) async {

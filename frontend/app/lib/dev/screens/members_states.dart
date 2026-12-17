@@ -19,10 +19,30 @@ import 'screen_entry.dart';
 final UserInfo _admin = galleryAdminWithGroup;
 
 const _groups = [
-  MemberGroup(id: 1, label: '월요일 오후 조'),
-  MemberGroup(id: 2, label: '화요일 저녁 조'),
-  MemberGroup(id: 3, label: '수요일 오후 조'),
-  MemberGroup(id: 4, label: '목요일 저녁 조'),
+  MemberGroup(
+    id: 1,
+    label: '월요일 오후 조',
+    dayOfWeek: 'MON',
+    timeSlot: 'SLOT_13_15',
+  ),
+  MemberGroup(
+    id: 2,
+    label: '화요일 저녁 조',
+    dayOfWeek: 'TUE',
+    timeSlot: 'SLOT_15_17',
+  ),
+  MemberGroup(
+    id: 3,
+    label: '수요일 오후 조',
+    dayOfWeek: 'WED',
+    timeSlot: 'SLOT_13_15',
+  ),
+  MemberGroup(
+    id: 4,
+    label: '목요일 저녁 조',
+    dayOfWeek: 'THU',
+    timeSlot: 'SLOT_15_17',
+  ),
 ];
 
 MemberSummary _m(
@@ -88,7 +108,7 @@ final membersScreenEntry = ScreenEntry(
     ),
   ),
   states: [
-    ScreenState('기본 (활동 중 11명)', overrides: _listOverrides(_ready(_members))),
+    ScreenState('기본 (전체 11명)', overrides: _listOverrides(_ready(_members))),
     ScreenState(
       '검색 중 ("김")',
       overrides: _listOverrides(
@@ -316,6 +336,18 @@ final memberDetailScreenEntry = ScreenEntry(
           ),
         ),
       ),
+    ),
+    ScreenState(
+      '전화번호 표시: 숫자만 저장된 값 (하이픈으로 끊어 보임)',
+      overrides: _detailOverrides(_ready2(_detail(phone: '01012345678'))),
+    ),
+    ScreenState(
+      '전화번호 표시: 10자리와 하이픈이 섞인 옛 값',
+      overrides: _detailOverrides(_ready2(_detail(phone: '010-1234567'))),
+    ),
+    ScreenState(
+      '전화번호 표시: 규칙에 안 맞는 값 (그대로 보임)',
+      overrides: _detailOverrides(_ready2(_detail(phone: '+82 10-1234-5678'))),
     ),
     ScreenState(
       '불러오는 중',

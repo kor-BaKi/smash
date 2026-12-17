@@ -346,7 +346,7 @@ void main() {
       expect(sent!.name, '홍길동');
       expect(sent!.studentNo, '2026012345');
       expect(sent!.department, '');
-      expect(sent!.phone, '010-1234-5678');
+      expect(sent!.phone, '01012345678', reason: '서버에는 숫자만 보낸다 (하이픈 제거)');
       expect(
         find.byType(SmashSheetFrame),
         findsNothing,

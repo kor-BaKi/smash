@@ -94,6 +94,14 @@ void main() {
     return fake;
   }
 
+  Future<void> tapChip(WidgetTester tester, String label) async {
+    final chip = find.widgetWithText(SmashChip, label);
+    await tester.ensureVisible(chip);
+    await tester.pump();
+    await tester.tap(chip);
+    await tester.pump();
+  }
+
   Finder row(String name) => find.widgetWithText(SmashPanel, name);
 
   group('목록', () {
@@ -104,7 +112,7 @@ void main() {
       expect(find.text('김민수'), findsOneWidget);
       expect(find.text('가입전씨'), findsNothing);
       expect(find.text('불합격씨'), findsNothing);
-      expect(find.text('활동 중 3명'), findsOneWidget);
+      expect(find.text('전체 3명'), findsOneWidget);
     });
 
     testWidgets('줄에는 이름, 학번, 조 칩이 있고 임원은 표시가, 미배정은 노란 칩이 있다', (tester) async {
@@ -131,47 +139,79 @@ void main() {
       );
     });
 
-    testWidgets('검색은 입력하는 즉시 이름 또는 학번으로 거르고, 요약이 "N명 (활동 중 M명 중)"으로 바뀐다', (
+    testWidgets('검색은 입력하는 즉시 이름 또는 학번으로 거르고, 요약이 "N명 · 전체 M명"으로 바뀐다', (
       tester,
     ) async {
       await open(tester, ready(members()));
       await tester.enterText(find.byType(TextField), '김');
       await tester.pump();
       expect(find.text('박지후'), findsNothing);
-      expect(find.text('2명 (활동 중 3명 중)'), findsOneWidget);
+      expect(find.text('2명 · 전체 3명'), findsOneWidget);
       await tester.enterText(find.byType(TextField), '2026002');
       await tester.pump();
       expect(find.text('박지후'), findsOneWidget);
       expect(find.text('김서연'), findsNothing);
-      expect(find.text('1명 (활동 중 3명 중)'), findsOneWidget);
+      expect(find.text('1명 · 전체 3명'), findsOneWidget);
     });
 
     testWidgets('필터 칩: 임원, 미배정, 조별. 검색과 함께 적용된다', (tester) async {
       await open(tester, ready(members()));
-      await tester.tap(find.widgetWithText(SmashChip, '임원'));
-      await tester.pump();
+      await tapChip(tester, '임원');
       expect(find.text('김서연'), findsOneWidget);
       expect(find.text('박지후'), findsNothing);
-      await tester.tap(find.widgetWithText(SmashChip, '미배정'));
-      await tester.pump();
+      await tapChip(tester, '미배정');
       expect(find.text('김민수'), findsOneWidget);
       expect(find.text('김서연'), findsNothing);
-      await tester.ensureVisible(find.widgetWithText(SmashChip, '화요일 저녁 조'));
-      await tester.pump();
-      await tester.tap(find.widgetWithText(SmashChip, '화요일 저녁 조'));
-      await tester.pump();
+      await tapChip(tester, '화요일 저녁 조');
       expect(find.text('박지후'), findsOneWidget);
       expect(find.text('김민수'), findsNothing);
       await tester.enterText(find.byType(TextField), '없는이름');
       await tester.pump();
       expect(find.text('찾는 부원이 없어요'), findsOneWidget);
-      await tester.ensureVisible(find.widgetWithText(SmashChip, '전체'));
-      await tester.pump();
-      await tester.tap(find.widgetWithText(SmashChip, '전체'));
+      await tapChip(tester, '전체');
       await tester.enterText(find.byType(TextField), '김');
       await tester.pump();
       expect(find.text('김서연'), findsOneWidget);
       expect(find.text('김민수'), findsOneWidget);
+    });
+
+    testWidgets('목록은 이름순으로 보인다 (받은 순서와 무관)', (tester) async {
+      await open(
+        tester,
+        ready([
+          m(1, '하하', '2026001'),
+          m(2, 'bob', '2026002'),
+          m(3, '가가', '2026003'),
+          m(4, 'Alice', '2026004'),
+        ]),
+      );
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      expect(
+        [top('Alice'), top('bob'), top('가가'), top('하하')],
+        [
+          ...[top('Alice'), top('bob'), top('가가'), top('하하')],
+        ]..sort(),
+      );
+      expect(top('Alice'), lessThan(top('bob')));
+      expect(top('bob'), lessThan(top('가가')));
+      expect(top('가가'), lessThan(top('하하')));
+    });
+
+    testWidgets('필터 칩 순서: 전체, 임원, 조별(받은 조 순서), 미배정이 맨 끝이다', (tester) async {
+      await open(tester, ready(members()));
+      double left(String label) =>
+          tester.getTopLeft(find.widgetWithText(SmashChip, label)).dx;
+      final labels = ['전체', '임원', '월요일 오후 조', '화요일 저녁 조', '미배정'];
+      final lefts = [for (final l in labels) left(l)];
+      expect(lefts, [...lefts]..sort());
+      expect(lefts.toSet().length, labels.length);
+      expect(
+        find.descendant(
+          of: find.byType(SingleChildScrollView).first,
+          matching: find.byType(SmashChip),
+        ),
+        findsNWidgets(5),
+      );
     });
 
     testWidgets('검색과 필터 결과가 없으면 안내와 지우기 단추가 있고, 누르면 전체가 돌아온다', (tester) async {
@@ -183,7 +223,7 @@ void main() {
       await tester.tap(find.widgetWithText(SmashButton, '검색과 필터 지우기'));
       await tester.pump();
       expect(find.text('김서연'), findsOneWidget);
-      expect(find.text('활동 중 3명'), findsOneWidget);
+      expect(find.text('전체 3명'), findsOneWidget);
     });
 
     testWidgets('부원이 아예 없으면 다른 빈 상태를 보인다 (활동 중이 아닌 사람만 있어도)', (tester) async {
@@ -246,7 +286,7 @@ void main() {
           m(100 + i, '부원$i', '2026${1000 + i}', group: i.isEven ? 1 : null),
       ];
       await open(tester, ready(many), height: 844);
-      expect(find.text('활동 중 300명'), findsOneWidget);
+      expect(find.text('전체 300명'), findsOneWidget);
       expect(find.byType(SmashPanel).evaluate().length, lessThan(40));
     });
 

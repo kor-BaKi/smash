@@ -5,6 +5,7 @@ import '../../core/design/components/components.dart';
 import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
+import '../../core/format/phone_format.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import 'application_detail_provider.dart';
 import 'application_models.dart';
@@ -290,7 +291,7 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
         _info('이름', r.name),
         _info('학번', r.studentNo),
         _info('학과', r.department),
-        _info('전화번호', r.phone),
+        _info('전화번호', formatPhone(r.phone)),
         _info('희망 활동 시간', r.availabilityText),
       ],
     ),

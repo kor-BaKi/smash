@@ -168,20 +168,24 @@ void main() {
         filterMembers(all, query: q, filter: f).map((m) => m.id).toList();
 
     test('가입 전과 불합격은 어떤 조건에서도 나오지 않는다', () {
-      expect(ids('', const MemberFilter.all()), [1, 2, 3]);
+      expect(ids('', const MemberFilter.all()), [
+        3,
+        1,
+        2,
+      ], reason: '이름순: 김민수, 김서연, 박지후');
       expect(ids('', const MemberFilter.group(1)), [1]);
       expect(ids('불합격', const MemberFilter.all()), isEmpty);
     });
 
     test('이름 또는 학번 부분 일치, 필터와 함께 적용된다', () {
-      expect(ids('김', const MemberFilter.all()), [1, 3]);
+      expect(ids('김', const MemberFilter.all()), [3, 1]);
       expect(ids('2026', const MemberFilter.all()), [1, 2]);
       expect(ids('김', const MemberFilter.admin()), [1]);
       expect(ids('김', const MemberFilter.unassigned()), [3]);
       expect(ids('김', const MemberFilter.group(2)), isEmpty);
       expect(ids('  김  ', const MemberFilter.all()), [
-        1,
         3,
+        1,
       ], reason: '앞뒤 공백 무시');
     });
 
@@ -189,6 +193,114 @@ void main() {
       expect(ids('', const MemberFilter.admin()), [1]);
       expect(ids('', const MemberFilter.unassigned()), [3]);
       expect(ids('', const MemberFilter.group(2)), [2]);
+    });
+  });
+
+  group('정렬', () {
+    MemberSummary m(int id, String name, String no) => MemberSummary(
+      id: id,
+      name: name,
+      studentNo: no,
+      status: 'ACTIVE',
+      isAdmin: false,
+    );
+
+    test('이름 가나다순, 영문은 대소문자 구분 없이, 이름이 같으면 학번순이다 (서버 순서에 기대지 않는다)', () {
+      final shuffled = [
+        m(1, '이서연', '2026002'),
+        m(2, '가나다', '2026009'),
+        m(3, 'Bob', '2026003'),
+        m(4, 'alice', '2026002'),
+        m(5, 'Alice', '2026001'),
+        m(6, '이서연', '2026001'),
+        m(7, '나', '2026005'),
+      ];
+      final ids = filterMembers(shuffled).map((x) => x.id).toList();
+      expect(ids, [5, 4, 3, 2, 7, 6, 1]);
+    });
+
+    test('검색과 필터 결과도 같은 순서이다', () {
+      final list = [
+        m(1, '이서연', '2026002'),
+        m(2, '이서연', '2026001'),
+        m(3, '박', '1'),
+      ];
+      expect(filterMembers(list, query: '이서').map((x) => x.id), [
+        2,
+        1,
+      ], reason: '동명이인은 학번 오름차순');
+    });
+
+    test('목록 상태의 activeMembers도 정렬되어 있다', () {
+      final state = MembersState(
+        phase: MembersPhase.ready,
+        members: [m(1, '하', '1'), m(2, '가', '2')],
+      );
+      expect(state.activeMembers.map((x) => x.id), [2, 1]);
+    });
+
+    test('조는 요일(월→일), 같은 요일은 시간 순서이고 모르는 조는 뒤로 간다 (받은 순서 유지)', () {
+      const groups = [
+        MemberGroup(
+          id: 1,
+          label: '화1',
+          dayOfWeek: 'TUE',
+          timeSlot: 'SLOT_13_15',
+        ),
+        MemberGroup(
+          id: 2,
+          label: '월2',
+          dayOfWeek: 'MON',
+          timeSlot: 'SLOT_15_17',
+        ),
+        MemberGroup(
+          id: 3,
+          label: '월1',
+          dayOfWeek: 'MON',
+          timeSlot: 'SLOT_13_15',
+        ),
+        MemberGroup(
+          id: 4,
+          label: '금1',
+          dayOfWeek: 'FRI',
+          timeSlot: 'SLOT_13_15',
+        ),
+        MemberGroup(id: 5, label: '모름a'),
+        MemberGroup(id: 6, label: '모름b'),
+        MemberGroup(
+          id: 7,
+          label: '목2',
+          dayOfWeek: 'THU',
+          timeSlot: 'SLOT_15_17',
+        ),
+        MemberGroup(id: 8, label: '월시간모름', dayOfWeek: 'MON'),
+      ];
+      expect(sortGroups(groups).map((g) => g.id), [3, 2, 8, 1, 7, 4, 5, 6]);
+    });
+
+    test('서버에서 받은 조는 정렬해서 상태에 담는다', () async {
+      ApiClient.instance.httpClientAdapter = FakeHttpAdapter((o) async {
+        if (path(o) == '/groups') {
+          return ok([
+            {
+              'id': 1,
+              'label': '화',
+              'dayOfWeek': 'TUE',
+              'timeSlot': 'SLOT_13_15',
+            },
+            {
+              'id': 2,
+              'label': '월',
+              'dayOfWeek': 'MON',
+              'timeSlot': 'SLOT_13_15',
+            },
+          ]);
+        }
+        return ok([person(1, '가', '1')]);
+      });
+      final n = MembersNotifier();
+      await n.load();
+      expect(n.state.groups.map((g) => g.id), [2, 1]);
     });
   });
 

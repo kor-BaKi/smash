@@ -29,7 +29,7 @@ class MembersState {
   List<MemberSummary> get activeMembers => [
     for (final m in members)
       if (m.isActive) m,
-  ];
+  ]..sort(compareMembers);
 
   /// 조 번호 → 조 이름 (행마다 찾지 않고 한 번에 만든다)
   Map<int, String> get groupLabels => {for (final g in groups) g.id: g.label};
@@ -69,7 +69,7 @@ class MembersNotifier extends StateNotifier<MembersState> {
       state = MembersState(
         phase: MembersPhase.ready,
         members: members,
-        groups: groups,
+        groups: sortGroups(groups),
         unknownStatusCount: members.where((m) => !m.hasKnownStatus).length,
       );
       return true;

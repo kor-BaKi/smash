@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
+import '../../core/format/phone_format.dart';
 import '../auth/auth_messages.dart';
 import 'waiting_member_models.dart';
 import 'waiting_members_provider.dart';
@@ -139,7 +140,7 @@ class _RegisterSheetState extends State<_RegisterSheet> {
         name: name,
         studentNo: studentNo,
         department: _department.text.trim(),
-        phone: _phone.text.trim(),
+        phone: phoneDigits(_phone.text),
       ),
     );
     if (!mounted) return;

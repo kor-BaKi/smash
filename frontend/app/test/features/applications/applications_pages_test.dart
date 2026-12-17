@@ -582,6 +582,36 @@ void main() {
       );
     });
 
+    for (final (raw, shown) in [
+      ('01099990001', '010-9999-0001'),
+      ('010-99990001', '010-9999-0001'),
+      ('+82 10-9999-0001', '+82 10-9999-0001'),
+    ]) {
+      testWidgets('전화번호 "$raw"는 "$shown"로 보인다 (공용 규칙, 맞지 않는 값은 그대로)', (
+        tester,
+      ) async {
+        await openDetail(
+          tester,
+          detail(
+            ApplicationRecord(
+              id: 1,
+              name: '김서연',
+              studentNo: '20261001',
+              department: '체육교육과',
+              phone: raw,
+              availabilities: 'MON:SLOT_13_15',
+              status: ApplicationStatus.pending,
+              createdAt: '2026-12-03T15:00:00',
+              alreadyMember: false,
+              memos: const [],
+              answers: const [],
+            ),
+          ),
+        );
+        expect(find.text(shown), findsOneWidget);
+      });
+    }
+
     testWidgets('합격: 처리 단추가 없고 가입 안내가 있다', (tester) async {
       await openDetail(
         tester,

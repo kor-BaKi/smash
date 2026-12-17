@@ -115,7 +115,7 @@ void main() {
     await start(tester);
     await openMenu(tester, '부원 관리');
     expect(find.byType(MembersPage), findsOneWidget);
-    expect(find.text('활동 중 1명'), findsOneWidget);
+    expect(find.text('전체 1명'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(SmashPanel, '김서연'));
     await tester.pumpAndSettle();

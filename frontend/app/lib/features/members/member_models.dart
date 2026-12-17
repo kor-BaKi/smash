@@ -51,16 +51,71 @@ class MemberStatus {
 
 /// 조 한 개 (`GET /groups`의 항목 중 이 화면이 쓰는 값)
 class MemberGroup {
-  const MemberGroup({required this.id, required this.label});
+  const MemberGroup({
+    required this.id,
+    required this.label,
+    this.dayOfWeek = '',
+    this.timeSlot = '',
+  });
 
   final int id;
   final String label;
 
+  /// 서버가 준 요일 글자 (MON, TUE, ...). 모르면 빈 글자
+  final String dayOfWeek;
+
+  /// 서버가 준 시간대 글자 (SLOT_13_15 같은 모양). 모르면 빈 글자
+  final String timeSlot;
+
   static MemberGroup? tryFromJson(Map<String, dynamic> json) {
     final id = json['id'];
     if (id is! int) return null;
-    return MemberGroup(id: id, label: (json['label'] ?? '') as String);
+    return MemberGroup(
+      id: id,
+      label: (json['label'] ?? '') as String,
+      dayOfWeek: (json['dayOfWeek'] ?? '') as String,
+      timeSlot: (json['timeSlot'] ?? '') as String,
+    );
   }
+}
+
+const _dayOrder = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+final RegExp _firstNumber = RegExp(r'\d+');
+
+int _dayRank(String day) {
+  final key = day.toUpperCase();
+  for (var i = 0; i < _dayOrder.length; i++) {
+    if (key.startsWith(_dayOrder[i])) return i;
+  }
+  return _dayOrder.length;
+}
+
+int _timeRank(String slot) {
+  final m = _firstNumber.firstMatch(slot);
+  return m == null ? 1 << 30 : int.parse(m.group(0)!);
+}
+
+/// 조를 요일(월→일), 같은 요일은 시간 순서로 놓는다. 요일이나 시간을 모르는 조는 뒤로 가고, 서로 같으면 받은 순서를 지킨다
+List<MemberGroup> sortGroups(List<MemberGroup> groups) {
+  final indexed = [for (var i = 0; i < groups.length; i++) (i, groups[i])];
+  indexed.sort((a, b) {
+    final day = _dayRank(a.$2.dayOfWeek).compareTo(_dayRank(b.$2.dayOfWeek));
+    if (day != 0) return day;
+    final time = _timeRank(a.$2.timeSlot).compareTo(_timeRank(b.$2.timeSlot));
+    if (time != 0) return time;
+    return a.$1.compareTo(b.$1);
+  });
+  return [for (final e in indexed) e.$2];
+}
+
+/// 부원 정렬: 이름 오름차순(한글은 가나다, 영문은 대소문자 구분 없이), 이름이 같으면 학번 오름차순.
+/// 서버가 주는 순서에 기대지 않는다
+int compareMembers(MemberSummary a, MemberSummary b) {
+  final name = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  if (name != 0) return name;
+  final no = a.studentNo.compareTo(b.studentNo);
+  if (no != 0) return no;
+  return a.id.compareTo(b.id);
 }
 
 enum MemberFilterKind { all, admin, unassigned, group }
@@ -93,8 +148,7 @@ class MemberFilter {
   int get hashCode => Object.hash(kind, groupId);
 }
 
-/// 목록에 보일 사람: 활동 중인 사람 중에서 필터와 검색(이름 또는 학번 부분 일치)을 함께 적용한다.
-/// 순서는 받은 그대로이다 (서버가 이름 오름차순으로 준다)
+/// 목록에 보일 사람: 활동 중인 사람 중에서 필터와 검색(이름 또는 학번 부분 일치)을 함께 적용하고 [compareMembers] 순서로 놓는다
 List<MemberSummary> filterMembers(
   List<MemberSummary> members, {
   String query = '',
@@ -107,7 +161,7 @@ List<MemberSummary> filterMembers(
           filter.matches(m) &&
           (q.isEmpty || m.name.contains(q) || m.studentNo.contains(q)))
         m,
-  ];
+  ]..sort(compareMembers);
 }
 
 /// 부원 상세의 개인 메모 한 개 (이 임원이 쓴 것만 온다)
