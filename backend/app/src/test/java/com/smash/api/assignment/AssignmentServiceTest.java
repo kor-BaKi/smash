@@ -119,6 +119,37 @@ class AssignmentServiceTest {
     }
 
     @Test
+    @DisplayName("확정 - 검사를 통과한 뒤 이미 조가 생긴 부원은 건너뛰고 덮어쓰지 않는다 (동시 실행 대비)")
+    void confirm_skipsMemberAssignedMeanwhile() {
+        User member = spy(User.builder()
+                .name("김동현").studentNo("2020012060").password("pw")
+                .role(Role.MEMBER).status(Status.ACTIVE).build());
+        given(member.getId()).willReturn(1L);
+        given(member.getGroupId()).willReturn(5L);
+        Group group = mock(Group.class);
+        given(group.getId()).willReturn(2L);
+        MemberAvailability availability = mock(MemberAvailability.class);
+        given(availability.getGroup()).willReturn(group);
+
+        given(userRepository.findUnassignedMembers()).willReturn(List.of(member));
+        given(userRepository.findById(1L)).willReturn(Optional.of(member));
+        given(groupRepository.findById(2L)).willReturn(Optional.of(group));
+        given(availabilityRepository.findByUser(member)).willReturn(List.of(availability));
+
+        AssignmentConfirmRequest request = new AssignmentConfirmRequest();
+        org.springframework.test.util.ReflectionTestUtils.setField(request, "previewToken", "t");
+        org.springframework.test.util.ReflectionTestUtils.setField(request, "basedOnMemberIds", List.of(1L));
+        AssignmentConfirmRequest.AssignmentItem item = new AssignmentConfirmRequest.AssignmentItem();
+        org.springframework.test.util.ReflectionTestUtils.setField(item, "userId", 1L);
+        org.springframework.test.util.ReflectionTestUtils.setField(item, "groupId", 2L);
+        org.springframework.test.util.ReflectionTestUtils.setField(request, "assignments", List.of(item));
+
+        assignmentService.confirm(request);
+
+        verify(member, never()).assignGroup(any());
+    }
+
+    @Test
     @DisplayName("희망 요일 전체 초기화")
     void resetAllAvailability_success() {
         // when

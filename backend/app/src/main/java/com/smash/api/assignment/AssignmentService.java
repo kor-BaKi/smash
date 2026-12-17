@@ -94,10 +94,16 @@ public class AssignmentService {
         List<User> unassignedMembers = userRepository.findUnassignedMembers();
         List<Group> allGroups = groupRepository.findAll();
 
-        // 2. 조별 현재 인원 카운터
-        Map<Long, Integer> groupCount = new HashMap<>(); // Map<조id, 현재인원>
+        // 2. 조별 현재 인원 카운터. 이미 조가 있는 활동 중 부원도 센다 (일부만 배정된 상태에서 다시 돌려도 균형이 맞게).
+        //    가입 전, 불합격, 삭제된 계정은 세지 않는다. id 순으로 담아서 결과 순서가 항상 같다 (결정적)
+        Map<Long, Integer> groupCount = new TreeMap<>(); // Map<조id, 현재인원>
         for (Group group : allGroups) {
             groupCount.put(group.getId(), 0);
+        }
+        for (User assigned : userRepository.findAllActiveMembers()) {
+            if (assigned.getGroupId() != null && groupCount.containsKey(assigned.getGroupId())) {
+                groupCount.merge(assigned.getGroupId(), 1, Integer::sum);
+            }
         }
 
         // 3. 부원별 가능 조 목록 구성
@@ -162,7 +168,7 @@ public class AssignmentService {
                         .count(e.getValue()).build())
                 .toList();
 
-        // 7. previewToken 생성 (정합성 검증용)
+        // 7. previewToken 생성. 서버가 보관하지 않으므로 확정 때 검증하지 않는다 (confirm이 대상 집합 비교로 대신한다)
         String previewToken = UUID.randomUUID().toString();
         List<Long> basedOnMemberIds = unassignedMembers.stream()
                 .map(User::getId)
@@ -178,41 +184,64 @@ public class AssignmentService {
     }
 
     // 배정 확정
+    // previewToken은 받기만 하고 검증하지 않는다: 서버가 미리보기를 보관하지 않으므로 대조할 값이 없다.
+    // 대신 아래의 "현재 미배정 대상 집합 = 미리보기 때의 대상 집합" 비교가 그 역할을 한다.
+    // 전체가 한 트랜잭션이다. 어느 검사에서든 걸리면 아무것도 저장하지 않는다
     @Transactional
     public void confirm(AssignmentConfirmRequest request) {
-        // 정합성 검증 : 현재 미배정 부원 집합과 대조
+        // 1. 정합성 검증 : 현재 미배정 부원 집합과 대조
         List<Long> currentUnassignedIds = userRepository.findUnassignedMembers()
                 .stream()
                 .map(User::getId)
                 .sorted()
                 .toList();
-
         List<Long> basedOnIds = request.getBasedOnMemberIds()
                 .stream()
                 .sorted()
                 .toList();
-
         if (!currentUnassignedIds.equals(basedOnIds)) {
             throw new BusinessException("ASSIGNMENT_CONFLICT",
                     "배정 대상이 변경되었습니다. 미리보기를 다시 실행해주세요.");
         }
 
-        // 조건부 UPDATE: 이미 배정된 부원은 건너뜀
+        // 2. 배정 목록 검증 (저장 전에 전부 확인한다. 하나라도 어기면 전체가 거절된다)
+        Set<Long> basedOn = new HashSet<>(request.getBasedOnMemberIds());
+        Set<Long> seenUserIds = new HashSet<>();
+        for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
+            if (item.getUserId() == null || item.getGroupId() == null) {
+                throw new BusinessException("INVALID_REQUEST", "배정 항목에 부원과 조를 모두 입력해주세요.");
+            }
+            if (!seenUserIds.add(item.getUserId())) {
+                throw new BusinessException("INVALID_REQUEST", "같은 부원이 두 번 배정되었습니다.");
+            }
+        }
+        Map<Long, User> users = new HashMap<>();
         for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
             User user = userRepository.findById(item.getUserId())
                     .orElseThrow(() -> new BusinessException(
                             "RESOURCE_NOT_FOUND", "존재하지 않는 유저 입니다."
                     ));
-
-            if (user.getGroupId() != null) {
-                continue; // 이미 배정된 부원 skip
-            }
-
             groupRepository.findById(item.getGroupId())
                     .orElseThrow(() -> new BusinessException(
                             "RESOURCE_NOT_FOUND", "존재하지 않는 조입니다."
                     ));
+            if (!basedOn.contains(item.getUserId())) {
+                throw new BusinessException("INVALID_REQUEST", "미리보기 대상이 아닌 부원이 포함되어 있습니다.");
+            }
+            boolean available = availabilityRepository.findByUser(user).stream()
+                    .anyMatch(a -> a.getGroup().getId().equals(item.getGroupId()));
+            if (!available) {
+                throw new BusinessException("INVALID_REQUEST", "부원이 가능하다고 낸 조가 아닙니다.");
+            }
+            users.put(item.getUserId(), user);
+        }
 
+        // 3. 저장. 이미 배정된 부원은 건너뜀 (위의 대상 집합 비교를 통과했다면 동시 실행 때만 일어난다)
+        for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
+            User user = users.get(item.getUserId());
+            if (user.getGroupId() != null) {
+                continue;
+            }
             user.assignGroup(item.getGroupId());
         }
     }
