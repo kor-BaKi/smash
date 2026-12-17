@@ -251,6 +251,15 @@ public class AdminMemberService {
             throw new BusinessException(
                     "LAST_ADMIN", "마지막 임원은 일반 부원으로 바꿀 수 없습니다. 다른 임원을 먼저 지정해 주세요.");
         }
+        // 임원이 아니게 되면 조장/부조장 자리도 함께 비운다 (조장과 부조장은 임원만 맡을 수 있다). 같은 트랜잭션이다
+        if (user.getRole() == Role.ADMIN && newRole != Role.ADMIN) {
+            for (Group group : groupRepository.findByLeaderUserId(userId)) {
+                group.assignLeader(null);
+            }
+            for (Group group : groupRepository.findByViceLeaderUserId(userId)) {
+                group.assignViceLeader(null);
+            }
+        }
         user.changeRole(newRole);
     }
 

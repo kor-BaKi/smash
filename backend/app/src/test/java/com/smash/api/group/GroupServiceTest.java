@@ -6,6 +6,7 @@ import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
 import com.smash.domain.group.TimeSlot;
 import com.smash.domain.user.Role;
+import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +57,7 @@ class GroupServiceTest {
     private User userWithRole(Role role) {
         User user = mock(User.class);
         given(user.getRole()).willReturn(role);
+        given(user.getStatus()).willReturn(Status.ACTIVE);
         return user;
     }
 
