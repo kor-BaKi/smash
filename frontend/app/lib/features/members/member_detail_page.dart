@@ -326,9 +326,17 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(
-                  header: true,
-                  child: SmashLabel(d.name, style: SmashText.heading),
+                Wrap(
+                  spacing: SmashSpacing.sm,
+                  runSpacing: SmashSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: SmashLabel(d.name, style: SmashText.heading),
+                    ),
+                    MemberRolePill(isAdmin: d.isAdmin),
+                  ],
                 ),
                 const SizedBox(height: SmashSpacing.xs),
                 SmashLabel(
@@ -337,8 +345,6 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
                     SmashText.body.copyWith(color: SmashColors.textSecondary),
                   ),
                 ),
-                const SizedBox(height: SmashSpacing.sm),
-                MemberRolePill(isAdmin: d.isAdmin),
               ],
             ),
           ),
