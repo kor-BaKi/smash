@@ -191,16 +191,17 @@ class _WaitingMembersPageState extends ConsumerState<WaitingMembersPage>
         _toast('지웠어요.');
       case WaitingDeleteResult.doneAfterError:
         _toast('응답이 늦었지만 서버 목록에서 사라진 것을 확인했어요. 지웠어요.');
-      case WaitingDeleteResult.changedBefore:
+      case WaitingDeleteResult.notRemoved:
+        _toast(WaitingDeleteMessages.notRemoved, tone: SmashSnackTone.error);
+      case WaitingDeleteResult.notPending:
+        _toast(WaitingDeleteMessages.notPending, tone: SmashSnackTone.error);
+      case WaitingDeleteResult.alreadyDeleted:
         _toast(
-          '이미 지워졌거나 그 사이에 가입했어요. 가입한 사람은 지우지 않았어요. 목록을 다시 받았어요.',
+          WaitingDeleteMessages.alreadyDeleted,
           tone: SmashSnackTone.error,
         );
-      case WaitingDeleteResult.notChecked:
-        _toast(
-          '지우기 전에 서버를 확인하지 못해서 지우지 않았어요. 잠시 후 다시 시도해 주세요.',
-          tone: SmashSnackTone.error,
-        );
+      case WaitingDeleteResult.notFound:
+        _toast(WaitingDeleteMessages.notFound, tone: SmashSnackTone.error);
       case WaitingDeleteResult.failedRechecked:
         _toast(
           '지우지 못했어요. ${ErrorMessages.of(_lastError)}',

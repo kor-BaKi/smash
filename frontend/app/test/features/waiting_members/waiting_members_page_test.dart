@@ -267,8 +267,13 @@ void main() {
     });
 
     for (final (result, text) in [
-      (WaitingDeleteResult.changedBefore, '그 사이에 가입했어요. 가입한 사람은 지우지 않았어요'),
-      (WaitingDeleteResult.notChecked, '지우기 전에 서버를 확인하지 못해서 지우지 않았어요'),
+      (
+        WaitingDeleteResult.notPending,
+        '이미 가입한 부원이라 여기서 지울 수 없어요. 부원 관리에서 처리해 주세요.',
+      ),
+      (WaitingDeleteResult.alreadyDeleted, '이미 삭제된 계정이에요.'),
+      (WaitingDeleteResult.notFound, '존재하지 않는 지원자예요.'),
+      (WaitingDeleteResult.notRemoved, '지웠다고 했는데 목록에 그대로 있어요.'),
       (WaitingDeleteResult.failedUnverified, '지웠는지 확인하지 못했어요'),
       (WaitingDeleteResult.doneAfterError, '서버 목록에서 사라진 것을 확인했어요'),
     ]) {
@@ -282,6 +287,21 @@ void main() {
         expect(find.textContaining(text), findsOneWidget);
       });
     }
+
+    testWidgets('삭제 오류 문구에 서버 문구나 개발용 글자가 섞이지 않는다', (tester) async {
+      await open(
+        tester,
+        ready(items()),
+        delete: WaitingDeleteResult.notPending,
+      );
+      await openMenu(tester, '박지후');
+      await tester.tap(inSheet(find.text('삭제')));
+      await tester.pumpAndSettle();
+      await tester.tap(button('삭제하기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('MEMBER_NOT_PENDING'), findsNothing);
+      expect(find.textContaining('가입 대기 중인 계정만'), findsNothing);
+    });
   });
 
   group('직접 등록', () {

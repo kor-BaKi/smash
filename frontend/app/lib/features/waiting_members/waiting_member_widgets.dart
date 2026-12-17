@@ -5,6 +5,16 @@ import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import 'waiting_member_models.dart';
 
+/// 가입 대기 삭제 결과 안내 문구 (서버 오류 코드별. 서버 문구를 그대로 쓰지 않는다. 화면과 갤러리가 같은 글자를 쓴다)
+class WaitingDeleteMessages {
+  const WaitingDeleteMessages._();
+
+  static const notPending = '이미 가입한 부원이라 여기서 지울 수 없어요. 부원 관리에서 처리해 주세요.';
+  static const alreadyDeleted = '이미 삭제된 계정이에요.';
+  static const notFound = '존재하지 않는 지원자예요.';
+  static const notRemoved = '지웠다고 했는데 목록에 그대로 있어요. 잠시 후 다시 확인해 주세요.';
+}
+
 /// 상태 알약: 아이콘과 글자를 함께 쓴다 (색만으로 구분하지 않는다)
 class WaitingStatusPill extends StatelessWidget {
   const WaitingStatusPill({super.key, required this.status});

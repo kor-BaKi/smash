@@ -65,7 +65,14 @@ class MemberRegisterApi {
     return response.data['data'];
   }
 
-  // 지원자 삭제
+  // 가입 대기 계정(가입 전, 불합격) 삭제. 서버가 PENDING 또는 REJECTED이고 삭제되지 않은 계정만 지운다.
+  // 가입 대기 관리가 쓴다 (활동 중인 부원은 지우지 못한다: 409 MEMBER_NOT_PENDING)
+  static Future<void> deletePendingMember(int userId) async {
+    await _dio.delete('/admin/members/pending/$userId');
+  }
+
+  // 부원 삭제. 활동 중인 부원도 지운다 (부원 상세와 부원 관리가 쓴다).
+  // 가입 대기 관리는 더 이상 쓰지 않는다: 가입 대기 삭제는 [deletePendingMember]를 쓴다
   static Future<void> deleteMember(int userId) async {
     await _dio.delete('/admin/members/$userId');
   }

@@ -252,7 +252,7 @@ void main() {
 
   group('삭제', () {
     test(
-      '삭제 직전에 서버 목록을 받아 확인한 뒤 DELETE /admin/members/{id}를 보내고, 끝나면 다시 받는다',
+      '새 전용 API DELETE /admin/members/pending/{id}를 보내고(기존 /admin/members/{id}는 부르지 않는다) 끝나면 목록을 다시 받는다',
       () async {
         var members = [person(1, '가', '2026001')];
         final http = serve(
@@ -267,35 +267,165 @@ void main() {
         http.requests.clear();
         expect(await n.delete(1), WaitingDeleteResult.done);
         expect(calls(http), [
-          'GET /admin/members/pending',
-          'DELETE /admin/members/1',
+          'DELETE /admin/members/pending/1',
           'GET /admin/members/pending',
         ]);
+        expect(
+          http.requests.any((r) => path(r) == '/admin/members/1'),
+          isFalse,
+          reason: '기존 삭제 API를 부르지 않는다',
+        );
         expect(n.state.items, isEmpty);
       },
     );
 
-    test('그 사이에 가입해서 목록에서 사라졌으면 삭제 요청을 보내지 않는다 (가입한 부원을 지우지 않는다)', () async {
-      var members = [person(1, '가', '2026001')];
-      final http = serve(people: () => members);
+    test('삭제 전에 목록을 먼저 받지 않는다 (서버가 활동 중인 부원 삭제를 막는다)', () async {
+      final http = serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => ok(null),
+      );
       final n = WaitingMembersNotifier();
       await n.load();
-      members = []; // 지원자가 가입해서 활성이 되었다
       http.requests.clear();
-      expect(await n.delete(1), WaitingDeleteResult.changedBefore);
-      expect(http.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      await n.delete(1);
+      expect(calls(http).first, 'DELETE /admin/members/pending/1');
+    });
+
+    test('성공 응답인데 다시 받은 목록에 그대로 있으면 notRemoved이고 화면은 서버 목록을 따른다', () async {
+      final http = serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => ok(null), // 지운다고 했지만 목록은 그대로 (예전 서버의 버그와 같은 모양)
+      );
+      final n = WaitingMembersNotifier();
+      await n.load();
+      expect(await n.delete(1), WaitingDeleteResult.notRemoved);
+      expect(n.state.byId(1), isNotNull);
+      expect(http.requests.last.method, 'GET');
+    });
+
+    test('409 MEMBER_NOT_PENDING: notPending이고 목록을 다시 받아 맞춘다', () async {
+      var members = [person(1, '가', '2026001')];
+      final http = serve(
+        people: () => members,
+        onWrite: (o) async {
+          members = []; // 그 사이에 가입해서 이 목록에서 사라졌다
+          return err(409, 'MEMBER_NOT_PENDING');
+        },
+      );
+      final n = WaitingMembersNotifier();
+      await n.load();
+      http.requests.clear();
+      expect(await n.delete(1), WaitingDeleteResult.notPending);
+      expect(http.requests.last.method, 'GET', reason: '목록을 다시 받는다');
+      expect(n.state.items, isEmpty);
+      expect(n.state.busyIds, isEmpty);
+    });
+
+    test('409 ALREADY_DELETED: alreadyDeleted이고 목록을 다시 받는다', () async {
+      var members = [person(1, '가', '2026001')];
+      final http = serve(
+        people: () => members,
+        onWrite: (o) async {
+          members = [];
+          return err(409, 'ALREADY_DELETED');
+        },
+      );
+      final n = WaitingMembersNotifier();
+      await n.load();
+      http.requests.clear();
+      expect(await n.delete(1), WaitingDeleteResult.alreadyDeleted);
+      expect(http.requests.last.method, 'GET');
       expect(n.state.items, isEmpty);
     });
 
-    test('삭제 전에 서버 목록을 받지 못하면 삭제 요청을 보내지 않는다 (notChecked)', () async {
-      var first = true;
+    test('404: notFound이고 목록을 다시 받는다 (이전처럼 지운 것으로 보지 않는다)', () async {
+      var members = [person(1, '가', '2026001')];
       final http = serve(
-        people: () => [],
+        people: () => members,
+        onWrite: (o) async {
+          members = [];
+          return err(404, 'RESOURCE_NOT_FOUND');
+        },
+      );
+      final n = WaitingMembersNotifier();
+      await n.load();
+      http.requests.clear();
+      expect(await n.delete(1), WaitingDeleteResult.notFound);
+      expect(http.requests.last.method, 'GET');
+      expect(n.state.items, isEmpty);
+    });
+
+    test('409라도 코드가 다르거나 없으면 일반 실패로 본다 (코드를 모르면 일반 오류 문구로 폴백)', () async {
+      serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => err(409, 'SOMETHING_NEW'),
+      );
+      var n = WaitingMembersNotifier();
+      await n.load();
+      expect(await n.delete(1), WaitingDeleteResult.failedRechecked);
+      expect(n.state.lastError, isNotNull);
+
+      serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => jsonResponse(409, {'success': false}),
+      );
+      n = WaitingMembersNotifier();
+      await n.load();
+      expect(await n.delete(1), WaitingDeleteResult.failedRechecked);
+    });
+
+    test('400(본인 계정 등)과 500은 일반 실패이고 목록은 다시 받는다', () async {
+      final http = serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => err(400, 'INVALID_REQUEST'),
+      );
+      var n = WaitingMembersNotifier();
+      await n.load();
+      http.requests.clear();
+      expect(await n.delete(1), WaitingDeleteResult.failedRechecked);
+      expect(http.requests.last.method, 'GET');
+
+      serve(
+        people: () => [person(1, '가', '2026001')],
+        onWrite: (o) async => err(500),
+      );
+      n = WaitingMembersNotifier();
+      await n.load();
+      expect(await n.delete(1), WaitingDeleteResult.failedRechecked);
+    });
+
+    test('요청은 실패했지만 서버 목록에서 사라져 있으면 doneAfterError (응답만 놓침)', () async {
+      var members = [person(1, '가', '2026001')];
+      serve(
+        people: () => members,
+        onWrite: (o) async {
+          members = [];
+          throw DioException(
+            requestOptions: o,
+            type: DioExceptionType.receiveTimeout,
+          );
+        },
+      );
+      final n = WaitingMembersNotifier();
+      await n.load();
+      expect(await n.delete(1), WaitingDeleteResult.doneAfterError);
+    });
+
+    test('요청도 목록 확인도 못 하면 failedUnverified', () async {
+      var down = false;
+      serve(
+        people: () => [person(1, '가', '2026001')],
         onList: (o) async {
-          if (first) {
-            first = false;
-            return ok([person(1, '가', '2026001')]);
+          if (down) {
+            throw DioException(
+              requestOptions: o,
+              type: DioExceptionType.connectionError,
+            );
           }
+          return ok([person(1, '가', '2026001')]);
+        },
+        onWrite: (o) async {
+          down = true;
           throw DioException(
             requestOptions: o,
             type: DioExceptionType.connectionError,
@@ -304,50 +434,11 @@ void main() {
       );
       final n = WaitingMembersNotifier();
       await n.load();
-      http.requests.clear();
-      expect(await n.delete(1), WaitingDeleteResult.notChecked);
-      expect(http.requests.where((r) => r.method == 'DELETE'), isEmpty);
+      expect(await n.delete(1), WaitingDeleteResult.failedUnverified);
       expect(n.state.busyIds, isEmpty);
     });
 
-    test(
-      '요청은 실패했지만 서버 목록에서 사라져 있으면 doneAfterError, 남아 있으면 failedRechecked',
-      () async {
-        var members = [person(1, '가', '2026001')];
-        serve(
-          people: () => members,
-          onWrite: (o) async {
-            members = []; // 서버에서는 지워졌지만 응답이 오지 못했다
-            throw DioException(
-              requestOptions: o,
-              type: DioExceptionType.receiveTimeout,
-            );
-          },
-        );
-        var n = WaitingMembersNotifier();
-        await n.load();
-        expect(await n.delete(1), WaitingDeleteResult.doneAfterError);
-
-        serve(
-          people: () => [person(1, '가', '2026001')],
-          onWrite: (o) async => err(500),
-        );
-        n = WaitingMembersNotifier();
-        await n.load();
-        expect(await n.delete(1), WaitingDeleteResult.failedRechecked);
-        expect(n.state.byId(1), isNotNull);
-      },
-    );
-
-    test('404(이미 지워짐)는 지운 것과 같다. 처리 중에는 다시 보내지 않는다', () async {
-      serve(
-        people: () => [person(1, '가', '2026001')],
-        onWrite: (o) async => err(404, 'RESOURCE_NOT_FOUND'),
-      );
-      var n = WaitingMembersNotifier();
-      await n.load();
-      expect(await n.delete(1), WaitingDeleteResult.done);
-
+    test('처리 중에는 다시 보내지 않는다', () async {
       final gate = Completer<void>();
       final http = serve(
         people: () => [person(1, '가', '2026001')],
@@ -356,7 +447,7 @@ void main() {
           return ok(null);
         },
       );
-      n = WaitingMembersNotifier();
+      final n = WaitingMembersNotifier();
       await n.load();
       final first = n.delete(1);
       await Future<void>.delayed(Duration.zero);

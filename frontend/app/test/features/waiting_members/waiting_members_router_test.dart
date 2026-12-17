@@ -100,4 +100,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ApplicationsPage), findsNothing);
   });
+
+  testWidgets(
+    '운영 탭 → 지원서 관리 → 가입 대기 관리 → 삭제가 409(이미 가입한 부원)로 거절되면 안내하고 목록은 서버를 따른다',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authProvider.overrideWith(
+              (r) => FakeAuthNotifier(
+                initial: AuthState(user: galleryAdminWithGroup),
+              ),
+            ),
+            activityProvider.overrideWith((r) => FakeActivityNotifier()),
+            pollProvider.overrideWith((r) => FakePollNotifier()),
+            applicationsProvider.overrideWith(
+              (r) => FakeApplicationsNotifier(
+                initial: const ApplicationsState(
+                  phase: ListPhase.ready,
+                  formOpen: true,
+                  formStatus: FormStatus.ready,
+                ),
+              ),
+            ),
+            waitingMembersProvider.overrideWith(
+              (r) => FakeWaitingMembersNotifier(
+                deleteResult: WaitingDeleteResult.notPending,
+                initial: WaitingMembersState(
+                  phase: WaitingPhase.ready,
+                  items: const [
+                    WaitingMember(
+                      id: 1,
+                      name: '김서연',
+                      studentNo: '2026102002',
+                      status: WaitingStatus.beforeSignup,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          child: Consumer(
+            builder: (context, r, _) =>
+                MaterialApp.router(routerConfig: r.watch(routerProvider)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('^운영, ')));
+      await tester.pumpAndSettle();
+      final tile = find.widgetWithText(SmashMenuTile, '지원서 관리');
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      expect(find.byType(ApplicationsPage), findsOneWidget);
+
+      final entry = find.widgetWithText(SmashButton, '가입 대기 관리');
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.byType(WaitingMembersPage), findsOneWidget);
+      expect(find.text('김서연'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.more_vert).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('삭제'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '삭제하기'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('이미 가입한 부원이라 여기서 지울 수 없어요. 부원 관리에서 처리해 주세요.'),
+        findsOneWidget,
+      );
+      expect(find.byType(WaitingMembersPage), findsOneWidget);
+    },
+  );
 }

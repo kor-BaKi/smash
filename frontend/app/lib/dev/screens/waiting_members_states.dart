@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
 import '../../features/waiting_members/waiting_member_models.dart';
+import '../../features/waiting_members/waiting_member_widgets.dart';
 import '../../features/waiting_members/waiting_members_page.dart';
 import '../../features/waiting_members/waiting_members_provider.dart';
 import 'fake_auth.dart';
@@ -293,11 +294,38 @@ final waitingMembersScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '삭제 전에 이미 가입한 사람 안내',
+      '삭제 오류 안내 (이미 가입한 부원, 409 MEMBER_NOT_PENDING)',
       overrides: _overrides(
         _ready(_items),
         preset: const WaitingMembersPreset(
-          snack: '이미 지워졌거나 그 사이에 가입했어요. 가입한 사람은 지우지 않았어요. 목록을 다시 받았어요.',
+          snack: WaitingDeleteMessages.notPending,
+        ),
+      ),
+    ),
+    ScreenState(
+      '삭제 오류 안내 (이미 삭제된 계정, 409 ALREADY_DELETED)',
+      overrides: _overrides(
+        _ready(_items),
+        preset: const WaitingMembersPreset(
+          snack: WaitingDeleteMessages.alreadyDeleted,
+        ),
+      ),
+    ),
+    ScreenState(
+      '삭제 오류 안내 (존재하지 않는 지원자, 404)',
+      overrides: _overrides(
+        _ready(_items),
+        preset: const WaitingMembersPreset(
+          snack: WaitingDeleteMessages.notFound,
+        ),
+      ),
+    ),
+    ScreenState(
+      '삭제 오류 안내 (성공이라는데 목록에 그대로 있음)',
+      overrides: _overrides(
+        _ready(_items),
+        preset: const WaitingMembersPreset(
+          snack: WaitingDeleteMessages.notRemoved,
         ),
       ),
     ),

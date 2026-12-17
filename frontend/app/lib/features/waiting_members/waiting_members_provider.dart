@@ -29,17 +29,23 @@ enum WaitingActionResult {
 }
 
 enum WaitingDeleteResult {
-  /// 지웠다
+  /// 지웠다 (성공 응답을 받았고, 다시 받은 서버 목록에서 사라진 것도 확인했다)
   done,
 
   /// 요청은 실패했지만 서버 목록에서 그 사람이 사라져 있었다 (응답만 놓쳤다)
   doneAfterError,
 
-  /// 이미 지워졌거나 그 사이에 가입해서 이 목록에 없다 (삭제 요청은 보내지 않았다)
-  changedBefore,
+  /// 성공 응답을 받았는데 다시 받은 서버 목록에 그 사람이 그대로 있다 (지워지지 않았다. 화면은 서버 목록을 따른다)
+  notRemoved,
 
-  /// 지우기 전에 서버 목록을 확인하지 못해서 삭제 요청을 보내지 않았다
-  notChecked,
+  /// 서버가 이미 가입한 부원이라고 했다 (409 MEMBER_NOT_PENDING). 서버는 아무것도 바꾸지 않았다
+  notPending,
+
+  /// 서버가 이미 삭제된 계정이라고 했다 (409 ALREADY_DELETED)
+  alreadyDeleted,
+
+  /// 서버가 그 지원자를 찾을 수 없다고 했다 (404)
+  notFound,
 
   /// 삭제 요청이 실패했다. 서버 목록을 다시 받아 맞췄다
   failedRechecked,
@@ -244,7 +250,10 @@ class WaitingMembersNotifier extends StateNotifier<WaitingMembersState> {
         : WaitingActionResult.failedUnverified;
   }
 
-  /// 삭제 (되돌릴 수 없다). 확인은 부르는 쪽이 먼저 받는다
+  /// 삭제 (되돌릴 수 없다). 확인은 부르는 쪽이 먼저 받는다.
+  /// 가입 대기 전용 삭제 API(`DELETE /admin/members/pending/{id}`)를 쓴다. 서버가 가입 전, 불합격 계정만 지우고 활동 중인 부원,
+  /// 이미 삭제된 계정, 없는 계정은 아무것도 바꾸지 않고 오류 코드로 거절하므로 앱이 삭제 전에 목록을 다시 받아 막을 필요가 없다.
+  /// 끝나면(성공이든 실패든) 서버 목록을 다시 받아 화면을 서버 값에 맞춘다
   Future<WaitingDeleteResult> delete(int id) async {
     if (state.byId(id) == null || state.busyIds.contains(id)) {
       return WaitingDeleteResult.ignored;
@@ -252,32 +261,29 @@ class WaitingMembersNotifier extends StateNotifier<WaitingMembersState> {
     state = state.copyWith(clearLastError: true);
     _setBusy(id, true);
     try {
-      // 1) 보내기 직전에 서버 목록에서 아직 이 목록의 사람인지 확인한다
-      final List<WaitingMember> fresh;
-      try {
-        fresh = await _fetch();
-      } catch (_) {
-        return WaitingDeleteResult.notChecked;
-      }
-      state = state.copyWith(
-        phase: WaitingPhase.ready,
-        items: fresh,
-        clearLoadError: true,
-      );
-      if (!fresh.any((m) => m.id == id)) {
-        return WaitingDeleteResult.changedBefore;
-      }
-
-      // 2) 삭제 요청
       Object? error;
       try {
-        await MemberRegisterApi.deleteMember(id);
+        await MemberRegisterApi.deletePendingMember(id);
       } catch (e) {
         error = e;
       }
       final reloaded = await _reload();
-      if (error == null) return WaitingDeleteResult.done;
-      if (_statusOf(error) == 404) return WaitingDeleteResult.done;
+      if (error == null) {
+        // 성공 응답이어도 서버 목록에 그대로 있으면 지워진 것이 아니다 (화면은 다시 받은 목록을 그린다)
+        if (reloaded && state.byId(id) != null) {
+          return WaitingDeleteResult.notRemoved;
+        }
+        return WaitingDeleteResult.done;
+      }
+      final code = ErrorMessages.codeOf(error);
+      final status = _statusOf(error);
+      if (status == 409 && code == 'MEMBER_NOT_PENDING') {
+        return WaitingDeleteResult.notPending;
+      }
+      if (status == 409 && code == 'ALREADY_DELETED') {
+        return WaitingDeleteResult.alreadyDeleted;
+      }
+      if (status == 404) return WaitingDeleteResult.notFound;
       state = state.copyWith(lastError: error);
       if (reloaded && state.byId(id) == null) {
         return WaitingDeleteResult.doneAfterError;
