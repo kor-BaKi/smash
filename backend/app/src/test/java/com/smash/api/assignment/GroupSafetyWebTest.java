@@ -16,6 +16,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -112,5 +114,53 @@ class GroupSafetyWebTest {
                         .content("{\"groupId\":3}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    // ---------------------------------------------------------------- 새 학기 초기화
+
+    @Test
+    @DisplayName("초기화 요약: 인증이 없으면 401, 일반 부원은 403이고 서비스를 부르지 않는다")
+    void resetSummary_security() throws Exception {
+        mvc.perform(get("/api/v1/admin/semester/reset/summary")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/admin/semester/reset/summary").header("Authorization", "Bearer member"))
+                .andExpect(status().isForbidden());
+        verify(service, never()).getSemesterResetSummary();
+    }
+
+    @Test
+    @DisplayName("초기화 요약: 임원이면 200과 네 개 건수를 준다")
+    void resetSummary_admin_ok() throws Exception {
+        when(service.getSemesterResetSummary()).thenReturn(SemesterResetSummaryResponse.builder()
+                .releasedMemberCount(120).availabilityCount(300L).leaderCount(8).viceLeaderCount(6).build());
+        mvc.perform(get("/api/v1/admin/semester/reset/summary").header("Authorization", "Bearer admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.releasedMemberCount").value(120))
+                .andExpect(jsonPath("$.data.availabilityCount").value(300))
+                .andExpect(jsonPath("$.data.leaderCount").value(8))
+                .andExpect(jsonPath("$.data.viceLeaderCount").value(6));
+    }
+
+    @Test
+    @DisplayName("초기화 실행: 인증이 없으면 401, 일반 부원은 403이고 서비스를 부르지 않는다")
+    void reset_security() throws Exception {
+        mvc.perform(post("/api/v1/admin/semester/reset")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/admin/semester/reset").header("Authorization", "Bearer member"))
+                .andExpect(status().isForbidden());
+        verify(service, never()).resetSemester(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("초기화 실행: 옛 앱처럼 본문 없이 POST해도 200이고, releasedCount가 그대로 있으며 건수 필드가 더해졌다. 실행한 관리자 id(JWT)가 전달된다")
+    void reset_oldAppRequest_ok() throws Exception {
+        when(service.resetSemester(11L)).thenReturn(SemesterResetResponse.builder()
+                .releasedCount(120).availabilityDeletedCount(300L).leaderClearedCount(8).viceLeaderClearedCount(6).build());
+        mvc.perform(post("/api/v1/admin/semester/reset").header("Authorization", "Bearer admin"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.releasedCount").value(120))
+                .andExpect(jsonPath("$.data.availabilityDeletedCount").value(300))
+                .andExpect(jsonPath("$.data.leaderClearedCount").value(8))
+                .andExpect(jsonPath("$.data.viceLeaderClearedCount").value(6));
+        verify(service).resetSemester(11L);
     }
 }

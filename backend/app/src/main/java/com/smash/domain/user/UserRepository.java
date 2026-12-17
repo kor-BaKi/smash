@@ -31,6 +31,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     List<User> findByGroupId(Long groupId);
 
+    // 조가 배정된 모든 계정 (상태와 관계없이). 새 학기 초기화가 비울 대상이고, 초기화 영향 요약이 같은 조회로 센다
+    List<User> findByGroupIdIsNotNull();
+
     @Query("SELECT u FROM User u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL")
     List<User> findAllActiveMembers();
 

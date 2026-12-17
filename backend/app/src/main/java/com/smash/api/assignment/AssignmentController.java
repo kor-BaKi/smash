@@ -8,7 +8,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -70,10 +69,18 @@ public class AssignmentController {
         ));
     }
 
+    // 새 학기 초기화 영향 요약 (읽기 전용): 실행하기 전에 무엇이 얼마나 바뀌는지 보여 주려는 것
+    @GetMapping("/api/v1/admin/semester/reset/summary")
+    public ResponseEntity<ApiResponse<SemesterResetSummaryResponse>> getResetSummary() {
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.getSemesterResetSummary()));
+    }
+
+    // 요청 본문이 없다 (옛 앱 호환). 응답의 releasedCount는 그대로이고 건수 필드가 더해졌다
     @PostMapping("/api/v1/admin/semester/reset")
-    public ResponseEntity<ApiResponse<Map<String, Integer>>> resetSemester() {
-        int released = assignmentService.resetSemester();
-        return ResponseEntity.ok(ApiResponse.success(Map.of("releasedCount", released)));
+    public ResponseEntity<ApiResponse<SemesterResetResponse>> resetSemester(
+            @AuthenticationPrincipal Long adminId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.resetSemester(adminId)));
     }
 
     @DeleteMapping("/api/v1/admin/availability")

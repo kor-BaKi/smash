@@ -9,12 +9,14 @@ import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AssignmentService {
@@ -315,25 +317,55 @@ public class AssignmentService {
         availabilityRepository.deleteAll();
     }
 
-    // 새 학기 초기화: 전체 부원 조 배정 해제 + 가용 시간 삭제 + 조장/부조장 해제
-    // 활동/참여 기록, 회비는 건드리지 않음. 해제된 부원 수를 반환
+    // 새 학기 초기화 영향 요약 (읽기 전용). 실제 초기화(resetSemester)가 세는 것과 같은 조회로 센다
+    @Transactional(readOnly = true)
+    public SemesterResetSummaryResponse getSemesterResetSummary() {
+        int leaders = 0;
+        int vices = 0;
+        for (Group group : groupRepository.findAll()) {
+            if (group.getLeaderUserId() != null) leaders++;
+            if (group.getViceLeaderUserId() != null) vices++;
+        }
+        return SemesterResetSummaryResponse.builder()
+                .releasedMemberCount(userRepository.findByGroupIdIsNotNull().size())
+                .availabilityCount(availabilityRepository.count())
+                .leaderCount(leaders)
+                .viceLeaderCount(vices)
+                .build();
+    }
+
+    // 새 학기 초기화: 전체 부원 조 배정 해제 + 가용 시간 삭제 + 조장/부조장 해제. 전부 한 트랜잭션이다.
+    // 활동/참여 기록, 이월, 투표, 정산, 회비, 역할, 상태는 건드리지 않음. 되돌릴 수 없다.
+    // 실행한 관리자와 건수를 INFO 로그 한 줄로 남긴다 (개인정보는 남기지 않는다)
     @Transactional
-    public int resetSemester() {
+    public SemesterResetResponse resetSemester(Long adminId) {
         int released = 0;
-        for (User user : userRepository.findAll()) {
-            if (user.getGroupId() != null) {
-                user.assignGroup(null);
-                released++;
-            }
+        for (User user : userRepository.findByGroupIdIsNotNull()) {
+            user.assignGroup(null);
+            released++;
         }
 
+        long availabilityDeleted = availabilityRepository.count();
         availabilityRepository.deleteAll();
 
+        int leadersCleared = 0;
+        int vicesCleared = 0;
         for (Group group : groupRepository.findAll()) {
+            if (group.getLeaderUserId() != null) leadersCleared++;
+            if (group.getViceLeaderUserId() != null) vicesCleared++;
             group.assignLeader(null);
             group.assignViceLeader(null);
         }
 
-        return released;
+        log.info("새 학기 초기화 실행: adminId={}, releasedCount={}, availabilityDeletedCount={}, "
+                        + "leaderClearedCount={}, viceLeaderClearedCount={}",
+                adminId, released, availabilityDeleted, leadersCleared, vicesCleared);
+
+        return SemesterResetResponse.builder()
+                .releasedCount(released)
+                .availabilityDeletedCount(availabilityDeleted)
+                .leaderClearedCount(leadersCleared)
+                .viceLeaderClearedCount(vicesCleared)
+                .build();
     }
 }
