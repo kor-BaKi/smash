@@ -581,6 +581,24 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
   }
 }
 
+/// 건너뛴 이유별 문구: "이미 부원인 M명과 탈퇴한 지원자 K명은 건너뛰었어요." 건수가 0인 이유는 문구에서 뺀다. 둘 다 0이면 null
+String? acceptAllSkipText(AcceptAllResult result) {
+  final parts = [
+    if (result.skippedAlreadyMember > 0)
+      '이미 부원인 ${result.skippedAlreadyMember}명',
+    if (result.skippedAnonymized > 0) '탈퇴한 지원자 ${result.skippedAnonymized}명',
+  ];
+  if (parts.isEmpty) return null;
+  return '${parts.join('과 ')}은 건너뛰었어요. 건너뛴 지원서는 처리 대기에 남아 있어요.';
+}
+
+/// 위 두 이유가 아닌 다른 이유로 건너뛴 수 (서버가 새 이유를 더하면 여기에 잡힌다)
+int acceptAllOtherSkipped(AcceptAllResult result) {
+  final other =
+      result.skipped - result.skippedAlreadyMember - result.skippedAnonymized;
+  return other > 0 ? other : 0;
+}
+
 /// 전체 합격 결과 시트. 숫자는 서버 응답을 그대로 쓴다 (확인할 때 센 숫자와 다르면 그 사실을 알린다)
 Future<void> showAcceptAllResultSheet(
   BuildContext context,
@@ -594,18 +612,16 @@ Future<void> showAcceptAllResultSheet(
     builder: (sheetContext) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ResultLine(icon: Icons.check, text: '${result.accepted}명이 합격했어요.'),
-        if (result.skippedAlreadyMember > 0)
+        _ResultLine(icon: Icons.check, text: '${result.accepted}명을 합격 처리했어요.'),
+        if (acceptAllSkipText(result) != null)
           _ResultLine(
             icon: Icons.how_to_reg_outlined,
-            text:
-                '${result.skippedAlreadyMember}명은 이미 부원이라 건너뛰었어요. 건너뛴 지원서는 처리 대기에 남아 있어요.',
+            text: acceptAllSkipText(result)!,
           ),
-        if (result.skipped > result.skippedAlreadyMember)
+        if (acceptAllOtherSkipped(result) > 0)
           _ResultLine(
             icon: Icons.info_outline,
-            text:
-                '${result.skipped - result.skippedAlreadyMember}명은 다른 이유로 건너뛰었어요.',
+            text: '${acceptAllOtherSkipped(result)}명은 다른 이유로 건너뛰었어요.',
           ),
         if (differs)
           const _ResultLine(

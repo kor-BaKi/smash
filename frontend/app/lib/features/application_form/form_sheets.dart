@@ -10,6 +10,9 @@ import 'form_models.dart';
 /// 질문 삭제. 서버(`ApplicationService.deleteQuestion`): 질문 행을 지우고 남은 질문의 순서를 다시 매긴다. 답변은 질문 id로 연결돼 있고
 /// (`ApplicationAnswer.question`, 필수) 삭제 전에 답변을 지우지 않아서, 이 질문에 답한 지원서가 있으면 서버가 오류로 거절할 수 있다.
 /// 지원자가 이미 열어 둔 지원 화면에서 이 질문을 두고 제출하면 서버가 "존재하지 않는 질문"으로 거절한다 (`submit`)
+/// 답변이 있는 질문을 지우려 할 때의 안내 (서버 409 QUESTION_HAS_ANSWERS. 서버 문구를 그대로 쓰지 않는다)
+const questionHasAnswersMessage = '이미 답변이 있는 질문은 삭제할 수 없어요.';
+
 /// 접수 중일 때만 질문을 바꾸는 동작(추가, 지우기)에 붙이는 안내. 서버는 질문을 바로 바꾸고, 이미 열려 있는 지원 화면은 그 전의 질문 목록을 들고 있다
 /// (`apply.html`은 열 때 한 번 받는다. 지운 질문의 id로 제출하면 `RESOURCE_NOT_FOUND`로 거절된다)
 const openFormWarning = '접수 중이라 이미 열려 있는 지원 화면에서는 제출이 실패할 수 있어요.';

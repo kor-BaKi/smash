@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/application_api.dart';
 import '../../core/error/error_messages.dart';
 import 'application_models.dart';
+import 'application_widgets.dart' show anonymizedAcceptMessage;
 import 'applications_provider.dart';
 
 enum DetailPhase { loading, ready, failed, gone }
@@ -15,6 +16,9 @@ enum ApplicationActionResult {
 
   /// 이미 부원이라 서버가 막았다 (409). 서버 값을 다시 받아 화면을 맞췄다
   alreadyMember,
+
+  /// 탈퇴한 지원자의 지원서라 서버가 합격 처리를 막았다 (409 APPLICATION_ANONYMIZED). 서버 값을 다시 받아 화면을 맞췄다
+  anonymized,
 
   /// 지원서를 찾을 수 없다 (404)
   gone,
@@ -181,7 +185,12 @@ class ApplicationDetailNotifier extends StateNotifier<ApplicationDetailState> {
     onChanged?.call();
     if (error == null) return ApplicationActionResult.done;
     final status = _statusOf(error);
-    if (status == 409) return ApplicationActionResult.alreadyMember;
+    if (status == 409) {
+      if (ErrorMessages.codeOf(error) == 'APPLICATION_ANONYMIZED') {
+        return ApplicationActionResult.anonymized;
+      }
+      return ApplicationActionResult.alreadyMember;
+    }
     if (status == 404) {
       state = state.copyWith(phase: DetailPhase.gone, loadError: error);
       return ApplicationActionResult.gone;
@@ -250,6 +259,11 @@ final applicationDetailProvider = StateNotifierProvider.autoDispose
 String applicationErrorMessage(Object? error) {
   final status = error is DioException ? error.response?.statusCode : null;
   if (status == 404) return '지원서를 찾을 수 없어요. 목록을 새로고침해 주세요.';
-  if (status == 409) return '이미 부원이라 합격시킬 수 없어요.';
+  if (status == 409) {
+    if (ErrorMessages.codeOf(error) == 'APPLICATION_ANONYMIZED') {
+      return anonymizedAcceptMessage;
+    }
+    return '이미 부원이라 합격시킬 수 없어요.';
+  }
   return ErrorMessages.of(error);
 }

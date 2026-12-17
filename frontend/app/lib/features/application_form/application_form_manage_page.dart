@@ -121,6 +121,8 @@ class _ApplicationFormManagePageState
         return '$failure 입력한 내용을 서버가 받아들이지 않았어요. 다시 확인해 주세요.';
       case FormWriteResult.gone:
         return '$failure 대상이 이미 없어요. 목록을 다시 받았어요.';
+      case FormWriteResult.hasAnswers:
+        return questionHasAnswersMessage;
       case FormWriteResult.failedUnverified:
         return '$failure 처리됐는지 확인하지 못했어요. 당겨서 새로고침해 확인해 주세요.';
       case FormWriteResult.failedRechecked:

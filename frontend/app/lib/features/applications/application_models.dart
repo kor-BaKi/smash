@@ -158,12 +158,20 @@ class AcceptAllResult {
     required this.accepted,
     required this.skipped,
     required this.skippedAlreadyMember,
+    this.skippedAnonymized = 0,
     this.skippedApplicationIds = const [],
   });
 
   final int accepted;
+
+  /// 건너뛴 전체 수. 서버가 skippedAlreadyMember와 skippedAnonymized를 주면 둘의 합이다
   final int skipped;
+
+  /// 이미 부원이라 건너뛴 수 (서버가 이 값을 주지 않는 이전 서버는 skipped와 같게 본다)
   final int skippedAlreadyMember;
+
+  /// 탈퇴한 지원자의 익명화된 지원서라 건너뛴 수 (이전 서버는 이 필드가 없어서 0이다)
+  final int skippedAnonymized;
   final List<int> skippedApplicationIds;
 
   factory AcceptAllResult.fromJson(Map<String, dynamic> json) {
@@ -172,6 +180,9 @@ class AcceptAllResult {
       accepted: (json['accepted'] ?? 0) as int,
       skipped: skipped,
       skippedAlreadyMember: (json['skippedAlreadyMember'] ?? skipped) as int,
+      skippedAnonymized: json['skippedAnonymized'] is int
+          ? json['skippedAnonymized'] as int
+          : 0,
       skippedApplicationIds: [
         for (final id in (json['skippedApplicationIds'] as List?) ?? const [])
           id as int,

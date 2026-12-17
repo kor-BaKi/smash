@@ -208,6 +208,23 @@ void main() {
       expect(fake.calls, ['move 2 1']);
     });
 
+    testWidgets('답변이 있는 질문 삭제(409)는 전용 안내이고 일반 오류 문구가 아니다', (tester) async {
+      final fake = await open(
+        tester,
+        ready(form()),
+        result: FormWriteResult.hasAnswers,
+      );
+      await tapMenu(tester, 2);
+      await tester.tap(find.text('질문 지우기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '질문 지우기'));
+      await tester.pumpAndSettle();
+      expect(fake.calls, ['delete 2']);
+      expect(find.text('이미 답변이 있는 질문은 삭제할 수 없어요.'), findsOneWidget);
+      expect(find.textContaining('질문을 지우지 못했어요'), findsNothing);
+      expect(find.textContaining('QUESTION_HAS_ANSWERS'), findsNothing);
+    });
+
     testWidgets('질문 지우기는 영향을 알리는 확인을 받기 전에는 서버로 가지 않는다', (tester) async {
       final fake = await open(tester, ready(form()));
       await tapMenu(tester, 2);

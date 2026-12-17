@@ -677,6 +677,57 @@ void main() {
   });
 
   group('오류 종류', () {
+    test(
+      '409 QUESTION_HAS_ANSWERS는 hasAnswers이고 양식을 다시 받아 질문이 그대로 있다',
+      () async {
+        final http = serve(
+          form: () => formJson(),
+          onWrite: (o) async => err(409, 'QUESTION_HAS_ANSWERS'),
+        );
+        final n = FormManagementNotifier();
+        await n.load();
+        http.requests.clear();
+        expect(await n.deleteQuestion(2), FormWriteResult.hasAnswers);
+        final order = [for (final r in http.requests) '${r.method} ${path(r)}'];
+        expect(order.first, 'DELETE /admin/application-form/questions/2');
+        expect(
+          order.contains('GET /admin/application-form'),
+          isTrue,
+          reason: '양식을 다시 받는다',
+        );
+        expect(n.state.form!.questions.length, 3);
+        expect(n.state.busy, isFalse);
+      },
+    );
+
+    test('409라도 코드가 다르거나 없으면 일반 실패이다 (모르는 코드는 기존 문구로 폴백)', () async {
+      serve(
+        form: () => formJson(),
+        onWrite: (o) async => err(409, 'SOMETHING_NEW'),
+      );
+      var n = FormManagementNotifier();
+      await n.load();
+      expect(await n.deleteQuestion(1), FormWriteResult.failedRechecked);
+
+      serve(
+        form: () => formJson(),
+        onWrite: (o) async => jsonResponse(409, {'success': false}),
+      );
+      n = FormManagementNotifier();
+      await n.load();
+      expect(await n.deleteQuestion(1), FormWriteResult.failedRechecked);
+    });
+
+    test('500도 이전처럼 일반 실패이다', () async {
+      serve(
+        form: () => formJson(),
+        onWrite: (o) async => err(500, 'SERVER_ERROR'),
+      );
+      final n = FormManagementNotifier();
+      await n.load();
+      expect(await n.deleteQuestion(1), FormWriteResult.failedRechecked);
+    });
+
     test('400은 입력 거절로, 404는 대상 없음으로 구분한다', () async {
       serve(
         form: () => formJson(),

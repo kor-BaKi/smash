@@ -113,6 +113,37 @@ void main() {
       );
     });
 
+    test('전체 합격 응답: skippedAnonymized를 읽고, 없으면 0이다 (이전 서버)', () {
+      final n = AcceptAllResult.fromJson({
+        'accepted': 5,
+        'skipped': 3,
+        'skippedAlreadyMember': 2,
+        'skippedAnonymized': 1,
+        'skippedApplicationIds': [4, 9, 12],
+      });
+      expect(
+        (n.accepted, n.skipped, n.skippedAlreadyMember, n.skippedAnonymized),
+        (5, 3, 2, 1),
+      );
+      final old = AcceptAllResult.fromJson({'accepted': 3, 'skipped': 2});
+      expect(old.skippedAnonymized, 0);
+      final mid = AcceptAllResult.fromJson({
+        'accepted': 3,
+        'skipped': 2,
+        'skippedAlreadyMember': 2,
+      });
+      expect(mid.skippedAnonymized, 0);
+      expect(
+        AcceptAllResult.fromJson({
+          'accepted': 1,
+          'skipped': 0,
+          'skippedAnonymized': 'x',
+        }).skippedAnonymized,
+        0,
+        reason: '숫자가 아니면 0',
+      );
+    });
+
     test('전체 합격 응답: 이전 서버(accepted와 skipped만)도 읽는다', () {
       final r = AcceptAllResult.fromJson({'accepted': 3, 'skipped': 2});
       expect((r.accepted, r.skipped, r.skippedAlreadyMember), (3, 2, 2));
@@ -295,6 +326,29 @@ void main() {
         expect(n.state.items, hasLength(1));
       },
     );
+
+    test('전체 합격: 서버가 준 skippedAnonymized를 결과에 담는다 (경로와 요청은 그대로)', () async {
+      final http = serve(
+        onAcceptAll: (o) async => ok({
+          'accepted': 1,
+          'skipped': 3,
+          'skippedAlreadyMember': 1,
+          'skippedAnonymized': 2,
+          'skippedApplicationIds': [2, 7, 8],
+        }),
+      );
+      final n = ApplicationsNotifier();
+      await n.load();
+      http.requests.clear();
+      final out = await n.acceptAll();
+      expect(out.kind, AcceptAllKind.done);
+      expect(out.result!.skippedAnonymized, 2);
+      expect(out.result!.skippedAlreadyMember, 1);
+      expect(out.result!.skipped, 3);
+      final patch = http.requests.firstWhere((r) => r.method == 'PATCH');
+      expect(path(patch), '/admin/applications/accept-all');
+      expect(patch.data, isNull);
+    });
 
     test(
       '전체 합격: PATCH /admin/applications/accept-all (본문과 쿼리 없음), 결과 숫자를 돌려주고 목록을 다시 받는다',
@@ -550,6 +604,42 @@ void main() {
       expect(await n.accept(), ApplicationActionResult.ignored);
       expect(http.requests, isEmpty);
     });
+
+    test(
+      '409 APPLICATION_ANONYMIZED는 anonymized이고 서버 값을 다시 받아 화면을 맞춘다 (이미 부원과 구분)',
+      () async {
+        final http = serve(
+          onPatch: (o) async => err(409, 'APPLICATION_ANONYMIZED'),
+          onGet: null,
+        );
+        final n = ApplicationDetailNotifier(1);
+        await n.load();
+        http.requests.clear();
+        expect(await n.accept(), ApplicationActionResult.anonymized);
+        expect(calls(http).first, 'PATCH /admin/applications/1/accept');
+        expect(calls(http).last, 'GET /admin/applications/1');
+        expect(n.state.acting, isFalse);
+        expect(n.state.phase, isNot(DetailPhase.gone));
+      },
+    );
+
+    test(
+      '409라도 코드가 다르거나 없으면 이전처럼 alreadyMember이다 (모르는 코드는 기존 문구로 폴백)',
+      () async {
+        serve(onPatch: (o) async => err(409, 'SOMETHING_NEW'), onGet: null);
+        var n = ApplicationDetailNotifier(1);
+        await n.load();
+        expect(await n.accept(), ApplicationActionResult.alreadyMember);
+
+        serve(
+          onPatch: (o) async => jsonResponse(409, {'success': false}),
+          onGet: null,
+        );
+        n = ApplicationDetailNotifier(1);
+        await n.load();
+        expect(await n.accept(), ApplicationActionResult.alreadyMember);
+      },
+    );
 
     test('서버가 409로 막으면 alreadyMember이고 서버 값을 다시 받아 화면을 맞춘다', () async {
       final http = serve(

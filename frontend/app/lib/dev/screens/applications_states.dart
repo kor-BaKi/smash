@@ -12,6 +12,7 @@ import '../../features/home/provider/auth_provider.dart';
 import 'fake_applications.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
+import '../../features/applications/application_widgets.dart';
 import '../../features/applications/form_accept_status.dart';
 import 'screen_entry.dart';
 
@@ -334,6 +335,48 @@ final applicationsScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
+      '전체 합격 결과 (이미 부원 2명과 탈퇴한 지원자 1명 건너뜀)',
+      overrides: _listOverrides(
+        _ready(_items),
+        preset: const ApplicationsPreset(
+          result: AcceptAllResult(
+            accepted: 5,
+            skipped: 3,
+            skippedAlreadyMember: 2,
+            skippedAnonymized: 1,
+            skippedApplicationIds: [2, 5, 9],
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '전체 합격 결과 (탈퇴한 지원자 2명만 건너뜀)',
+      overrides: _listOverrides(
+        _ready(_items),
+        preset: const ApplicationsPreset(
+          result: AcceptAllResult(
+            accepted: 4,
+            skipped: 2,
+            skippedAlreadyMember: 0,
+            skippedAnonymized: 2,
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '전체 합격 결과 (건너뜀 없음)',
+      overrides: _listOverrides(
+        _ready(_items),
+        preset: const ApplicationsPreset(
+          result: AcceptAllResult(
+            accepted: 7,
+            skipped: 0,
+            skippedAlreadyMember: 0,
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
       '전체 합격 결과 (확인할 때와 숫자가 다름)',
       overrides: _listOverrides(
         _ready(_items),
@@ -463,6 +506,13 @@ final applicationReviewScreenEntry = ScreenEntry(
       overrides: _reviewOverrides(
         _detail(_app(1, '김서연', '2026101001', answers: _answers)),
         preset: const ApplicationReviewPreset(openConfirm: 'accept'),
+      ),
+    ),
+    ScreenState(
+      '합격 오류 안내 (탈퇴한 지원자, 409 APPLICATION_ANONYMIZED)',
+      overrides: _reviewOverrides(
+        _detail(_app(1, '탈퇴한 지원자', 'withdraw-app-1', answers: _answers)),
+        preset: const ApplicationReviewPreset(snack: anonymizedAcceptMessage),
       ),
     ),
     ScreenState(

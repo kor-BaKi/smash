@@ -155,6 +155,9 @@ ActivityConfirmData deleteMemoConfirm() => const ActivityConfirmData(
   destructive: true,
 );
 
+/// 탈퇴한 지원자의 지원서를 합격시키려 할 때의 안내 (서버 409 APPLICATION_ANONYMIZED. 서버 문구를 그대로 쓰지 않는다)
+const anonymizedAcceptMessage = '탈퇴한 지원자의 지원서는 합격 처리할 수 없어요.';
+
 /// 지원 접수 끄기 확인 (서버: 접수 상태 값만 바꾼다. 지원서 제출은 이 값이 켜져 있고 기간 안일 때만 받는다. `ApplicationService.submit`).
 /// 켜져 있는 두 상태에서만 부른다: 접수 중(OPEN)은 "접수를 멈출까요?", 접수 예정(NOT_STARTED)은 "접수 예정을 끌까요?".
 /// 저장된 기간이 있으면 "다시 켜기 전까지는 접수 기간이 되어도 받지 않아요."를 알린다 (끈 접수는 기간이 되어도 자동으로 켜지지 않는다)

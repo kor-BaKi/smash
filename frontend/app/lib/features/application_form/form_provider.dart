@@ -22,6 +22,9 @@ enum FormWriteResult {
   /// 대상을 찾을 수 없다 (404)
   gone,
 
+  /// 이미 답변이 있는 질문이라 지울 수 없다 (409 QUESTION_HAS_ANSWERS). 서버는 질문과 답변을 바꾸지 않았다
+  hasAnswers,
+
   /// 실패했다. 서버 값을 다시 받아 맞췄다
   failedRechecked,
 
@@ -186,6 +189,10 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
     final status = _statusOf(error);
     if (status == 404) return FormWriteResult.gone;
     if (status == 400) return FormWriteResult.invalid;
+    if (status == 409 &&
+        ErrorMessages.codeOf(error) == 'QUESTION_HAS_ANSWERS') {
+      return FormWriteResult.hasAnswers;
+    }
     final after = state.form;
     if (reloaded && after != null && verify(before, after)) {
       return FormWriteResult.doneAfterError;

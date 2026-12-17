@@ -123,6 +123,8 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
         _toast(done);
       case ApplicationActionResult.alreadyMember:
         _toast('이미 부원이라 합격시킬 수 없어요.', tone: SmashSnackTone.error);
+      case ApplicationActionResult.anonymized:
+        _toast(anonymizedAcceptMessage, tone: SmashSnackTone.error);
       case ApplicationActionResult.gone:
         break; // 화면이 "찾을 수 없어요"로 바뀐다
       case ApplicationActionResult.failedRechecked:

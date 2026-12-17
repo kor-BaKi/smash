@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/application_form/application_form_manage_page.dart';
 import '../../features/application_form/form_models.dart';
+import '../../features/application_form/form_sheets.dart';
 import '../../features/application_form/form_provider.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
@@ -248,6 +249,13 @@ final applicationFormScreenEntry = ScreenEntry(
       overrides: _overrides(
         _ready(_form()),
         preset: const ApplicationFormPreset(openPeriod: true),
+      ),
+    ),
+    ScreenState(
+      '질문 삭제 오류 안내 (답변이 있는 질문, 409 QUESTION_HAS_ANSWERS)',
+      overrides: _overrides(
+        _ready(_form()),
+        preset: const ApplicationFormPreset(snack: questionHasAnswersMessage),
       ),
     ),
     ScreenState(

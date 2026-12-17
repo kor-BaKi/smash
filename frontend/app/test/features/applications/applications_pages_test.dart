@@ -257,9 +257,138 @@ void main() {
       await tester.tap(button('전체 합격하기'));
       await tester.pumpAndSettle();
       expect(fake.calls, ['acceptAll']);
-      expect(find.text('4명이 합격했어요.'), findsOneWidget);
-      expect(find.textContaining('3명은 이미 부원이라 건너뛰었어요'), findsOneWidget);
+      expect(find.text('4명을 합격 처리했어요.'), findsOneWidget);
+      expect(find.textContaining('이미 부원인 3명은 건너뛰었어요'), findsOneWidget);
       expect(find.textContaining('확인할 때와 숫자가 달라요'), findsOneWidget);
+    });
+
+    Future<void> runAcceptAll(
+      WidgetTester tester,
+      AcceptAllResult result,
+    ) async {
+      await openList(
+        tester,
+        listState(items()),
+        onAcceptAll: () async => AcceptAllOutcome(
+          AcceptAllKind.done,
+          result: result,
+          previewAccept: result.accepted,
+        ),
+      );
+      await tester.tap(button('전체 합격'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('전체 합격하기'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('결과: 이미 부원만 건너뛰면 탈퇴한 지원자 말은 없다', (tester) async {
+      await runAcceptAll(
+        tester,
+        const AcceptAllResult(accepted: 5, skipped: 2, skippedAlreadyMember: 2),
+      );
+      expect(find.text('5명을 합격 처리했어요.'), findsOneWidget);
+      expect(find.textContaining('이미 부원인 2명은 건너뛰었어요'), findsOneWidget);
+      expect(find.textContaining('탈퇴한 지원자'), findsNothing);
+    });
+
+    testWidgets('결과: 탈퇴한 지원자만 건너뛰면 이미 부원 말은 없다', (tester) async {
+      await runAcceptAll(
+        tester,
+        const AcceptAllResult(
+          accepted: 4,
+          skipped: 2,
+          skippedAlreadyMember: 0,
+          skippedAnonymized: 2,
+        ),
+      );
+      expect(find.textContaining('탈퇴한 지원자 2명은 건너뛰었어요'), findsOneWidget);
+      expect(inSheet(find.textContaining('이미 부원')), findsNothing);
+    });
+
+    testWidgets('결과: 둘 다 있으면 한 문장으로 이유별 건수를 알린다', (tester) async {
+      await runAcceptAll(
+        tester,
+        const AcceptAllResult(
+          accepted: 5,
+          skipped: 3,
+          skippedAlreadyMember: 2,
+          skippedAnonymized: 1,
+        ),
+      );
+      expect(
+        find.text('이미 부원인 2명과 탈퇴한 지원자 1명은 건너뛰었어요. 건너뛴 지원서는 처리 대기에 남아 있어요.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('다른 이유'), findsNothing);
+    });
+
+    testWidgets('결과: 건너뜀이 없으면 건너뜀 문구가 없다', (tester) async {
+      await runAcceptAll(
+        tester,
+        const AcceptAllResult(accepted: 7, skipped: 0, skippedAlreadyMember: 0),
+      );
+      expect(find.text('7명을 합격 처리했어요.'), findsOneWidget);
+      expect(find.textContaining('건너뛰었어요'), findsNothing);
+    });
+
+    testWidgets('결과: 이전 서버 응답(skippedAnonymized 없음)은 이미 부원만 보인다', (
+      tester,
+    ) async {
+      await runAcceptAll(
+        tester,
+        AcceptAllResult.fromJson({'accepted': 3, 'skipped': 2}),
+      );
+      expect(find.textContaining('이미 부원인 2명은 건너뛰었어요'), findsOneWidget);
+      expect(find.textContaining('탈퇴한 지원자'), findsNothing);
+    });
+
+    testWidgets('결과: 알 수 없는 이유로 건너뛴 수는 따로 알린다', (tester) async {
+      await runAcceptAll(
+        tester,
+        const AcceptAllResult(
+          accepted: 1,
+          skipped: 4,
+          skippedAlreadyMember: 1,
+          skippedAnonymized: 1,
+        ),
+      );
+      expect(find.textContaining('2명은 다른 이유로 건너뛰었어요'), findsOneWidget);
+    });
+
+    test('건너뛴 이유 문구 함수: 0건인 이유는 빼고, 둘 다 0이면 null', () {
+      expect(
+        acceptAllSkipText(
+          const AcceptAllResult(
+            accepted: 1,
+            skipped: 0,
+            skippedAlreadyMember: 0,
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        acceptAllSkipText(
+          const AcceptAllResult(
+            accepted: 1,
+            skipped: 1,
+            skippedAlreadyMember: 0,
+            skippedAnonymized: 1,
+          ),
+        ),
+        '탈퇴한 지원자 1명은 건너뛰었어요. 건너뛴 지원서는 처리 대기에 남아 있어요.',
+      );
+      expect(
+        acceptAllOtherSkipped(
+          const AcceptAllResult(
+            accepted: 1,
+            skipped: 1,
+            skippedAlreadyMember: 1,
+            skippedAnonymized: 1,
+          ),
+        ),
+        0,
+        reason: '음수가 되지 않는다',
+      );
     });
 
     testWidgets('숫자가 같으면 다르다는 말을 하지 않는다', (tester) async {
@@ -280,7 +409,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('전체 합격하기'));
       await tester.pumpAndSettle();
-      expect(find.text('5명이 합격했어요.'), findsOneWidget);
+      expect(find.text('5명을 합격 처리했어요.'), findsOneWidget);
       expect(find.textContaining('숫자가 달라요'), findsNothing);
     });
 
@@ -551,6 +680,23 @@ void main() {
       await tester.tap(button('불합격 취소하기'));
       await tester.pumpAndSettle();
       expect(fake.calls, ['cancelReject']);
+    });
+
+    testWidgets('탈퇴한 지원자의 지원서(409 APPLICATION_ANONYMIZED)는 그렇게 안내한다', (
+      tester,
+    ) async {
+      await openDetail(
+        tester,
+        detail(rec(1, '탈퇴한 지원자')),
+        onAction: (_) => ApplicationActionResult.anonymized,
+      );
+      await tester.tap(button('합격 처리'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('합격 처리하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('탈퇴한 지원자의 지원서는 합격 처리할 수 없어요.'), findsOneWidget);
+      expect(find.textContaining('이미 부원'), findsNothing);
+      expect(find.textContaining('APPLICATION_ANONYMIZED'), findsNothing);
     });
 
     testWidgets('서버가 409로 막으면 이미 부원이라고 안내한다', (tester) async {
