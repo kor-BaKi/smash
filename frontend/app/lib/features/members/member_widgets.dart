@@ -63,6 +63,18 @@ class MemberAdminPill extends StatelessWidget {
   );
 }
 
+/// 권한 알약: 임원은 주색 계열, 부원은 중립 회색 계열이다 (아이콘과 글자를 함께 써서 색만으로 구분하지 않는다)
+class MemberRolePill extends StatelessWidget {
+  const MemberRolePill({super.key, required this.isAdmin});
+
+  final bool isAdmin;
+
+  @override
+  Widget build(BuildContext context) => isAdmin
+      ? const MemberAdminPill()
+      : const MemberPill(icon: Icons.person_outline, label: '부원');
+}
+
 /// 조 칩. 조가 없으면(groupId가 null) "미배정"을 노랑(warning)으로 눈에 띄게 보인다
 class MemberGroupPill extends StatelessWidget {
   const MemberGroupPill({super.key, required this.label});

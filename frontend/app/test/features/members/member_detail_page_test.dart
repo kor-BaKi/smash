@@ -1,4 +1,5 @@
 import 'package:app/core/design/components/components.dart';
+import 'package:app/core/design/tokens.dart';
 import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/features/members/member_detail_page.dart';
 import 'package:app/features/members/member_detail_provider.dart';
@@ -13,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/screen_pump.dart';
 
-/// 부원 상세: 표시, 복사와 전화 걸기, 정보 수정, 조 바꾸기, 권한 바꾸기, 메모, 삭제, 본인 보호, 오류 상태
+/// 부원 상세: 헤더 카드와 기본 정보 구조, 전화 걸기(복사 없음), 정보 수정, 조 바꾸기, 권한 바꾸기, 메모, 삭제, 본인 보호, 오류 상태
 void main() {
   setUpAll(loadPretendard);
 
@@ -155,7 +156,7 @@ void main() {
   Finder inSheet(Finder f) =>
       find.descendant(of: find.byType(SmashSheetFrame), matching: f);
 
-  group('표시와 복사', () {
+  group('표시와 구조', () {
     testWidgets('이름, 학번, 학과, 전화번호, 조, 권한, 메모가 보인다', (tester) async {
       await open(tester, ready(detail()));
       expect(find.text('김서연'), findsWidgets);
@@ -169,34 +170,104 @@ void main() {
       expect(find.text(MemberMessages.notesPrivate), findsOneWidget);
     });
 
-    testWidgets('임원이면 상단에 임원 표시가 있다', (tester) async {
-      await open(tester, ready(detail(admin: true)));
-      expect(find.text('임원'), findsWidgets);
-      expect(button('부원으로 바꾸기'), findsOneWidget);
+    testWidgets('권한 알약: 일반 부원은 "부원", 임원은 "임원"이 글자로 보인다', (tester) async {
+      await open(tester, ready(detail()));
+      expect(find.text('부원'), findsOneWidget);
+      expect(find.text('임원'), findsNothing);
     });
 
-    testWidgets('연락처가 없으면 "등록되지 않았어요"이고 그 칸에는 복사와 전화 단추가 없다', (tester) async {
+    testWidgets('권한 알약: 임원', (tester) async {
+      await open(tester, ready(detail(admin: true)));
+      expect(find.text('임원'), findsOneWidget);
+      expect(find.text('부원'), findsNothing);
+    });
+
+    testWidgets('조 패널과 권한 패널이 없다 (조와 권한 글자 단추도 없다)', (tester) async {
+      await open(tester, ready(detail()));
+      expect(find.text('권한'), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is SmashButton && w.label == '조 바꾸기'),
+        findsNothing,
+      );
+      expect(button('임원으로 지정'), findsNothing);
+      expect(button('부원으로 바꾸기'), findsNothing);
+      expect(find.text('내 권한은 여기서 바꿀 수 없어요.'), findsNothing);
+    });
+
+    testWidgets('기본 정보의 줄 순서는 이름, 학번, 학과, 조, 전화번호이고 그 앞에 헤더, 뒤에 메모와 삭제가 있다', (
+      tester,
+    ) async {
+      await open(tester, ready(detail()));
+      double top(String text) => tester.getTopLeft(find.text(text).first).dy;
+      final order = [
+        top('기본 정보'),
+        top('이름'),
+        top('학번'),
+        top('학과'),
+        top('조'),
+        top('전화번호'),
+        top('개인 메모'),
+        top('부원 삭제'),
+      ];
+      expect(order, [...order]..sort());
+      expect(tester.getTopLeft(find.text('부원')).dy, lessThan(order.first));
+    });
+
+    testWidgets('조 줄 끝에 "조 바꾸기" 아이콘이 있고 같은 줄에 조 이름이 있다', (tester) async {
+      await open(tester, ready(detail()));
+      final icon = find.bySemanticsLabel('조 바꾸기');
+      expect(icon, findsOneWidget);
+      final iconY = tester.getCenter(icon).dy;
+      expect(
+        (tester.getCenter(find.text('화요일 저녁 조')).dy - iconY).abs(),
+        lessThan(30),
+      );
+      expect(
+        tester.getSize(find.byType(SmashIconButton).at(1)).width,
+        greaterThanOrEqualTo(44),
+        reason: '0번은 헤더의 권한 아이콘, 1번이 조 줄의 아이콘',
+      );
+    });
+
+    testWidgets('조가 없으면 미배정 칩, 조 정보를 못 찾으면 "조 정보 없음"', (tester) async {
+      await open(tester, ready(detail(groupId: null)));
+      expect(find.text('미배정'), findsOneWidget);
+    });
+
+    testWidgets('조 정보를 못 찾으면 "조 정보 없음"이다 (조 번호만 있고 이름이 없음)', (tester) async {
+      await open(
+        tester,
+        ready(
+          const MemberDetail(
+            id: 4,
+            name: '김서연',
+            studentNo: '2026102002',
+            isAdmin: false,
+            status: 'ACTIVE',
+            groupId: 9,
+          ),
+        ),
+      );
+      expect(find.text('조 정보 없음'), findsOneWidget);
+      expect(find.text('미배정'), findsNothing);
+    });
+
+    testWidgets('연락처가 없으면 "등록되지 않았어요"이고 전화 걸기 아이콘이 없다', (tester) async {
       await open(tester, ready(detail(department: null, phone: '  ')));
       expect(find.text(MemberMessages.noPhone), findsNWidgets(2));
-      expect(find.bySemanticsLabel('학과 복사'), findsNothing);
-      expect(find.bySemanticsLabel('전화번호 복사'), findsNothing);
       expect(find.bySemanticsLabel('전화번호로 전화 걸기'), findsNothing);
-      expect(find.bySemanticsLabel('이름 복사'), findsOneWidget);
     });
 
-    testWidgets('값마다 눈에 보이는 복사 단추가 있고, 누르면 복사하고 "복사했어요."를 알린다', (tester) async {
+    testWidgets('복사 기능이 없다: 복사 단추, 길게 눌러 복사, "복사했어요." 모두 없다', (tester) async {
       await open(tester, ready(detail()));
-      for (final (label, value) in [
-        ('이름', '김서연'),
-        ('학번', '2026102002'),
-        ('학과', '디지털보안학과'),
-        ('전화번호', '010-1234-5678'),
-      ]) {
-        await tester.tap(find.bySemanticsLabel('$label 복사'));
-        await tester.pump();
-        expect(clipboard.last, value, reason: label);
-        expect(find.text('복사했어요.'), findsOneWidget);
-      }
+      expect(find.bySemanticsLabel(RegExp('복사')), findsNothing);
+      expect(find.byIcon(Icons.copy_outlined), findsNothing);
+      await tester.longPress(find.text('디지털보안학과'));
+      await tester.longPress(find.text('010-1234-5678'));
+      await tester.longPress(find.text('2026102002').last);
+      await tester.pump();
+      expect(clipboard, isEmpty);
+      expect(find.text('복사했어요.'), findsNothing);
     });
 
     testWidgets('전화 걸기: tel 주소로 열고, 열 수 없으면 안내한다', (tester) async {
@@ -355,7 +426,7 @@ void main() {
   group('조 바꾸기', () {
     testWidgets('시트에 조 목록이 있고 "미배정" 선택지는 없다. 고르면 그 조 번호로 호출한다', (tester) async {
       final fake = await open(tester, ready(detail()));
-      await tester.tap(button('조 바꾸기'));
+      await tester.tap(find.bySemanticsLabel('조 바꾸기'));
       await tester.pumpAndSettle();
       expect(inSheet(find.text('월요일 오후 조')), findsOneWidget);
       expect(inSheet(find.text('지금 이 조예요')), findsOneWidget);
@@ -368,7 +439,7 @@ void main() {
 
     testWidgets('지금 조를 고르면 아무것도 보내지 않는다', (tester) async {
       final fake = await open(tester, ready(detail()));
-      await tester.tap(button('조 바꾸기'));
+      await tester.tap(find.bySemanticsLabel('조 바꾸기'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.text('화요일 저녁 조')));
       await tester.pumpAndSettle();
@@ -378,7 +449,7 @@ void main() {
     testWidgets('미배정인 부원도 조를 고를 수 있다', (tester) async {
       final fake = await open(tester, ready(detail(groupId: null)));
       expect(find.text('미배정'), findsOneWidget);
-      await tester.tap(button('조 바꾸기'));
+      await tester.tap(find.bySemanticsLabel('조 바꾸기'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.text('월요일 오후 조')));
       await tester.pumpAndSettle();
@@ -392,7 +463,7 @@ void main() {
         action: MemberActionResult.failed,
         failure: http(500),
       );
-      await tester.tap(button('조 바꾸기'));
+      await tester.tap(find.bySemanticsLabel('조 바꾸기'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.text('월요일 오후 조')));
       await tester.pumpAndSettle();
@@ -400,16 +471,22 @@ void main() {
     });
   });
 
-  group('권한 바꾸기', () {
-    testWidgets('확인 시트를 거치고, 돌아가기는 호출하지 않는다', (tester) async {
+  group('권한 전환 아이콘', () {
+    Finder roleIcon(String label) => find.bySemanticsLabel(label);
+
+    testWidgets('아이콘 하나가 헤더 카드에 있고, 누르면 확인 시트를 거친다. 돌아가기는 호출하지 않는다', (
+      tester,
+    ) async {
       final fake = await open(tester, ready(detail()));
-      await tester.tap(button('임원으로 지정'));
+      expect(roleIcon('임원으로 지정'), findsOneWidget);
+      await tester.tap(roleIcon('임원으로 지정'));
       await tester.pumpAndSettle();
+      expect(fake.calls, isEmpty, reason: '시트를 건너뛰고 바로 바꾸지 않는다');
       expect(find.text('김서연님을 임원으로 지정할까요?'), findsOneWidget);
       await tester.tap(inSheet(button('돌아가기')));
       await tester.pumpAndSettle();
       expect(fake.calls, isEmpty);
-      await tester.tap(button('임원으로 지정'));
+      await tester.tap(roleIcon('임원으로 지정'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(button('임원으로 지정하기')));
       await tester.pumpAndSettle();
@@ -417,13 +494,23 @@ void main() {
       expect(find.text('김서연님을 임원으로 지정했어요.'), findsOneWidget);
     });
 
-    testWidgets('임원을 부원으로 바꾼다', (tester) async {
+    testWidgets('임원이면 "부원으로 바꾸기" 아이콘이고 확인 뒤 MEMBER 쪽으로 호출한다', (tester) async {
       final fake = await open(tester, ready(detail(admin: true)));
-      await tester.tap(button('부원으로 바꾸기'));
+      expect(roleIcon('임원으로 지정'), findsNothing);
+      await tester.tap(roleIcon('부원으로 바꾸기'));
       await tester.pumpAndSettle();
+      expect(find.text('김서연님을 부원으로 바꿀까요?'), findsOneWidget);
       await tester.tap(inSheet(button('부원으로 바꾸기')));
       await tester.pumpAndSettle();
       expect(fake.calls, ['setAdmin false']);
+    });
+
+    testWidgets('접근성: 의미 라벨과 길게 누르면 뜨는 안내가 있고 터치 영역은 44 이상이다', (tester) async {
+      await open(tester, ready(detail()));
+      expect(find.byTooltip('임원으로 지정'), findsOneWidget);
+      final size = tester.getSize(find.byType(SmashIconButton).first);
+      expect(size.width, greaterThanOrEqualTo(44));
+      expect(size.height, greaterThanOrEqualTo(44));
     });
 
     testWidgets('마지막 임원이면 정해진 문구로 알린다 (서버 문구가 아니다)', (tester) async {
@@ -432,7 +519,7 @@ void main() {
         ready(detail(admin: true)),
         action: MemberActionResult.lastAdmin,
       );
-      await tester.tap(button('부원으로 바꾸기'));
+      await tester.tap(roleIcon('부원으로 바꾸기'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(button('부원으로 바꾸기')));
       await tester.pumpAndSettle();
@@ -443,11 +530,18 @@ void main() {
       );
     });
 
-    testWidgets('내 계정은 단추가 없고 안내만 있다', (tester) async {
+    testWidgets('내 계정: 아이콘이 흐리고, 누르면 안내만 하고 시트도 서버 호출도 없다', (tester) async {
       final fake = await open(tester, ready(detail(admin: true)), selfId: 4);
-      expect(button('부원으로 바꾸기'), findsNothing);
-      expect(button('임원으로 지정'), findsNothing);
-      expect(find.text('내 권한은 여기서 바꿀 수 없어요.'), findsOneWidget);
+      final icon = roleIcon('내 권한은 바꿀 수 없어요');
+      expect(icon, findsOneWidget);
+      final button0 = tester.widget<SmashIconButton>(
+        find.byType(SmashIconButton).first,
+      );
+      expect(button0.color, SmashColors.textDisabled);
+      await tester.tap(icon);
+      await tester.pumpAndSettle();
+      expect(find.text('내 권한은 여기서 바꿀 수 없어요.'), findsOneWidget, reason: '토스트');
+      expect(find.byType(SmashSheetFrame), findsNothing);
       expect(fake.calls, isEmpty);
     });
   });

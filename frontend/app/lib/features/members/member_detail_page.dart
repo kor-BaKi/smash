@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -66,9 +65,9 @@ class MemberDetailPreset {
   final bool deleteChecked;
 }
 
-/// 부원 상세: 기본 정보(복사, 전화 걸기), 정보 수정, 조 바꾸기, 권한 바꾸기, 개인 메모, 부원 삭제.
+/// 부원 상세: 헤더 카드(이름, 학번, 권한 알약과 권한 전환 아이콘), 기본 정보(이름, 학번, 학과, 조, 전화번호), 개인 메모, 부원 삭제.
 ///
-/// - 정보 수정, 조 바꾸기, 권한 바꾸기, 메모 삭제, 부원 삭제는 시트나 확인을 거치고, 끝나면(실패해도) 서버 값을 다시 받아 화면을 맞춘다.
+/// - 조 바꾸기는 조 줄 끝의 아이콘, 전화 걸기는 전화번호 줄 끝의 아이콘이고 값을 복사하는 기능은 없다. 정보 수정, 조 바꾸기, 권한 바꾸기, 메모 삭제, 부원 삭제는 시트나 확인을 거치고, 끝나면(실패해도) 서버 값을 다시 받아 화면을 맞춘다.
 ///   조와 권한을 바꾸면 목록도 다시 받는다
 /// - 내 계정은 권한을 바꾸거나 삭제할 수 없다 (서버는 허용하지만 앱이 막는다). 그 자리에 이유를 보인다
 /// - 부원 삭제는 되돌릴 수 없는 익명화라서 "되돌릴 수 없다는 것을 확인했어요"를 체크해야 삭제 단추가 켜진다.
@@ -134,11 +133,6 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
   void _error(String text) => _toast(text, tone: SmashSnackTone.error);
 
   // ------------------------------------------------------------ 동작
-
-  Future<void> _copy(String label, String value) async {
-    await Clipboard.setData(ClipboardData(text: value));
-    _toast(MemberMessages.copied);
-  }
 
   Future<void> _call(String phone) async {
     bool ok;
@@ -306,49 +300,71 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
 
   // ------------------------------------------------------------ 화면
 
-  Widget _header(MemberDetail d) => SmashPanel(
-    child: Row(
-      children: [
-        SmashAvatar(name: d.name, size: 56),
-        const SizedBox(width: SmashSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: SmashSpacing.sm,
-                runSpacing: SmashSpacing.xs,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: SmashLabel(d.name, style: SmashText.heading),
-                  ),
-                  if (d.isAdmin) const MemberAdminPill(),
-                ],
-              ),
-              const SizedBox(height: SmashSpacing.xs),
-              SmashLabel(
-                d.studentNo,
-                style: SmashText.tabular(
-                  SmashText.body.copyWith(color: SmashColors.textSecondary),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  /// 권한 전환 아이콘을 눌렀을 때. 내 계정이면 서버로 보내지 않고 이유만 알린다
+  void _roleIconPressed(MemberDetail d, bool self) {
+    if (self) {
+      _error(MemberMessages.selfRole);
+      return;
+    }
+    _changeRole(d);
+  }
 
+  /// 헤더 카드: 이름, 학번, 권한 알약(임원/부원)과 권한 전환 아이콘 하나.
+  /// 아이콘은 임원 ↔ 부원 전환의 시작이고 확인 시트를 거친다. 내 계정이면 흐리게 보이고 누르면 이유만 알린다
+  Widget _header(MemberDetailState state, MemberDetail d, bool self) {
+    final label = self
+        ? '내 권한은 바꿀 수 없어요'
+        : (d.isAdmin ? '부원으로 바꾸기' : '임원으로 지정');
+    return SmashPanel(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SmashAvatar(name: d.name, size: 56),
+          const SizedBox(width: SmashSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: SmashLabel(d.name, style: SmashText.heading),
+                ),
+                const SizedBox(height: SmashSpacing.xs),
+                SmashLabel(
+                  d.studentNo,
+                  style: SmashText.tabular(
+                    SmashText.body.copyWith(color: SmashColors.textSecondary),
+                  ),
+                ),
+                const SizedBox(height: SmashSpacing.sm),
+                MemberRolePill(isAdmin: d.isAdmin),
+              ],
+            ),
+          ),
+          Semantics(
+            container: true,
+            child: Tooltip(
+              message: label,
+              child: SmashIconButton(
+                icon: Icons.manage_accounts_outlined,
+                semanticLabel: label,
+                color: self ? SmashColors.textDisabled : null,
+                onPressed: state.busy ? null : () => _roleIconPressed(d, self),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 기본 정보의 한 줄: 이름표(작은 글자), 값, 오른쪽 끝의 아이콘 단추(선택)
   Widget _infoRow({
     required String label,
-    required String? value,
-    required String emptyText,
-    bool tabular = false,
-    String? phoneForCall,
+    required Widget value,
+    required String semantics,
+    Widget? trailing,
   }) {
-    final text = SmashText.body;
     return Padding(
       padding: const EdgeInsets.only(bottom: SmashSpacing.xs),
       child: Row(
@@ -357,7 +373,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
           Expanded(
             child: Semantics(
               container: true,
-              label: '$label, ${value ?? emptyText}',
+              label: semantics,
               child: ExcludeSemantics(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -368,132 +384,97 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
                         color: SmashColors.textSecondary,
                       ),
                     ),
-                    SmashLabel(
-                      value ?? emptyText,
-                      style: value == null
-                          ? text.copyWith(color: SmashColors.textSecondary)
-                          : (tabular ? SmashText.tabular(text) : text),
-                    ),
+                    value,
                   ],
                 ),
               ),
             ),
           ),
-          if (value != null) ...[
-            if (phoneForCall != null)
-              SmashIconButton(
-                icon: Icons.call_outlined,
-                semanticLabel: '$label로 전화 걸기',
-                onPressed: () => _call(phoneForCall),
-              ),
-            SmashIconButton(
-              icon: Icons.copy_outlined,
-              semanticLabel: '$label 복사',
-              onPressed: () => _copy(label, value),
-            ),
-          ],
+          ?trailing,
         ],
       ),
     );
   }
 
-  Widget _infoPanel(MemberDetailState state, MemberDetail d) => SmashPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: SmashLabel('기본 정보', style: SmashText.heading),
-        ),
-        const SizedBox(height: SmashSpacing.sm),
-        _infoRow(label: '이름', value: d.name, emptyText: ''),
-        _infoRow(label: '학번', value: d.studentNo, emptyText: '', tabular: true),
-        _infoRow(
-          label: '학과',
-          value: d.departmentOrNull,
-          emptyText: MemberMessages.noDepartment,
-        ),
-        _infoRow(
-          label: '전화번호',
-          value: d.phoneOrNull,
-          emptyText: MemberMessages.noPhone,
-          tabular: true,
-          phoneForCall: d.phoneOrNull,
-        ),
-        const SizedBox(height: SmashSpacing.sm),
-        SmashButton(
-          label: '정보 수정',
-          icon: Icons.edit_outlined,
-          variant: SmashButtonVariant.secondary,
-          size: SmashButtonSize.medium,
-          isLoading: state.savingInfo,
-          onPressed: state.busy ? null : () => _editInfo(d),
-        ),
-      ],
-    ),
-  );
+  Widget _textValue(String? value, String emptyText, {bool tabular = false}) {
+    final text = SmashText.body;
+    return SmashLabel(
+      value ?? emptyText,
+      style: value == null
+          ? text.copyWith(color: SmashColors.textSecondary)
+          : (tabular ? SmashText.tabular(text) : text),
+    );
+  }
 
-  Widget _groupPanel(MemberDetailState state, MemberDetail d) => SmashPanel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: SmashLabel('조', style: SmashText.heading),
-        ),
-        const SizedBox(height: SmashSpacing.sm),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: MemberGroupPill(
-            label: d.groupId == null ? null : d.groupLabel,
+  /// 기본 정보: 이름, 학번, 학과, 조, 전화번호 순서. 조 줄의 끝에는 "조 바꾸기", 전화번호 줄의 끝에는 "전화 걸기" 아이콘이 있다
+  Widget _infoPanel(MemberDetailState state, MemberDetail d) {
+    final phone = d.phoneOrNull;
+    final groupText = d.groupId == null ? '미배정' : (d.groupLabel ?? '조 정보 없음');
+    return SmashPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: SmashLabel('기본 정보', style: SmashText.heading),
           ),
-        ),
-        const SizedBox(height: SmashSpacing.sm),
-        SmashButton(
-          label: '조 바꾸기',
-          icon: Icons.swap_horiz,
-          variant: SmashButtonVariant.secondary,
-          size: SmashButtonSize.medium,
-          isLoading: state.changingGroup,
-          onPressed: state.busy ? null : () => _changeGroup(d),
-        ),
-      ],
-    ),
-  );
-
-  Widget _rolePanel(MemberDetailState state, MemberDetail d, bool self) =>
-      SmashPanel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: SmashLabel('권한', style: SmashText.heading),
-            ),
-            const SizedBox(height: SmashSpacing.sm),
-            Align(
+          const SizedBox(height: SmashSpacing.sm),
+          _infoRow(
+            label: '이름',
+            value: _textValue(d.name, ''),
+            semantics: '이름, ${d.name}',
+          ),
+          _infoRow(
+            label: '학번',
+            value: _textValue(d.studentNo, '', tabular: true),
+            semantics: '학번, ${d.studentNo}',
+          ),
+          _infoRow(
+            label: '학과',
+            value: _textValue(d.departmentOrNull, MemberMessages.noDepartment),
+            semantics:
+                '학과, ${d.departmentOrNull ?? MemberMessages.noDepartment}',
+          ),
+          _infoRow(
+            label: '조',
+            value: Align(
               alignment: Alignment.centerLeft,
-              child: d.isAdmin
-                  ? const MemberAdminPill()
-                  : const MemberPill(icon: Icons.person_outline, label: '부원'),
-            ),
-            const SizedBox(height: SmashSpacing.sm),
-            if (self)
-              const SmashInlineNotice(message: MemberMessages.selfRole)
-            else
-              SmashButton(
-                label: d.isAdmin ? '부원으로 바꾸기' : '임원으로 지정',
-                icon: d.isAdmin
-                    ? Icons.person_outline
-                    : Icons.admin_panel_settings_outlined,
-                variant: SmashButtonVariant.secondary,
-                size: SmashButtonSize.medium,
-                isLoading: state.changingRole,
-                onPressed: state.busy ? null : () => _changeRole(d),
+              child: MemberGroupPill(
+                label: d.groupId == null ? null : (d.groupLabel ?? '조 정보 없음'),
               ),
-          ],
-        ),
-      );
+            ),
+            semantics: '조, $groupText',
+            trailing: SmashIconButton(
+              icon: Icons.swap_horiz,
+              semanticLabel: '조 바꾸기',
+              onPressed: state.busy ? null : () => _changeGroup(d),
+            ),
+          ),
+          _infoRow(
+            label: '전화번호',
+            value: _textValue(phone, MemberMessages.noPhone, tabular: true),
+            semantics: '전화번호, ${phone ?? MemberMessages.noPhone}',
+            trailing: phone == null
+                ? null
+                : SmashIconButton(
+                    icon: Icons.call_outlined,
+                    semanticLabel: '전화번호로 전화 걸기',
+                    onPressed: () => _call(phone),
+                  ),
+          ),
+          const SizedBox(height: SmashSpacing.sm),
+          SmashButton(
+            label: '정보 수정',
+            icon: Icons.edit_outlined,
+            variant: SmashButtonVariant.secondary,
+            size: SmashButtonSize.medium,
+            isLoading: state.savingInfo,
+            onPressed: state.busy ? null : () => _editInfo(d),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _notePanel(MemberDetailState state, MemberDetail d) => SmashPanel(
     child: Column(
@@ -678,13 +659,9 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
           padding: const EdgeInsets.all(SmashSpacing.md),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           children: [
-            _header(d!),
+            _header(state, d!, self),
             const SizedBox(height: SmashSpacing.md),
             _infoPanel(state, d),
-            const SizedBox(height: SmashSpacing.md),
-            _groupPanel(state, d),
-            const SizedBox(height: SmashSpacing.md),
-            _rolePanel(state, d, self),
             const SizedBox(height: SmashSpacing.md),
             _notePanel(state, d),
             const SizedBox(height: SmashSpacing.lg),
