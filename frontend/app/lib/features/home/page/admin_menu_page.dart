@@ -4,11 +4,12 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
+import '../../members/members_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'group_management_page.dart';
 import 'invite_code_page.dart';
-import 'member_management_page.dart';
+import 'group_assignment_temp_page.dart';
 import 'schedule_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
@@ -39,7 +40,7 @@ class AdminMenuSection {
   final List<AdminMenuItem> items;
 }
 
-/// 운영 메뉴: 업무 5묶음, 기능 11개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"이 더해졌다).
+/// 운영 메뉴: 업무 5묶음, 항목 12개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"과 임시 항목 "조 편성·자동 배정"이 더해졌다).
 /// 항목 이름은 연결된 화면의 이름을 따르되 "정규활동 일정"만 "정규활동 요일"로 바꿨다(화면 안의 제목은 운영 화면을 옮기는 S8에서 함께 바꾼다).
 /// 설명은 각 화면이 실제로 하는 일을 코드에서 확인해서 적었다 (`admin_menu_page_test`의 설명 목록과 화면 기능 근거 주석 참고).
 final List<AdminMenuSection> adminMenuSections = [
@@ -80,9 +81,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.manage_accounts_outlined,
         label: '부원 관리',
-        // member_management_page: 탭 부원 목록(조 변경, 상세) / 조 편성 / 자동 배정(AssignmentPage)
-        description: '부원의 조를 바꾸고 배정해요',
-        builder: (_) => const MemberManagementPage(),
+        // members_page(새 화면, S10-1): 활동 중인 부원 목록(이름·학번 검색, 임원/미배정/조별 필터) → 상세(복사와 전화 걸기, 정보 수정, 조 바꾸기, 권한 바꾸기, 개인 메모, 부원 삭제)
+        description: '부원을 찾아 정보와 조, 권한을 관리해요',
+        builder: (_) => const MembersPage(),
       ),
       AdminMenuItem(
         icon: Icons.groups_outlined,
@@ -90,6 +91,13 @@ final List<AdminMenuSection> adminMenuSections = [
         // group_management_page: 조 생성, 조장/부조장 지정, 조원 목록, 새 학기 초기화
         description: '조와 조장, 부조장을 정해요',
         builder: (_) => const GroupManagementPage(),
+      ),
+      AdminMenuItem(
+        icon: Icons.account_tree_outlined,
+        label: '조 편성·자동 배정',
+        // group_assignment_temp_page(임시, S10-2 전까지): 탭 조 편성(조별 조장·부조장·조원 표) / 자동 배정(AssignmentPage). 옛 부원 관리에서 내용 그대로 옮겼다
+        description: '조 편성 표를 보고 자동으로 배정해요',
+        builder: (_) => const GroupAssignmentTempPage(),
       ),
     ],
   ),
@@ -147,7 +155,7 @@ final List<AdminMenuSection> adminMenuSections = [
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 기능 11개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
+/// 운영진의 "운영" 탭 화면. 운영 항목 12개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
 /// - 묶음마다 구역 제목과 그 아래 타일들이다. 구조(묶음, 기능, 순서, 이동 경로)는 [adminMenuSections]가 정한다
 /// - **배치**: 폭이 충분하고 글자가 크지 않으면 2열 격자다. 한 묶음의 마지막 줄에 타일이 하나만 남으면 그 타일은

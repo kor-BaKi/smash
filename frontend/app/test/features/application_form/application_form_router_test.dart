@@ -75,6 +75,8 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('지원 폼 관리'), findsNothing);
+    await tester.ensureVisible(tile);
+    await tester.pump();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.byType(ApplicationFormManagePage), findsOneWidget);
@@ -131,6 +133,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(tile);
+    await tester.pump();
     await tester.tap(tile);
     await tester.pumpAndSettle();
     expect(find.text('접수 종료'), findsOneWidget);

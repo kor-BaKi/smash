@@ -84,6 +84,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(tile);
+      await tester.pump();
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(find.byType(ApplicationsPage), findsOneWidget);
