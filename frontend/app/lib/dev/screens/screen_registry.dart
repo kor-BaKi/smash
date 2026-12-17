@@ -15,6 +15,7 @@ import 'applications_states.dart';
 import 'waiting_members_states.dart';
 import 'application_form_states.dart';
 import 'transport_assign_states.dart';
+import 'members_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
 /// 화면을 옮길 때마다 `ScreenEntry`를 만들어 여기에 한 줄을 더한다.
@@ -32,6 +33,8 @@ final List<ScreenEntry> screenGalleryEntries = [
   applicationsScreenEntry,
   applicationReviewScreenEntry,
   waitingMembersScreenEntry,
+  membersScreenEntry,
+  memberDetailScreenEntry,
   applicationFormScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,

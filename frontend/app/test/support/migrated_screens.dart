@@ -58,6 +58,14 @@ const migratedScreens = <String>[
   'lib/features/waiting_members/waiting_member_widgets.dart', // S9-2b 상태 알약과 확인 시트 문구
   'lib/features/waiting_members/waiting_member_models.dart', // S9-2b 가입 대기 모델
   'lib/features/waiting_members/waiting_members_provider.dart', // S9-2b 가입 대기 상태
+  'lib/features/members/members_page.dart', // S10-1 부원 목록
+  'lib/features/members/member_detail_page.dart', // S10-1 부원 상세
+  'lib/features/members/member_sheets.dart', // S10-1 정보 수정, 조 고르기, 삭제 확인 시트
+  'lib/features/members/member_widgets.dart', // S10-1 임원과 조 알약, 확인 시트 문구
+  'lib/features/members/member_models.dart', // S10-1 부원 모델과 필터
+  'lib/features/members/members_provider.dart', // S10-1 부원 목록 상태
+  'lib/features/members/member_detail_provider.dart', // S10-1 부원 상세 상태와 처리
+  'lib/features/members/member_messages.dart', // S10-1 오류 코드별 안내 문구
   'lib/features/applications/form_accept_status.dart', // S9-3 접수 상태 세 가지와 안내 문구
   'lib/features/application_form/application_form_manage_page.dart', // S9-3 지원서 양식 관리
   'lib/features/application_form/form_sheets.dart', // S9-3 질문 추가, 기간, 새 양식 시트
