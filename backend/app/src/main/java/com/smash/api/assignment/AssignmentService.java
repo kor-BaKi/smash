@@ -5,15 +5,18 @@ import com.smash.domain.availability.MemberAvailability;
 import com.smash.domain.availability.MemberAvailabilityRepository;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
+import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AssignmentService {
@@ -93,10 +96,16 @@ public class AssignmentService {
         List<User> unassignedMembers = userRepository.findUnassignedMembers();
         List<Group> allGroups = groupRepository.findAll();
 
-        // 2. 조별 현재 인원 카운터
-        Map<Long, Integer> groupCount = new HashMap<>(); // Map<조id, 현재인원>
+        // 2. 조별 현재 인원 카운터. 이미 조가 있는 활동 중 부원도 센다 (일부만 배정된 상태에서 다시 돌려도 균형이 맞게).
+        //    가입 전, 불합격, 삭제된 계정은 세지 않는다. id 순으로 담아서 결과 순서가 항상 같다 (결정적)
+        Map<Long, Integer> groupCount = new TreeMap<>(); // Map<조id, 현재인원>
         for (Group group : allGroups) {
             groupCount.put(group.getId(), 0);
+        }
+        for (User assigned : userRepository.findAllActiveMembers()) {
+            if (assigned.getGroupId() != null && groupCount.containsKey(assigned.getGroupId())) {
+                groupCount.merge(assigned.getGroupId(), 1, Integer::sum);
+            }
         }
 
         // 3. 부원별 가능 조 목록 구성
@@ -161,7 +170,7 @@ public class AssignmentService {
                         .count(e.getValue()).build())
                 .toList();
 
-        // 7. previewToken 생성 (정합성 검증용)
+        // 7. previewToken 생성. 서버가 보관하지 않으므로 확정 때 검증하지 않는다 (confirm이 대상 집합 비교로 대신한다)
         String previewToken = UUID.randomUUID().toString();
         List<Long> basedOnMemberIds = unassignedMembers.stream()
                 .map(User::getId)
@@ -177,52 +186,83 @@ public class AssignmentService {
     }
 
     // 배정 확정
+    // previewToken은 받기만 하고 검증하지 않는다: 서버가 미리보기를 보관하지 않으므로 대조할 값이 없다.
+    // 대신 아래의 "현재 미배정 대상 집합 = 미리보기 때의 대상 집합" 비교가 그 역할을 한다.
+    // 전체가 한 트랜잭션이다. 어느 검사에서든 걸리면 아무것도 저장하지 않는다
     @Transactional
     public void confirm(AssignmentConfirmRequest request) {
-        // 정합성 검증 : 현재 미배정 부원 집합과 대조
+        // 1. 정합성 검증 : 현재 미배정 부원 집합과 대조
         List<Long> currentUnassignedIds = userRepository.findUnassignedMembers()
                 .stream()
                 .map(User::getId)
                 .sorted()
                 .toList();
-
         List<Long> basedOnIds = request.getBasedOnMemberIds()
                 .stream()
                 .sorted()
                 .toList();
-
         if (!currentUnassignedIds.equals(basedOnIds)) {
             throw new BusinessException("ASSIGNMENT_CONFLICT",
                     "배정 대상이 변경되었습니다. 미리보기를 다시 실행해주세요.");
         }
 
-        // 조건부 UPDATE: 이미 배정된 부원은 건너뜀
+        // 2. 배정 목록 검증 (저장 전에 전부 확인한다. 하나라도 어기면 전체가 거절된다)
+        Set<Long> basedOn = new HashSet<>(request.getBasedOnMemberIds());
+        Set<Long> seenUserIds = new HashSet<>();
+        for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
+            if (item.getUserId() == null || item.getGroupId() == null) {
+                throw new BusinessException("INVALID_REQUEST", "배정 항목에 부원과 조를 모두 입력해주세요.");
+            }
+            if (!seenUserIds.add(item.getUserId())) {
+                throw new BusinessException("INVALID_REQUEST", "같은 부원이 두 번 배정되었습니다.");
+            }
+        }
+        Map<Long, User> users = new HashMap<>();
         for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
             User user = userRepository.findById(item.getUserId())
                     .orElseThrow(() -> new BusinessException(
                             "RESOURCE_NOT_FOUND", "존재하지 않는 유저 입니다."
                     ));
-
-            if (user.getGroupId() != null) {
-                continue; // 이미 배정된 부원 skip
-            }
-
             groupRepository.findById(item.getGroupId())
                     .orElseThrow(() -> new BusinessException(
                             "RESOURCE_NOT_FOUND", "존재하지 않는 조입니다."
                     ));
+            if (!basedOn.contains(item.getUserId())) {
+                throw new BusinessException("INVALID_REQUEST", "미리보기 대상이 아닌 부원이 포함되어 있습니다.");
+            }
+            boolean available = availabilityRepository.findByUser(user).stream()
+                    .anyMatch(a -> a.getGroup().getId().equals(item.getGroupId()));
+            if (!available) {
+                throw new BusinessException("INVALID_REQUEST", "부원이 가능하다고 낸 조가 아닙니다.");
+            }
+            users.put(item.getUserId(), user);
+        }
 
+        // 3. 저장. 이미 배정된 부원은 건너뜀 (위의 대상 집합 비교를 통과했다면 동시 실행 때만 일어난다)
+        for (AssignmentConfirmRequest.AssignmentItem item : request.getAssignments()) {
+            User user = users.get(item.getUserId());
+            if (user.getGroupId() != null) {
+                continue;
+            }
             user.assignGroup(item.getGroupId());
         }
     }
 
-    // 개벌 배정 수정
+    // 개별 배정 수정 (부원 상세의 "조 바꾸기", 자동 배정 화면의 미배정자 수동 배정이 쓴다).
+    // 활동 중(ACTIVE)이고 삭제되지 않은 부원만 받는다. 이미 조가 있는 부원의 조를 바꾸는 것은 허용한다
     @Transactional
     public void assignMember(Long userId, Long groupId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
                 ));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다.");
+        }
+        if (user.getStatus() != Status.ACTIVE) {
+            throw new BusinessException(
+                    "MEMBER_NOT_ACTIVE", "가입이 끝난 부원만 조에 배정할 수 있습니다.");
+        }
 
         groupRepository.findById(groupId)
                 .orElseThrow(() -> new BusinessException(
@@ -230,6 +270,33 @@ public class AssignmentService {
                 ));
 
         user.assignGroup(groupId);
+    }
+
+    // 조 비우기 (미배정으로 되돌리기). 삭제된 계정은 404, 이미 조가 없으면 아무것도 하지 않고 성공한다 (멱등).
+    // 가입 전, 불합격 같은 ACTIVE가 아닌 계정도 정리할 수 있게 허용한다.
+    // 비우는 부원이 그 조의 조장이나 부조장이면 그 자리도 함께 비운다 (조장이 조원이 아닌 상태로 남지 않게)
+    @Transactional
+    public void releaseMember(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
+                ));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다.");
+        }
+        Long groupId = user.getGroupId();
+        if (groupId == null) {
+            return;
+        }
+        groupRepository.findById(groupId).ifPresent(group -> {
+            if (userId.equals(group.getLeaderUserId())) {
+                group.assignLeader(null);
+            }
+            if (userId.equals(group.getViceLeaderUserId())) {
+                group.assignViceLeader(null);
+            }
+        });
+        user.assignGroup(null);
     }
 
     // 미배정자 목록
@@ -250,25 +317,55 @@ public class AssignmentService {
         availabilityRepository.deleteAll();
     }
 
-    // 새 학기 초기화: 전체 부원 조 배정 해제 + 가용 시간 삭제 + 조장/부조장 해제
-    // 활동/참여 기록, 회비는 건드리지 않음. 해제된 부원 수를 반환
+    // 새 학기 초기화 영향 요약 (읽기 전용). 실제 초기화(resetSemester)가 세는 것과 같은 조회로 센다
+    @Transactional(readOnly = true)
+    public SemesterResetSummaryResponse getSemesterResetSummary() {
+        int leaders = 0;
+        int vices = 0;
+        for (Group group : groupRepository.findAll()) {
+            if (group.getLeaderUserId() != null) leaders++;
+            if (group.getViceLeaderUserId() != null) vices++;
+        }
+        return SemesterResetSummaryResponse.builder()
+                .releasedMemberCount(userRepository.findByGroupIdIsNotNull().size())
+                .availabilityCount(availabilityRepository.count())
+                .leaderCount(leaders)
+                .viceLeaderCount(vices)
+                .build();
+    }
+
+    // 새 학기 초기화: 전체 부원 조 배정 해제 + 가용 시간 삭제 + 조장/부조장 해제. 전부 한 트랜잭션이다.
+    // 활동/참여 기록, 이월, 투표, 정산, 회비, 역할, 상태는 건드리지 않음. 되돌릴 수 없다.
+    // 실행한 관리자와 건수를 INFO 로그 한 줄로 남긴다 (개인정보는 남기지 않는다)
     @Transactional
-    public int resetSemester() {
+    public SemesterResetResponse resetSemester(Long adminId) {
         int released = 0;
-        for (User user : userRepository.findAll()) {
-            if (user.getGroupId() != null) {
-                user.assignGroup(null);
-                released++;
-            }
+        for (User user : userRepository.findByGroupIdIsNotNull()) {
+            user.assignGroup(null);
+            released++;
         }
 
+        long availabilityDeleted = availabilityRepository.count();
         availabilityRepository.deleteAll();
 
+        int leadersCleared = 0;
+        int vicesCleared = 0;
         for (Group group : groupRepository.findAll()) {
+            if (group.getLeaderUserId() != null) leadersCleared++;
+            if (group.getViceLeaderUserId() != null) vicesCleared++;
             group.assignLeader(null);
             group.assignViceLeader(null);
         }
 
-        return released;
+        log.info("새 학기 초기화 실행: adminId={}, releasedCount={}, availabilityDeletedCount={}, "
+                        + "leaderClearedCount={}, viceLeaderClearedCount={}",
+                adminId, released, availabilityDeleted, leadersCleared, vicesCleared);
+
+        return SemesterResetResponse.builder()
+                .releasedCount(released)
+                .availabilityDeletedCount(availabilityDeleted)
+                .leaderClearedCount(leadersCleared)
+                .viceLeaderClearedCount(vicesCleared)
+                .build();
     }
 }

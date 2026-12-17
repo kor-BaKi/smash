@@ -90,6 +90,7 @@ public class GlobalExceptionHandler {
                  "SETTLEMENT_EXISTS",
                  "MEMBER_NOT_PENDING",
                  "ALREADY_DELETED",
+                 "MEMBER_NOT_ACTIVE",
                  "APPLICATION_ANONYMIZED",
                  "QUESTION_HAS_ANSWERS"  -> HttpStatus.CONFLICT;
 
