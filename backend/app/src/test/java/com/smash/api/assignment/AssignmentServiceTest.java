@@ -132,7 +132,9 @@ class AssignmentServiceTest {
     @DisplayName("수동 조 배정 성공")
     void assignMember_success() {
         // given
-        User member = mock(User.class);
+        User member = spy(User.builder()
+                .name("김동현").studentNo("2020012060").password("pw")
+                .role(Role.MEMBER).status(Status.ACTIVE).build());
         Group group = mock(Group.class);
 
         given(userRepository.findById(1L)).willReturn(Optional.of(member));

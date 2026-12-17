@@ -23,7 +23,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     int countByGroupId(Long groupId);
 
-    @Query("SELECT u FROM User u WHERE u.groupId IS NULL AND (u.status = 'ACTIVE' OR u.status = 'PENDING') AND u.deletedAt IS NULL")
+    // 자동 배정 대상이자 "미배정 부원" 목록: 조가 없고, 활동 중(ACTIVE)이고, 삭제되지 않은 사람.
+    // 가입 전(PENDING)과 불합격(REJECTED) 계정은 가능 요일을 낼 수 없어 항상 미배정으로 보이므로 제외한다. 임원은 포함한다.
+    // 미리보기, 확정의 대상 비교, GET /admin/members/unassigned가 모두 이 조회를 쓴다 (기준이 어긋나지 않게)
+    @Query("SELECT u FROM User u WHERE u.groupId IS NULL AND u.status = 'ACTIVE' AND u.deletedAt IS NULL")
     List<User> findUnassignedMembers();
 
     List<User> findByGroupId(Long groupId);

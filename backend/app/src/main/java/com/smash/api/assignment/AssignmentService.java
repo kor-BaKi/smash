@@ -5,6 +5,7 @@ import com.smash.domain.availability.MemberAvailability;
 import com.smash.domain.availability.MemberAvailabilityRepository;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
+import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -216,13 +217,21 @@ public class AssignmentService {
         }
     }
 
-    // 개벌 배정 수정
+    // 개별 배정 수정 (부원 상세의 "조 바꾸기", 자동 배정 화면의 미배정자 수동 배정이 쓴다).
+    // 활동 중(ACTIVE)이고 삭제되지 않은 부원만 받는다. 이미 조가 있는 부원의 조를 바꾸는 것은 허용한다
     @Transactional
     public void assignMember(Long userId, Long groupId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
                 ));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다.");
+        }
+        if (user.getStatus() != Status.ACTIVE) {
+            throw new BusinessException(
+                    "MEMBER_NOT_ACTIVE", "가입이 끝난 부원만 조에 배정할 수 있습니다.");
+        }
 
         groupRepository.findById(groupId)
                 .orElseThrow(() -> new BusinessException(
@@ -230,6 +239,33 @@ public class AssignmentService {
                 ));
 
         user.assignGroup(groupId);
+    }
+
+    // 조 비우기 (미배정으로 되돌리기). 삭제된 계정은 404, 이미 조가 없으면 아무것도 하지 않고 성공한다 (멱등).
+    // 가입 전, 불합격 같은 ACTIVE가 아닌 계정도 정리할 수 있게 허용한다.
+    // 비우는 부원이 그 조의 조장이나 부조장이면 그 자리도 함께 비운다 (조장이 조원이 아닌 상태로 남지 않게)
+    @Transactional
+    public void releaseMember(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
+                ));
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다.");
+        }
+        Long groupId = user.getGroupId();
+        if (groupId == null) {
+            return;
+        }
+        groupRepository.findById(groupId).ifPresent(group -> {
+            if (userId.equals(group.getLeaderUserId())) {
+                group.assignLeader(null);
+            }
+            if (userId.equals(group.getViceLeaderUserId())) {
+                group.assignViceLeader(null);
+            }
+        });
+        user.assignGroup(null);
     }
 
     // 미배정자 목록

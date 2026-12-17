@@ -56,6 +56,13 @@ public class AssignmentController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
+    // 조 비우기 (미배정으로 되돌리기). 이미 조가 없으면 그대로 성공한다
+    @DeleteMapping("/api/v1/admin/members/{userId}/group")
+    public ResponseEntity<ApiResponse<Void>> releaseMember(@PathVariable Long userId) {
+        assignmentService.releaseMember(userId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
     @GetMapping("/api/v1/admin/members/unassigned")
     public ResponseEntity<ApiResponse<List<AssignmentPreviewResponse.UnassignedItem>>> getUnassigned() {
         return ResponseEntity.ok(ApiResponse.success(
