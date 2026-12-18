@@ -4,10 +4,10 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
+import '../../groups/groups_page.dart';
 import '../../members/members_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
-import 'group_management_page.dart';
 import 'invite_code_page.dart';
 import 'group_assignment_temp_page.dart';
 import 'schedule_page.dart';
@@ -87,10 +87,10 @@ final List<AdminMenuSection> adminMenuSections = [
       ),
       AdminMenuItem(
         icon: Icons.groups_outlined,
-        label: '조 편성 관리',
-        // group_management_page: 조 생성, 조장/부조장 지정, 조원 목록, 새 학기 초기화
-        description: '조와 조장, 부조장을 정해요',
-        builder: (_) => const GroupManagementPage(),
+        label: '조 관리',
+        // groups_page(새 화면, S10-2): 조 목록(조장, 부조장, 인원) → 조 상세(조장/부조장 지정·해제, 조원 목록, 조에서 빼기), 조 만들기
+        description: '조를 만들고 조장과 조원을 관리해요',
+        builder: (_) => const GroupsPage(),
       ),
       AdminMenuItem(
         icon: Icons.account_tree_outlined,

@@ -251,7 +251,7 @@ Future<int?> showMemberGroupSheet(
           child: SmashStateMessage(
             icon: Icons.groups_outlined,
             title: '고를 수 있는 조가 없어요',
-            message: '조 편성 관리에서 조를 먼저 만들어 주세요.',
+            message: '조 관리에서 조를 먼저 만들어 주세요.',
           ),
         );
       }

@@ -56,10 +56,16 @@ class MemberGroup {
     required this.label,
     this.dayOfWeek = '',
     this.timeSlot = '',
+    this.leaderUserId,
+    this.viceLeaderUserId,
   });
 
   final int id;
   final String label;
+
+  /// 조장과 부조장의 사용자 번호 (없으면 null). 조 관리가 쓴다
+  final int? leaderUserId;
+  final int? viceLeaderUserId;
 
   /// 서버가 준 요일 글자 (MON, TUE, ...). 모르면 빈 글자
   final String dayOfWeek;
@@ -75,6 +81,8 @@ class MemberGroup {
       label: (json['label'] ?? '') as String,
       dayOfWeek: (json['dayOfWeek'] ?? '') as String,
       timeSlot: (json['timeSlot'] ?? '') as String,
+      leaderUserId: json['leaderUserId'] as int?,
+      viceLeaderUserId: json['viceLeaderUserId'] as int?,
     );
   }
 }

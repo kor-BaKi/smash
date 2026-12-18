@@ -66,6 +66,12 @@ const migratedScreens = <String>[
   'lib/features/members/members_provider.dart', // S10-1 부원 목록 상태
   'lib/features/members/member_detail_provider.dart', // S10-1 부원 상세 상태와 처리
   'lib/features/members/member_messages.dart', // S10-1 오류 코드별 안내 문구
+  'lib/features/groups/groups_page.dart', // S10-2 조 관리 목록
+  'lib/features/groups/group_detail_page.dart', // S10-2 조 상세
+  'lib/features/groups/group_sheets.dart', // S10-2 조 만들기, 조장 고르기 시트와 확인 문구
+  'lib/features/groups/group_models.dart', // S10-2 조 요약 계산
+  'lib/features/groups/groups_provider.dart', // S10-2 조 관리 쓰기
+  'lib/features/groups/group_messages.dart', // S10-2 오류 코드별 안내 문구
   'lib/features/applications/form_accept_status.dart', // S9-3 접수 상태 세 가지와 안내 문구
   'lib/features/application_form/application_form_manage_page.dart', // S9-3 지원서 양식 관리
   'lib/features/application_form/form_sheets.dart', // S9-3 질문 추가, 기간, 새 양식 시트

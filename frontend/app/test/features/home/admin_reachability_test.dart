@@ -13,7 +13,7 @@ import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/activity_admin/attendance_page.dart';
 import 'package:app/features/home/page/dues_page.dart';
 import 'package:app/features/home/page/free_period_page.dart';
-import 'package:app/features/home/page/group_management_page.dart';
+import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/invite_code_page.dart';
 import 'package:app/features/home/page/group_assignment_temp_page.dart';
@@ -65,7 +65,7 @@ void main() {
     '호차 배정': TransportAssignPage,
     '출석 현황': AttendanceStatusPage,
     '부원 관리': MembersPage,
-    '조 편성 관리': GroupManagementPage,
+    '조 관리': GroupsPage,
     '조 편성·자동 배정': GroupAssignmentTempPage,
     '지원서 관리': ApplicationsPage,
     '지원서 양식 관리': ApplicationFormManagePage,
@@ -80,7 +80,7 @@ void main() {
     '호차 배정': 'TransportAssignPage',
     '출석 현황': 'AttendanceStatusPage',
     '부원 관리': 'MembersPage',
-    '조 편성 관리': 'GroupManagementPage',
+    '조 관리': 'GroupsPage',
     '조 편성·자동 배정': 'GroupAssignmentTempPage',
     '지원서 관리': 'ApplicationsPage',
     '지원서 양식 관리': 'ApplicationFormManagePage',

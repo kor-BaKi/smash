@@ -17,7 +17,7 @@ void main() {
   const expectedSections = {
     '활동과 사진': ['날짜별 활동 관리', '호차 배정'],
     '출석': ['출석 현황'],
-    '부원과 조': ['부원 관리', '조 편성 관리', '조 편성·자동 배정'],
+    '부원과 조': ['부원 관리', '조 관리', '조 편성·자동 배정'],
     '모집': ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
     '학기와 재정': ['정규활동 요일', '자유활동 기간 설정', '회비 관리'],
   };
@@ -35,7 +35,7 @@ void main() {
     '자유활동 기간 설정',
     '회비 관리',
   ];
-  const renamed = {'정규활동 일정': '정규활동 요일'};
+  const renamed = {'정규활동 일정': '정규활동 요일', '조 편성 관리': '조 관리'};
 
   /// 예전 Drawer에 없던 새 항목
   const added = ['호차 배정', '조 편성·자동 배정'];
@@ -47,7 +47,7 @@ void main() {
     '호차 배정': '활동 당일 호차를 나눠요',
     '출석 현황': '조별 출석과 미달자를 봐요',
     '부원 관리': '부원을 찾아 정보와 조, 권한을 관리해요',
-    '조 편성 관리': '조와 조장, 부조장을 정해요',
+    '조 관리': '조를 만들고 조장과 조원을 관리해요',
     '조 편성·자동 배정': '조 편성 표를 보고 자동으로 배정해요',
     '지원서 관리': '지원서를 보고 합격을 정해요',
     '지원서 양식 관리': '지원서 질문과 기간을 정해요',
@@ -72,7 +72,7 @@ void main() {
     expect(adminMenuSections.expand((s) => s.items).length, 12);
   });
 
-  test('예전 Drawer의 기능 10개가 하나도 빠지지 않았다 (이름이 바뀐 것은 정규활동 요일뿐)', () {
+  test('예전 Drawer의 기능 10개가 하나도 빠지지 않았다 (이름이 바뀐 것은 정규활동 요일과 조 관리)', () {
     final now = adminMenuSections
         .expand((s) => s.items)
         .map((i) => i.label)
@@ -83,7 +83,7 @@ void main() {
       ...added,
     ];
     expect(now.toSet(), expected.toSet());
-    expect(renamed.length, 1);
+    expect(renamed.length, 2);
     expect(now, isNot(contains('정규활동 일정')));
   });
 
@@ -112,7 +112,7 @@ void main() {
       Icons.local_taxi_outlined, // 호차 배정
       Icons.fact_check_outlined, // 출석 현황
       Icons.manage_accounts_outlined, // 부원 관리
-      Icons.groups_outlined, // 조 편성 관리
+      Icons.groups_outlined, // 조 관리
       Icons.account_tree_outlined, // 조 편성·자동 배정
       Icons.assignment_outlined, // 지원서 관리
       Icons.edit_note_outlined, // 지원서 양식 관리
@@ -306,12 +306,12 @@ void main() {
         SmashMenuTileLayout.compact,
         SmashMenuTileLayout.compact,
       ]);
-      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+      expect(layouts(tester, ['부원 관리', '조 관리']), [
         SmashMenuTileLayout.compact,
         SmashMenuTileLayout.compact,
       ]);
       final a = rectOf(tester, '부원 관리');
-      final b = rectOf(tester, '조 편성 관리');
+      final b = rectOf(tester, '조 관리');
       expect(a.top, closeTo(b.top, 0.5), reason: '같은 줄');
       expect(a.height, closeTo(b.height, 0.5), reason: '같은 높이');
       expect(a.right, lessThan(b.left), reason: '왼쪽과 오른쪽');
@@ -377,7 +377,7 @@ void main() {
 
     testWidgets('폭 390: 2열이다', (tester) async {
       await show(tester, width: 390);
-      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+      expect(layouts(tester, ['부원 관리', '조 관리']), [
         SmashMenuTileLayout.compact,
         SmashMenuTileLayout.compact,
       ]);
@@ -385,13 +385,13 @@ void main() {
 
     testWidgets('폭 320은 칸이 150보다 좁아서 글자 1.0배에서도 1열이다', (tester) async {
       await show(tester, width: 320);
-      expect(layouts(tester, ['부원 관리', '조 편성 관리']), [
+      expect(layouts(tester, ['부원 관리', '조 관리']), [
         SmashMenuTileLayout.wide,
         SmashMenuTileLayout.wide,
       ]);
       expect(
         rectOf(tester, '부원 관리').bottom,
-        lessThanOrEqualTo(rectOf(tester, '조 편성 관리').top),
+        lessThanOrEqualTo(rectOf(tester, '조 관리').top),
       );
     });
 
@@ -471,7 +471,7 @@ void main() {
         '호차 배정': 'TransportAssignPage',
         '출석 현황': 'AttendanceStatusPage',
         '부원 관리': 'MembersPage',
-        '조 편성 관리': 'GroupManagementPage',
+        '조 관리': 'GroupsPage',
         '조 편성·자동 배정': 'GroupAssignmentTempPage',
         '지원서 관리': 'ApplicationsPage',
         '지원서 양식 관리': 'ApplicationFormManagePage',
