@@ -194,8 +194,15 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     );
     if (groupId == null || !mounted) return;
     final label = groups.where((g) => g.id == groupId).firstOrNull?.label;
+    final result = await _n.changeGroup(groupId);
+    if (!mounted) return;
+    if (result == MemberActionResult.failed &&
+        MemberMessages.codeOf(_lastError) == 'MEMBER_NOT_ACTIVE') {
+      _error(MemberMessages.groupNotActive);
+      return;
+    }
     _report(
-      await _n.changeGroup(groupId),
+      result,
       '${d.name}님의 조를 ${label ?? '선택한 조'}로 바꿨어요.',
       '조를 바꾸지 못했어요.',
     );

@@ -16,6 +16,7 @@ class MemberMessages {
   static const noPhone = '등록되지 않았어요';
   static const noDepartment = '등록되지 않았어요';
   static const callFailed = '전화를 걸 수 없어요. 번호를 직접 눌러 걸어 주세요.';
+  static const groupNotActive = '활동 중인 부원만 조에 넣을 수 있어요.';
   static const notesPrivate = '나에게만 보여요. 다른 임원은 볼 수 없어요.';
 
   /// 서버가 준 오류의 HTTP 상태 (서버 응답이 아니면 null)

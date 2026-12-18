@@ -546,6 +546,35 @@ void main() {
     });
   });
 
+  group('조 바꾸기 오류', () {
+    testWidgets('활동 중이 아닌 부원(409 MEMBER_NOT_ACTIVE)은 정해진 문구로 안내한다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        ready(detail()),
+        action: MemberActionResult.failed,
+        failure: DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: '/x'),
+            statusCode: 409,
+            data: {
+              'error': {'code': 'MEMBER_NOT_ACTIVE', 'message': '서버 문구'},
+            },
+          ),
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel('조 바꾸기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('월요일 오후 조')));
+      await tester.pumpAndSettle();
+      expect(find.text('활동 중인 부원만 조에 넣을 수 있어요.'), findsOneWidget);
+      expect(find.textContaining('조를 바꾸지 못했어요.'), findsNothing);
+    });
+  });
+
   group('권한 전환 아이콘', () {
     Finder roleIcon(String label) => find.bySemanticsLabel(label);
 
