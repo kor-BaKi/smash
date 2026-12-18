@@ -72,6 +72,10 @@ const migratedScreens = <String>[
   'lib/features/groups/group_models.dart', // S10-2 조 요약 계산
   'lib/features/groups/groups_provider.dart', // S10-2 조 관리 쓰기
   'lib/features/groups/group_messages.dart', // S10-2 오류 코드별 안내 문구
+  'lib/features/groups/semester_page.dart', // S10-2 새 학기 조 편성
+  'lib/features/groups/semester_sheets.dart', // S10-2 초기화, 확정, 조 고르기 시트
+  'lib/features/groups/semester_models.dart', // S10-2 초기화 요약과 미리보기 모델
+  'lib/features/groups/semester_provider.dart', // S10-2 새 학기 조 편성 상태와 서버 호출
   'lib/features/applications/form_accept_status.dart', // S9-3 접수 상태 세 가지와 안내 문구
   'lib/features/application_form/application_form_manage_page.dart', // S9-3 지원서 양식 관리
   'lib/features/application_form/form_sheets.dart', // S9-3 질문 추가, 기간, 새 양식 시트

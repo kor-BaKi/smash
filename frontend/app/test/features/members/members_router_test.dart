@@ -5,8 +5,6 @@ import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
-import 'package:app/features/home/page/assignment_page.dart';
-import 'package:app/features/home/page/group_assignment_temp_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
@@ -24,7 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 실제 `routerProvider`로 운영 탭 → 부원 관리 → 부원 상세 → 뒤로, 그리고 임시 항목 "조 편성·자동 배정"의 두 탭
+/// 실제 `routerProvider`로 운영 탭 → 부원 관리 → 부원 상세 → 뒤로
 void main() {
   setUpAll(loadPretendard);
 
@@ -129,25 +127,5 @@ void main() {
     await tester.tap(find.bySemanticsLabel('뒤로'));
     await tester.pumpAndSettle();
     expect(find.byType(MembersPage), findsNothing);
-  });
-
-  testWidgets('운영 탭 → 조 편성·자동 배정: 탭이 둘(조 편성, 자동 배정)이고 부원 목록 탭은 없다', (
-    tester,
-  ) async {
-    await start(tester);
-    await openMenu(tester, '조 편성·자동 배정');
-    expect(find.byType(GroupAssignmentTempPage), findsOneWidget);
-    expect(find.text('조 편성·자동 배정'), findsWidgets);
-    expect(find.widgetWithText(Tab, '조 편성'), findsOneWidget);
-    expect(find.widgetWithText(Tab, '자동 배정'), findsOneWidget);
-    expect(find.widgetWithText(Tab, '부원 목록'), findsNothing);
-    expect(find.byType(Tab), findsNWidgets(2));
-    expect(find.byType(AssignmentPage), findsNothing, reason: '자동 배정은 두 번째 탭');
-    await tester.tap(find.widgetWithText(Tab, '자동 배정'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AssignmentPage), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.byType(GroupAssignmentTempPage), findsNothing);
   });
 }

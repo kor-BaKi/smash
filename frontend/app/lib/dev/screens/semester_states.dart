@@ -1,0 +1,352 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../features/auth/model/auth_model.dart';
+import '../../features/groups/group_messages.dart';
+import '../../features/groups/semester_models.dart';
+import '../../features/groups/semester_page.dart';
+import '../../features/groups/semester_provider.dart';
+import '../../features/home/provider/auth_provider.dart';
+import '../../features/members/member_models.dart';
+import '../../features/members/members_provider.dart';
+import 'fake_auth.dart';
+import 'fake_members.dart';
+import 'fake_semester.dart';
+import 'home_tab_states.dart';
+import 'screen_entry.dart';
+
+final UserInfo _admin = galleryAdminWithGroup;
+
+const _groups = [
+  MemberGroup(id: 1, label: '월 1-3시', dayOfWeek: 'MON', timeSlot: 'SLOT_13_15'),
+  MemberGroup(id: 2, label: '화 3-5시', dayOfWeek: 'TUE', timeSlot: 'SLOT_15_17'),
+  MemberGroup(id: 3, label: '수 1-3시', dayOfWeek: 'WED', timeSlot: 'SLOT_13_15'),
+];
+
+MemberSummary _m(int id, String name, {int? group}) => MemberSummary(
+  id: id,
+  name: name,
+  studentNo: '2026${id.toString().padLeft(6, '0')}',
+  status: 'ACTIVE',
+  isAdmin: false,
+  groupId: group,
+);
+
+MembersState _members({List<MemberGroup> groups = _groups}) => MembersState(
+  phase: MembersPhase.ready,
+  groups: groups,
+  members: [
+    _m(1, '기존 부원1', group: 1),
+    _m(2, '기존 부원2', group: 1),
+    _m(3, '기존 부원3', group: 1),
+    _m(4, '기존 부원4', group: 2),
+    _m(16, '이도윤'),
+    _m(17, '최하린'),
+  ],
+);
+
+DioException _http(int status, String code) => DioException(
+  requestOptions: RequestOptions(path: '/x'),
+  type: DioExceptionType.badResponse,
+  response: Response(
+    requestOptions: RequestOptions(path: '/x'),
+    statusCode: status,
+    data: {
+      'error': {'code': code, 'message': '서버 문구'},
+    },
+  ),
+);
+
+DioException get _network => DioException(
+  requestOptions: RequestOptions(path: '/x'),
+  type: DioExceptionType.connectionError,
+);
+
+final _preset = Provider<SemesterPreset?>((ref) => null);
+
+SemesterState get _previewReady =>
+    SemesterState(previewPhase: LoadPhase.ready, preview: samplePreview());
+
+AssignmentPreview get _emptyPreview => const AssignmentPreview(
+  previewToken: 'token-0',
+  basedOnMemberIds: [],
+  assignments: [],
+  unassigned: [],
+  distribution: [
+    PreviewDistribution(groupId: 1, label: '월 1-3시', count: 3),
+    PreviewDistribution(groupId: 2, label: '화 3-5시', count: 1),
+    PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
+  ],
+);
+
+List<Override> _o({
+  SemesterState initial = const SemesterState(),
+  FakeSemesterRemote? remote,
+  SemesterPreset? preset,
+  MembersState? members,
+}) {
+  final r = remote ?? FakeSemesterRemote(previewValue: samplePreview());
+  return [
+    authProvider.overrideWith(
+      (ref) => FakeAuthNotifier(initial: AuthState(user: _admin)),
+    ),
+    membersProvider.overrideWith(
+      (ref) => FakeMembersNotifier(initial: members ?? _members()),
+    ),
+    semesterRemoteProvider.overrideWithValue(r),
+    semesterProvider.overrideWith(
+      (ref) => PresetSemesterNotifier(remote: r, initial: initial),
+    ),
+    _preset.overrideWithValue(preset),
+  ];
+}
+
+final semesterScreenEntry = ScreenEntry(
+  name: '새 학기 조 편성 (S10-2)',
+  description:
+      '한 페이지에 세 단계: 1 지난 학기 정리(서버 영향 요약을 보고 "초기화"를 입력해야 실행, 되돌릴 수 없음), 2 가능 요일 받기(설명만), 3 자동 배정(미리보기는 저장되지 않음 → 부원별 조 바꾸기 → 확정 시트의 체크). 확정 뒤에는 조가 없는 부원의 조를 직접 정한다. 실기기에서는 쓰기(초기화, 확정, 조 정하기)를 누르지 말고 갤러리의 장면으로 확인한다',
+  path: '/admin/semester',
+  builder: (_) => Theme(
+    data: AppTheme.dark(),
+    child: Consumer(
+      builder: (context, ref, _) => SemesterPage(preset: ref.watch(_preset)),
+    ),
+  ),
+  states: [
+    ScreenState('처음 (미리보기 전)', overrides: _o()),
+    ScreenState(
+      '조가 하나도 없음',
+      overrides: _o(members: _members(groups: const [])),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 영향 불러오는 중',
+      overrides: _o(
+        remote: FakeSemesterRemote(hangSummary: true),
+        preset: const SemesterPreset(openReset: true),
+      ),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 영향 요약 (입력 전)',
+      overrides: _o(preset: const SemesterPreset(openReset: true)),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 초기화 입력 완료 (단추 켜짐)',
+      overrides: _o(
+        preset: const SemesterPreset(openReset: true, resetText: '초기화'),
+      ),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 지울 것이 없음',
+      overrides: _o(
+        remote: FakeSemesterRemote(
+          summaryValue: const ResetSummary(
+            releasedMemberCount: 0,
+            availabilityCount: 0,
+            leaderCount: 0,
+            viceLeaderCount: 0,
+          ),
+        ),
+        preset: const SemesterPreset(openReset: true),
+      ),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 영향 불러오기 실패',
+      overrides: _o(
+        remote: FakeSemesterRemote(summaryError: _network),
+        preset: const SemesterPreset(openReset: true),
+      ),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 실행 실패 (서버 오류)',
+      overrides: _o(
+        remote: FakeSemesterRemote(resetError: _http(500, 'X')),
+        preset: const SemesterPreset(
+          openReset: true,
+          resetText: '초기화',
+          resetSubmitOnOpen: true,
+        ),
+      ),
+    ),
+    ScreenState(
+      '새 학기 시작하기 시트: 실행 결과를 알 수 없음 (네트워크)',
+      overrides: _o(
+        remote: FakeSemesterRemote(resetError: _network),
+        preset: const SemesterPreset(
+          openReset: true,
+          resetText: '초기화',
+          resetSubmitOnOpen: true,
+        ),
+      ),
+    ),
+    ScreenState(
+      '초기화 결과 (방금 정리했어요)',
+      overrides: _o(
+        initial: const SemesterState(
+          lastReset: ResetResult(
+            releasedCount: 120,
+            availabilityDeletedCount: 300,
+            leaderClearedCount: 8,
+            viceLeaderClearedCount: 6,
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '미리보기 만드는 중',
+      overrides: _o(
+        initial: const SemesterState(previewPhase: LoadPhase.loading),
+      ),
+    ),
+    ScreenState(
+      '미리보기 만들기 실패',
+      overrides: _o(
+        initial: const SemesterState(previewPhase: LoadPhase.failed),
+      ),
+    ),
+    ScreenState(
+      '미리보기 (대상 7명, 배정 5명, 배정 못 함 2명)',
+      overrides: _o(initial: _previewReady),
+    ),
+    ScreenState(
+      '미리보기: 두 명의 조를 바꿈',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          edits: const {11: 1, 15: 1},
+        ),
+      ),
+    ),
+    ScreenState(
+      '미리보기: 이름 검색 결과 없음',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(search: '없는이름'),
+      ),
+    ),
+    ScreenState(
+      '미리보기: 자동 배정할 부원이 없음',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: _emptyPreview,
+        ),
+      ),
+    ),
+    ScreenState(
+      '조 바꾸기 시트 (가능한 조 3개)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(openChangeFor: 11),
+      ),
+    ),
+    ScreenState(
+      '조 바꾸기 시트 (가능한 조가 하나뿐)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(openChangeFor: 13),
+      ),
+    ),
+    ScreenState(
+      '확정 확인 시트 (체크 전, 단추 꺼짐)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(openConfirm: 'confirm'),
+      ),
+    ),
+    ScreenState(
+      '확정 확인 시트 (체크 후, 단추 켜짐)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(openConfirm: 'confirmChecked'),
+      ),
+    ),
+    ScreenState(
+      '확정 오류: 대상이 바뀜 (409)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmError: GroupErrorKind.conflict,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 오류: 배정 내용이 맞지 않음 (400)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmError: GroupErrorKind.invalid,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 오류: 부원이나 조를 찾을 수 없음 (404)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmError: GroupErrorKind.notFound,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 오류: 결과를 알 수 없음 (네트워크)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmError: GroupErrorKind.unknownOutcome,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 완료 (조가 없는 부원 2명)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+          leftover: samplePreview().unassigned,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 완료 (조가 없는 부원 없음)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+        ),
+      ),
+    ),
+    ScreenState(
+      '조 정하기 시트 (확정 뒤, 모든 조와 현재 인원)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+          leftover: samplePreview().unassigned,
+        ),
+        preset: const SemesterPreset(openManualFor: 16),
+      ),
+    ),
+    ScreenState(
+      '조 정하기 오류: 활동 중이 아닌 부원 (409)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+          leftover: samplePreview().unassigned,
+        ),
+        preset: const SemesterPreset(snack: GroupMessages.notActiveAssign),
+      ),
+    ),
+  ],
+);

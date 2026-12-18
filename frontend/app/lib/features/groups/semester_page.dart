@@ -1,0 +1,844 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/design/components/components.dart';
+import '../../core/design/smash_theme.dart';
+import '../../core/design/tokens.dart';
+import '../../core/error/error_messages.dart';
+import '../members/members_provider.dart';
+import 'group_messages.dart';
+import 'group_models.dart';
+import 'groups_page.dart';
+import 'semester_models.dart';
+import 'semester_provider.dart';
+import 'semester_sheets.dart';
+
+/// 갤러리에서 한 장면을 바로 보이려는 값 (앱에서는 쓰지 않는다)
+class SemesterPreset {
+  const SemesterPreset({
+    this.openReset = false,
+    this.resetText = '',
+    this.resetSubmitOnOpen = false,
+    this.openConfirm,
+    this.openChangeFor,
+    this.openManualFor,
+    this.search = '',
+    this.snack,
+  });
+
+  final bool openReset;
+  final String resetText;
+  final bool resetSubmitOnOpen;
+
+  /// 'confirm' 또는 'confirmChecked': 열자마자 확정 확인 시트를 연다
+  final String? openConfirm;
+
+  /// 미리보기에서 이 부원의 조 바꾸기 시트를 연다
+  final int? openChangeFor;
+
+  /// 완료 화면에서 이 부원의 조 정하기 시트를 연다
+  final int? openManualFor;
+  final String search;
+  final String? snack;
+}
+
+/// 운영 메뉴 "새 학기 조 편성": 새 학기를 시작하며 지난 학기를 정리하고, 가능 요일을 받은 뒤 조를 자동으로 나눈다.
+///
+/// 한 페이지에 세 단계가 순서대로 있다.
+/// 1. 지난 학기 정리: 새 학기 시작하기 시트(서버 영향 요약, "초기화" 입력). 되돌릴 수 없다
+/// 2. 가능 요일 받기: 설명뿐이다 (제출 현황을 알려 주는 서버 API가 없어서 숫자를 보이지 않는다)
+/// 3. 자동 배정: 미리보기(서버는 저장하지 않음) → 부원별로 조 바꾸기 → 확정(되돌릴 수 없음). 확정 뒤에는 조가 없는 부원을 직접 정한다
+///
+/// 미리보기에서 바꾼 것이 있는데 나가려 하면 확인을 받는다. 쓰기가 끝나면 항상 부원과 조를 서버에서 다시 받는다
+class SemesterPage extends ConsumerStatefulWidget {
+  const SemesterPage({super.key, this.preset});
+
+  final SemesterPreset? preset;
+
+  @override
+  ConsumerState<SemesterPage> createState() => _SemesterPageState();
+}
+
+class _SemesterPageState extends ConsumerState<SemesterPage> {
+  late final TextEditingController _search = TextEditingController(
+    text: widget.preset?.search,
+  );
+  int? _filterGroupId;
+  bool _presetShown = false;
+
+  SemesterNotifier get _n => ref.read(semesterProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(membersProvider.notifier).load();
+      final snack = widget.preset?.snack;
+      if (snack != null) showSmashSnackBar(context, snack);
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _toast(String text, {SmashSnackTone tone = SmashSnackTone.info}) {
+    if (mounted) showSmashSnackBar(context, text, tone: tone);
+  }
+
+  // ------------------------------------------------------------ 동작
+
+  Future<void> _startReset() async {
+    final p = widget.preset;
+    final done = await showSemesterResetSheet(
+      context,
+      initialText: p?.resetText ?? '',
+      submitOnOpen: p?.resetSubmitOnOpen ?? false,
+    );
+    if (done) _toast('지난 학기를 정리했어요.');
+  }
+
+  Future<void> _confirm({bool checked = false}) async {
+    final state = ref.read(semesterProvider);
+    final p = state.preview;
+    if (p == null || p.assignments.isEmpty) return;
+    final ok = await showConfirmAssignmentSheet(
+      context,
+      count: p.assignments.length,
+      initialChecked: checked,
+    );
+    if (!ok || !mounted) return;
+    final error = await _n.confirm();
+    if (error == null) {
+      _toast('${p.assignments.length}명의 조가 정해졌어요.');
+    }
+  }
+
+  List<GroupPickOption> _previewOptions(PreviewAssignment a) {
+    final dist = {
+      for (final d in ref.read(semesterProvider).distribution) d.groupId: d,
+    };
+    return [
+      for (final id in a.availableGroupIds)
+        if (dist[id] != null)
+          GroupPickOption(
+            groupId: id,
+            label: dist[id]!.label,
+            count: dist[id]!.count,
+          ),
+    ];
+  }
+
+  Future<void> _changeGroup(PreviewAssignment a) async {
+    final state = ref.read(semesterProvider);
+    final picked = await showGroupPickSheet(
+      context,
+      title: '${a.name}님의 조 바꾸기',
+      options: _previewOptions(a),
+      currentGroupId: state.currentGroupOf(a),
+    );
+    if (picked != null) _n.changeGroup(a.userId, picked);
+  }
+
+  Future<void> _manualAssign(PreviewUnassigned u) async {
+    final view = buildGroupsView(ref.read(membersProvider));
+    final picked = await showGroupPickSheet(
+      context,
+      title: '${u.name}님의 조 정하기',
+      options: [
+        for (final g in view.groups)
+          GroupPickOption(
+            groupId: g.group.id,
+            label: g.group.label,
+            count: g.count,
+          ),
+      ],
+      currentGroupId: null,
+      emptyMessage: '조를 먼저 만들어 주세요.',
+    );
+    if (picked == null || !mounted) return;
+    final error = await _n.manualAssign(u.userId, picked);
+    if (error == null) {
+      _toast('${u.name}님의 조를 정했어요.');
+    } else {
+      _toast(
+        error == GroupErrorKind.notActive
+            ? GroupMessages.notActiveAssign
+            : GroupMessages.forWrite(error),
+        tone: SmashSnackTone.error,
+      );
+    }
+  }
+
+  void _presetOnce(SemesterState state) {
+    final p = widget.preset;
+    if (_presetShown || p == null) return;
+    if (p.openReset) {
+      _presetShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _startReset();
+      });
+      return;
+    }
+    final preview = state.preview;
+    if (p.openConfirm != null && preview != null && !state.confirmed) {
+      _presetShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _confirm(checked: p.openConfirm == 'confirmChecked');
+      });
+    } else if (p.openChangeFor != null && preview != null) {
+      final a = preview.assignments
+          .where((x) => x.userId == p.openChangeFor)
+          .firstOrNull;
+      if (a != null) {
+        _presetShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _changeGroup(a);
+        });
+      }
+    } else if (p.openManualFor != null && state.confirmed) {
+      final u = state.leftover
+          .where((x) => x.userId == p.openManualFor)
+          .firstOrNull;
+      if (u != null) {
+        _presetShown = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _manualAssign(u);
+        });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ 화면 조각
+
+  Widget _heading(String text) => Semantics(
+    header: true,
+    child: SmashLabel(text, style: SmashText.heading),
+  );
+
+  Widget _caption(String text) => SmashLabel(
+    text,
+    style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
+  );
+
+  Widget _step(String title, List<Widget> children) => SmashPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _heading(title),
+        const SizedBox(height: SmashSpacing.sm),
+        ...children,
+      ],
+    ),
+  );
+
+  Widget _resetResult(ResetResult r) {
+    final lines = <String>[
+      '조가 풀린 부원 ${r.releasedCount}명',
+      if (r.availabilityDeletedCount != null)
+        '지운 가능 요일 ${r.availabilityDeletedCount}건',
+      if (r.leaderClearedCount != null) '비운 조장 자리 ${r.leaderClearedCount}개',
+      if (r.viceLeaderClearedCount != null)
+        '비운 부조장 자리 ${r.viceLeaderClearedCount}개',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: SmashSpacing.sm),
+      child: SmashInlineNotice(title: '방금 정리했어요', message: lines.join('\n')),
+    );
+  }
+
+  Widget _step1(SemesterState state) => _step('1. 지난 학기 정리', [
+    _caption('새 학기를 시작할 때 한 번만 해요. 지난 학기의 조 배정, 가능 요일, 조장과 부조장 자리가 지워져요.'),
+    const SizedBox(height: SmashSpacing.sm),
+    SmashButton(
+      label: '새 학기 시작하기',
+      icon: Icons.restart_alt,
+      variant: SmashButtonVariant.secondary,
+      size: SmashButtonSize.medium,
+      onPressed: state.resetting ? null : _startReset,
+    ),
+    if (state.lastReset != null) _resetResult(state.lastReset!),
+  ]);
+
+  Widget _step2() => _step('2. 가능 요일 받기', [
+    SmashLabel(
+      '부원이 앱에서 가능한 요일을 내야 자동 배정 대상이 돼요. 아직 내지 않은 부원은 자동 배정에서 제외돼요. 부원 홈에 조 배정 안내가 보여요.',
+      style: SmashText.body,
+    ),
+  ]);
+
+  Widget _errorBanner(SemesterState state) {
+    final kind = state.confirmError;
+    if (kind == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+      child: SmashInlineNotice(
+        message: GroupMessages.forConfirm(kind),
+        tone: SmashNoticeTone.danger,
+        actionLabel: '미리보기 다시 만들기',
+        onAction: _n.loadPreview,
+      ),
+    );
+  }
+
+  Widget _step3Header(SemesterState state, MembersState members) {
+    final children = <Widget>[];
+    if (members.phase == MembersPhase.loading) {
+      children.add(const SmashSkeletonPulse(child: SmashSkeleton(height: 48)));
+    } else if (members.phase == MembersPhase.failed) {
+      children.add(
+        SmashStateMessage(
+          icon: Icons.error_outline,
+          title: '조 정보를 불러오지 못했어요',
+          message: ErrorMessages.of(members.loadError),
+          actionLabel: '다시 시도',
+          onAction: ref.read(membersProvider.notifier).load,
+          liveRegion: true,
+        ),
+      );
+    } else if (members.groups.isEmpty) {
+      children.addAll([
+        SmashLabel('조를 먼저 만들어 주세요', style: SmashText.bodyStrong),
+        const SizedBox(height: SmashSpacing.xs),
+        _caption('자동 배정은 만들어 둔 조로 나눠요.'),
+        const SizedBox(height: SmashSpacing.sm),
+        SmashButton(
+          label: '조 관리 열기',
+          icon: Icons.groups_outlined,
+          variant: SmashButtonVariant.secondary,
+          size: SmashButtonSize.medium,
+          onPressed: _openGroups,
+        ),
+      ]);
+    } else if (state.confirmed) {
+      children.addAll(_completion(state));
+    } else {
+      switch (state.previewPhase) {
+        case LoadPhase.idle:
+          children.addAll([
+            _caption('아직 저장되지 않아요. 확정해야 저장돼요.'),
+            const SizedBox(height: SmashSpacing.sm),
+            SmashButton(
+              label: '미리보기 만들기',
+              icon: Icons.auto_awesome_outlined,
+              variant: SmashButtonVariant.secondary,
+              size: SmashButtonSize.medium,
+              onPressed: _n.loadPreview,
+            ),
+          ]);
+        case LoadPhase.loading:
+          children.add(
+            Semantics(
+              container: true,
+              label: '미리보기를 만들고 있어요',
+              child: const ExcludeSemantics(
+                child: SmashSkeletonPulse(child: SmashSkeleton(height: 72)),
+              ),
+            ),
+          );
+        case LoadPhase.failed:
+          children.add(
+            SmashStateMessage(
+              icon: Icons.error_outline,
+              title: GroupMessages.previewFailed,
+              message: '잠시 뒤 다시 시도해 주세요.',
+              actionLabel: '다시 시도',
+              onAction: _n.loadPreview,
+              liveRegion: true,
+            ),
+          );
+        case LoadPhase.ready:
+          children.addAll([
+            _errorBanner(state),
+            _caption('아직 저장되지 않아요. 아래에서 조를 바꾸고 맨 아래 단추로 확정해야 저장돼요.'),
+            const SizedBox(height: SmashSpacing.sm),
+            SmashButton(
+              label: '미리보기 다시 만들기',
+              icon: Icons.refresh,
+              variant: SmashButtonVariant.secondary,
+              size: SmashButtonSize.medium,
+              isLoading: false,
+              onPressed: state.confirming ? null : _n.loadPreview,
+            ),
+          ]);
+      }
+    }
+    return _step('3. 자동 배정', children);
+  }
+
+  Future<void> _openGroups() async {
+    await Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const GroupsPage()));
+    if (mounted) ref.read(membersProvider.notifier).refresh();
+  }
+
+  List<Widget> _completion(SemesterState state) {
+    return [
+      Semantics(
+        liveRegion: true,
+        child: SmashLabel(
+          '${state.confirmedCount}명의 조가 정해졌어요.',
+          style: SmashText.bodyStrong,
+        ),
+      ),
+      const SizedBox(height: SmashSpacing.sm),
+      SmashButton(
+        label: '조 관리 열기',
+        icon: Icons.groups_outlined,
+        size: SmashButtonSize.medium,
+        onPressed: _openGroups,
+      ),
+      const SizedBox(height: SmashSpacing.sm),
+      SmashButton(
+        label: '다시 미리보기',
+        icon: Icons.refresh,
+        variant: SmashButtonVariant.secondary,
+        size: SmashButtonSize.medium,
+        onPressed: _n.loadPreview,
+      ),
+    ];
+  }
+
+  Widget _leftoverPanel(SemesterState state) => SmashPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _heading('조가 없는 부원 ${state.leftover.length}명'),
+        const SizedBox(height: SmashSpacing.xs),
+        _caption('가능 요일을 내지 않아 자동 배정이 안 된 부원이에요. 직접 조를 정할 수 있어요.'),
+        const SizedBox(height: SmashSpacing.sm),
+        for (final u in state.leftover)
+          Padding(
+            padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    container: true,
+                    label: '${u.name}, ${u.reasonText}',
+                    child: ExcludeSemantics(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SmashLabel(u.name, style: SmashText.bodyStrong),
+                          _caption(u.reasonText),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SmashButton(
+                  label: '조 정하기',
+                  size: SmashButtonSize.medium,
+                  variant: SmashButtonVariant.secondary,
+                  expanded: false,
+                  isLoading: state.manualBusy.contains(u.userId),
+                  onPressed: state.manualBusy.contains(u.userId)
+                      ? null
+                      : () => _manualAssign(u),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+
+  // ------------------------------------------------------------ 미리보기
+
+  Widget _previewSummary(SemesterState state) {
+    final p = state.preview!;
+    final dist = state.distribution;
+    final counts = [for (final d in dist) d.count];
+    final min = counts.isEmpty ? 0 : counts.reduce((a, b) => a < b ? a : b);
+    final max = counts.isEmpty ? 0 : counts.reduce((a, b) => a > b ? a : b);
+    return SmashPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: SmashLabel(
+              '대상 ${p.targetCount}명 · 배정 ${p.assignments.length}명 · 배정 못 함 ${p.unassigned.length}명',
+              style: SmashText.bodyStrong,
+            ),
+          ),
+          if (state.changedCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: SmashSpacing.xs),
+              child: _caption('내가 바꾼 조 ${state.changedCount}명'),
+            ),
+          const SizedBox(height: SmashSpacing.md),
+          _heading('조별 인원'),
+          const SizedBox(height: SmashSpacing.sm),
+          for (final d in dist) _bar(d, max),
+          if (dist.isNotEmpty) ...[
+            const SizedBox(height: SmashSpacing.xs),
+            _caption('가장 적은 조 $min명 · 가장 많은 조 $max명'),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _bar(PreviewDistribution d, int max) {
+    final fraction = max == 0 ? 0.0 : d.count / max;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SmashSpacing.xs),
+      child: Semantics(
+        container: true,
+        label: '${d.label}, ${d.count}명',
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              SizedBox(
+                width: 84,
+                child: SmashLabel(d.label, style: SmashText.caption),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, c) => Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      height: 12,
+                      width: c.maxWidth * fraction,
+                      decoration: BoxDecoration(
+                        color: SmashColors.brandTint,
+                        borderRadius: BorderRadius.circular(SmashRadius.full),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: SmashSpacing.sm),
+              SizedBox(
+                width: 40,
+                child: SmashLabel(
+                  '${d.count}명',
+                  style: SmashText.tabular(SmashText.caption),
+                  textAlign: TextAlign.right,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterBar(SemesterState state) {
+    Widget chip(String label, int? id) => Padding(
+      padding: const EdgeInsets.only(right: SmashSpacing.sm),
+      child: SmashChip(
+        label: label,
+        selected: _filterGroupId == id,
+        onPressed: () => setState(() => _filterGroupId = id),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SmashTextField(
+          label: '이름으로 검색',
+          hint: '예: 김서연',
+          controller: _search,
+          prefix: const Icon(Icons.search),
+          textInputAction: TextInputAction.search,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: SmashSpacing.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              chip('전체', null),
+              for (final d in state.distribution) chip(d.label, d.groupId),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<PreviewAssignment> _visible(SemesterState state) {
+    final q = _search.text.trim();
+    final list = [
+      for (final a in state.preview!.assignments)
+        if ((q.isEmpty || a.name.contains(q)) &&
+            (_filterGroupId == null ||
+                state.currentGroupOf(a) == _filterGroupId))
+          a,
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return list;
+  }
+
+  Widget _assignmentRow(SemesterState state, PreviewAssignment a) {
+    final labels = {for (final d in state.distribution) d.groupId: d.label};
+    final now = state.currentGroupOf(a);
+    final changed = now != a.assignedGroupId;
+    final groupLabel = labels[now] ?? '조 $now';
+    final canChange = a.availableGroupIds.length > 1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+      child: SmashPanel(
+        padding: const EdgeInsets.fromLTRB(
+          SmashSpacing.md,
+          SmashSpacing.xs,
+          SmashSpacing.xs,
+          SmashSpacing.xs,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                container: true,
+                label: '${a.name}, $groupLabel${changed ? ', 바꿈' : ''}',
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SmashLabel(a.name, style: SmashText.bodyStrong),
+                      const SizedBox(height: SmashSpacing.xs),
+                      Wrap(
+                        spacing: SmashSpacing.sm,
+                        runSpacing: SmashSpacing.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          _pill(
+                            Icons.groups_outlined,
+                            groupLabel,
+                            SmashBadgeTone.neutral,
+                          ),
+                          if (changed)
+                            _pill(
+                              Icons.edit_outlined,
+                              '바꿨어요',
+                              SmashBadgeTone.info,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Tooltip(
+              message: canChange
+                  ? '${a.name}님의 조 바꾸기'
+                  : '${a.name}님은 가능한 조가 하나뿐이에요',
+              child: SmashIconButton(
+                icon: Icons.swap_horiz,
+                semanticLabel: '${a.name}님의 조 바꾸기',
+                onPressed: state.confirming ? null : () => _changeGroup(a),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(IconData icon, String label, SmashBadgeTone tone) {
+    final (background, foreground) = SmashBadge.colorsFor(tone);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(SmashRadius.full),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SmashSpacing.sm,
+          vertical: 2,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: foreground),
+            const SizedBox(width: 4),
+            Flexible(
+              child: SmashLabel(
+                label,
+                style: SmashText.caption.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _unassignedPanel(SemesterState state) {
+    final p = state.preview!;
+    return SmashPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading('배정 못 한 부원 ${p.unassigned.length}명'),
+          const SizedBox(height: SmashSpacing.xs),
+          _caption('확정한 뒤에 조를 직접 정할 수 있어요.'),
+          const SizedBox(height: SmashSpacing.sm),
+          for (final u in p.unassigned)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+              child: Semantics(
+                container: true,
+                label: '${u.name}, ${u.reasonText}',
+                child: ExcludeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SmashLabel(u.name, style: SmashText.bodyStrong),
+                      _caption(u.reasonText),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _bottomBar(SemesterState state) {
+    final p = state.preview;
+    if (state.previewPhase != LoadPhase.ready ||
+        p == null ||
+        state.confirmed ||
+        p.assignments.isEmpty) {
+      return null;
+    }
+    return SmashButton(
+      label: '${p.assignments.length}명 배정 확정하기',
+      isLoading: state.confirming,
+      onPressed: state.confirming ? null : _confirm,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(semesterProvider);
+    final members = ref.watch(membersProvider);
+    _presetOnce(state);
+    final ready =
+        state.previewPhase == LoadPhase.ready &&
+        state.preview != null &&
+        !state.confirmed &&
+        members.phase == MembersPhase.ready &&
+        members.groups.isNotEmpty;
+    final visible = ready && state.preview!.assignments.isNotEmpty
+        ? _visible(state)
+        : const <PreviewAssignment>[];
+    return Theme(
+      data: SmashTheme.light(),
+      child: SmashLeaveGuard(
+        isDirty: () =>
+            state.preview != null && !state.confirmed && state.changedCount > 0,
+        busy: state.confirming || state.resetting,
+        busyMessage: '처리하는 중이에요. 잠시만 기다려 주세요.',
+        message: '나가면 미리보기가 사라져요.',
+        stayLabel: '계속 보기',
+        child: SmashScaffold(
+          appBar: SmashAppBar(
+            title: '새 학기 조 편성',
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          bottom: _bottomBar(state),
+          body: RefreshIndicator(
+            onRefresh: () async {
+              await ref.read(membersProvider.notifier).refresh();
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(SmashSpacing.md),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      _step1(state),
+                      const SizedBox(height: SmashSpacing.md),
+                      _step2(),
+                      const SizedBox(height: SmashSpacing.md),
+                      _step3Header(state, members),
+                      if (state.confirmed && state.leftover.isNotEmpty) ...[
+                        const SizedBox(height: SmashSpacing.md),
+                        _leftoverPanel(state),
+                      ],
+                      if (ready) ...[
+                        const SizedBox(height: SmashSpacing.md),
+                        if (state.preview!.targetCount == 0)
+                          const SmashPanel(
+                            child: SmashStateMessage(
+                              icon: Icons.person_outline,
+                              title: '자동 배정할 부원이 없어요',
+                              message: '조가 없는 활동 중인 부원이 없거나, 아직 가입하지 않았어요.',
+                              liveRegion: true,
+                            ),
+                          )
+                        else ...[
+                          _previewSummary(state),
+                          if (state.preview!.assignments.isNotEmpty) ...[
+                            const SizedBox(height: SmashSpacing.md),
+                            _filterBar(state),
+                            const SizedBox(height: SmashSpacing.md),
+                          ],
+                        ],
+                      ],
+                    ]),
+                  ),
+                ),
+                if (ready && state.preview!.assignments.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SmashSpacing.md,
+                    ),
+                    sliver: visible.isEmpty
+                        ? SliverToBoxAdapter(
+                            child: SmashPanel(
+                              child: SmashStateMessage(
+                                icon: Icons.search_off,
+                                title: '찾는 부원이 없어요',
+                                message: '검색어나 조 칩을 바꿔 보세요.',
+                                actionLabel: '검색과 필터 지우기',
+                                onAction: () => setState(() {
+                                  _search.clear();
+                                  _filterGroupId = null;
+                                }),
+                                liveRegion: true,
+                              ),
+                            ),
+                          )
+                        : SliverList.builder(
+                            itemCount: visible.length,
+                            itemBuilder: (context, i) =>
+                                _assignmentRow(state, visible[i]),
+                          ),
+                  ),
+                if (ready && state.preview!.unassigned.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SmashSpacing.md,
+                      SmashSpacing.sm,
+                      SmashSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(child: _unassignedPanel(state)),
+                  ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: SmashSpacing.xl),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

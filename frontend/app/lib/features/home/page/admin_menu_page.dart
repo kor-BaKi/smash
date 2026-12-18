@@ -5,11 +5,11 @@ import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
 import '../../groups/groups_page.dart';
+import '../../groups/semester_page.dart';
 import '../../members/members_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'invite_code_page.dart';
-import 'group_assignment_temp_page.dart';
 import 'schedule_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
@@ -40,7 +40,7 @@ class AdminMenuSection {
   final List<AdminMenuItem> items;
 }
 
-/// 운영 메뉴: 업무 5묶음, 항목 12개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"과 임시 항목 "조 편성·자동 배정"이 더해졌다).
+/// 운영 메뉴: 업무 5묶음, 항목 12개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"과 새 화면 "새 학기 조 편성"이 더해졌다).
 /// 항목 이름은 연결된 화면의 이름을 따르되 "정규활동 일정"만 "정규활동 요일"로 바꿨다(화면 안의 제목은 운영 화면을 옮기는 S8에서 함께 바꾼다).
 /// 설명은 각 화면이 실제로 하는 일을 코드에서 확인해서 적었다 (`admin_menu_page_test`의 설명 목록과 화면 기능 근거 주석 참고).
 final List<AdminMenuSection> adminMenuSections = [
@@ -93,11 +93,11 @@ final List<AdminMenuSection> adminMenuSections = [
         builder: (_) => const GroupsPage(),
       ),
       AdminMenuItem(
-        icon: Icons.account_tree_outlined,
-        label: '조 편성·자동 배정',
-        // group_assignment_temp_page(임시, S10-2 전까지): 탭 조 편성(조별 조장·부조장·조원 표) / 자동 배정(AssignmentPage). 옛 부원 관리에서 내용 그대로 옮겼다
-        description: '조 편성 표를 보고 자동으로 배정해요',
-        builder: (_) => const GroupAssignmentTempPage(),
+        icon: Icons.restart_alt,
+        label: '새 학기 조 편성',
+        // semester_page(새 화면, S10-2): 1 지난 학기 정리(영향 요약과 "초기화" 입력 확인) / 2 가능 요일 받기 안내 / 3 자동 배정(미리보기, 부원별 조 바꾸기, 확정, 확정 뒤 직접 정하기)
+        description: '새 학기를 시작하고 조를 자동으로 나눠요',
+        builder: (_) => const SemesterPage(),
       ),
     ],
   ),

@@ -9,7 +9,7 @@ import '../../support/pump.dart';
 import '../../support/screen_pump.dart';
 
 /// 운영 탭 화면: 업무 5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정), 항목 12개, 누르면 화면이 위에 쌓인다.
-/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다). 새 화면 "호차 배정"(S8-1)과 임시 항목 "조 편성·자동 배정"(S10-1)이 더해졌다.
+/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다). 새 화면 "호차 배정"(S8-1)과 새 화면 "새 학기 조 편성"(S10-2)이 더해졌다.
 void main() {
   setUpAll(loadPretendard);
 
@@ -17,7 +17,7 @@ void main() {
   const expectedSections = {
     '활동과 사진': ['날짜별 활동 관리', '호차 배정'],
     '출석': ['출석 현황'],
-    '부원과 조': ['부원 관리', '조 관리', '조 편성·자동 배정'],
+    '부원과 조': ['부원 관리', '조 관리', '새 학기 조 편성'],
     '모집': ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
     '학기와 재정': ['정규활동 요일', '자유활동 기간 설정', '회비 관리'],
   };
@@ -38,7 +38,7 @@ void main() {
   const renamed = {'정규활동 일정': '정규활동 요일', '조 편성 관리': '조 관리'};
 
   /// 예전 Drawer에 없던 새 항목
-  const added = ['호차 배정', '조 편성·자동 배정'];
+  const added = ['호차 배정', '새 학기 조 편성'];
 
   /// 항목마다 확정한 설명 (각 화면의 실제 기능을 코드에서 확인해서 적었다. 근거는 admin_menu_page.dart의 항목별 주석).
   /// 타일은 칸이 좁아서 D5에서 한 줄에 가깝게 짧게 다시 썼다
@@ -48,7 +48,7 @@ void main() {
     '출석 현황': '조별 출석과 미달자를 봐요',
     '부원 관리': '부원을 찾아 정보와 조, 권한을 관리해요',
     '조 관리': '조를 만들고 조장과 조원을 관리해요',
-    '조 편성·자동 배정': '조 편성 표를 보고 자동으로 배정해요',
+    '새 학기 조 편성': '새 학기를 시작하고 조를 자동으로 나눠요',
     '지원서 관리': '지원서를 보고 합격을 정해요',
     '지원서 양식 관리': '지원서 질문과 기간을 정해요',
     '가입코드 관리': '가입코드를 발급하고 켜고 꺼요',
@@ -113,7 +113,7 @@ void main() {
       Icons.fact_check_outlined, // 출석 현황
       Icons.manage_accounts_outlined, // 부원 관리
       Icons.groups_outlined, // 조 관리
-      Icons.account_tree_outlined, // 조 편성·자동 배정
+      Icons.restart_alt, // 새 학기 조 편성
       Icons.assignment_outlined, // 지원서 관리
       Icons.edit_note_outlined, // 지원서 양식 관리
       Icons.key_outlined, // 가입코드 관리
@@ -472,7 +472,7 @@ void main() {
         '출석 현황': 'AttendanceStatusPage',
         '부원 관리': 'MembersPage',
         '조 관리': 'GroupsPage',
-        '조 편성·자동 배정': 'GroupAssignmentTempPage',
+        '새 학기 조 편성': 'SemesterPage',
         '지원서 관리': 'ApplicationsPage',
         '지원서 양식 관리': 'ApplicationFormManagePage',
         '가입코드 관리': 'InviteCodePage',

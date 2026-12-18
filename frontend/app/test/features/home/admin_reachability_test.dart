@@ -14,9 +14,9 @@ import 'package:app/features/activity_admin/attendance_page.dart';
 import 'package:app/features/home/page/dues_page.dart';
 import 'package:app/features/home/page/free_period_page.dart';
 import 'package:app/features/groups/groups_page.dart';
+import 'package:app/features/groups/semester_page.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/invite_code_page.dart';
-import 'package:app/features/home/page/group_assignment_temp_page.dart';
 import 'package:app/features/members/members_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/page/schedule_page.dart';
@@ -66,7 +66,7 @@ void main() {
     '출석 현황': AttendanceStatusPage,
     '부원 관리': MembersPage,
     '조 관리': GroupsPage,
-    '조 편성·자동 배정': GroupAssignmentTempPage,
+    '새 학기 조 편성': SemesterPage,
     '지원서 관리': ApplicationsPage,
     '지원서 양식 관리': ApplicationFormManagePage,
     '가입코드 관리': InviteCodePage,
@@ -81,7 +81,7 @@ void main() {
     '출석 현황': 'AttendanceStatusPage',
     '부원 관리': 'MembersPage',
     '조 관리': 'GroupsPage',
-    '조 편성·자동 배정': 'GroupAssignmentTempPage',
+    '새 학기 조 편성': 'SemesterPage',
     '지원서 관리': 'ApplicationsPage',
     '지원서 양식 관리': 'ApplicationFormManagePage',
     '가입코드 관리': 'InviteCodePage',
@@ -324,10 +324,13 @@ void main() {
         contains('WaitingMembersPage()'),
         reason: '가입 대기: 지원서 관리 → 가입 대기 관리',
       );
+      final semester = File(
+        'lib/features/groups/semester_page.dart',
+      ).readAsStringSync();
       expect(
-        read('group_assignment_temp_page.dart'),
-        contains('AssignmentPage()'),
-        reason: '가능 요일 자동 배정: 조 편성·자동 배정 → 자동 배정 탭',
+        semester,
+        allOf(contains('showSemesterResetSheet('), contains('loadPreview')),
+        reason: '새 학기 조 편성: 초기화 시트와 자동 배정 미리보기',
       );
       expect(
         read('home_tab_view.dart'),
@@ -341,9 +344,9 @@ void main() {
         isTrue,
         reason: 'activity_photos_page.dart',
       );
-      for (final name in ['assignment_page.dart']) {
+      for (final name in ['groups_page.dart', 'semester_page.dart']) {
         expect(
-          File('lib/features/home/page/$name').existsSync(),
+          File('lib/features/groups/$name').existsSync(),
           isTrue,
           reason: name,
         );

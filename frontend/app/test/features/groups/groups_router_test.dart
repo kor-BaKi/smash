@@ -14,6 +14,9 @@ import 'package:app/features/groups/group_detail_page.dart';
 import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/groups_provider.dart';
 import 'package:app/dev/screens/fake_groups.dart';
+import 'package:app/dev/screens/fake_semester.dart';
+import 'package:app/features/groups/semester_page.dart';
+import 'package:app/features/groups/semester_provider.dart';
 import 'package:app/features/members/members_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -71,6 +74,9 @@ void main() {
             ),
           ),
           groupActionsProvider.overrideWithValue(FakeGroupActions()),
+          semesterRemoteProvider.overrideWithValue(
+            FakeSemesterRemote(previewValue: samplePreview()),
+          ),
           memberDetailProvider.overrideWith(
             (r, id) => FakeMemberDetailNotifier(
               id,
@@ -130,5 +136,20 @@ void main() {
     await tester.tap(find.bySemanticsLabel('뒤로'));
     await tester.pumpAndSettle();
     expect(find.byType(GroupsPage), findsNothing);
+  });
+
+  testWidgets('운영 탭 → 새 학기 조 편성 → 미리보기 만들기 → 뒤로', (tester) async {
+    await start(tester);
+    await openMenu(tester, '새 학기 조 편성');
+    expect(find.byType(SemesterPage), findsOneWidget);
+    expect(find.text('1. 지난 학기 정리'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SmashButton, '미리보기 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SemesterPage), findsNothing);
   });
 }

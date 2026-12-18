@@ -1,0 +1,385 @@
+import 'dart:convert';
+
+import 'package:app/core/api/api_client.dart';
+import 'package:app/dev/screens/fake_semester.dart';
+import 'package:app/features/groups/group_messages.dart';
+import 'package:app/features/groups/semester_models.dart';
+import 'package:app/features/groups/semester_provider.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http.dart';
+
+/// 새 학기 조 편성: 서버 호출의 경로와 값, 영향 요약과 초기화 결과, 미리보기에서 바꾼 조와 확정 payload, 오류 종류, 쓰기 뒤 다시 받기
+void main() {
+  late HttpClientAdapter original;
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    original = ApiClient.instance.httpClientAdapter;
+  });
+  tearDown(() => ApiClient.instance.httpClientAdapter = original);
+
+  DioException response(int status, String code) => DioException(
+    requestOptions: RequestOptions(path: '/x'),
+    type: DioExceptionType.badResponse,
+    response: Response(
+      requestOptions: RequestOptions(path: '/x'),
+      statusCode: status,
+      data: {
+        'error': {'code': code, 'message': '서버 문구'},
+      },
+    ),
+  );
+
+  DioException network() => DioException(
+    requestOptions: RequestOptions(path: '/x'),
+    type: DioExceptionType.connectionError,
+  );
+
+  late FakeSemesterRemote remote;
+  late int refreshes;
+  late SemesterNotifier n;
+
+  void setup({FakeSemesterRemote? r}) {
+    remote = r ?? FakeSemesterRemote(previewValue: samplePreview());
+    refreshes = 0;
+    n = SemesterNotifier(
+      remote: remote,
+      refreshMembers: () async {
+        refreshes++;
+        return true;
+      },
+    );
+  }
+
+  group('서버 호출 (진짜 API 경로)', () {
+    ResponseBody ok(Object? data) => ResponseBody.fromString(
+      jsonEncode({'success': true, 'data': data}),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+
+    String path(RequestOptions o) => o.path.split('/api/v1').last;
+
+    test(
+      '영향 요약 GET, 초기화 POST, 미리보기 POST, 확정 POST, 개별 배정 PATCH 경로와 값, 응답 읽기',
+      () async {
+        final http = FakeHttpAdapter((o) async {
+          final p = path(o);
+          if (p == '/admin/semester/reset/summary') {
+            return ok({
+              'releasedMemberCount': 5,
+              'availabilityCount': 9,
+              'leaderCount': 2,
+              'viceLeaderCount': 1,
+            });
+          }
+          if (p == '/admin/semester/reset') {
+            return ok({
+              'releasedCount': 5,
+              'availabilityDeletedCount': 9,
+              'leaderClearedCount': 2,
+              'viceLeaderClearedCount': 1,
+            });
+          }
+          if (p == '/admin/assignment/preview') {
+            return ok({
+              'previewToken': 'abc',
+              'basedOnMemberIds': [1, 2],
+              'assignments': [
+                {
+                  'userId': 1,
+                  'name': '가',
+                  'assignedGroupId': 7,
+                  'availableGroupIds': [7, 8],
+                },
+              ],
+              'unassigned': [
+                {'userId': 2, 'name': '나', 'reason': 'NO_AVAILABILITY'},
+              ],
+              'groupDistribution': [
+                {'groupId': 7, 'label': '월 1-3시', 'count': 4},
+                {'groupId': 8, 'label': '화 1-3시', 'count': 2},
+              ],
+            });
+          }
+          return ok(null);
+        });
+        ApiClient.instance.httpClientAdapter = http;
+        const remote = ApiSemesterRemote();
+
+        final s = await remote.summary();
+        expect(s.releasedMemberCount, 5);
+        expect(s.availabilityCount, 9);
+        expect(s.leaderCount, 2);
+        expect(s.viceLeaderCount, 1);
+        final r = await remote.reset();
+        expect(r.releasedCount, 5);
+        expect(r.availabilityDeletedCount, 9);
+        expect(r.leaderClearedCount, 2);
+        expect(r.viceLeaderClearedCount, 1);
+        final p = await remote.preview();
+        expect(p.previewToken, 'abc');
+        expect(p.basedOnMemberIds, [1, 2]);
+        expect(p.assignments.single.availableGroupIds, [7, 8]);
+        expect(p.unassigned.single.reasonText, '가능 요일을 내지 않았어요');
+        expect(p.distribution.map((d) => d.count), [4, 2]);
+        await remote.confirm(
+          previewToken: 'abc',
+          basedOnMemberIds: [1, 2],
+          assignments: [(userId: 1, groupId: 8)],
+        );
+        await remote.assignMember(2, 7);
+
+        expect(
+          [for (final x in http.requests) '${x.method} ${path(x)}'],
+          [
+            'GET /admin/semester/reset/summary',
+            'POST /admin/semester/reset',
+            'POST /admin/assignment/preview',
+            'POST /admin/assignment/confirm',
+            'PATCH /admin/members/2/group',
+          ],
+        );
+        expect(http.requests[3].data, {
+          'previewToken': 'abc',
+          'basedOnMemberIds': [1, 2],
+          'assignments': [
+            {'userId': 1, 'groupId': 8},
+          ],
+        });
+        expect(http.requests[4].data, {'groupId': 7});
+      },
+    );
+
+    test('옛 서버처럼 건수 필드가 없으면 초기화 결과는 모르는 값(null)이다 (0으로 지어내지 않는다)', () {
+      final r = ResetResult.fromJson({'releasedCount': 3});
+      expect(r.releasedCount, 3);
+      expect(r.availabilityDeletedCount, isNull);
+      expect(r.leaderClearedCount, isNull);
+    });
+  });
+
+  group('영향 요약과 초기화', () {
+    test('요약을 불러오고, 실패하면 failed이다', () async {
+      setup();
+      await n.loadSummary();
+      expect(n.state.summaryPhase, LoadPhase.ready);
+      expect(n.state.summary!.releasedMemberCount, 120);
+      remote.summaryError = network();
+      await n.loadSummary();
+      expect(n.state.summaryPhase, LoadPhase.failed);
+    });
+
+    test('요약이 모두 0이면 isEmpty이다', () {
+      const s = ResetSummary(
+        releasedMemberCount: 0,
+        availabilityCount: 0,
+        leaderCount: 0,
+        viceLeaderCount: 0,
+      );
+      expect(s.isEmpty, isTrue);
+      const t = ResetSummary(
+        releasedMemberCount: 0,
+        availabilityCount: 1,
+        leaderCount: 0,
+        viceLeaderCount: 0,
+      );
+      expect(t.isEmpty, isFalse);
+    });
+
+    test('초기화 성공: 서버가 준 건수를 결과로 쥐고, 부원과 조를 다시 받고, 보던 미리보기는 지운다', () async {
+      setup();
+      await n.loadPreview();
+      final out = await n.reset();
+      expect(out.ok, isTrue);
+      expect(n.state.lastReset!.releasedCount, 120);
+      expect(n.state.lastReset!.availabilityDeletedCount, 300);
+      expect(refreshes, 1);
+      expect(n.state.preview, isNull);
+      expect(n.state.previewPhase, LoadPhase.idle);
+      expect(n.state.resetting, isFalse);
+    });
+
+    for (final (error, kind) in [
+      (response(500, 'X'), GroupErrorKind.failed),
+      (response(404, 'RESOURCE_NOT_FOUND'), GroupErrorKind.notFound),
+      (network(), GroupErrorKind.unknownOutcome),
+    ]) {
+      test('초기화 실패 $kind: 결과를 만들지 않고, 부원과 조와 영향 요약을 다시 받는다', () async {
+        setup();
+        remote.resetError = error;
+        final out = await n.reset();
+        expect(out.ok, isFalse);
+        expect(out.error, kind);
+        expect(n.state.lastReset, isNull);
+        expect(refreshes, 1);
+        expect(remote.calls, ['reset', 'summary']);
+      });
+    }
+
+    test('문구: 결과를 알 수 없는 오류는 "결과를 확인하지 못했어요", 그 밖은 "초기화하지 못했어요"', () {
+      expect(
+        GroupMessages.forReset(GroupErrorKind.unknownOutcome),
+        '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.',
+      );
+      expect(
+        GroupMessages.forReset(GroupErrorKind.failed),
+        startsWith('초기화하지 못했어요.'),
+      );
+    });
+  });
+
+  group('미리보기와 바꾸기', () {
+    test('미리보기를 만들면 서버는 호출만 받고 앱 상태에 담긴다. 실패하면 failed', () async {
+      setup();
+      await n.loadPreview();
+      expect(n.state.previewPhase, LoadPhase.ready);
+      expect(n.state.preview!.targetCount, 7);
+      remote.previewError = response(500, 'X');
+      await n.loadPreview();
+      expect(n.state.previewPhase, LoadPhase.failed);
+      expect(n.state.preview, isNull);
+    });
+
+    test('가능한 조 안에서 바꾸면 바꾼 조가 쓰이고, 조별 인원이 앱에서 다시 계산된다', () async {
+      setup();
+      await n.loadPreview();
+      List<int> counts() => [for (final d in n.state.distribution) d.count];
+      expect(counts(), [3, 3, 3]);
+
+      n.changeGroup(11, 1);
+
+      final a = n.state.preview!.assignments.firstWhere((x) => x.userId == 11);
+      expect(n.state.currentGroupOf(a), 1);
+      expect(n.state.changedCount, 1);
+      expect(counts(), [4, 2, 3], reason: '화 3-5시에서 월 1-3시로 한 명 옮김');
+    });
+
+    test('가능하다고 내지 않은 조로는 바꿀 수 없다. 원래 조로 되돌리면 바꾼 것이 아니다', () async {
+      setup();
+      await n.loadPreview();
+      n.changeGroup(13, 1);
+      expect(n.state.changedCount, 0, reason: '박지후는 3번 조만 가능');
+      n.changeGroup(11, 3);
+      expect(n.state.changedCount, 1);
+      n.changeGroup(11, 2);
+      expect(n.state.changedCount, 0);
+    });
+
+    test('확정 payload는 미리보기의 모든 배정에 바꾼 조를 반영한다', () async {
+      setup();
+      await n.loadPreview();
+      n.changeGroup(11, 1);
+      n.changeGroup(15, 1);
+
+      expect(await n.confirm(), isNull);
+
+      expect(remote.lastToken, 'token-1');
+      expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
+      expect(
+        {for (final p in remote.lastPayload!) p.userId: p.groupId},
+        {11: 1, 12: 3, 13: 3, 14: 2, 15: 1},
+      );
+      expect(remote.lastPayload!.length, 5, reason: '배정 못 한 부원은 보내지 않는다');
+    });
+  });
+
+  group('확정', () {
+    test('성공: 완료 상태가 되고 배정 못 한 부원이 남으며, 부원과 조를 다시 받는다', () async {
+      setup();
+      await n.loadPreview();
+      expect(await n.confirm(), isNull);
+      expect(n.state.confirmed, isTrue);
+      expect(n.state.confirmedCount, 5);
+      expect(n.state.leftover.map((u) => u.name), ['이도윤', '최하린']);
+      expect(refreshes, 1);
+    });
+
+    for (final (error, kind) in [
+      (response(409, 'ASSIGNMENT_CONFLICT'), GroupErrorKind.conflict),
+      (response(400, 'INVALID_REQUEST'), GroupErrorKind.invalid),
+      (response(404, 'RESOURCE_NOT_FOUND'), GroupErrorKind.notFound),
+      (network(), GroupErrorKind.unknownOutcome),
+      (response(500, 'X'), GroupErrorKind.failed),
+    ]) {
+      test('실패 $kind: 확정되지 않고, 이유를 쥐고, 부원과 조를 다시 받는다', () async {
+        setup();
+        await n.loadPreview();
+        remote.confirmError = error;
+        expect(await n.confirm(), kind);
+        expect(n.state.confirmed, isFalse);
+        expect(n.state.confirmError, kind);
+        expect(refreshes, 1);
+        expect(n.state.confirming, isFalse);
+      });
+    }
+
+    test(
+      '문구: ASSIGNMENT_CONFLICT, INVALID_REQUEST, 404, 결과를 알 수 없음이 각각 다르다',
+      () {
+        expect(
+          GroupMessages.forConfirm(GroupErrorKind.conflict),
+          '미리보기를 만든 뒤 부원 상태가 바뀌었어요. 미리보기를 다시 만들어 주세요.',
+        );
+        expect(
+          GroupMessages.forConfirm(GroupErrorKind.invalid),
+          '배정 내용이 맞지 않아요. 미리보기를 다시 만들어 주세요.',
+        );
+        expect(
+          GroupMessages.forConfirm(GroupErrorKind.notFound),
+          '부원이나 조를 찾을 수 없어요. 미리보기를 다시 만들어 주세요.',
+        );
+        expect(
+          GroupMessages.forConfirm(GroupErrorKind.unknownOutcome),
+          '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.',
+        );
+      },
+    );
+
+    test('새 미리보기를 만들면 지난 실패와 완료 상태가 지워진다', () async {
+      setup();
+      await n.loadPreview();
+      remote.confirmError = response(409, 'ASSIGNMENT_CONFLICT');
+      await n.confirm();
+      await n.loadPreview();
+      expect(n.state.confirmError, isNull);
+      expect(n.state.confirmed, isFalse);
+    });
+
+    test('이미 확정한 뒤에는 다시 확정하지 않는다 (이중 실행 방지)', () async {
+      setup();
+      await n.loadPreview();
+      await n.confirm();
+      remote.calls.clear();
+      await n.confirm();
+      expect(remote.calls, isEmpty);
+    });
+  });
+
+  group('확정 뒤 직접 정하기', () {
+    test('성공하면 그 부원이 목록에서 빠지고 즉시 저장한다 (PATCH 값)', () async {
+      setup();
+      await n.loadPreview();
+      await n.confirm();
+      remote.calls.clear();
+      expect(await n.manualAssign(16, 2), isNull);
+      expect(remote.calls, ['assignMember 16 2']);
+      expect(n.state.leftover.map((u) => u.userId), [17]);
+      expect(refreshes, 2);
+    });
+
+    test('실패하면 목록에 남고, MEMBER_NOT_ACTIVE는 notActive이다', () async {
+      setup();
+      await n.loadPreview();
+      await n.confirm();
+      remote.assignError = response(409, 'MEMBER_NOT_ACTIVE');
+      expect(await n.manualAssign(16, 2), GroupErrorKind.notActive);
+      expect(n.state.leftover.length, 2);
+      expect(GroupMessages.notActiveAssign, '활동 중인 부원만 조에 넣을 수 있어요.');
+    });
+  });
+}
