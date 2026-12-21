@@ -276,7 +276,7 @@ void main() {
       n.changeGroup(11, 1);
       n.changeGroup(15, 1);
 
-      expect(await n.confirm(), isNull);
+      expect((await n.confirm()).ok, isTrue);
 
       expect(remote.lastToken, 'token-1');
       expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
@@ -292,7 +292,7 @@ void main() {
     test('성공: 완료 상태가 되고 배정 못 한 부원이 남으며, 부원과 조를 다시 받는다', () async {
       setup();
       await n.loadPreview();
-      expect(await n.confirm(), isNull);
+      expect((await n.confirm()).ok, isTrue);
       expect(n.state.confirmed, isTrue);
       expect(n.state.confirmedCount, 5);
       expect(n.state.leftover.map((u) => u.name), ['이도윤', '최하린']);
@@ -310,7 +310,7 @@ void main() {
         setup();
         await n.loadPreview();
         remote.confirmError = error;
-        expect(await n.confirm(), kind);
+        expect((await n.confirm()).error, kind);
         expect(n.state.confirmed, isFalse);
         expect(n.state.confirmError, kind);
         expect(refreshes, 1);
@@ -383,93 +383,135 @@ void main() {
     });
   });
 
-  group('확정 전 직접 정하기', () {
+  group('확정 전 직접 정하기 (확정 뒤에 저장)', () {
+    test('고르기만 해서는 서버를 부르지 않는다. 배정 못 함에서 직접 정함으로 옮겨 가고 분포에 반영된다', () async {
+      setup();
+      await n.loadPreview();
+      remote.calls.clear();
+      n.chooseDirect(16, 3);
+      expect(remote.calls, isEmpty, reason: '확정 전에는 저장하지 않는다');
+      expect(n.state.direct.map((d) => (d.userId, d.name, d.groupId)), [
+        (16, '이도윤', 3),
+      ]);
+      expect(n.state.unassignedNow.map((u) => u.userId), [17]);
+      expect([for (final d in n.state.distribution) d.count], [3, 3, 4]);
+      expect(n.state.confirmTotal, 6);
+    });
+
+    test('다른 조로 바꾸면 하나만 남고, 취소하면 배정 못 함으로 돌아간다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(16, 3);
+      n.chooseDirect(16, 1);
+      expect(n.state.direct.single.groupId, 1);
+      n.clearDirect(16);
+      expect(n.state.direct, isEmpty);
+      expect(n.state.unassignedNow.map((u) => u.userId), [16, 17]);
+      expect([for (final d in n.state.distribution) d.count], [3, 3, 3]);
+    });
+
+    test('배정 대상이 아닌 부원(자동 배정된 부원)은 고를 수 없다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(11, 1);
+      expect(n.state.direct, isEmpty);
+    });
+
     test(
-      '성공하면 바로 저장하고, 그 부원은 배정 못 함에서 빠져 직접 정함으로 간다 (확정 요청은 아직 안 보냄)',
+      '확정 요청: basedOnMemberIds에는 직접 정한 부원도 모두 들어가고 assignments에는 자동 배정만 들어간다',
       () async {
         setup();
         await n.loadPreview();
-        remote.calls.clear();
-        expect(await n.manualAssign(16, 3), isNull);
-        expect(remote.calls, ['assignMember 16 3']);
-        expect(n.state.unassignedNow.map((u) => u.userId), [17]);
-        expect(n.state.direct.map((d) => (d.userId, d.name, d.groupId)), [
-          (16, '이도윤', 3),
-        ]);
-        expect(remote.calls, isNot(contains('confirm')));
+        n.chooseDirect(16, 3);
+        await n.confirm();
+        expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
+        expect(remote.lastPayload!.map((a) => a.userId), [11, 12, 13, 14, 15]);
       },
     );
 
-    test('확정 요청의 basedOnMemberIds와 assignments에서 직접 정한 부원이 빠진다', () async {
+    test('확정이 성공한 뒤에 차례로 저장한다 (확정 먼저, 그다음 PATCH를 선택한 순서대로 하나씩)', () async {
       setup();
       await n.loadPreview();
-      await n.manualAssign(16, 3);
-      await n.confirm();
-      expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 17]);
-      expect(remote.lastBasedOn, isNot(contains(16)));
-      expect(remote.lastPayload!.map((a) => a.userId), isNot(contains(16)));
-      expect(remote.lastPayload!.length, 5, reason: '자동 배정 5명은 그대로');
-    });
-
-    test('직접 정하지 않았으면 확정 요청은 전과 같다', () async {
-      setup();
-      await n.loadPreview();
-      await n.confirm();
-      expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
-    });
-
-    test('조별 인원(분포)에 직접 정한 부원이 더해진다', () async {
-      setup();
-      await n.loadPreview();
-      expect([for (final d in n.state.distribution) d.count], [3, 3, 3]);
-      await n.manualAssign(16, 1);
-      expect([for (final d in n.state.distribution) d.count], [4, 3, 3]);
-    });
-
-    test('실패하면 목록에 남고 직접 정함에 들어가지 않으며 오류 종류가 남는다', () async {
-      setup();
-      await n.loadPreview();
-      remote.assignError = response(409, 'MEMBER_NOT_ACTIVE');
-      expect(await n.manualAssign(16, 3), GroupErrorKind.notActive);
+      n.chooseDirect(17, 2);
+      n.chooseDirect(16, 3);
+      remote.calls.clear();
+      final o = await n.confirm();
+      expect(remote.calls, [
+        'confirm',
+        'assignMember 17 2',
+        'assignMember 16 3',
+      ]);
+      expect(o.allSaved, isTrue);
+      expect(o.autoCount, 5);
+      expect(o.directSaved, 2);
+      expect(n.state.confirmedCount, 7);
+      expect(n.state.confirmedAuto, 5);
+      expect(n.state.confirmedDirect, 2);
+      expect(n.state.leftover, isEmpty);
       expect(n.state.direct, isEmpty);
-      expect(n.state.unassignedNow.length, 2);
-      expect(n.state.manualError, GroupErrorKind.notActive);
-      remote.assignError = null;
-      await n.manualAssign(16, 3);
-      expect(n.state.manualError, isNull, reason: '다음 시도에서 지운다');
+      expect(refreshes, 1, reason: '모두 끝난 뒤 한 번 다시 받는다');
     });
 
-    test('404는 notFound, 서버 오류는 failed로 가른다', () async {
+    test('확정이 실패하면 PATCH를 하지 않고 직접 정한 선택은 그대로다', () async {
       setup();
       await n.loadPreview();
-      remote.assignError = response(404, 'RESOURCE_NOT_FOUND');
-      expect(await n.manualAssign(16, 3), GroupErrorKind.notFound);
-      remote.assignError = response(500, 'X');
-      expect(await n.manualAssign(16, 3), GroupErrorKind.failed);
-      expect(
-        GroupMessages.forManualAssign(GroupErrorKind.notFound),
-        '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.',
-      );
-      expect(
-        GroupMessages.forManualAssign(GroupErrorKind.unknownOutcome),
-        '저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.',
-      );
+      n.chooseDirect(16, 3);
+      remote.confirmError = response(409, 'ASSIGNMENT_CONFLICT');
+      remote.calls.clear();
+      final o = await n.confirm();
+      expect(o.error, GroupErrorKind.conflict);
+      expect(remote.calls, ['confirm']);
+      expect(n.state.direct.single.userId, 16);
+      expect(n.state.confirmed, isFalse);
     });
 
-    test('결과를 알 수 없을 때: 다시 받아 보니 조가 생겼으면 성공으로 보고 그 조를 쓴다', () async {
+    test('일부만 실패하면 실패한 부원은 완료 화면의 목록에 남고 성공한 부원은 센다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(16, 3);
+      n.chooseDirect(17, 2);
+      remote.assignErrorByUser[16] = response(409, 'MEMBER_NOT_ACTIVE');
+      final o = await n.confirm();
+      expect(o.allSaved, isFalse);
+      expect(o.directSaved, 1);
+      expect(o.directFailed, 1);
+      expect(o.directKind, GroupErrorKind.notActive);
+      expect(n.state.confirmed, isTrue);
+      expect(n.state.confirmedCount, 6);
+      expect(n.state.leftover.map((u) => u.userId), [16]);
+      expect(n.state.saveFailedCount, 1);
+      expect(n.state.saveFailKind, GroupErrorKind.notActive);
+    });
+
+    test('한 명이 실패해도 나머지는 계속 저장한다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(16, 3);
+      n.chooseDirect(17, 2);
+      remote.assignErrorByUser[16] = response(404, 'RESOURCE_NOT_FOUND');
+      remote.calls.clear();
+      await n.confirm();
+      expect(remote.calls, [
+        'confirm',
+        'assignMember 16 3',
+        'assignMember 17 2',
+      ]);
+    });
+
+    test('결과를 알 수 없을 때: 다시 받아 보니 조가 생겼으면 저장된 것으로 센다', () async {
       remote = FakeSemesterRemote(previewValue: samplePreview());
       n = SemesterNotifier(
         remote: remote,
         refreshMembers: () async => true,
-        groupOf: (id) => id == 16 ? 2 : null,
+        groupOf: (id) => id == 16 ? 3 : null,
       );
       await n.loadPreview();
-      remote.assignError = network();
-      expect(await n.manualAssign(16, 3), isNull);
-      expect(n.state.direct.single.groupId, 2, reason: '실제로 저장된 조');
-      expect(n.state.unassignedNow.map((u) => u.userId), [17]);
-      await n.confirm();
-      expect(remote.lastBasedOn, isNot(contains(16)));
+      n.chooseDirect(16, 3);
+      remote.assignErrorByUser[16] = network();
+      final o = await n.confirm();
+      expect(o.allSaved, isTrue);
+      expect(n.state.confirmedDirect, 1);
+      expect(n.state.leftover.map((u) => u.userId), [17]);
     });
 
     test('결과를 알 수 없을 때: 다시 받았는데 조가 없으면 저장되지 않은 것이다', () async {
@@ -480,77 +522,121 @@ void main() {
         groupOf: (_) => null,
       );
       await n.loadPreview();
-      remote.assignError = network();
-      expect(await n.manualAssign(16, 3), GroupErrorKind.failed);
-      expect(n.state.direct, isEmpty);
-      expect(remote.calls.length, greaterThan(0));
+      n.chooseDirect(16, 3);
+      remote.assignErrorByUser[16] = network();
+      final o = await n.confirm();
+      expect(o.directFailed, 1);
+      expect(o.directKind, GroupErrorKind.failed);
+      expect(n.state.leftover.map((u) => u.userId), [16, 17]);
     });
 
-    test('결과를 알 수 없을 때: 다시 받지도 못하면 알 수 없음 그대로이고 확정 요청은 바뀌지 않는다', () async {
+    test('결과를 알 수 없고 다시 받지도 못하면 알 수 없음 그대로다', () async {
       remote = FakeSemesterRemote(previewValue: samplePreview());
       n = SemesterNotifier(
         remote: remote,
         refreshMembers: () async => false,
-        groupOf: (_) => 2,
+        groupOf: (_) => 3,
       );
       await n.loadPreview();
-      remote.assignError = network();
-      expect(await n.manualAssign(16, 3), GroupErrorKind.unknownOutcome);
-      expect(n.state.direct, isEmpty);
-      await n.confirm();
-      expect(remote.lastBasedOn, contains(16));
+      n.chooseDirect(16, 3);
+      remote.assignErrorByUser[16] = network();
+      final o = await n.confirm();
+      expect(o.directKind, GroupErrorKind.unknownOutcome);
+      expect(n.state.saveFailKind, GroupErrorKind.unknownOutcome);
     });
 
-    test('새 미리보기를 만들면 직접 정함 목록과 오류가 지워진다 (저장된 것은 그대로)', () async {
-      setup();
-      await n.loadPreview();
-      await n.manualAssign(16, 3);
-      await n.loadPreview();
-      expect(n.state.direct, isEmpty);
-      expect(n.state.manualError, isNull);
-    });
-
-    test('배정 0명이고 직접 정함만 있어도 상태가 일관된다', () async {
-      setup(
-        r: FakeSemesterRemote(
-          previewValue: const AssignmentPreview(
-            previewToken: 't',
-            basedOnMemberIds: [16],
-            assignments: [],
-            unassigned: [
-              PreviewUnassigned(
-                userId: 16,
-                name: '이도윤',
-                reason: 'NO_AVAILABILITY',
-              ),
-            ],
-            distribution: [
-              PreviewDistribution(groupId: 1, label: '월 1-3시', count: 0),
-            ],
+    test(
+      '배정 0명이고 직접 정함만 있어도 일반 흐름대로 확정 요청(assignments 빈 목록)을 먼저 보낸다',
+      () async {
+        setup(
+          r: FakeSemesterRemote(
+            previewValue: const AssignmentPreview(
+              previewToken: 't',
+              basedOnMemberIds: [16],
+              assignments: [],
+              unassigned: [
+                PreviewUnassigned(
+                  userId: 16,
+                  name: '이도윤',
+                  reason: 'NO_AVAILABILITY',
+                ),
+              ],
+              distribution: [
+                PreviewDistribution(groupId: 1, label: '월 1-3시', count: 0),
+              ],
+            ),
           ),
-        ),
+        );
+        await n.loadPreview();
+        expect(n.state.confirmTotal, 0);
+        n.chooseDirect(16, 1);
+        expect(n.state.confirmTotal, 1);
+        remote.calls.clear();
+        await n.confirm();
+        expect(remote.calls, ['confirm', 'assignMember 16 1']);
+        expect(remote.lastPayload, isEmpty);
+        expect(remote.lastBasedOn, [16]);
+      },
+    );
+
+    test('새 미리보기를 만들면 직접 정한 선택은 새 미리보기에서도 배정 못 함인 부원만 남는다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(16, 3);
+      n.chooseDirect(17, 2);
+      // 새 미리보기: 17은 그동안 가능 요일을 내서 자동 배정 대상이 되었고, 16은 그대로 배정 못 함
+      remote.previewValue = const AssignmentPreview(
+        previewToken: 't2',
+        basedOnMemberIds: [16, 17],
+        assignments: [
+          PreviewAssignment(
+            userId: 17,
+            name: '최하린',
+            assignedGroupId: 1,
+            availableGroupIds: [1],
+          ),
+        ],
+        unassigned: [
+          PreviewUnassigned(userId: 16, name: '이도윤', reason: 'NO_AVAILABILITY'),
+        ],
+        distribution: [
+          PreviewDistribution(groupId: 1, label: '월 1-3시', count: 0),
+        ],
       );
       await n.loadPreview();
-      await n.manualAssign(16, 1);
-      expect(n.state.unassignedNow, isEmpty);
-      expect(n.state.basedOnIds, isEmpty);
-      expect(n.state.distribution.single.count, 1);
+      expect(n.state.direct.map((d) => d.userId), [16]);
     });
 
-    test('확정한 뒤의 직접 정하기는 직접 정함 목록에 넣지 않고 완료 화면 목록에서만 뺀다', () async {
+    test('새 미리보기를 만들지 못하면 선택을 그대로 둔다', () async {
+      setup();
+      await n.loadPreview();
+      n.chooseDirect(16, 3);
+      remote.previewError = response(500, 'X');
+      await n.loadPreview();
+      expect(n.state.previewPhase, LoadPhase.failed);
+      expect(n.state.direct.map((d) => d.userId), [16]);
+    });
+
+    test('확정 중이거나 확정한 뒤에는 고르거나 취소할 수 없다', () async {
       setup();
       await n.loadPreview();
       await n.confirm();
-      await n.manualAssign(16, 3);
+      n.chooseDirect(16, 3);
       expect(n.state.direct, isEmpty);
-      expect(n.state.leftover.map((u) => u.userId), [17]);
     });
+  });
 
-    test('확정할 때 완료 화면의 남은 부원에서도 직접 정한 부원은 빠진다', () async {
+  group('확정 뒤 직접 정하기 (바로 저장)', () {
+    test('저장하면 완료 화면 목록에서 빠지고 저장하지 못했던 수도 줄어든다', () async {
       setup();
       await n.loadPreview();
-      await n.manualAssign(16, 3);
+      n.chooseDirect(16, 3);
+      remote.assignErrorByUser[16] = response(409, 'MEMBER_NOT_ACTIVE');
       await n.confirm();
+      expect(n.state.saveFailedCount, 1);
+      remote.assignErrorByUser.clear();
+      expect(await n.manualAssign(16, 3), isNull);
+      expect(n.state.saveFailedCount, 0);
       expect(n.state.leftover.map((u) => u.userId), [17]);
     });
   });

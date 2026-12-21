@@ -37,6 +37,9 @@ class FakeSemesterRemote extends SemesterRemote {
   Object? previewError;
   Object? confirmError;
   Object? assignError;
+
+  /// 부원마다 다른 오류 (이 부원의 개별 배정만 그 오류로 실패한다. [assignError]보다 먼저 본다)
+  final Map<int, Object> assignErrorByUser = {};
   bool hangSummary;
   bool hangPreview;
 
@@ -84,6 +87,8 @@ class FakeSemesterRemote extends SemesterRemote {
   @override
   Future<void> assignMember(int userId, int groupId) async {
     calls.add('assignMember $userId $groupId');
+    final own = assignErrorByUser[userId];
+    if (own != null) throw own;
     if (assignError != null) throw assignError!;
   }
 }

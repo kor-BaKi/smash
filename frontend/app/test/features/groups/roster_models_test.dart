@@ -214,6 +214,22 @@ void main() {
       );
     });
 
+    test('직접 정한 부원도 아직 저장되지 않았으므로 배정 예정으로 구분된다 (조 없음 열에는 없다)', () {
+      final d = buildPreviewRoster(
+        members(),
+        sem(
+          direct: const [DirectAssignment(userId: 22, name: '미제출', groupId: 3)],
+        ),
+      );
+      expect(d.columns.any((c) => c.isNoGroup), isFalse);
+      final c3 = d.columns[2];
+      expect(
+        c3.members.map((p) => (p.name, p.planned)).toList()
+          ..sort((a, b) => a.$1.compareTo(b.$1)),
+        [('미제출', true), ('새부원나', true)],
+      );
+    });
+
     test('배정 예정인 임원이 이 조의 조장이면 조원 목록에서 빠지고 "다른 조 소속"도 붙지 않는다', () {
       final p = AssignmentPreview(
         previewToken: 't',

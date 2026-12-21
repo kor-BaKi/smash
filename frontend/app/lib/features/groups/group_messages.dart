@@ -57,8 +57,11 @@ class GroupMessages {
 
   static const manualUnknown = '저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.';
 
-  static const manualSavedBeforeConfirm = '조 정하기는 바로 저장돼요. 확정하지 않아도 저장돼요.';
-  static const manualSavedNow = '조 정하기는 바로 저장돼요.';
+  static const manualSavedBeforeConfirm = '확정할 때 저장돼요.';
+  static const manualSavedNow = '바로 저장돼요.';
+
+  /// 확정은 됐지만 직접 정한 부원 중 일부를 저장하지 못했을 때 완료 화면 위에 보이는 안내
+  static String directPartial(int n) => '$n명은 저장하지 못했어요. 아래에서 조를 다시 정해 주세요.';
 
   static const previewFailed = '미리보기를 만들지 못했어요.';
   static const previewFailedHint = '잠시 뒤 다시 시도해 주세요.';

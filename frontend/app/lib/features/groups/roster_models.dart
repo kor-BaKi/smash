@@ -205,7 +205,7 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
     groupOf[d.userId] = d.groupId;
     byGroup
         .putIfAbsent(d.groupId, () => [])
-        .add(RosterPerson(id: d.userId, name: d.name));
+        .add(RosterPerson(id: d.userId, name: d.name, planned: true));
   }
   final none = <RosterPerson>[
     for (final u in state.unassignedNow)

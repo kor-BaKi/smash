@@ -1,5 +1,6 @@
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/semester_states.dart';
+import 'package:app/features/groups/semester_confirm_bar.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
 import 'package:flutter/material.dart';
@@ -33,7 +34,8 @@ void main() {
           state.label.contains('만드는 중') ||
           state.label.contains('처리 중');
       final overlay = state.label.contains('시트') || state.label.contains('확인');
-      final keyboards = state.label.contains('새 학기 시작하기 시트')
+      final keyboards =
+          state.label.contains('새 학기 시작하기 시트') || state.label.contains('검색')
           ? [0.0, ScreenConditions.keyboardUp]
           : [0.0];
       for (final width in [320.0, 360.0, 390.0]) {
@@ -110,6 +112,33 @@ void main() {
                   expect(surface.left, greaterThanOrEqualTo(-0.5));
                   expect(surface.right, lessThanOrEqualTo(width + 0.5));
                   expect(surface.bottom, lessThanOrEqualTo(c.height + 0.5));
+                }
+
+                // 떠 있는 확정 바: 좌우 여백을 두고 아래 안전 영역(최소 12) 위에 뜬다. 키보드가 올라오면 숨긴다
+                final floatingBar = find.byKey(SemesterConfirmBar.barKey);
+                if (keyboard > 0) {
+                  expect(floatingBar, findsNothing, reason: '키보드가 올라오면 바를 숨긴다');
+                } else if (floatingBar.evaluate().isNotEmpty) {
+                  final r = tester.getRect(floatingBar);
+                  final gap = inset > SemesterConfirmBar.minBottomGap
+                      ? inset
+                      : SemesterConfirmBar.minBottomGap;
+                  expect(r.bottom, closeTo(c.height - gap, 0.5));
+                  expect(r.left, closeTo(16, 0.5));
+                  expect(r.right, closeTo(width - 16, 0.5));
+                  final button = tester.getRect(
+                    find.descendant(
+                      of: floatingBar,
+                      matching: find.byType(SmashButton),
+                    ),
+                  );
+                  expect(button.height, greaterThanOrEqualTo(43.5));
+                  expect(button.left, greaterThanOrEqualTo(r.left));
+                  expect(button.right, lessThanOrEqualTo(r.right));
+                  expect(
+                    find.byKey(SemesterConfirmBar.shadowKey),
+                    findsOneWidget,
+                  );
                 }
 
                 // 확정 단추(하단 고정)는 아래 안전 영역 위에 온전히 있다 (공용 하단 막대를 쓰지 않으면 겹쳐서 잘린다)

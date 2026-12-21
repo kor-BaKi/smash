@@ -122,7 +122,7 @@ List<Override> _o({
 final semesterScreenEntry = ScreenEntry(
   name: '새 학기 조 편성 (S10-2)',
   description:
-      '한 페이지에 세 단계: 1 지난 학기 정리(서버 영향 요약을 보고 "초기화"를 입력해야 실행, 되돌릴 수 없음), 2 가능 요일 받기(설명만), 3 자동 배정(미리보기는 저장되지 않음 → 부원별 조 바꾸기 → 확정 시트의 체크). 배정 못 한 부원의 조는 확정 전후 모두 직접 정할 수 있다(바로 저장되고 확정 요청에서 빠진다). 실기기에서는 쓰기(초기화, 확정, 조 정하기)를 누르지 말고 갤러리의 장면으로 확인한다',
+      '한 페이지에 세 단계: 1 지난 학기 정리(서버 영향 요약을 보고 "초기화"를 입력해야 실행, 되돌릴 수 없음), 2 가능 요일 받기(설명만), 3 자동 배정(미리보기는 저장되지 않음 → 부원별 조 바꾸기 → 확정 시트의 체크). 배정 못 한 부원의 조는 미리보기에서 고르면 앱에만 담기고(취소 가능) 확정이 성공한 뒤에 한 명씩 저장된다. 확정 단추는 화면 아래에 떠 있는 바이다. 확정 뒤 완료 화면의 조 정하기는 바로 저장된다. 실기기에서는 쓰기(초기화, 확정, 조 정하기)를 누르지 말고 갤러리의 장면으로 확인한다',
   path: '/admin/semester',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -249,6 +249,71 @@ final semesterScreenEntry = ScreenEntry(
           previewPhase: LoadPhase.ready,
           preview: _emptyPreview,
         ),
+      ),
+    ),
+    ScreenState(
+      '확정하는 중 (직접 정한 부원 1명 포함, 떠 있는 바의 단추가 처리 중)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirming: true,
+          direct: const [DirectAssignment(userId: 16, name: '이도윤', groupId: 3)],
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 완료: 자동 배정 5명, 직접 정함 1명',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 6,
+          confirmedAuto: 5,
+          confirmedDirect: 1,
+          leftover: [samplePreview().unassigned.last],
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 완료: 직접 정한 부원 1명을 저장하지 못함 (활동 중이 아님)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+          confirmedAuto: 5,
+          confirmedDirect: 0,
+          leftover: samplePreview().unassigned,
+          saveFailedIds: const {16},
+          saveFailKind: GroupErrorKind.notActive,
+        ),
+      ),
+    ),
+    ScreenState(
+      '확정 완료: 직접 정한 부원 저장 결과를 알 수 없음 (네트워크)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          confirmedCount: 5,
+          confirmedAuto: 5,
+          confirmedDirect: 0,
+          leftover: samplePreview().unassigned,
+          saveFailedIds: const {16},
+          saveFailKind: GroupErrorKind.unknownOutcome,
+        ),
+      ),
+    ),
+    ScreenState(
+      '직접 정한 부원의 조 정하기 시트 (정한 조 취소 단추)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          direct: const [DirectAssignment(userId: 16, name: '이도윤', groupId: 3)],
+        ),
+        preset: const SemesterPreset(openManualFor: 16),
       ),
     ),
     ScreenState(

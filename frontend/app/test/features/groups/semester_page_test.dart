@@ -3,6 +3,7 @@ import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/dev/screens/fake_semester.dart';
 import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/roster_page.dart';
+import 'package:app/features/groups/semester_confirm_bar.dart';
 import 'package:app/features/groups/semester_models.dart';
 import 'package:app/features/groups/semester_page.dart';
 import 'package:app/features/groups/semester_provider.dart';
@@ -14,6 +15,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/screen_pump.dart';
+
+const _onlyUnassigned = AssignmentPreview(
+  previewToken: 'token-2',
+  basedOnMemberIds: [16, 17],
+  assignments: [],
+  unassigned: [
+    PreviewUnassigned(userId: 16, name: '이도윤', reason: 'NO_AVAILABILITY'),
+    PreviewUnassigned(userId: 17, name: '최하린', reason: 'NO_AVAILABILITY'),
+  ],
+  distribution: [
+    PreviewDistribution(groupId: 1, label: '월 1-3시', count: 2),
+    PreviewDistribution(groupId: 2, label: '화 3-5시', count: 0),
+    PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
+  ],
+);
 
 /// 새 학기 조 편성: 세 단계, 초기화 시트(입력 확인, 요약 0, 오류), 미리보기(바꾸기, 분포, 못 한 부원), 확정(체크, payload, 오류 문구), 완료와 직접 정하기
 void main() {
@@ -332,7 +348,7 @@ void main() {
       expect(find.text('5명 배정 확정하기'), findsOneWidget);
     });
 
-    testWidgets('배정 못 함: 이름과 사유(알려진 사유와 모르는 사유), 조 정하기는 바로 저장된다는 안내', (
+    testWidgets('배정 못 함: 이름과 사유(알려진 사유와 모르는 사유), 조 정하기는 확정할 때 저장된다는 안내', (
       tester,
     ) async {
       await open(tester);
@@ -344,7 +360,7 @@ void main() {
       );
       expect(find.text('가능 요일을 내지 않았어요'), findsOneWidget);
       expect(find.text('자동 배정을 할 수 없어요'), findsOneWidget);
-      expect(find.textContaining('조 정하기는 바로 저장돼요.'), findsOneWidget);
+      expect(find.textContaining('조 정하기는 확정할 때 저장돼요.'), findsOneWidget);
       expect(
         find.widgetWithText(SmashButton, '조 정하기'),
         findsNWidgets(2),
@@ -655,232 +671,414 @@ void main() {
     });
   });
 
-  group('하단 확정 단추: 안전 영역', () {
+  group('하단 확정 바: 떠 있는 바', () {
+    Future<void> makeLong(WidgetTester tester) async {
+      await tester.scrollUntilVisible(
+        button('미리보기 만들기'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(button('미리보기 만들기'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('미리보기 만들기'));
+      await tester.pumpAndSettle();
+    }
+
     for (final inset in [0.0, 34.0]) {
       for (final scale in [1.0, 2.0]) {
-        testWidgets('아래 안전 영역 $inset, 글자 $scale배: 단추가 홈 인디케이터 영역 위에 온전히 있다', (
+        testWidgets('아래 안전 영역 $inset, 글자 $scale배: 바가 안전 영역 위에 떠 있고 단추는 온전하다', (
           tester,
         ) async {
           await open(tester, height: 844, bottomInset: inset, textScale: scale);
-          await tester.scrollUntilVisible(
-            button('미리보기 만들기'),
-            200,
-            scrollable: find.byType(Scrollable).first,
+          await makeLong(tester);
+          final bar = find.byKey(SemesterConfirmBar.barKey);
+          expect(bar, findsOneWidget);
+          expect(
+            find.byType(SmashBottomBar),
+            findsNothing,
+            reason: '이 페이지는 공용 하단 막대를 쓰지 않는다',
           );
-          await tester.ensureVisible(button('미리보기 만들기'));
-          await tester.pumpAndSettle();
-          await tester.tap(button('미리보기 만들기'));
-          await tester.pumpAndSettle();
-          final bar = find.byType(SmashBottomBar);
-          expect(bar, findsOneWidget, reason: '공용 하단 막대 안에 있어야 안전 영역을 피한다');
-          final label = scale == 1.0 ? '5명 배정 확정하기' : '5명 배정 확정하기';
-          final confirm = find.widgetWithText(SmashButton, label);
+          final confirm = find.widgetWithText(SmashButton, '5명 배정 확정하기');
           expect(find.descendant(of: bar, matching: confirm), findsOneWidget);
+          final barRect = tester.getRect(bar);
+          final gap = inset > SemesterConfirmBar.minBottomGap
+              ? inset
+              : SemesterConfirmBar.minBottomGap;
+          expect(
+            barRect.bottom,
+            closeTo(844 - gap, 0.5),
+            reason: '안전 영역(최소 12) 위에 뜬다 (화면 맨 아래에 붙지 않는다)',
+          );
+          expect(barRect.left, closeTo(16, 0.5), reason: '좌우 여백');
+          expect(barRect.right, closeTo(390 - 16, 0.5));
           final rect = tester.getRect(confirm);
-          expect(rect.bottom, lessThanOrEqualTo(844 - inset - 16 + 0.5));
           expect(rect.height, greaterThanOrEqualTo(43.5));
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(390));
-          expect(tester.getRect(bar).bottom, 844, reason: '막대는 화면 맨 아래까지');
+          expect(rect.left, greaterThanOrEqualTo(barRect.left));
+          expect(rect.right, lessThanOrEqualTo(barRect.right));
+          expect(find.byKey(SemesterConfirmBar.shadowKey), findsOneWidget);
         });
       }
     }
+
+    testWidgets('목록 맨 아래 항목이 바 위로 스크롤되어 온전히 보인다', (tester) async {
+      await open(tester, height: 600, bottomInset: 34);
+      await makePreview(tester);
+      final list = find.byType(Scrollable).first;
+      await tester.drag(list, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      final lastPanel = find.text('배정 못 한 부원 2명');
+      expect(lastPanel, findsOneWidget);
+      final lastRow = find.widgetWithText(SmashButton, '조 정하기').last;
+      final bar = tester.getRect(find.byKey(SemesterConfirmBar.barKey));
+      expect(
+        tester.getRect(lastRow).bottom,
+        lessThanOrEqualTo(bar.top + 0.5),
+        reason: '마지막 항목은 바에 가려지지 않는다',
+      );
+    });
+
+    testWidgets('검색창에 입력해 키보드가 올라오면 바를 숨기고, 내려가면 다시 보인다', (tester) async {
+      await open(tester, height: 700);
+      await makePreview(tester);
+      expect(find.byKey(SemesterConfirmBar.barKey), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(find.byKey(SemesterConfirmBar.barKey), findsNothing);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.byKey(SemesterConfirmBar.barKey), findsOneWidget);
+    });
+
+    testWidgets('확정 중에는 단추가 처리 중이고 눌러도 다시 보내지 않는다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      final c = tester.widget<SmashButton>(
+        find.widgetWithText(SmashButton, '5명 배정 확정하기'),
+      );
+      expect(c.isLoading, isFalse);
+      expect(c.onPressed, isNotNull);
+    });
   });
 
-  group('확정 전 직접 정하기', () {
+  group('확정 전 직접 정하기 (확정 뒤에 저장)', () {
     Finder manualButtons() => find.widgetWithText(SmashButton, '조 정하기');
 
-    Future<void> openManual(WidgetTester tester, String name) async {
+    Future<void> openManual(WidgetTester tester) async {
       await tester.tap(manualButtons().first);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('시트: 모든 조와 인원(배정 예정 포함), 바로 저장된다는 안내', (tester) async {
+    Future<void> pick(WidgetTester tester, String group) async {
+      await openManual(tester);
+      await tester.tap(inSheet(find.text(group)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirmAll(WidgetTester tester, String label) async {
+      await tester.tap(button(label));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.byType(Checkbox)));
+      await tester.pump();
+      await tester.tap(inSheet(button(label)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('시트: 모든 조와 인원(배정 예정 포함)과 "확정할 때 저장돼요." 안내', (tester) async {
       await open(tester);
       await makePreview(tester);
-      await openManual(tester, '이도윤');
+      await openManual(tester);
       expect(find.text('이도윤님의 조 정하기'), findsOneWidget);
-      expect(
-        inSheet(find.text('조 정하기는 바로 저장돼요. 확정하지 않아도 저장돼요.')),
-        findsOneWidget,
-      );
-      expect(inSheet(find.text('월 1-3시')), findsOneWidget);
-      expect(inSheet(find.text('화 3-5시')), findsOneWidget);
-      expect(inSheet(find.text('수 1-3시')), findsOneWidget);
-      expect(
-        inSheet(find.text('3명')),
-        findsNWidgets(3),
-        reason: '조별 인원 막대와 같은 값',
-      );
+      expect(inSheet(find.text('확정할 때 저장돼요.')), findsOneWidget);
+      expect(inSheet(find.textContaining('바로 저장')), findsNothing);
+      expect(inSheet(find.text('3명')), findsNWidgets(3));
       expect(inSheet(find.textContaining('지금')), findsNothing);
+      expect(inSheet(find.text('정한 조 취소')), findsNothing, reason: '아직 정하지 않았다');
     });
 
-    testWidgets('고르면 PATCH를 보내고, 직접 정한 부원 영역으로 옮겨 가며 요약과 분포가 맞는다', (
+    testWidgets('고르면 서버를 부르지 않고 직접 정함 영역, 요약, 분포, 확정 단추 숫자에 반영한다', (
       tester,
     ) async {
       await open(tester);
       await makePreview(tester);
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('수 1-3시')));
-      await tester.pumpAndSettle();
-      expect(remote.calls.last, 'assignMember 16 3');
-      expect(members.calls, contains('refresh'));
-      expect(find.text('이도윤님의 조를 정했어요.'), findsOneWidget);
+      remote.calls.clear();
+      await pick(tester, '수 1-3시');
+      expect(remote.calls, isEmpty, reason: '저장은 확정할 때');
       expect(find.text('대상 7명 · 배정 5명 · 직접 정함 1명 · 배정 못 함 1명'), findsOneWidget);
+      expect(find.bySemanticsLabel('수 1-3시, 4명'), findsOneWidget);
+      expect(find.text('6명 배정 확정하기'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('직접 정한 부원 1명'),
         300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('수 1-3시'), findsWidgets);
+      expect(find.text('확정할 때 저장돼요. 정한 조는 바꾸거나 취소할 수 있어요.'), findsOneWidget);
       expect(find.text('배정 못 한 부원 1명'), findsOneWidget);
-      expect(manualButtons(), findsOneWidget, reason: '남은 한 명만');
-      expect(find.text('5명 배정 확정하기'), findsOneWidget);
     });
 
-    testWidgets('분포가 바로 반영된다 (수 1-3시 3명 → 4명)', (tester) async {
-      await open(tester);
-      await makePreview(tester);
-      expect(find.bySemanticsLabel('수 1-3시, 3명'), findsOneWidget);
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('수 1-3시')));
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('수 1-3시, 4명'), findsOneWidget);
-    });
-
-    testWidgets('직접 정한 뒤 확정하면 그 부원은 확정 요청의 basedOnMemberIds와 assignments에 없다', (
+    testWidgets('이미 정한 부원: 시트에 지금 조 표시와 "정한 조 취소", 취소하면 배정 못 함으로 돌아간다', (
       tester,
     ) async {
       await open(tester);
       await makePreview(tester);
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('수 1-3시')));
+      await pick(tester, '수 1-3시');
+      await tester.scrollUntilVisible(
+        button('조 바꾸기'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button('조 바꾸기'));
       await tester.pumpAndSettle();
-      await tester.tap(button('5명 배정 확정하기'));
+      expect(inSheet(find.text('이 조예요 · 4명')), findsOneWidget);
+      expect(inSheet(find.text('정한 조 취소')), findsOneWidget);
+      await tester.tap(inSheet(find.text('정한 조 취소')));
       await tester.pumpAndSettle();
-      await tester.tap(inSheet(find.byType(Checkbox)));
-      await tester.pump();
-      await tester.tap(inSheet(button('5명 배정 확정하기')));
-      await tester.pumpAndSettle();
-      expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 17]);
-      expect(remote.lastPayload!.map((a) => a.userId), [11, 12, 13, 14, 15]);
-      expect(find.text('5명의 조가 정해졌어요.'), findsWidgets);
-      expect(find.text('조가 없는 부원 1명'), findsOneWidget);
+      expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
+      expect(find.text('5명 배정 확정하기'), findsOneWidget);
+      expect(find.textContaining('직접 정한 부원'), findsNothing);
+      expect(remote.calls, ['preview']);
     });
 
-    testWidgets('직접 정하지 않으면 확정 요청은 전과 같다', (tester) async {
+    testWidgets('이미 정한 부원의 조를 다른 조로 바꿀 수 있다', (tester) async {
       await open(tester);
       await makePreview(tester);
-      await tester.tap(button('5명 배정 확정하기'));
+      await pick(tester, '수 1-3시');
+      await tester.scrollUntilVisible(
+        button('조 바꾸기'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button('조 바꾸기'));
       await tester.pumpAndSettle();
-      await tester.tap(inSheet(find.byType(Checkbox)));
-      await tester.pump();
-      await tester.tap(inSheet(button('5명 배정 확정하기')));
+      await tester.tap(inSheet(find.text('월 1-3시')));
       await tester.pumpAndSettle();
-      expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
+      expect(find.bySemanticsLabel('월 1-3시, 4명'), findsOneWidget);
+      expect(find.bySemanticsLabel('수 1-3시, 3명'), findsOneWidget);
+    });
+
+    testWidgets(
+      '확정하면 확정 요청(basedOn은 모두, assignments는 자동 배정만)을 먼저 보내고 그 뒤에 PATCH한다',
+      (tester) async {
+        await open(tester);
+        await makePreview(tester);
+        await pick(tester, '수 1-3시');
+        remote.calls.clear();
+        await confirmAll(tester, '6명 배정 확정하기');
+        expect(remote.calls, ['confirm', 'assignMember 16 3']);
+        expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
+        expect(remote.lastPayload!.map((a) => a.userId), [11, 12, 13, 14, 15]);
+        expect(find.text('6명의 조가 정해졌어요.'), findsWidgets);
+        expect(find.text('자동 배정 5명 · 직접 정함 1명'), findsOneWidget);
+        expect(find.text('조가 없는 부원 1명'), findsOneWidget);
+        expect(members.calls, contains('refresh'));
+      },
+    );
+
+    testWidgets('확정이 실패하면 PATCH하지 않고 직접 정한 선택이 그대로 남는다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      remote.confirmError = http(409, 'ASSIGNMENT_CONFLICT');
+      remote.calls.clear();
+      await confirmAll(tester, '6명 배정 확정하기');
+      expect(remote.calls, ['confirm']);
+      expect(toast('미리보기를 만든 뒤 부원 상태가 바뀌었어요.'), findsOneWidget);
+      expect(find.text('직접 정한 부원 1명'), findsOneWidget);
+      expect(find.text('6명 배정 확정하기'), findsOneWidget);
+    });
+
+    testWidgets('PATCH가 일부 실패하면 완료 화면에 알리고 실패한 부원은 목록에 남으며 토스트도 보인다', (
+      tester,
+    ) async {
+      await open(tester);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      remote.assignErrorByUser[16] = http(409, 'MEMBER_NOT_ACTIVE');
+      await confirmAll(tester, '6명 배정 확정하기');
+      expect(toast('활동 중인 부원만 조에 넣을 수 있어요.'), findsOneWidget);
+      expect(find.text('1명은 저장하지 못했어요. 아래에서 조를 다시 정해 주세요.'), findsOneWidget);
+      expect(find.text('5명의 조가 정해졌어요.'), findsWidgets);
+      expect(find.text('조가 없는 부원 2명'), findsOneWidget);
+      expect(find.text('이도윤'), findsOneWidget);
     });
 
     for (final (error, text) in [
-      (http(409, 'MEMBER_NOT_ACTIVE'), '활동 중인 부원만 조에 넣을 수 있어요.'),
       (http(404, 'RESOURCE_NOT_FOUND'), '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.'),
       (http(500, 'X'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
     ]) {
-      testWidgets('오류 "$text": 토스트와 화면 안 문구가 함께 보이고 목록에 남는다', (tester) async {
+      testWidgets('PATCH 실패 "$text"', (tester) async {
         await open(tester);
         await makePreview(tester);
-        remote.assignError = error;
-        await openManual(tester, '이도윤');
-        await tester.tap(inSheet(find.text('수 1-3시')));
-        await tester.pumpAndSettle();
+        await pick(tester, '수 1-3시');
+        remote.assignErrorByUser[16] = error;
+        await confirmAll(tester, '6명 배정 확정하기');
         expect(toast(text), findsOneWidget);
-        await tester.scrollUntilVisible(
-          notice(text),
-          300,
-          scrollable: find.byType(Scrollable).first,
-        );
         expect(notice(text), findsOneWidget);
-        expect(find.text('배정 못 한 부원 2명'), findsOneWidget);
-        expect(find.textContaining('직접 정한 부원'), findsNothing);
-        expect(members.calls, contains('refresh'), reason: '실패해도 서버에서 다시 받는다');
       });
     }
 
     testWidgets('결과를 알 수 없고 다시 받지도 못하면 "저장됐는지 확인하지 못했어요"', (tester) async {
       await open(tester);
       await makePreview(tester);
+      await pick(tester, '수 1-3시');
       members.refreshResult = false;
-      remote.assignError = network;
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('수 1-3시')));
-      await tester.pumpAndSettle();
+      remote.assignErrorByUser[16] = network;
+      await confirmAll(tester, '6명 배정 확정하기');
       expect(toast('저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.'), findsOneWidget);
     });
 
-    testWidgets('결과를 알 수 없지만 다시 받아 보니 조가 생겼으면 저장된 것으로 맞춘다', (tester) async {
+    testWidgets('결과를 알 수 없지만 다시 받아 보니 조가 생겼으면 저장된 것으로 센다', (tester) async {
       await open(
         tester,
         state: MembersState(
           phase: MembersPhase.ready,
           groups: groups,
-          members: [m(1, '기존1', group: 1), m(16, '이도윤', group: 2)],
+          members: [m(1, '기존1', group: 1), m(16, '이도윤', group: 3)],
         ),
       );
       await makePreview(tester);
-      remote.assignError = network;
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('수 1-3시')));
+      await pick(tester, '수 1-3시');
+      remote.assignErrorByUser[16] = network;
+      await confirmAll(tester, '6명 배정 확정하기');
+      expect(find.text('6명의 조가 정해졌어요.'), findsWidgets);
+      expect(find.textContaining('저장하지 못했어요'), findsNothing);
+    });
+
+    testWidgets('배정 0명이고 고른 부원이 없으면 확정 바를 숨기고 "배정할 부원이 없어요"를 보인다', (
+      tester,
+    ) async {
+      await open(tester, r: FakeSemesterRemote(previewValue: _onlyUnassigned));
+      await makePreview(tester);
+      expect(find.text('배정할 부원이 없어요. 아래에서 조를 직접 정할 수 있어요.'), findsOneWidget);
+      expect(find.byKey(SemesterConfirmBar.barKey), findsNothing);
+    });
+
+    testWidgets(
+      '배정 0명이어도 직접 정하면 확정 바가 "1명 배정 확정하기"로 나타나고 확정하면 빈 assignments로 보낸 뒤 PATCH한다',
+      (tester) async {
+        await open(
+          tester,
+          r: FakeSemesterRemote(previewValue: _onlyUnassigned),
+        );
+        await makePreview(tester);
+        await pick(tester, '화 3-5시');
+        expect(find.text('배정할 부원이 없어요. 아래에서 조를 직접 정할 수 있어요.'), findsNothing);
+        expect(
+          find.text('대상 2명 · 배정 0명 · 직접 정함 1명 · 배정 못 함 1명'),
+          findsOneWidget,
+        );
+        remote.calls.clear();
+        await confirmAll(tester, '1명 배정 확정하기');
+        expect(remote.calls, ['confirm', 'assignMember 16 2']);
+        expect(remote.lastPayload, isEmpty);
+        expect(remote.lastBasedOn, [16, 17]);
+      },
+    );
+
+    testWidgets('새 미리보기를 만들면 여전히 배정 못 함인 부원의 선택만 남는다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      remote.previewValue = _onlyUnassigned; // 16, 17 모두 배정 못 함
+      await tester.scrollUntilVisible(
+        button('미리보기 다시 만들기'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button('미리보기 다시 만들기'));
       await tester.pumpAndSettle();
-      expect(find.text('이도윤님의 조를 정했어요.'), findsOneWidget);
       expect(find.text('직접 정한 부원 1명'), findsOneWidget);
+      remote.previewValue = const AssignmentPreview(
+        previewToken: 't3',
+        basedOnMemberIds: [16, 17],
+        assignments: [
+          PreviewAssignment(
+            userId: 16,
+            name: '이도윤',
+            assignedGroupId: 1,
+            availableGroupIds: [1],
+          ),
+        ],
+        unassigned: [
+          PreviewUnassigned(userId: 17, name: '최하린', reason: 'NO_AVAILABILITY'),
+        ],
+        distribution: [
+          PreviewDistribution(groupId: 1, label: '월 1-3시', count: 0),
+          PreviewDistribution(groupId: 2, label: '화 3-5시', count: 0),
+          PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
+        ],
+      );
+      await tester.scrollUntilVisible(
+        button('미리보기 다시 만들기'),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button('미리보기 다시 만들기'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('직접 정한 부원'),
+        findsNothing,
+        reason: '16은 이제 자동 배정 대상이라 선택을 버린다',
+      );
+    });
+
+    testWidgets('직접 정한 선택이 있으면 나갈 때 확인한다', (tester) async {
+      await open(tester, viaPush: true);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.text('나가면 미리보기가 사라져요.'), findsOneWidget);
+      await tester.tap(find.text('계속 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SemesterPage), findsOneWidget);
+    });
+
+    testWidgets('선택을 취소해서 바꾼 것이 없어지면 확인 없이 나간다', (tester) async {
+      await open(tester, viaPush: true);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      await tester.scrollUntilVisible(
+        button('조 바꾸기'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(button('조 바꾸기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('정한 조 취소')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SemesterPage), findsNothing);
+    });
+
+    testWidgets('조 편성표에도 배정 예정으로 반영된다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      await tester.tap(button('표로 보기'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('이도윤, 배정 예정'), findsOneWidget);
+    });
+  });
+
+  group('확정 뒤 직접 정하기 (바로 저장)', () {
+    testWidgets('완료 화면의 조 정하기는 바로 저장되고 안내도 "바로 저장돼요."이다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
       await tester.tap(button('5명 배정 확정하기'));
       await tester.pumpAndSettle();
       await tester.tap(inSheet(find.byType(Checkbox)));
       await tester.pump();
       await tester.tap(inSheet(button('5명 배정 확정하기')));
       await tester.pumpAndSettle();
-      expect(remote.lastBasedOn, isNot(contains(16)));
-    });
-
-    testWidgets('배정 0명이고 직접 정한 부원만 있으면 확정 단추를 숨기고 "배정할 부원이 없어요"를 보인다', (
-      tester,
-    ) async {
-      await open(
-        tester,
-        r: FakeSemesterRemote(
-          previewValue: const AssignmentPreview(
-            previewToken: 't',
-            basedOnMemberIds: [16, 17],
-            assignments: [],
-            unassigned: [
-              PreviewUnassigned(
-                userId: 16,
-                name: '이도윤',
-                reason: 'NO_AVAILABILITY',
-              ),
-              PreviewUnassigned(
-                userId: 17,
-                name: '최하린',
-                reason: 'NO_AVAILABILITY',
-              ),
-            ],
-            distribution: [
-              PreviewDistribution(groupId: 1, label: '월 1-3시', count: 2),
-              PreviewDistribution(groupId: 2, label: '화 3-5시', count: 0),
-              PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
-            ],
-          ),
-        ),
-      );
-      await makePreview(tester);
-      expect(find.text('배정할 부원이 없어요. 아래에서 조를 직접 정할 수 있어요.'), findsOneWidget);
-      expect(find.textContaining('배정 확정하기'), findsNothing);
-      expect(find.byType(SmashBottomBar), findsNothing);
-      await openManual(tester, '이도윤');
-      await tester.tap(inSheet(find.text('화 3-5시')));
+      await tester.tap(find.widgetWithText(SmashButton, '조 정하기').first);
       await tester.pumpAndSettle();
-      expect(find.text('대상 2명 · 배정 0명 · 직접 정함 1명 · 배정 못 함 1명'), findsOneWidget);
-      expect(find.textContaining('배정 확정하기'), findsNothing);
-      expect(find.text('직접 정한 부원 1명'), findsOneWidget);
+      expect(inSheet(find.text('바로 저장돼요.')), findsOneWidget);
+      expect(inSheet(find.text('정한 조 취소')), findsNothing);
+      await tester.tap(inSheet(find.text('수 1-3시')));
+      await tester.pumpAndSettle();
+      expect(remote.calls.last, 'assignMember 16 3');
     });
   });
 

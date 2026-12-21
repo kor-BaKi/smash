@@ -43,7 +43,10 @@ void main() {
   });
   tearDown(() => ApiClient.instance.httpClientAdapter = original);
 
+  late FakeSemesterRemote remote;
+
   Future<void> start(WidgetTester tester) async {
+    remote = FakeSemesterRemote(previewValue: samplePreview());
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -76,9 +79,7 @@ void main() {
             ),
           ),
           groupActionsProvider.overrideWithValue(FakeGroupActions()),
-          semesterRemoteProvider.overrideWithValue(
-            FakeSemesterRemote(previewValue: samplePreview()),
-          ),
+          semesterRemoteProvider.overrideWithValue(remote),
           memberDetailProvider.overrideWith(
             (r, id) => FakeMemberDetailNotifier(
               id,
@@ -212,5 +213,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SemesterPage), findsOneWidget);
     expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
+  });
+
+  testWidgets('운영 탭 → 새 학기 조 편성 → 직접 정하기 → 확정 → 확정 요청 뒤에 PATCH → 완료 화면', (
+    tester,
+  ) async {
+    await start(tester);
+    await openMenu(tester, '새 학기 조 편성');
+    await tester.tap(find.widgetWithText(SmashButton, '미리보기 만들기'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SmashButton, '조 정하기').first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SmashSheetFrame),
+        matching: find.text('월요일 오후 조'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(remote.calls, ['preview'], reason: '고르기만 해서는 저장하지 않는다');
+
+    await tester.tap(find.widgetWithText(SmashButton, '6명 배정 확정하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SmashSheetFrame),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SmashSheetFrame),
+        matching: find.widgetWithText(SmashButton, '6명 배정 확정하기'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(remote.calls, ['preview', 'confirm', 'assignMember 16 1']);
+    expect(remote.lastBasedOn, [11, 12, 13, 14, 15, 16, 17]);
+    expect(remote.lastPayload!.map((a) => a.userId), [11, 12, 13, 14, 15]);
+    expect(find.text('6명의 조가 정해졌어요.'), findsWidgets);
+    expect(find.text('자동 배정 5명 · 직접 정함 1명'), findsOneWidget);
   });
 }

@@ -258,7 +258,11 @@ class GroupPickOption {
   final int count;
 }
 
-/// 조를 고르는 시트 (미리보기에서 조 바꾸기, 확정 뒤 직접 정하기가 같이 쓴다).
+/// [showGroupPickSheet]에서 "정한 조 취소"를 눌렀을 때 돌려주는 값 (조 번호는 이 값이 될 수 없다)
+const int groupPickCleared = -1;
+
+/// 조를 고르는 시트 (미리보기에서 조 바꾸기, 직접 정하기가 같이 쓴다).
+/// [clearLabel]이 있으면 맨 아래에 그 이름의 단추가 있고, 누르면 [groupPickCleared]를 돌려준다 (이미 정한 선택을 지운다).
 /// 각 조의 인원이 함께 보이고, 현재 조는 "이 조예요"로 표시한다. 고른 조의 번호를 돌려준다 (현재 조를 고르면 null).
 /// 고를 수 있는 조가 하나뿐이면 [onlyOneMessage]를 보인다. [notice]가 있으면 목록 위에 안내로 보인다
 Future<int?> showGroupPickSheet(
@@ -269,6 +273,7 @@ Future<int?> showGroupPickSheet(
   String onlyOneMessage = '고를 수 있는 조가 하나뿐이라 바꿀 수 없어요.',
   String emptyMessage = '고를 수 있는 조가 없어요.',
   String? notice,
+  String? clearLabel,
 }) {
   return showSmashSheet<int>(
     context: context,
@@ -312,7 +317,7 @@ Future<int?> showGroupPickSheet(
                   sheetContext,
                 ).pop(o.groupId == currentGroupId ? null : o.groupId),
               ),
-            if (only)
+            if (only && clearLabel == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   SmashSpacing.lg,
@@ -321,6 +326,21 @@ Future<int?> showGroupPickSheet(
                   0,
                 ),
                 child: SmashInlineNotice(message: onlyOneMessage),
+              ),
+            if (clearLabel != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SmashSpacing.lg,
+                  SmashSpacing.md,
+                  SmashSpacing.lg,
+                  0,
+                ),
+                child: SmashButton(
+                  label: clearLabel,
+                  variant: SmashButtonVariant.secondary,
+                  onPressed: () =>
+                      Navigator.of(sheetContext).pop(groupPickCleared),
+                ),
               ),
           ],
         ),

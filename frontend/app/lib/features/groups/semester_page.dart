@@ -10,6 +10,7 @@ import 'group_messages.dart';
 import 'group_models.dart';
 import 'groups_page.dart';
 import 'roster_page.dart';
+import 'semester_confirm_bar.dart';
 import 'semester_models.dart';
 import 'semester_provider.dart';
 import 'semester_sheets.dart';
@@ -104,19 +105,27 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
 
   Future<void> _confirm({bool checked = false}) async {
     final state = ref.read(semesterProvider);
-    final p = state.preview;
-    if (p == null || p.assignments.isEmpty) return;
+    if (state.preview == null || state.confirmTotal == 0) return;
     final ok = await showConfirmAssignmentSheet(
       context,
-      count: p.assignments.length,
+      count: state.confirmTotal,
       initialChecked: checked,
     );
     if (!ok || !mounted) return;
-    final error = await _n.confirm();
-    if (error == null) {
-      _toast('${p.assignments.length}명의 조가 정해졌어요.');
+    final outcome = await _n.confirm();
+    if (!mounted) return;
+    if (!outcome.ok) {
+      _toast(
+        GroupMessages.forConfirm(outcome.error!),
+        tone: SmashSnackTone.error,
+      );
+    } else if (outcome.directFailed > 0) {
+      _toast(
+        GroupMessages.forManualAssign(outcome.directKind!),
+        tone: SmashSnackTone.error,
+      );
     } else {
-      _toast(GroupMessages.forConfirm(error), tone: SmashSnackTone.error);
+      _toast('${outcome.savedCount}명의 조가 정해졌어요.');
     }
   }
 
@@ -162,10 +171,16 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     if (picked != null) _n.changeGroup(a.userId, picked);
   }
 
+  /// 조가 없는 부원의 조를 정한다. 확정 전에는 앱에만 담아 두고(확정할 때 저장), 확정 뒤에는 바로 저장한다.
+  /// 이미 정한 부원이면 지금 조가 표시되고 "정한 조 취소"로 선택을 지울 수 있다
   Future<void> _manualAssign(PreviewUnassigned u) async {
     final view = buildGroupsView(ref.read(membersProvider));
     final state = ref.read(semesterProvider);
     final confirmed = state.confirmed;
+    final chosen = state.direct
+        .where((d) => d.userId == u.userId)
+        .map((d) => d.groupId)
+        .firstOrNull;
     // 미리보기 중에는 배정 예정인 부원까지 센 조별 인원 (조별 인원 막대와 같은 값)
     final planned = state.preview == null || confirmed
         ? const <int, int>{}
@@ -181,13 +196,22 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             count: planned[g.group.id] ?? g.count,
           ),
       ],
-      currentGroupId: null,
+      currentGroupId: chosen,
       emptyMessage: '조를 먼저 만들어 주세요.',
       notice: confirmed
           ? GroupMessages.manualSavedNow
           : GroupMessages.manualSavedBeforeConfirm,
+      clearLabel: chosen != null && !confirmed ? '정한 조 취소' : null,
     );
     if (picked == null || !mounted) return;
+    if (!confirmed) {
+      if (picked == groupPickCleared) {
+        _n.clearDirect(u.userId);
+      } else {
+        _n.chooseDirect(u.userId, picked);
+      }
+      return;
+    }
     final error = await _n.manualAssign(u.userId, picked);
     if (!mounted) return;
     if (error == null) {
@@ -224,9 +248,20 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         });
       }
     } else if (p.openManualFor != null && preview != null) {
-      final u = (state.confirmed ? state.leftover : state.unassignedNow)
-          .where((x) => x.userId == p.openManualFor)
-          .firstOrNull;
+      final u =
+          (state.confirmed
+                  ? state.leftover
+                  : [
+                      ...state.unassignedNow,
+                      for (final d in state.direct)
+                        PreviewUnassigned(
+                          userId: d.userId,
+                          name: d.name,
+                          reason: 'NO_AVAILABILITY',
+                        ),
+                    ])
+              .where((x) => x.userId == p.openManualFor)
+              .firstOrNull;
       if (u != null) {
         _presetShown = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -409,6 +444,22 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
           style: SmashText.bodyStrong,
         ),
       ),
+      if (state.confirmedDirect > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: SmashSpacing.xs),
+          child: _caption(
+            '자동 배정 ${state.confirmedAuto}명 · 직접 정함 ${state.confirmedDirect}명',
+          ),
+        ),
+      if (state.saveFailedCount > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: SmashSpacing.sm),
+          child: SmashInlineNotice(
+            title: GroupMessages.directPartial(state.saveFailedCount),
+            message: GroupMessages.forManualAssign(state.saveFailKind!),
+            tone: SmashNoticeTone.danger,
+          ),
+        ),
       const SizedBox(height: SmashSpacing.sm),
       SmashButton(
         label: '조 관리 열기',
@@ -465,7 +516,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
               style: SmashText.bodyStrong,
             ),
           ),
-          if (p.assignments.isEmpty)
+          if (state.confirmTotal == 0)
             Padding(
               padding: const EdgeInsets.only(top: SmashSpacing.sm),
               child: const SmashInlineNotice(
@@ -756,7 +807,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
           children: [
             _heading('배정 못 한 부원 ${state.unassignedNow.length}명'),
             const SizedBox(height: SmashSpacing.xs),
-            _caption('가능 요일을 내지 않아 자동 배정이 안 된 부원이에요. 조 정하기는 바로 저장돼요.'),
+            _caption('가능 요일을 내지 않아 자동 배정이 안 된 부원이에요. 조 정하기는 확정할 때 저장돼요.'),
             const SizedBox(height: SmashSpacing.sm),
             _manualErrorNotice(state),
             for (final u in shown) _unassignedRow(state, u),
@@ -772,24 +823,45 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         children: [
           _heading('직접 정한 부원 ${state.direct.length}명'),
           const SizedBox(height: SmashSpacing.xs),
-          _caption('이미 저장됐어요. 확정 요청에는 들어가지 않아요.'),
+          _caption('확정할 때 저장돼요. 정한 조는 바꾸거나 취소할 수 있어요.'),
           const SizedBox(height: SmashSpacing.sm),
           for (final d in shown)
             Padding(
               padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
-              child: Semantics(
-                container: true,
-                label:
-                    '${d.name}, ${labels[d.groupId] ?? '조 ${d.groupId}'}, 직접 정함',
-                child: ExcludeSemantics(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SmashLabel(d.name, style: SmashText.bodyStrong),
-                      _caption(labels[d.groupId] ?? '조 ${d.groupId}'),
-                    ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      container: true,
+                      label:
+                          '${d.name}, ${labels[d.groupId] ?? '조 ${d.groupId}'}, 직접 정함, 배정 예정',
+                      child: ExcludeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SmashLabel(d.name, style: SmashText.bodyStrong),
+                            _caption(labels[d.groupId] ?? '조 ${d.groupId}'),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  SmashButton(
+                    label: '조 바꾸기',
+                    size: SmashButtonSize.medium,
+                    variant: SmashButtonVariant.secondary,
+                    expanded: false,
+                    onPressed: state.confirming
+                        ? null
+                        : () => _manualAssign(
+                            PreviewUnassigned(
+                              userId: d.userId,
+                              name: d.name,
+                              reason: 'NO_AVAILABILITY',
+                            ),
+                          ),
+                  ),
+                ],
               ),
             ),
         ],
@@ -797,20 +869,21 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     );
   }
 
-  Widget? _bottomBar(SemesterState state) {
+  /// 화면 아래에 떠 있는 확정 바. 자동 배정과 직접 정한 부원을 합쳐 1명 이상일 때만 있다.
+  /// 키보드가 올라와 있으면(검색 중) 숨긴다: 작은 화면에서 입력창과 목록을 가리지 않게 한다
+  Widget? _bottomBar(SemesterState state, {required bool keyboardUp}) {
     final p = state.preview;
-    if (state.previewPhase != LoadPhase.ready ||
+    if (keyboardUp ||
+        state.previewPhase != LoadPhase.ready ||
         p == null ||
         state.confirmed ||
-        p.assignments.isEmpty) {
+        state.confirmTotal == 0) {
       return null;
     }
-    return SmashBottomBar(
-      child: SmashButton(
-        label: '${p.assignments.length}명 배정 확정하기',
-        isLoading: state.confirming,
-        onPressed: state.confirming ? null : _confirm,
-      ),
+    return SemesterConfirmBar(
+      label: '${state.confirmTotal}명 배정 확정하기',
+      isLoading: state.confirming,
+      onPressed: state.confirming ? null : _confirm,
     );
   }
 
@@ -847,7 +920,9 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
       data: SmashTheme.light(),
       child: SmashLeaveGuard(
         isDirty: () =>
-            state.preview != null && !state.confirmed && state.changedCount > 0,
+            state.preview != null &&
+            !state.confirmed &&
+            (state.changedCount > 0 || state.direct.isNotEmpty),
         busy: state.confirming || state.resetting,
         busyMessage: '처리하는 중이에요. 잠시만 기다려 주세요.',
         message: '나가면 미리보기가 사라져요.',
@@ -857,7 +932,11 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             title: '새 학기 조 편성',
             onBack: () => Navigator.of(context).maybePop(),
           ),
-          bottom: _bottomBar(state),
+          floatingBottom: true,
+          bottom: _bottomBar(
+            state,
+            keyboardUp: MediaQuery.viewInsetsOf(context).bottom > 0,
+          ),
           body: RefreshIndicator(
             onRefresh: () async {
               await ref.read(membersProvider.notifier).refresh();
@@ -961,8 +1040,14 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                       child: _unassignedPanel(state, visibleUnassigned),
                     ),
                   ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: SmashSpacing.xl),
+                // 떠 있는 확정 바가 마지막 항목을 가리지 않게 바 높이(여백과 안전 영역 포함)만큼 비운다
+                SliverToBoxAdapter(
+                  child: Builder(
+                    builder: (inner) => SizedBox(
+                      height:
+                          SmashSpacing.xl + MediaQuery.paddingOf(inner).bottom,
+                    ),
+                  ),
                 ),
               ],
             ),
