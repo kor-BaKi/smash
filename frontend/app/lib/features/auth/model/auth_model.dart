@@ -24,6 +24,19 @@ class UserInfo {
     );
   }
   bool get isAdmin => role == 'ADMIN';
+
+  /// 화면에 보이는 값이 모두 같으면 같은 사용자 정보다 (조용히 다시 받았을 때 바뀐 것이 없으면 화면을 다시 그리지 않는다)
+  @override
+  bool operator ==(Object other) =>
+      other is UserInfo &&
+      other.id == id &&
+      other.name == name &&
+      other.role == role &&
+      other.groupId == groupId &&
+      other.studentNo == studentNo;
+
+  @override
+  int get hashCode => Object.hash(id, name, role, groupId, studentNo);
 }
 
 class AuthResponse {

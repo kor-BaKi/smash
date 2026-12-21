@@ -92,6 +92,33 @@ class FakeAuthNotifier extends AuthNotifier {
     state = const AuthState();
   }
 
+  /// 내 정보 다시 받기: 호출 횟수와, 서버가 돌려줄 새 사용자 정보 ([nextUser]가 있으면 호출 때 적용한다)
+  int refreshUserCalls = 0;
+  int refreshIfStaleCalls = 0;
+  UserInfo? nextUser;
+
+  /// false이면 앱 복귀 때의 다시 받기가 최소 간격 안이라 건너뛴 것으로 본다
+  bool staleRuns = true;
+
+  @override
+  Future<void> refreshUser() async {
+    refreshUserCalls++;
+    final next = nextUser;
+    if (next != null && state.user != next) {
+      state = state.copyWith(user: next);
+    }
+  }
+
+  @override
+  Future<bool> refreshUserIfStale({
+    Duration minInterval = userRefreshMinInterval,
+  }) async {
+    refreshIfStaleCalls++;
+    if (!staleRuns) return false;
+    await refreshUser();
+    return true;
+  }
+
   /// 로그인한 사용자를 바꾼다 (역할이 바뀌는 경우를 보여 줄 때)
   void setUser(UserInfo user) => state = AuthState(user: user);
 

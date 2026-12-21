@@ -38,10 +38,56 @@ class AuthState {
   }
 }
 
+/// 앱으로 돌아올 때 내 정보를 다시 받는 최소 간격 (그 안에 또 돌아오면 다시 받지 않는다)
+const Duration userRefreshMinInterval = Duration(seconds: 30);
+
 class AuthNotifier extends StateNotifier<AuthState> {
-  AuthNotifier({AuthState initial = const AuthState()}) : super(initial) {
+  AuthNotifier({
+    AuthState initial = const AuthState(),
+    Duration Function()? uptime,
+  }) : _uptime = uptime ?? _stopwatchUptime(),
+       super(initial) {
     // 토큰 갱신을 서버가 거부하면 ApiClient가 알려 준다 (ApiClient가 이 파일을 알지 않도록 여기서 연결한다)
     ApiClient.onSessionExpired = expireSession;
+  }
+
+  /// 앱이 켜진 뒤 흐른 시간. 벽시계가 아니라 단조 시계(Stopwatch)라서 시각이 바뀌어도 간격이 틀어지지 않는다 (테스트가 바꿔 끼운다)
+  final Duration Function() _uptime;
+  Duration? _lastUserRefresh;
+
+  static Duration Function() _stopwatchUptime() {
+    final watch = Stopwatch()..start();
+    return () => watch.elapsed;
+  }
+
+  /// 내 정보(조 번호 등)를 조용히 다시 받는다 (`GET /me`).
+  /// 로그인 여부, 로딩, 오류 문구는 건드리지 않고 사용자 정보만 바꾼다. 바뀐 것이 없으면 아무것도 하지 않는다.
+  /// 실패하면 조용히 무시하고 보이던 정보를 그대로 둔다 (네트워크 오류로 로그아웃되지 않는다. 401은 ApiClient의 토큰 갱신이 맡는다)
+  Future<void> refreshUser() async {
+    final before = state.user;
+    if (before == null) return;
+    _lastUserRefresh = _uptime();
+    try {
+      final response = await AuthApi.getMe();
+      final fresh = UserInfo.fromJson(response['data']);
+      if (!mounted) return;
+      final current = state.user;
+      // 그 사이 로그아웃했거나 다른 계정이 되었으면 받은 값을 쓰지 않는다
+      if (current == null || current.id != fresh.id) return;
+      if (current == fresh) return;
+      state = state.copyWith(user: fresh);
+    } catch (_) {}
+  }
+
+  /// 앱으로 돌아왔을 때의 다시 받기: 마지막으로 받은 지 [minInterval]이 지나지 않았으면 받지 않는다.
+  /// 받았으면 true
+  Future<bool> refreshUserIfStale({
+    Duration minInterval = userRefreshMinInterval,
+  }) async {
+    final last = _lastUserRefresh;
+    if (last != null && _uptime() - last < minInterval) return false;
+    await refreshUser();
+    return true;
   }
 
   static const sessionExpiredMessage = AuthMessages.sessionExpired;
@@ -123,6 +169,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final response = await AuthApi.getMe();
       final user = UserInfo.fromJson(response['data']);
       state = state.copyWith(user: user);
+      _lastUserRefresh = _uptime();
       unawaited(_registerFcmToken());
     } on DioException catch (e) {
       final status = e.response?.statusCode;
