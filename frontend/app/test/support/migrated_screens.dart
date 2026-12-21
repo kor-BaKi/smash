@@ -74,6 +74,8 @@ const migratedScreens = <String>[
   'lib/features/groups/group_messages.dart', // S10-2 오류 코드별 안내 문구
   'lib/features/groups/semester_page.dart', // S10-2 새 학기 조 편성
   'lib/features/groups/semester_sheets.dart', // S10-2 초기화, 확정, 조 고르기 시트
+  'lib/features/groups/roster_page.dart', // S10-2 후속 조 편성표 화면
+  'lib/features/groups/roster_models.dart', // S10-2 후속 조 편성표 계산
   'lib/features/groups/semester_models.dart', // S10-2 초기화 요약과 미리보기 모델
   'lib/features/groups/semester_provider.dart', // S10-2 새 학기 조 편성 상태와 서버 호출
   'lib/features/applications/form_accept_status.dart', // S9-3 접수 상태 세 가지와 안내 문구

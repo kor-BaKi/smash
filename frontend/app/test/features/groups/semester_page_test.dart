@@ -2,6 +2,7 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/dev/screens/fake_semester.dart';
 import 'package:app/features/groups/groups_page.dart';
+import 'package:app/features/groups/roster_page.dart';
 import 'package:app/features/groups/semester_models.dart';
 import 'package:app/features/groups/semester_page.dart';
 import 'package:app/features/groups/semester_provider.dart';
@@ -939,6 +940,23 @@ void main() {
       expect(find.text('배정 못 한 부원 2명'), findsOneWidget);
       expect(label('이도윤'), findsOneWidget);
       expect(label('최하린'), findsOneWidget);
+    });
+  });
+
+  group('조 편성표로 가기', () {
+    testWidgets('미리보기 위쪽에 "표로 보기"가 있고 누르면 미리보기용 표가 열린다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      expect(button('표로 보기'), findsOneWidget);
+      await tester.tap(button('표로 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupRosterPage), findsOneWidget);
+      expect(find.text('연한 배경은 배정 예정이에요. 아직 저장되지 않았어요.'), findsOneWidget);
+    });
+
+    testWidgets('미리보기 전에는 "표로 보기"가 없다', (tester) async {
+      await open(tester);
+      expect(button('표로 보기'), findsNothing);
     });
   });
 }

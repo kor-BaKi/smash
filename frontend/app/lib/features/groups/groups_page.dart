@@ -10,6 +10,7 @@ import 'group_detail_page.dart';
 import 'group_models.dart';
 import 'group_sheets.dart';
 import 'groups_provider.dart';
+import 'roster_page.dart';
 
 /// 갤러리에서 한 장면을 바로 보이려는 값 (앱에서는 쓰지 않는다)
 class GroupsPreset {
@@ -104,6 +105,15 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _create();
     });
+  }
+
+  Future<void> _openRoster() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const GroupRosterPage(source: RosterSource.managed),
+      ),
+    );
+    if (mounted) _n.refresh();
   }
 
   Future<void> _open(int groupId) async {
@@ -266,6 +276,15 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
           title: '조 관리',
           onBack: () => Navigator.of(context).maybePop(),
           actions: [
+            if (state.phase == MembersPhase.ready)
+              Tooltip(
+                message: '조 편성표 보기',
+                child: SmashIconButton(
+                  icon: Icons.table_chart_outlined,
+                  semanticLabel: '조 편성표 보기',
+                  onPressed: _openRoster,
+                ),
+              ),
             if (state.phase == MembersPhase.ready)
               SmashIconButton(
                 icon: Icons.add,

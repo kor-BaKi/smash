@@ -17,6 +17,7 @@ import 'application_form_states.dart';
 import 'transport_assign_states.dart';
 import 'members_states.dart';
 import 'groups_states.dart';
+import 'roster_states.dart';
 import 'semester_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
@@ -40,6 +41,8 @@ final List<ScreenEntry> screenGalleryEntries = [
   groupsScreenEntry,
   groupDetailScreenEntry,
   semesterScreenEntry,
+  rosterManagedScreenEntry,
+  rosterPreviewScreenEntry,
   applicationFormScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,

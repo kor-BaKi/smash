@@ -4,6 +4,7 @@ import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/features/groups/group_detail_page.dart';
 import 'package:app/features/groups/group_messages.dart';
 import 'package:app/features/groups/groups_page.dart';
+import 'package:app/features/groups/roster_page.dart';
 import 'package:app/features/groups/groups_provider.dart';
 import 'package:app/features/members/member_models.dart';
 import 'package:app/features/members/members_provider.dart';
@@ -106,6 +107,24 @@ void main() {
     testWidgets('요약은 활동 중인 부원 기준이다 (가입 전 계정은 세지 않는다)', (tester) async {
       await open(tester, ready());
       expect(find.text('전체 4명'), findsOneWidget);
+    });
+
+    testWidgets('앱바에 "조 편성표 보기" 아이콘이 있고(툴팁, 터치 44 이상) 누르면 표가 열린다', (
+      tester,
+    ) async {
+      await open(tester, ready());
+      expect(find.byTooltip('조 편성표 보기'), findsOneWidget);
+      final rect = tester.getRect(find.bySemanticsLabel('조 편성표 보기'));
+      expect(rect.width, greaterThanOrEqualTo(44));
+      expect(rect.height, greaterThanOrEqualTo(44));
+      await tester.tap(find.bySemanticsLabel('조 편성표 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GroupRosterPage), findsOneWidget);
+    });
+
+    testWidgets('불러오는 중이거나 실패했을 때는 표 아이콘이 없다', (tester) async {
+      await open(tester, const MembersState(), settle: false);
+      expect(find.bySemanticsLabel('조 편성표 보기'), findsNothing);
     });
 
     testWidgets('조 카드: 조 이름, 인원, 조장 이름 또는 "조장 미지정", 부조장 미지정', (tester) async {

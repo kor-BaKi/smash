@@ -9,6 +9,7 @@ import '../members/members_provider.dart';
 import 'group_messages.dart';
 import 'group_models.dart';
 import 'groups_page.dart';
+import 'roster_page.dart';
 import 'semester_models.dart';
 import 'semester_provider.dart';
 import 'semester_sheets.dart';
@@ -125,6 +126,14 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     if (ref.read(semesterProvider).previewPhase == LoadPhase.failed) {
       _toast(GroupMessages.previewFailed, tone: SmashSnackTone.error);
     }
+  }
+
+  Future<void> _openRoster() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const GroupRosterPage(source: RosterSource.preview),
+      ),
+    );
   }
 
   List<GroupPickOption> _previewOptions(PreviewAssignment a) {
@@ -468,6 +477,14 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
               padding: const EdgeInsets.only(top: SmashSpacing.xs),
               child: _caption('내가 바꾼 조 ${state.changedCount}명'),
             ),
+          const SizedBox(height: SmashSpacing.md),
+          SmashButton(
+            label: '표로 보기',
+            icon: Icons.table_chart_outlined,
+            variant: SmashButtonVariant.secondary,
+            size: SmashButtonSize.medium,
+            onPressed: _openRoster,
+          ),
           const SizedBox(height: SmashSpacing.md),
           _heading('조별 인원'),
           const SizedBox(height: SmashSpacing.sm),

@@ -15,7 +15,9 @@ import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/groups_provider.dart';
 import 'package:app/dev/screens/fake_groups.dart';
 import 'package:app/dev/screens/fake_semester.dart';
+import 'package:app/features/groups/roster_page.dart';
 import 'package:app/features/groups/semester_page.dart';
+import 'package:app/features/members/member_detail_page.dart';
 import 'package:app/features/groups/semester_provider.dart';
 import 'package:app/features/members/members_provider.dart';
 import 'package:dio/dio.dart';
@@ -151,5 +153,64 @@ void main() {
     await tester.tap(find.bySemanticsLabel('뒤로'));
     await tester.pumpAndSettle();
     expect(find.byType(SemesterPage), findsNothing);
+  });
+
+  testWidgets('운영 탭 → 조 관리 → 조 편성표 → 조원 이름 → 부원 상세 → 뒤로 → 뒤로 → 뒤로', (
+    tester,
+  ) async {
+    await start(tester);
+    await openMenu(tester, '조 관리');
+    await tester.tap(find.bySemanticsLabel('조 편성표 보기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupRosterPage), findsOneWidget);
+    expect(find.text('전체 1명'), findsOneWidget);
+    expect(find.text('월요일 오후 조'), findsOneWidget);
+    expect(find.text('1명'), findsOneWidget, reason: '머리글의 총원');
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(GroupRosterPage),
+        matching: find.text('김서연'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(MemberDetailPage), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupRosterPage), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupsPage), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupsPage), findsNothing);
+  });
+
+  testWidgets('운영 탭 → 새 학기 조 편성 → 미리보기 → 표로 보기 → 읽기 전용 표 → 뒤로', (tester) async {
+    await start(tester);
+    await openMenu(tester, '새 학기 조 편성');
+    await tester.tap(find.widgetWithText(SmashButton, '미리보기 만들기'));
+    await tester.pumpAndSettle();
+    final open = find.widgetWithText(SmashButton, '표로 보기');
+    await tester.ensureVisible(open);
+    await tester.pumpAndSettle();
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupRosterPage), findsOneWidget);
+    expect(find.text(rosterLegend), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('김서연'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byType(MemberDetailPage),
+      findsNothing,
+      reason: '미리보기 표는 읽기 전용',
+    );
+
+    await tester.tap(find.bySemanticsLabel('뒤로'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SemesterPage), findsOneWidget);
+    expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
   });
 }
