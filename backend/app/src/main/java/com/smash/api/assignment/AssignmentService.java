@@ -89,6 +89,32 @@ public class AssignmentService {
                 .toList();
     }
 
+    // 가능 요일 제출 현황 (관리자). 읽기 전용, 쿼리는 부원 수와 상관없이 두 번이다:
+    // 대상(미리보기와 같은 조회) 한 번, 가능 요일이 있는 사용자 id 집합 한 번.
+    @Transactional(readOnly = true)
+    public AvailabilityStatusResponse getAvailabilityStatus() {
+        List<User> targets = userRepository.findUnassignedMembers();
+        Set<Long> submittedIds = availabilityRepository.findSubmittedUserIds();
+
+        List<AvailabilityStatusResponse.NotSubmittedItem> notSubmitted = targets.stream()
+                .filter(u -> !submittedIds.contains(u.getId()))
+                .sorted(Comparator
+                        .comparing(User::getName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+                        .thenComparing(User::getId))
+                .map(u -> AvailabilityStatusResponse.NotSubmittedItem.builder()
+                        .userId(u.getId())
+                        .name(u.getName())
+                        .build())
+                .toList();
+
+        return AvailabilityStatusResponse.builder()
+                .targetCount(targets.size())
+                .submittedCount(targets.size() - notSubmitted.size())
+                .notSubmittedCount(notSubmitted.size())
+                .notSubmitted(notSubmitted)
+                .build();
+    }
+
     // 자동 배정
     @Transactional
     public AssignmentPreviewResponse preview() {
