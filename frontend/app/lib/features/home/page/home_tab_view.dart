@@ -7,6 +7,7 @@ import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
 import '../model/activity_model.dart';
+import '../../availability/availability_provider.dart';
 import '../provider/activity_provider.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
@@ -66,6 +67,26 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
       // 투표도 마감 시각이 지났을 수 있다: 열린 투표를 다시 받아 맞춘다 (조용히, 새 주기 호출은 없다)
       ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
+      _refreshMeOnResume();
+    }
+  }
+
+  /// 앱으로 돌아오면 내 정보(조 번호)를 조용히 다시 받는다. 마지막으로 받은 지 30초가 지나지 않았으면 받지 않는다.
+  /// 받았고 아직 조가 없으면 가능 요일 안내 카드의 값도 다시 받는다
+  Future<void> _refreshMeOnResume() async {
+    final ran = await ref.read(authProvider.notifier).refreshUserIfStale();
+    if (!ran || !mounted) return;
+    if (ref.read(authProvider).user?.groupId == null) {
+      ref.read(availabilitySummaryProvider.notifier).load(silent: true);
+    }
+  }
+
+  /// 당겨서 새로고침: 내 정보를 다시 받고, 아직 조가 없으면 가능 요일 안내 카드의 값도 다시 받는다
+  Future<void> _refreshMe() async {
+    await ref.read(authProvider.notifier).refreshUser();
+    if (!mounted) return;
+    if (ref.read(authProvider).user?.groupId == null) {
+      await ref.read(availabilitySummaryProvider.notifier).load(silent: true);
     }
   }
 
@@ -205,10 +226,11 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     );
 
     Widget list(Widget header) => RefreshIndicator(
-      // 당겨서 새로고침: 활동과 열린 투표를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
+      // 당겨서 새로고침: 활동, 열린 투표, 내 정보(조 번호)를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
       onRefresh: () => Future.wait([
         notifier.loadTodayActivities(),
         ref.read(pollProvider.notifier).loadOpenPolls(silent: true),
+        _refreshMe(),
       ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -220,7 +242,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
             child: header,
           ),
           if (user != null && user.groupId == null)
-            padded(NeedGroupNotice(isAdmin: user.isAdmin)),
+            padded(const NeedGroupNotice()),
           if (state.hasLoaded && state.loadError != null)
             SmashErrorBanner(
               error: state.loadError,

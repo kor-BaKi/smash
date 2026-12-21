@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
+import '../../features/availability/availability_remote.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/poll_model.dart';
 import '../../features/home/model/transport_model.dart';
@@ -12,6 +13,7 @@ import '../../features/home/provider/auth_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
+import 'fake_availability.dart';
 import 'fake_auth.dart';
 import 'screen_entry.dart';
 
@@ -111,6 +113,8 @@ List<Override> _overrides(
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
   ),
+  // 조가 없는 부원의 안내 카드가 가능 요일을 받는다: 서버 없이 "안 냄"으로 뜨도록 가짜로 바꾼다
+  availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
   activityProvider.overrideWith(
     (ref) => FakeActivityNotifier(
       activities: activities,
@@ -358,7 +362,7 @@ final homeTabScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '조 미배정 임원 (운영 탭 안내)',
+      '조 미배정 임원 (안내 + 가능 요일 제출하기)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin),
     ),
     ScreenState(

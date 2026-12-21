@@ -1,3 +1,5 @@
+import 'package:app/features/availability/availability_remote.dart';
+import 'package:app/dev/screens/fake_availability.dart';
 import 'package:app/app.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_activity.dart';
@@ -34,6 +36,7 @@ void main() {
       ProviderScope(
         overrides: [
           authProvider.overrideWith((r) => FakeAuthNotifier(initial: auth)),
+          availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
           activityProvider.overrideWith((r) => activities),
           pollProvider.overrideWith((r) => FakePollNotifier(polls)),
           transportByActivityProvider.overrideWith(
@@ -127,9 +130,9 @@ void main() {
         ],
       ),
     );
-    expect(find.text('아직 조가 배정되지 않았어요'), findsOneWidget);
+    expect(find.text('가능 요일을 내 주세요'), findsOneWidget);
     expect(
-      tester.getTopLeft(find.text('아직 조가 배정되지 않았어요')).dy,
+      tester.getTopLeft(find.text('가능 요일을 내 주세요')).dy,
       lessThan(tester.getTopLeft(find.text('수 3-5시 정규활동')).dy),
     );
     expect(find.text('이월'), findsNothing);

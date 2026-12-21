@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/design/components/components.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
+import '../../features/availability/availability_remote.dart';
 import '../../features/home/page/admin_menu_page.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/home_tab_view.dart';
@@ -17,6 +18,7 @@ import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
+import 'fake_availability.dart';
 import 'fake_schedule.dart';
 import 'screen_entry.dart';
 
@@ -154,6 +156,8 @@ List<Override> _overrides(
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
   ),
+  // 조가 없는 부원의 안내 카드가 가능 요일을 받는다: 서버 없이 "안 냄"으로 뜨도록 가짜로 바꾼다
+  availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
   _initialTabProvider.overrideWithValue(tab),
   _initialViewProvider.overrideWithValue(view),
   if (adminSections != null)

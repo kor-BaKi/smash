@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:app/features/availability/availability_remote.dart';
+import 'package:app/dev/screens/fake_availability.dart';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
@@ -92,6 +94,7 @@ void main() {
         't',
         overrides: [
           authProvider.overrideWith((ref) => fake),
+          availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
           // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 가짜로 바꾼다 (오늘 활동 없음)
           activityProvider.overrideWith((ref) => FakeActivityNotifier()),
           pollProvider.overrideWith((ref) => FakePollNotifier()),
@@ -476,19 +479,22 @@ void main() {
     });
 
     testWidgets(
-      '조 미배정 안내 문구: 운영진은 운영 탭을 안내하고(Drawer가 없어졌다), 회원은 가능 요일 제출 버튼이 있다',
+      '조 미배정 안내 문구: 운영진도 회원과 같은 카드로 가능 요일을 낸다(Drawer가 없어졌다)',
       (tester) async {
         await open(tester, user: FakeAuthNotifier.fakeAdmin, probes: false);
-        expect(find.text('운영 탭에서 운영 기능을 쓸 수 있어요.'), findsOneWidget);
+        expect(find.text('가능 요일을 내 주세요'), findsOneWidget);
         expect(find.textContaining('습니다'), findsNothing);
         expect(find.textContaining('왼쪽 상단'), findsNothing);
-        expect(find.text('가능 요일 제출하기'), findsNothing);
+        expect(find.text('가능 요일 제출하기'), findsOneWidget, reason: '임원도 같은 카드로 낸다');
       },
     );
 
     testWidgets('조 미배정 회원에게는 가능 요일 제출 버튼이 보인다', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeUser, probes: false);
-      expect(find.text('참여할 수 있는 요일을 먼저 제출해 주세요.'), findsOneWidget);
+      expect(
+        find.text('조는 학기마다 새로 정해요. 참여할 수 있는 조를 모두 골라 제출해 주세요.'),
+        findsOneWidget,
+      );
       expect(find.text('가능 요일 제출하기'), findsOneWidget);
     });
 

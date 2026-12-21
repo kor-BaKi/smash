@@ -1,3 +1,5 @@
+import 'package:app/features/availability/availability_remote.dart';
+import 'package:app/dev/screens/fake_availability.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
@@ -43,6 +45,8 @@ void main() {
   tearDown(() => ApiClient.instance.httpClientAdapter = originalAdapter);
 
   late FakeActivityNotifier fake;
+  late FakeAuthNotifier authFake;
+  late FakeAvailabilityRemote avail;
 
   Future<void> open(
     WidgetTester tester, {
@@ -56,7 +60,12 @@ void main() {
     FakeActivityNotifier? notifier,
     double width = 360,
     double scale = 1.0,
+    FakeAvailabilityRemote? availability,
   }) async {
+    avail = availability ?? FakeAvailabilityRemote();
+    authFake = FakeAuthNotifier(
+      initial: AuthState(user: user ?? galleryMemberWithGroup),
+    );
     fake =
         notifier ??
         FakeActivityNotifier(
@@ -71,11 +80,8 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authProvider.overrideWith(
-            (ref) => FakeAuthNotifier(
-              initial: AuthState(user: user ?? galleryMemberWithGroup),
-            ),
-          ),
+          authProvider.overrideWith((ref) => authFake),
+          availabilityRemoteProvider.overrideWithValue(avail),
           activityProvider.overrideWith((ref) => fake),
           pollProvider.overrideWith(
             (ref) => FakePollNotifier(PollState(polls: polls)),
@@ -279,6 +285,106 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(fake.loadCalls, isEmpty);
+    });
+  });
+
+  group('내 정보(조 번호) 다시 받기', () {
+    testWidgets('당겨서 새로고침하면 내 정보를 다시 받고, 조가 없으면 안내 카드의 값도 다시 받는다', (
+      tester,
+    ) async {
+      await open(tester, user: FakeAuthNotifier.fakeUser);
+      await tester.pump();
+      expect(authFake.refreshUserCalls, 0);
+      avail.calls.clear();
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(authFake.refreshUserCalls, 1);
+      expect(avail.calls, contains('mine'));
+    });
+
+    testWidgets('조가 있으면 당겨서 새로고침해도 가능 요일을 받지 않는다 (내 정보만)', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      avail.calls.clear();
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(authFake.refreshUserCalls, 1);
+      expect(avail.calls, isEmpty);
+    });
+
+    testWidgets(
+      '앱 복귀: 간격 규칙(refreshUserIfStale)을 거쳐 내 정보를 받고, 조가 없으면 카드 값도 받는다',
+      (tester) async {
+        await open(tester, user: FakeAuthNotifier.fakeUser);
+        await tester.pump();
+        avail.calls.clear();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(authFake.refreshIfStaleCalls, 1);
+        expect(authFake.refreshUserCalls, 1);
+        expect(avail.calls, contains('mine'));
+      },
+    );
+
+    testWidgets('앱 복귀가 최소 간격 안이면 받지 않고 카드 값도 다시 받지 않는다', (tester) async {
+      await open(tester, user: FakeAuthNotifier.fakeUser);
+      await tester.pump();
+      authFake.staleRuns = false;
+      avail.calls.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(authFake.refreshIfStaleCalls, 1);
+      expect(authFake.refreshUserCalls, 0);
+      expect(avail.calls, isEmpty);
+    });
+
+    testWidgets('조가 정해졌다는 것을 받으면 안내 카드가 사라지고 이월 버튼이 맞춰진다', (tester) async {
+      await open(
+        tester,
+        user: FakeAuthNotifier.fakeUser,
+        activities: [
+          galleryActivity(
+            id: 2,
+            group: '화 15:30 조',
+            mine: false,
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      );
+      await tester.pump();
+      expect(find.byType(NeedGroupNotice), findsOneWidget);
+      expect(text('이월'), findsNothing, reason: '조가 없으면 이월 버튼이 없다');
+      authFake.nextUser = galleryMemberWithGroup;
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(NeedGroupNotice), findsNothing);
+      expect(text('이월'), findsOneWidget, reason: '조가 생기면 이월 버튼이 보인다');
+    });
+
+    testWidgets('조가 없어졌다는 것을 받으면(초기화) 안내 카드가 나타난다', (tester) async {
+      await open(tester, activities: [galleryActivity()]);
+      expect(find.byType(NeedGroupNotice), findsNothing);
+      authFake.nextUser = UserInfo(
+        id: galleryMemberWithGroup.id,
+        name: galleryMemberWithGroup.name,
+        role: 'MEMBER',
+        studentNo: galleryMemberWithGroup.studentNo,
+      );
+      await tester.fling(find.byType(ListView), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(NeedGroupNotice), findsOneWidget);
+      expect(text('가능 요일을 내 주세요'), findsOneWidget);
     });
   });
 
@@ -570,7 +676,7 @@ void main() {
   });
 
   group('조 미배정', () {
-    testWidgets('부원: 안내 카드와 가능 요일 제출 버튼이 맨 위에 붙고 오늘 활동은 이어서 보인다', (
+    testWidgets('부원: 안내 카드(가능 요일을 내 주세요)와 제출 버튼이 맨 위에 붙고 오늘 활동은 이어서 보인다', (
       tester,
     ) async {
       await open(
@@ -585,9 +691,13 @@ void main() {
           ),
         ],
       );
+      await tester.pump();
       expect(find.byType(NeedGroupNotice), findsOneWidget);
-      expect(text('아직 조가 배정되지 않았어요'), findsOneWidget);
-      expect(text('참여할 수 있는 요일을 먼저 제출해 주세요.'), findsOneWidget);
+      expect(text('가능 요일을 내 주세요'), findsOneWidget);
+      expect(
+        text('조는 학기마다 새로 정해요. 참여할 수 있는 조를 모두 골라 제출해 주세요.'),
+        findsOneWidget,
+      );
       expect(text('가능 요일 제출하기'), findsOneWidget);
       expect(find.byType(HomeActivityCard), findsOneWidget);
       expect(
@@ -596,10 +706,62 @@ void main() {
       );
     });
 
-    testWidgets('임원: 운영 탭 안내이고 제출 버튼은 없다', (tester) async {
+    testWidgets('임원도 같은 카드와 제출 버튼을 본다 ("운영 탭에서…" 안내는 없어졌다)', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeAdmin);
-      expect(text('운영 탭에서 운영 기능을 쓸 수 있어요.'), findsOneWidget);
+      await tester.pump();
+      expect(text('가능 요일을 내 주세요'), findsOneWidget);
+      expect(text('가능 요일 제출하기'), findsOneWidget);
+      expect(text('운영 탭에서 운영 기능을 쓸 수 있어요.'), findsNothing);
+    });
+
+    testWidgets('확인 중에는 단추 없이 조용한 자리 표시만 있다 (움직이는 깜빡임이 없다)', (tester) async {
+      await open(
+        tester,
+        user: FakeAuthNotifier.fakeUser,
+        availability: FakeAvailabilityRemote(hangMine: true),
+      );
+      await tester.pump();
+      expect(find.bySemanticsLabel('가능 요일을 확인하고 있어요'), findsOneWidget);
       expect(text('가능 요일 제출하기'), findsNothing);
+      expect(text('수정하기'), findsNothing);
+      expect(find.byType(SmashSkeletonPulse), findsNothing);
+    });
+
+    testWidgets('이미 냈으면 "가능 요일을 냈어요"와 고른 조 수, "수정하기"가 보인다', (tester) async {
+      await open(
+        tester,
+        user: FakeAuthNotifier.fakeUser,
+        availability: FakeAvailabilityRemote()..mineValue = [1, 3, 6],
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(text('가능 요일을 냈어요'), findsOneWidget);
+      expect(text('3개 조를 골랐어요. 조가 정해질 때까지 수정할 수 있어요.'), findsOneWidget);
+      expect(text('수정하기'), findsOneWidget);
+      expect(text('가능 요일 제출하기'), findsNothing);
+    });
+
+    testWidgets('확인하지 못하면 안 냈다고 단정하지 않고 "냈는지 확인하지 못했어요."와 다시 시도가 보인다', (
+      tester,
+    ) async {
+      final remote = FakeAvailabilityRemote()
+        ..mineError = DioException(
+          requestOptions: RequestOptions(path: '/x'),
+          type: DioExceptionType.connectionError,
+        );
+      await open(tester, user: FakeAuthNotifier.fakeUser, availability: remote);
+      await tester.pump();
+      await tester.pump();
+      expect(text('냈는지 확인하지 못했어요.'), findsOneWidget);
+      expect(text('가능 요일 제출하기'), findsOneWidget);
+      expect(text('다시 시도'), findsOneWidget);
+      expect(find.textContaining('안 냈'), findsNothing);
+      remote.mineError = null;
+      remote.mineValue = [2];
+      await tester.tap(find.widgetWithText(SmashButton, '다시 시도'));
+      await tester.pump();
+      await tester.pump();
+      expect(text('가능 요일을 냈어요'), findsOneWidget);
     });
 
     testWidgets('조가 있으면 안내가 없다', (tester) async {

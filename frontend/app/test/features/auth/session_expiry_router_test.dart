@@ -1,7 +1,7 @@
 import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/dev/screens/fake_activity.dart';
-import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/auth/page/login_page.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
@@ -58,7 +58,8 @@ void main() {
           pollProvider.overrideWith((r) => FakePollNotifier()),
           authProvider.overrideWith((r) {
             auth = AuthNotifier(
-              initial: AuthState(user: FakeAuthNotifier.fakeUser),
+              // 조가 있는 부원: 조가 없으면 홈 안내 카드가 가능 요일을 받으려고 요청을 하나 더 보내서 이 시험이 세는 요청이 달라진다
+              initial: AuthState(user: galleryMemberWithGroup),
             );
             return auth;
           }),
@@ -213,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(on(LoginPage), isTrue);
 
-    auth.state = AuthState(user: FakeAuthNotifier.fakeUser);
+    auth.state = AuthState(user: galleryMemberWithGroup);
     await tester.pumpAndSettle();
     expect(on(HomePage), isTrue);
     expect(

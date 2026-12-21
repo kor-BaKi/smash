@@ -17,6 +17,7 @@ import 'application_form_states.dart';
 import 'transport_assign_states.dart';
 import 'members_states.dart';
 import 'groups_states.dart';
+import 'availability_states.dart';
 import 'roster_states.dart';
 import 'semester_states.dart';
 
@@ -42,6 +43,8 @@ final List<ScreenEntry> screenGalleryEntries = [
   groupDetailScreenEntry,
   semesterScreenEntry,
   rosterManagedScreenEntry,
+  availabilityScreenEntry,
+  needGroupNoticeScreenEntry,
   rosterPreviewScreenEntry,
   applicationFormScreenEntry,
   homeTabScreenEntry,
