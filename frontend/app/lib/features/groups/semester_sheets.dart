@@ -83,9 +83,16 @@ class _ResetSheetState extends ConsumerState<_ResetSheet> {
       Navigator.of(context).pop(true);
       return;
     }
+    final message = GroupMessages.forReset(outcome.error!);
+    // 키보드를 내려서 화면 안 문구가 가려지지 않게 한다. 키보드가 올라와 있는 동안에는 토스트가 들어갈 자리가 없어서 띄우지 않는다
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+    FocusScope.of(context).unfocus();
+    if (!keyboardUp) {
+      showSmashSnackBar(context, message, tone: SmashSnackTone.error);
+    }
     setState(() {
       _submitting = false;
-      _error = GroupMessages.forReset(outcome.error!);
+      _error = message;
     });
   }
 
@@ -238,7 +245,7 @@ class _ResetSheetState extends ConsumerState<_ResetSheet> {
   }
 }
 
-/// 조 고르기 시트의 한 줄 (조 이름, 지금 인원)
+/// 조 고르기 시트의 한 줄 (조 이름, 인원)
 class GroupPickOption {
   const GroupPickOption({
     required this.groupId,
@@ -252,8 +259,8 @@ class GroupPickOption {
 }
 
 /// 조를 고르는 시트 (미리보기에서 조 바꾸기, 확정 뒤 직접 정하기가 같이 쓴다).
-/// 각 조의 지금 인원이 함께 보이고, 현재 조는 "지금 이 조예요"로 표시한다. 고른 조의 번호를 돌려준다 (현재 조를 고르면 null).
-/// 고를 수 있는 조가 하나뿐이면 [onlyOneMessage]를 보인다
+/// 각 조의 인원이 함께 보이고, 현재 조는 "이 조예요"로 표시한다. 고른 조의 번호를 돌려준다 (현재 조를 고르면 null).
+/// 고를 수 있는 조가 하나뿐이면 [onlyOneMessage]를 보인다. [notice]가 있으면 목록 위에 안내로 보인다
 Future<int?> showGroupPickSheet(
   BuildContext context, {
   required String title,
@@ -261,6 +268,7 @@ Future<int?> showGroupPickSheet(
   required int? currentGroupId,
   String onlyOneMessage = '고를 수 있는 조가 하나뿐이라 바꿀 수 없어요.',
   String emptyMessage = '고를 수 있는 조가 없어요.',
+  String? notice,
 }) {
   return showSmashSheet<int>(
     context: context,
@@ -281,12 +289,22 @@ Future<int?> showGroupPickSheet(
         padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
         child: Column(
           children: [
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  SmashSpacing.lg,
+                  SmashSpacing.xs,
+                  SmashSpacing.lg,
+                  SmashSpacing.sm,
+                ),
+                child: SmashInlineNotice(message: notice),
+              ),
             for (final o in options)
               SmashListRow(
                 title: o.label,
                 subtitle: o.groupId == currentGroupId
-                    ? '지금 이 조예요 · 지금 ${o.count}명'
-                    : '지금 ${o.count}명',
+                    ? '이 조예요 · ${o.count}명'
+                    : '${o.count}명',
                 trailing: o.groupId == currentGroupId
                     ? const Icon(Icons.check, color: SmashColors.brand)
                     : null,

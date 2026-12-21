@@ -99,7 +99,7 @@ List<Override> _overrides(
 final groupsScreenEntry = ScreenEntry(
   name: '조 관리 (S10-2)',
   description:
-      '조 목록: 위에 요약("활동 중 N명 · 조가 있는 M명 · 조가 없는 K명")과 조 카드(조 이름, 인원, 조장, 부조장). 인원은 부원 목록과 같은 숫자이다. 조 만들기는 요일×시간대를 고르는 시트이고 한 번 만든 조는 지울 수 없다. 조를 누르면 조 상세로 간다',
+      '조 목록: 위에 요약("전체 N명")과 조 카드(조 이름, 인원, 조장, 부조장). 인원은 부원 목록과 같은 숫자이다. 조 만들기는 요일×시간대를 고르는 시트이고 한 번 만든 조는 지울 수 없다. 조를 누르면 조 상세로 간다',
   path: '/admin/groups',
   builder: (_) => Theme(
     data: AppTheme.dark(),

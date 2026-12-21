@@ -105,7 +105,7 @@ void main() {
   group('목록', () {
     testWidgets('요약은 활동 중인 부원 기준이다 (가입 전 계정은 세지 않는다)', (tester) async {
       await open(tester, ready());
-      expect(find.text('활동 중 4명 · 조가 있는 3명 · 조가 없는 1명'), findsOneWidget);
+      expect(find.text('전체 4명'), findsOneWidget);
     });
 
     testWidgets('조 카드: 조 이름, 인원, 조장 이름 또는 "조장 미지정", 부조장 미지정', (tester) async {
@@ -289,8 +289,16 @@ void main() {
       await tester.pump();
       await tester.tap(inSheet(button('만들기 (1개)')));
       await tester.pumpAndSettle();
-      expect(find.text(GroupMessages.saveFailed), findsOneWidget);
+      expect(inSheet(find.text(GroupMessages.saveFailed)), findsOneWidget);
       expect(find.byType(SmashSheetFrame), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(GroupMessages.saveFailed),
+        ),
+        findsOneWidget,
+        reason: '화면 안 문구와 함께 토스트로도 보인다',
+      );
     });
 
     testWidgets('조가 없을 때 빈 상태의 단추로도 같은 시트가 열린다', (tester) async {

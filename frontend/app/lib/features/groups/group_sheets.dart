@@ -80,9 +80,11 @@ class _CreateSheetState extends State<_CreateSheet> {
       Navigator.of(context).pop(true);
       return;
     }
+    final message = GroupMessages.forWrite(result.error!);
+    showSmashSnackBar(context, message, tone: SmashSnackTone.error);
     setState(() {
       _submitting = false;
-      _error = GroupMessages.forWrite(result.error!);
+      _error = message;
     });
   }
 
@@ -163,7 +165,7 @@ typedef GroupLeaderSubmit = Future<GroupActionResult> Function(int userId);
 
 /// 조장 또는 부조장 고르기 시트: 활동 중인 임원 목록에서 한 명을 고르고 "지정하기"를 눌러야 저장된다.
 /// 조장 시트에서는 그 조의 부조장을, 부조장 시트에서는 그 조의 조장을 목록에서 뺀다 ([excludeId]).
-/// 현재 맡은 사람은 "지금 맡고 있어요"로 보인다. 임원이 없으면 안내만 있다. 성공하면 true를 돌려준다
+/// 현재 맡은 사람은 "맡고 있어요"로 보인다. 임원이 없으면 안내만 있다. 성공하면 true를 돌려준다
 Future<bool> showGroupLeaderSheet(
   BuildContext context, {
   required String title,
@@ -239,9 +241,11 @@ class _LeaderSheetState extends State<_LeaderSheet> {
       Navigator.of(context).pop(true);
       return;
     }
+    final message = GroupMessages.forWrite(result.error!);
+    showSmashSnackBar(context, message, tone: SmashSnackTone.error);
     setState(() {
       _submitting = false;
-      _error = GroupMessages.forWrite(result.error!);
+      _error = message;
     });
   }
 
@@ -264,7 +268,7 @@ class _LeaderSheetState extends State<_LeaderSheet> {
           for (final a in widget.candidates)
             SmashListRow(
               title: a.name,
-              subtitle: a.id == widget.currentId ? '지금 맡고 있어요' : a.studentNo,
+              subtitle: a.id == widget.currentId ? '맡고 있어요' : a.studentNo,
               selected: _picked == a.id,
               trailing: _picked == a.id
                   ? const Icon(Icons.check, color: SmashColors.brand)

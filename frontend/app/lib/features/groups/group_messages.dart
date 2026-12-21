@@ -46,16 +46,22 @@ class GroupMessages {
   static const notFound = '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.';
   static const saveFailed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
-  static const confirmConflict = '미리보기를 만든 뒤 부원 상태가 바뀌었어요. 미리보기를 다시 만들어 주세요.';
-  static const confirmInvalid = '배정 내용이 맞지 않아요. 미리보기를 다시 만들어 주세요.';
-  static const confirmNotFound = '부원이나 조를 찾을 수 없어요. 미리보기를 다시 만들어 주세요.';
+  static const confirmConflict = '미리보기를 만든 뒤 부원 상태가 바뀌었어요.';
+  static const confirmInvalid = '배정 내용이 맞지 않아요.';
+  static const confirmNotFound = '부원이나 조를 찾을 수 없어요.';
   static const confirmUnknown = '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.';
   static const confirmFailed = '확정하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
   static const resetUnknown = '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.';
   static const resetFailed = '초기화하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
+  static const manualUnknown = '저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.';
+
+  static const manualSavedBeforeConfirm = '조 정하기는 바로 저장돼요. 확정하지 않아도 저장돼요.';
+  static const manualSavedNow = '조 정하기는 바로 저장돼요.';
+
   static const previewFailed = '미리보기를 만들지 못했어요.';
+  static const previewFailedHint = '잠시 뒤 다시 시도해 주세요.';
   static const summaryFailed = '영향을 불러오지 못했어요.';
 
   /// 조장/부조장 지정, 조에서 빼기 같은 쓰기 오류 문구
@@ -76,6 +82,16 @@ class GroupMessages {
     GroupErrorKind.notActive => confirmConflict,
     GroupErrorKind.unknownOutcome => confirmUnknown,
     GroupErrorKind.failed => confirmFailed,
+  };
+
+  /// 확정 전후 직접 배정(조 정하기) 오류 문구
+  static String forManualAssign(GroupErrorKind kind) => switch (kind) {
+    GroupErrorKind.notActive => notActiveAssign,
+    GroupErrorKind.notFound => notFound,
+    GroupErrorKind.unknownOutcome => manualUnknown,
+    GroupErrorKind.invalid => saveFailed,
+    GroupErrorKind.conflict => saveFailed,
+    GroupErrorKind.failed => saveFailed,
   };
 
   /// 새 학기 초기화 오류 문구

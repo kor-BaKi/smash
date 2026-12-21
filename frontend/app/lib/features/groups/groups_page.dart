@@ -117,10 +117,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
 
   Widget _summary(GroupsView v) => Semantics(
     liveRegion: true,
-    child: SmashLabel(
-      '활동 중 ${v.activeCount}명 · 조가 있는 ${v.assignedCount}명 · 조가 없는 ${v.unassignedCount}명',
-      style: SmashText.bodyStrong,
-    ),
+    child: SmashLabel('전체 ${v.activeCount}명', style: SmashText.bodyStrong),
   );
 
   Widget _card(GroupSummary g) {

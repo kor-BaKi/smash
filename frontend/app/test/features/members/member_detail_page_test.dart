@@ -504,7 +504,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('조 바꾸기'));
       await tester.pumpAndSettle();
       expect(inSheet(find.text('월요일 오후 조')), findsOneWidget);
-      expect(inSheet(find.text('지금 이 조예요')), findsOneWidget);
+      expect(inSheet(find.text('이 조예요')), findsOneWidget);
       expect(inSheet(find.text('미배정')), findsNothing);
       await tester.tap(inSheet(find.text('수요일 오후 조')));
       await tester.pumpAndSettle();

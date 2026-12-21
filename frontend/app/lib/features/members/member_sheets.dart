@@ -262,7 +262,7 @@ Future<int?> showMemberGroupSheet(
             for (final g in groups)
               SmashListRow(
                 title: g.label,
-                subtitle: g.id == currentGroupId ? '지금 이 조예요' : null,
+                subtitle: g.id == currentGroupId ? '이 조예요' : null,
                 trailing: g.id == currentGroupId
                     ? const Icon(Icons.check, color: SmashColors.brand)
                     : null,

@@ -76,10 +76,7 @@ class _ScreenHostState extends State<ScreenHost> {
   @override
   Widget build(BuildContext context) {
     final c = widget.conditions;
-    final bottomSafe = math.max(
-      0.0,
-      ScreenConditions.safeBottom - c.keyboardHeight,
-    );
+    final bottomSafe = math.max(0.0, c.bottomInset - c.keyboardHeight);
     return ProviderScope(
       overrides: widget.state.overrides,
       child: MaterialApp.router(
@@ -100,9 +97,9 @@ class _ScreenHostState extends State<ScreenHost> {
               top: ScreenConditions.safeTop,
               bottom: bottomSafe,
             ),
-            viewPadding: const EdgeInsets.only(
+            viewPadding: EdgeInsets.only(
               top: ScreenConditions.safeTop,
-              bottom: ScreenConditions.safeBottom,
+              bottom: c.bottomInset,
             ),
             viewInsets: EdgeInsets.only(bottom: c.keyboardHeight),
           ),

@@ -122,7 +122,7 @@ void main() {
     await start(tester);
     await openMenu(tester, '조 관리');
     expect(find.byType(GroupsPage), findsOneWidget);
-    expect(find.text('활동 중 1명 · 조가 있는 1명 · 조가 없는 0명'), findsOneWidget);
+    expect(find.text('전체 1명'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(SmashPanel, '월요일 오후 조'));
     await tester.pumpAndSettle();

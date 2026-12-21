@@ -59,6 +59,19 @@ final semesterRemoteProvider = Provider<SemesterRemote>(
 
 enum LoadPhase { idle, loading, ready, failed }
 
+/// 미리보기 중에 "조 정하기"로 바로 저장한 부원 (확정 요청에서는 빠진다)
+class DirectAssignment {
+  const DirectAssignment({
+    required this.userId,
+    required this.name,
+    required this.groupId,
+  });
+
+  final int userId;
+  final String name;
+  final int groupId;
+}
+
 /// 새 학기 초기화 실행 한 번의 결과
 class ResetOutcome {
   const ResetOutcome.done(ResetResult this.result) : error = null;
@@ -83,6 +96,8 @@ class SemesterState {
     this.confirmedCount,
     this.leftover = const [],
     this.manualBusy = const {},
+    this.direct = const [],
+    this.manualError,
   });
 
   final LoadPhase summaryPhase;
@@ -109,7 +124,37 @@ class SemesterState {
   final List<PreviewUnassigned> leftover;
   final Set<int> manualBusy;
 
+  /// 확정 전에 직접 정해서 이미 저장된 부원 (미리보기를 새로 만들면 비운다. 저장은 그대로 남는다)
+  final List<DirectAssignment> direct;
+
+  /// 마지막 직접 배정이 실패한 이유 (다음 직접 배정이나 새 미리보기에서 지운다)
+  final GroupErrorKind? manualError;
+
   bool get confirmed => confirmedCount != null;
+
+  Set<int> get directIds => {for (final d in direct) d.userId};
+
+  /// 확정 요청의 basedOnMemberIds: 서버가 지금 보는 미배정 대상에서 직접 정한 부원은 빠졌다
+  List<int> get basedOnIds {
+    final p = preview;
+    if (p == null) return const [];
+    final skip = directIds;
+    return [
+      for (final id in p.basedOnMemberIds)
+        if (!skip.contains(id)) id,
+    ];
+  }
+
+  /// 아직 조가 없는 부원 (직접 정한 부원은 뺀다)
+  List<PreviewUnassigned> get unassignedNow {
+    final p = preview;
+    if (p == null) return const [];
+    final skip = directIds;
+    return [
+      for (final u in p.unassigned)
+        if (!skip.contains(u.userId)) u,
+    ];
+  }
 
   /// 부원이 지금 가리키는 조 (바꾸지 않았으면 서버가 정한 조)
   int currentGroupOf(PreviewAssignment a) =>
@@ -128,6 +173,9 @@ class SemesterState {
         delta[a.assignedGroupId] = (delta[a.assignedGroupId] ?? 0) - 1;
         delta[now] = (delta[now] ?? 0) + 1;
       }
+    }
+    for (final d in direct) {
+      delta[d.groupId] = (delta[d.groupId] ?? 0) + 1;
     }
     return [
       for (final d in p.distribution)
@@ -156,6 +204,9 @@ class SemesterState {
     bool clearConfirmed = false,
     List<PreviewUnassigned>? leftover,
     Set<int>? manualBusy,
+    List<DirectAssignment>? direct,
+    GroupErrorKind? manualError,
+    bool clearManualError = false,
   }) => SemesterState(
     summaryPhase: summaryPhase ?? this.summaryPhase,
     summary: summary ?? this.summary,
@@ -173,17 +224,25 @@ class SemesterState {
         : (confirmedCount ?? this.confirmedCount),
     leftover: leftover ?? this.leftover,
     manualBusy: manualBusy ?? this.manualBusy,
+    direct: direct ?? this.direct,
+    manualError: clearManualError ? null : (manualError ?? this.manualError),
   );
 }
 
 /// 새 학기 조 편성: 지난 학기 정리(영향 요약, 초기화), 자동 배정(미리보기, 바꾸기, 확정), 확정 뒤 직접 정하기.
 /// 쓰기(초기화, 확정, 직접 정하기)가 끝나면 성공하든 실패하든 부원과 조를 서버에서 다시 받는다
 class SemesterNotifier extends StateNotifier<SemesterState> {
-  SemesterNotifier({required this.remote, required this.refreshMembers})
-    : super(const SemesterState());
+  SemesterNotifier({
+    required this.remote,
+    required this.refreshMembers,
+    this.groupOf,
+  }) : super(const SemesterState());
 
   final SemesterRemote remote;
   final Future<bool> Function() refreshMembers;
+
+  /// 서버에서 다시 받은 부원 목록에서 그 부원의 조 번호 (직접 배정의 결과를 알 수 없을 때 확인에 쓴다)
+  final int? Function(int userId)? groupOf;
 
   Future<void> loadSummary() async {
     state = state.copyWith(summaryPhase: LoadPhase.loading);
@@ -220,6 +279,8 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
         clearConfirmError: true,
         clearConfirmed: true,
         leftover: const [],
+        direct: const [],
+        clearManualError: true,
         summaryPhase: LoadPhase.idle,
       );
       return ResetOutcome.done(result);
@@ -237,6 +298,8 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       clearConfirmError: true,
       clearConfirmed: true,
       leftover: const [],
+      direct: const [],
+      clearManualError: true,
     );
     try {
       final p = await remote.preview();
@@ -287,7 +350,7 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
     try {
       await remote.confirm(
         previewToken: p.previewToken,
-        basedOnMemberIds: p.basedOnMemberIds,
+        basedOnMemberIds: state.basedOnIds,
         assignments: payload,
       );
     } catch (e) {
@@ -298,7 +361,7 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       state = state.copyWith(
         confirming: false,
         confirmedCount: p.assignments.length,
-        leftover: p.unassigned,
+        leftover: state.unassignedNow,
       );
       return null;
     }
@@ -307,27 +370,67 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
     return kind;
   }
 
-  /// 확정한 뒤 조가 없는 부원을 한 명씩 직접 정한다 (즉시 저장). 성공하면 null
+  /// 조가 없는 부원을 한 명씩 직접 정한다 (확정 전후 모두 가능, 즉시 저장). 성공하면 null.
+  /// 확정 전이면 그 부원을 확정 요청에서 뺀다 (서버가 지금 보는 미배정 대상과 맞추기 위해).
+  /// 결과를 알 수 없는 오류이면 서버에서 다시 받아 그 부원의 조가 실제로 생겼는지 보고 판단한다
   Future<GroupErrorKind?> manualAssign(int userId, int groupId) async {
     if (state.manualBusy.contains(userId)) return GroupErrorKind.failed;
-    state = state.copyWith(manualBusy: {...state.manualBusy, userId});
+    state = state.copyWith(
+      manualBusy: {...state.manualBusy, userId},
+      clearManualError: true,
+    );
     Object? error;
     try {
       await remote.assignMember(userId, groupId);
     } catch (e) {
       error = e;
     }
-    await refreshMembers();
+    final refreshed = await refreshMembers();
+    GroupErrorKind? kind = error == null ? null : groupErrorKindOf(error);
+    var savedGroupId = groupId;
+    if (kind == GroupErrorKind.unknownOutcome) {
+      final actual = refreshed ? groupOf?.call(userId) : null;
+      if (actual != null) {
+        kind = null;
+        savedGroupId = actual;
+      } else if (refreshed) {
+        kind = GroupErrorKind.failed;
+      }
+    }
+    final name = _nameOf(userId);
+    final busy = {...state.manualBusy}..remove(userId);
+    if (kind != null) {
+      state = state.copyWith(manualBusy: busy, manualError: kind);
+      return kind;
+    }
     state = state.copyWith(
-      manualBusy: {...state.manualBusy}..remove(userId),
-      leftover: error == null
-          ? [
-              for (final u in state.leftover)
-                if (u.userId != userId) u,
-            ]
-          : state.leftover,
+      manualBusy: busy,
+      leftover: [
+        for (final u in state.leftover)
+          if (u.userId != userId) u,
+      ],
+      direct: state.confirmed || state.preview == null
+          ? state.direct
+          : [
+              ...state.direct,
+              DirectAssignment(
+                userId: userId,
+                name: name,
+                groupId: savedGroupId,
+              ),
+            ],
     );
-    return error == null ? null : groupErrorKindOf(error);
+    return null;
+  }
+
+  String _nameOf(int userId) {
+    for (final u in state.preview?.unassigned ?? const <PreviewUnassigned>[]) {
+      if (u.userId == userId) return u.name;
+    }
+    for (final u in state.leftover) {
+      if (u.userId == userId) return u.name;
+    }
+    return '';
   }
 
   /// 완료 화면에서 다시 미리보기를 만들 때를 위해 확정 상태를 지운다
@@ -347,5 +450,11 @@ final semesterProvider =
       (ref) => SemesterNotifier(
         remote: ref.watch(semesterRemoteProvider),
         refreshMembers: () => ref.read(membersProvider.notifier).refresh(),
+        groupOf: (id) {
+          for (final m in ref.read(membersProvider).members) {
+            if (m.id == id) return m.groupId;
+          }
+          return null;
+        },
       ),
     );

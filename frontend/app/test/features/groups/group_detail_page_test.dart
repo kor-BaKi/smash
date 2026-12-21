@@ -99,6 +99,8 @@ void main() {
   Finder inSheet(Finder f) =>
       find.descendant(of: find.byType(SmashSheetFrame), matching: f);
   Finder icon(String label) => find.bySemanticsLabel(label);
+  Finder snackText(String text) =>
+      find.descendant(of: find.byType(SnackBar), matching: find.text(text));
 
   group('표시', () {
     testWidgets('조 이름과 인원, 조장, 부조장, 조원이 보인다 (조원은 가나다순)', (tester) async {
@@ -139,7 +141,7 @@ void main() {
   });
 
   group('조장과 부조장 지정', () {
-    testWidgets('조장 시트: 그 조의 부조장은 목록에서 빠지고, 현재 조장은 "지금 맡고 있어요"로 보인다', (
+    testWidgets('조장 시트: 그 조의 부조장은 목록에서 빠지고, 현재 조장은 "맡고 있어요"로 보인다', (
       tester,
     ) async {
       await open(tester, ready());
@@ -152,7 +154,7 @@ void main() {
         findsNothing,
         reason: '부조장은 조장이 될 수 없다',
       );
-      expect(inSheet(find.text('지금 맡고 있어요')), findsOneWidget);
+      expect(inSheet(find.text('맡고 있어요')), findsOneWidget);
       expect(inSheet(find.text('강하준')), findsNothing, reason: '임원만');
     });
 
@@ -239,8 +241,10 @@ void main() {
         await tester.pump();
         await tester.tap(inSheet(button('지정하기')));
         await tester.pumpAndSettle();
-        expect(find.text(text), findsOneWidget);
+        expect(inSheet(find.text(text)), findsOneWidget);
         expect(find.byType(SmashSheetFrame), findsOneWidget);
+        // 화면 안 문구와 함께 토스트(검정 알림)로도 보인다
+        expect(snackText(text), findsOneWidget);
       });
     }
   });

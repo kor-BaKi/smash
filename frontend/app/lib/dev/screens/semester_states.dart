@@ -69,6 +69,22 @@ final _preset = Provider<SemesterPreset?>((ref) => null);
 SemesterState get _previewReady =>
     SemesterState(previewPhase: LoadPhase.ready, preview: samplePreview());
 
+/// 자동 배정할 사람이 없고 배정 못 한 부원 둘만 있는 미리보기 (직접 정하기만 가능)
+AssignmentPreview get _onlyUnassignedPreview => const AssignmentPreview(
+  previewToken: 'token-2',
+  basedOnMemberIds: [16, 17],
+  assignments: [],
+  unassigned: [
+    PreviewUnassigned(userId: 16, name: '이도윤', reason: 'NO_AVAILABILITY'),
+    PreviewUnassigned(userId: 17, name: '최하린', reason: 'NO_AVAILABILITY'),
+  ],
+  distribution: [
+    PreviewDistribution(groupId: 1, label: '월 1-3시', count: 3),
+    PreviewDistribution(groupId: 2, label: '화 3-5시', count: 1),
+    PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
+  ],
+);
+
 AssignmentPreview get _emptyPreview => const AssignmentPreview(
   previewToken: 'token-0',
   basedOnMemberIds: [],
@@ -106,7 +122,7 @@ List<Override> _o({
 final semesterScreenEntry = ScreenEntry(
   name: '새 학기 조 편성 (S10-2)',
   description:
-      '한 페이지에 세 단계: 1 지난 학기 정리(서버 영향 요약을 보고 "초기화"를 입력해야 실행, 되돌릴 수 없음), 2 가능 요일 받기(설명만), 3 자동 배정(미리보기는 저장되지 않음 → 부원별 조 바꾸기 → 확정 시트의 체크). 확정 뒤에는 조가 없는 부원의 조를 직접 정한다. 실기기에서는 쓰기(초기화, 확정, 조 정하기)를 누르지 말고 갤러리의 장면으로 확인한다',
+      '한 페이지에 세 단계: 1 지난 학기 정리(서버 영향 요약을 보고 "초기화"를 입력해야 실행, 되돌릴 수 없음), 2 가능 요일 받기(설명만), 3 자동 배정(미리보기는 저장되지 않음 → 부원별 조 바꾸기 → 확정 시트의 체크). 배정 못 한 부원의 조는 확정 전후 모두 직접 정할 수 있다(바로 저장되고 확정 요청에서 빠진다). 실기기에서는 쓰기(초기화, 확정, 조 정하기)를 누르지 말고 갤러리의 장면으로 확인한다',
   path: '/admin/semester',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -232,6 +248,60 @@ final semesterScreenEntry = ScreenEntry(
         initial: SemesterState(
           previewPhase: LoadPhase.ready,
           preview: _emptyPreview,
+        ),
+      ),
+    ),
+    ScreenState(
+      '미리보기: 직접 정한 부원 1명 (직접 정함 영역, 요약 숫자 반영)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          direct: const [DirectAssignment(userId: 16, name: '이도윤', groupId: 3)],
+        ),
+      ),
+    ),
+    ScreenState(
+      '미리보기: 배정 0명, 직접 정함만 (확정 단추 없음)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: _onlyUnassignedPreview,
+          direct: const [DirectAssignment(userId: 16, name: '이도윤', groupId: 3)],
+        ),
+      ),
+    ),
+    ScreenState(
+      '미리보기: 검색이 배정 못 한 부원에도 걸림 (이도윤)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(search: '이도윤'),
+      ),
+    ),
+    ScreenState(
+      '조 정하기 시트 (미리보기 중, 확정 전에도 바로 저장)',
+      overrides: _o(
+        initial: _previewReady,
+        preset: const SemesterPreset(openManualFor: 16),
+      ),
+    ),
+    ScreenState(
+      '직접 배정 오류: 활동 중이 아닌 부원 (화면 안 문구)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          manualError: GroupErrorKind.notActive,
+        ),
+      ),
+    ),
+    ScreenState(
+      '직접 배정 오류: 결과를 알 수 없음 (네트워크)',
+      overrides: _o(
+        initial: SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: samplePreview(),
+          manualError: GroupErrorKind.unknownOutcome,
         ),
       ),
     ),
