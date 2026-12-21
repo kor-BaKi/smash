@@ -75,6 +75,48 @@ void main() {
                 );
               }
 
+              // 맨 위 접수 카드: 글자와 스위치가 카드 좌우 가장자리에서 한 칸(16) 안쪽에 있다
+              final switchRows = find.byType(SmashSwitchRow);
+              if (switchRows.evaluate().isNotEmpty &&
+                  entry == applicationsScreenEntry) {
+                final panelFinder = find
+                    .ancestor(
+                      of: switchRows.first,
+                      matching: find.byType(SmashPanel),
+                    )
+                    .first;
+                final panel = tester.getRect(panelFinder);
+                for (final e
+                    in find
+                        .descendant(
+                          of: panelFinder,
+                          matching: find.byType(SmashLabel),
+                        )
+                        .evaluate()) {
+                  final r = tester.getRect(find.byWidget(e.widget));
+                  expect(
+                    r.left,
+                    greaterThanOrEqualTo(panel.left + 16 - 0.5),
+                    reason: '카드 왼쪽 가장자리에 붙었다: ${(e.widget as SmashLabel).data}',
+                  );
+                  expect(
+                    r.right,
+                    lessThanOrEqualTo(panel.right - 16 + 0.5),
+                    reason:
+                        '카드 오른쪽 가장자리에 붙었다: ${(e.widget as SmashLabel).data}',
+                  );
+                }
+                final sw = tester.getRect(
+                  find
+                      .descendant(
+                        of: panelFinder,
+                        matching: find.byType(Switch),
+                      )
+                      .first,
+                );
+                expect(sw.right, lessThanOrEqualTo(panel.right - 16 + 0.5));
+              }
+
               for (final e in find.byType(SmashPressable).evaluate()) {
                 final rect = tester.getRect(find.byWidget(e.widget));
                 expect(rect.height, greaterThanOrEqualTo(43.5));

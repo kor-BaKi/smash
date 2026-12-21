@@ -242,7 +242,8 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
         ? periodSummary(period?.start, period?.end)
         : null;
     return SmashPanel(
-      padding: EdgeInsets.zero,
+      // 안쪽 위아래 여백은 각 줄이 가지고 있어서 좌우만 둔다 (글자와 스위치가 카드 가장자리에 붙지 않게)
+      padding: const EdgeInsets.symmetric(horizontal: SmashSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
