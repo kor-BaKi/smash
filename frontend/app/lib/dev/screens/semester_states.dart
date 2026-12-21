@@ -119,6 +119,11 @@ List<Override> _o({
   ];
 }
 
+final _statusMixed = SemesterState(
+  statusPhase: LoadPhase.ready,
+  status: sampleStatus(),
+);
+
 final semesterScreenEntry = ScreenEntry(
   name: '새 학기 조 편성 (S10-2)',
   description:
@@ -132,6 +137,59 @@ final semesterScreenEntry = ScreenEntry(
   ),
   states: [
     ScreenState('처음 (미리보기 전)', overrides: _o()),
+    ScreenState(
+      '제출 현황: 불러오는 중',
+      overrides: _o(
+        initial: const SemesterState(statusPhase: LoadPhase.loading),
+        remote: FakeSemesterRemote(hangStatus: true),
+      ),
+    ),
+    ScreenState(
+      '제출 현황: 미제출 2명 (제출 5명, 대상 7명)',
+      overrides: _o(initial: _statusMixed),
+    ),
+    ScreenState(
+      '제출 현황: 모든 부원이 냈어요',
+      overrides: _o(
+        initial: const SemesterState(
+          statusPhase: LoadPhase.ready,
+          status: AvailabilityStatus(
+            targetCount: 7,
+            submittedCount: 7,
+            notSubmittedCount: 0,
+            notSubmitted: [],
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '제출 현황: 대상이 없음',
+      overrides: _o(
+        initial: const SemesterState(
+          statusPhase: LoadPhase.ready,
+          status: AvailabilityStatus(
+            targetCount: 0,
+            submittedCount: 0,
+            notSubmittedCount: 0,
+            notSubmitted: [],
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '제출 현황: 불러오지 못함 (서버 미배포 404 등, 다른 기능은 그대로)',
+      overrides: _o(
+        initial: const SemesterState(statusPhase: LoadPhase.failed),
+        remote: FakeSemesterRemote(statusError: _http(404, 'X')),
+      ),
+    ),
+    ScreenState(
+      '미제출 부원 시트 (이름을 누르면 부원 상세)',
+      overrides: _o(
+        initial: _statusMixed,
+        preset: const SemesterPreset(openUnsubmitted: true),
+      ),
+    ),
     ScreenState(
       '조가 하나도 없음',
       overrides: _o(members: _members(groups: const [])),

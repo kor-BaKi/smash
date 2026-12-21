@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/assignment_api.dart';
+import '../../core/api/availability_api.dart';
 import '../members/members_provider.dart';
 import 'group_messages.dart';
 import 'semester_models.dart';
@@ -10,6 +11,9 @@ abstract class SemesterRemote {
   const SemesterRemote();
 
   Future<ResetSummary> summary();
+
+  /// 가능 요일 제출 현황 (`GET /admin/availability/status`)
+  Future<AvailabilityStatus> availabilityStatus();
   Future<ResetResult> reset();
   Future<AssignmentPreview> preview();
   Future<void> confirm({
@@ -26,6 +30,10 @@ class ApiSemesterRemote extends SemesterRemote {
   @override
   Future<ResetSummary> summary() async =>
       ResetSummary.fromJson(await AssignmentApi.resetSummary());
+
+  @override
+  Future<AvailabilityStatus> availabilityStatus() async =>
+      AvailabilityStatus.fromJson(await AvailabilityApi.getStatus());
 
   @override
   Future<ResetResult> reset() async =>
@@ -126,6 +134,8 @@ class SemesterState {
     this.confirmedDirect = 0,
     this.saveFailedIds = const {},
     this.saveFailKind,
+    this.statusPhase = LoadPhase.idle,
+    this.status,
   });
 
   final LoadPhase summaryPhase;
@@ -166,6 +176,10 @@ class SemesterState {
   /// 저장하지 못했고 아직 조가 없는 부원 수 (그 뒤 한 명씩 정하면 줄어든다)
   int get saveFailedCount =>
       leftover.where((u) => saveFailedIds.contains(u.userId)).length;
+
+  /// 가능 요일 제출 현황 (맨 위 카드). 이것이 실패해도 새 학기 조 편성의 나머지 기능은 그대로 쓴다
+  final LoadPhase statusPhase;
+  final AvailabilityStatus? status;
 
   /// 마지막 직접 배정이 실패한 이유 (다음 직접 배정이나 새 미리보기에서 지운다)
   final GroupErrorKind? manualError;
@@ -247,6 +261,8 @@ class SemesterState {
     Set<int>? saveFailedIds,
     GroupErrorKind? saveFailKind,
     bool clearSaveFail = false,
+    LoadPhase? statusPhase,
+    AvailabilityStatus? status,
   }) => SemesterState(
     summaryPhase: summaryPhase ?? this.summaryPhase,
     summary: summary ?? this.summary,
@@ -272,6 +288,8 @@ class SemesterState {
         ? const {}
         : (saveFailedIds ?? this.saveFailedIds),
     saveFailKind: clearSaveFail ? null : (saveFailKind ?? this.saveFailKind),
+    statusPhase: statusPhase ?? this.statusPhase,
+    status: status ?? this.status,
   );
 }
 
@@ -297,6 +315,26 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       state = state.copyWith(summaryPhase: LoadPhase.ready, summary: s);
     } catch (_) {
       state = state.copyWith(summaryPhase: LoadPhase.failed);
+    }
+  }
+
+  /// 가능 요일 제출 현황을 받는다. [silent]이면 보이던 값을 그대로 두고 조용히 받고,
+  /// 받지 못해도 보이던 값이 있으면 그대로 둔다. 다른 기능에는 영향이 없다 (오류는 이 상태 안에서만 쓴다)
+  Future<void> loadStatus({bool silent = false}) async {
+    if (!silent || state.status == null) {
+      state = state.copyWith(statusPhase: LoadPhase.loading);
+    }
+    try {
+      final s = await remote.availabilityStatus();
+      if (!mounted) return;
+      state = state.copyWith(statusPhase: LoadPhase.ready, status: s);
+    } catch (_) {
+      if (!mounted) return;
+      state = state.copyWith(
+        statusPhase: silent && state.status != null
+            ? LoadPhase.ready
+            : LoadPhase.failed,
+      );
     }
   }
 
@@ -332,6 +370,7 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
         confirmedDirect: 0,
         summaryPhase: LoadPhase.idle,
       );
+      await loadStatus(silent: true);
       return ResetOutcome.done(result);
     }
     state = state.copyWith(resetting: false);
@@ -498,6 +537,7 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       saveFailKind: firstKind,
       clearSaveFail: failures.isEmpty,
     );
+    await loadStatus(silent: true);
     return ConfirmOutcome(
       autoCount: auto,
       directSaved: saved,

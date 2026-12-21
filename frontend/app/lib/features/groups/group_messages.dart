@@ -63,6 +63,10 @@ class GroupMessages {
   /// 확정은 됐지만 직접 정한 부원 중 일부를 저장하지 못했을 때 완료 화면 위에 보이는 안내
   static String directPartial(int n) => '$n명은 저장하지 못했어요. 아래에서 조를 다시 정해 주세요.';
 
+  static const unsubmittedNotice = '미제출 부원은 배정 못 함으로 남아요. 조 정하기로 직접 정할 수 있어요.';
+  static const statusFailed = '가능 요일 제출 현황을 불러오지 못했어요.';
+  static const allSubmitted = '모든 부원이 가능 요일을 냈어요.';
+
   static const previewFailed = '미리보기를 만들지 못했어요.';
   static const previewFailedHint = '잠시 뒤 다시 시도해 주세요.';
   static const summaryFailed = '영향을 불러오지 못했어요.';

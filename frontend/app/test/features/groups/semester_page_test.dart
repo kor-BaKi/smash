@@ -84,6 +84,7 @@ void main() {
     double height = 3200,
     double bottomInset = 0,
     double textScale = 1.0,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1.0;
@@ -120,7 +121,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
     if (viaPush) {
       await tester.tap(find.text('열기'));
       await tester.pumpAndSettle();
@@ -148,6 +155,14 @@ void main() {
       find.descendant(of: find.byType(SmashSheetFrame), matching: f);
 
   Future<void> makePreview(WidgetTester tester) async {
+    // 맨 위 제출 현황 카드와 두 단계가 있어서 작은 화면에서는 단추가 아래에 있다
+    await tester.scrollUntilVisible(
+      button('미리보기 만들기'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(button('미리보기 만들기'));
+    await tester.pumpAndSettle();
     await tester.tap(button('미리보기 만들기'));
     await tester.pumpAndSettle();
   }
@@ -166,8 +181,8 @@ void main() {
       expect(top('1. 지난 학기 정리'), lessThan(top('2. 가능 요일 받기')));
       expect(top('2. 가능 요일 받기'), lessThan(top('3. 자동 배정')));
       expect(find.textContaining('아직 내지 않은 부원은 자동 배정에서 제외돼요'), findsOneWidget);
-      expect(find.textContaining('부원 홈에 조 배정 안내가 보여요'), findsOneWidget);
-      expect(find.textContaining('제출 현황'), findsNothing);
+      expect(find.textContaining('부원은 앱 홈의 안내 카드에서 낼 수 있어요'), findsOneWidget);
+      expect(find.text('가능 요일 제출 현황'), findsOneWidget, reason: '맨 위 카드');
       expect(find.text('아직 저장되지 않아요. 확정해야 저장돼요.'), findsOneWidget);
     });
 
@@ -1155,6 +1170,152 @@ void main() {
     testWidgets('미리보기 전에는 "표로 보기"가 없다', (tester) async {
       await open(tester);
       expect(button('표로 보기'), findsNothing);
+    });
+  });
+
+  group('가능 요일 제출 현황 카드', () {
+    testWidgets('맨 위에 "가능 요일 제출 현황", 제출 N명 · 미제출 M명, 대상 T명이 있다', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(find.text('가능 요일 제출 현황'), findsOneWidget);
+      expect(find.text('제출 5명 · 미제출 2명'), findsOneWidget);
+      expect(find.text('대상 7명'), findsOneWidget);
+      double top(String t) => tester.getTopLeft(find.text(t)).dy;
+      expect(top('가능 요일 제출 현황'), lessThan(top('1. 지난 학기 정리')));
+      expect(remote.statusCalls, ['availabilityStatus'], reason: '열 때 한 번');
+    });
+
+    testWidgets('불러오는 중에는 자리 표시만 있다', (tester) async {
+      await open(
+        tester,
+        r: FakeSemesterRemote(hangStatus: true),
+        settle: false,
+      );
+      expect(find.bySemanticsLabel('가능 요일 제출 현황을 불러오고 있어요'), findsOneWidget);
+      expect(find.textContaining('미제출'), findsNothing);
+    });
+
+    testWidgets('미제출이 있으면 "미제출 부원 보기"가 있고, 눌러서 연 시트에 이름과 안내가 있다', (
+      tester,
+    ) async {
+      await open(tester);
+      await tester.tap(button('미제출 부원 보기'));
+      await tester.pumpAndSettle();
+      expect(find.text('미제출 부원 2명'), findsOneWidget);
+      expect(inSheet(find.text('이도윤')), findsOneWidget);
+      expect(inSheet(find.text('최하린')), findsOneWidget);
+      expect(
+        inSheet(find.text('미제출 부원은 배정 못 함으로 남아요. 조 정하기로 직접 정할 수 있어요.')),
+        findsOneWidget,
+      );
+      double top(String t) => tester.getTopLeft(inSheet(find.text(t))).dy;
+      expect(top('이도윤'), lessThan(top('최하린')), reason: '서버가 준 순서 그대로');
+    });
+
+    testWidgets('미제출이 0명이면 단추가 없고 "모든 부원이 가능 요일을 냈어요."가 보인다', (tester) async {
+      await open(
+        tester,
+        r: FakeSemesterRemote(
+          statusValue: const AvailabilityStatus(
+            targetCount: 4,
+            submittedCount: 4,
+            notSubmittedCount: 0,
+            notSubmitted: [],
+          ),
+        ),
+      );
+      expect(find.text('제출 4명 · 미제출 0명'), findsOneWidget);
+      expect(find.text('모든 부원이 가능 요일을 냈어요.'), findsOneWidget);
+      expect(button('미제출 부원 보기'), findsNothing);
+    });
+
+    testWidgets('대상이 없으면 "모든 부원이 냈어요"라고 하지 않는다', (tester) async {
+      await open(
+        tester,
+        r: FakeSemesterRemote(
+          statusValue: const AvailabilityStatus(
+            targetCount: 0,
+            submittedCount: 0,
+            notSubmittedCount: 0,
+            notSubmitted: [],
+          ),
+        ),
+      );
+      expect(find.text('대상 0명'), findsOneWidget);
+      expect(find.text('모든 부원이 가능 요일을 냈어요.'), findsNothing);
+    });
+
+    testWidgets('받지 못하면 작은 오류와 "다시 시도"만 보이고, 새 학기 조 편성의 나머지 기능은 그대로 쓴다', (
+      tester,
+    ) async {
+      final r = FakeSemesterRemote(
+        previewValue: samplePreview(),
+        statusError: http(404, 'X'),
+      );
+      await open(tester, r: r);
+      expect(find.text('가능 요일 제출 현황을 불러오지 못했어요.'), findsOneWidget);
+      expect(find.text('다시 시도'), findsOneWidget);
+      // 나머지 기능: 미리보기 만들기, 새 학기 시작하기가 그대로 된다
+      await makePreview(tester);
+      expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
+      expect(button('새 학기 시작하기'), findsOneWidget);
+      // 다시 시도하면 받는다 (서버가 배포된 뒤)
+      r.statusError = null;
+      await tester.scrollUntilVisible(
+        find.text('다시 시도'),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('다시 시도'));
+      await tester.pumpAndSettle();
+      expect(find.text('제출 5명 · 미제출 2명'), findsOneWidget);
+    });
+
+    testWidgets('당겨서 새로고침하면 제출 현황도 다시 받는다', (tester) async {
+      await open(tester);
+      remote.statusCalls.clear();
+      await tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await tester.pumpAndSettle();
+      expect(remote.statusCalls, ['availabilityStatus']);
+    });
+
+    testWidgets('초기화에 성공하면 제출 현황을 다시 받아 숫자가 바뀐다', (tester) async {
+      await open(tester);
+      remote.statusValue = const AvailabilityStatus(
+        targetCount: 7,
+        submittedCount: 0,
+        notSubmittedCount: 7,
+        notSubmitted: [],
+      );
+      remote.statusCalls.clear();
+      await openReset(tester);
+      await tester.enterText(inSheet(find.byType(TextField)), '초기화');
+      await tester.pump();
+      await tester.tap(inSheet(button('초기화하기')));
+      await tester.pumpAndSettle();
+      expect(remote.statusCalls, ['availabilityStatus']);
+      await tester.scrollUntilVisible(
+        find.text('제출 0명 · 미제출 7명'),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('제출 0명 · 미제출 7명'), findsOneWidget);
+    });
+
+    testWidgets('확정에 성공하면 제출 현황을 다시 받는다', (tester) async {
+      await open(tester);
+      await makePreview(tester);
+      remote.statusCalls.clear();
+      await tester.tap(button('5명 배정 확정하기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.byType(Checkbox)));
+      await tester.pump();
+      await tester.tap(inSheet(button('5명 배정 확정하기')));
+      await tester.pumpAndSettle();
+      expect(remote.statusCalls, ['availabilityStatus']);
     });
   });
 }

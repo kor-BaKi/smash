@@ -50,6 +50,47 @@ class ResetResult {
   );
 }
 
+/// 아직 가능 요일을 내지 않은 대상 부원 한 명
+class NotSubmittedMember {
+  const NotSubmittedMember({required this.userId, required this.name});
+
+  final int userId;
+  final String name;
+}
+
+/// 가능 요일 제출 현황 (`GET /admin/availability/status`). 대상은 자동 배정 미리보기와 같다
+/// (조가 없고, 활동 중이고, 삭제되지 않은 계정. 임원 포함). 서버가 이름 가나다순으로 준 순서를 그대로 쓴다
+class AvailabilityStatus {
+  const AvailabilityStatus({
+    required this.targetCount,
+    required this.submittedCount,
+    required this.notSubmittedCount,
+    required this.notSubmitted,
+  });
+
+  final int targetCount;
+  final int submittedCount;
+  final int notSubmittedCount;
+  final List<NotSubmittedMember> notSubmitted;
+
+  factory AvailabilityStatus.fromJson(Map<String, dynamic> json) {
+    final list = [
+      for (final e in (json['notSubmitted'] as List? ?? const []))
+        if (e is Map && e['userId'] is int)
+          NotSubmittedMember(
+            userId: e['userId'] as int,
+            name: (e['name'] ?? '') as String,
+          ),
+    ];
+    return AvailabilityStatus(
+      targetCount: (json['targetCount'] ?? 0) as int,
+      submittedCount: (json['submittedCount'] ?? 0) as int,
+      notSubmittedCount: (json['notSubmittedCount'] ?? list.length) as int,
+      notSubmitted: list,
+    );
+  }
+}
+
 class PreviewAssignment {
   const PreviewAssignment({
     required this.userId,

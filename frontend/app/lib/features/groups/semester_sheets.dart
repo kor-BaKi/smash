@@ -7,6 +7,43 @@ import 'group_messages.dart';
 import 'semester_models.dart';
 import 'semester_provider.dart';
 
+/// 가능 요일을 내지 않은 부원 목록 시트. 서버가 준 순서(이름 가나다순) 그대로 보이고, 이름을 누르면 그 부원의 번호를 돌려준다
+/// (부르는 쪽이 부원 상세로 보낸다). 아래에 미제출 부원이 어떻게 되는지 알린다
+Future<int?> showUnsubmittedSheet(
+  BuildContext context, {
+  required List<NotSubmittedMember> members,
+}) {
+  return showSmashSheet<int>(
+    context: context,
+    title: '미제출 부원 ${members.length}명',
+    builder: (sheetContext) => SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
+      child: Column(
+        children: [
+          for (final m in members)
+            SmashListRow(
+              title: m.name,
+              trailing: const Icon(
+                Icons.chevron_right,
+                color: SmashColors.textSecondary,
+              ),
+              onTap: () => Navigator.of(sheetContext).pop(m.userId),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              SmashSpacing.lg,
+              SmashSpacing.md,
+              SmashSpacing.lg,
+              0,
+            ),
+            child: SmashInlineNotice(message: GroupMessages.unsubmittedNotice),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 /// 입력해야 하는 확인 글자 (정확히 이 글자여야 초기화 단추가 켜진다)
 const String semesterResetConfirmWord = '초기화';
 

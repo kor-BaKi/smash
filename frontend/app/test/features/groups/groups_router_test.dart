@@ -222,7 +222,11 @@ void main() {
     await openMenu(tester, '새 학기 조 편성');
     await tester.tap(find.widgetWithText(SmashButton, '미리보기 만들기'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await tester.scrollUntilVisible(
+      find.text('배정 못 한 부원 2명'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SmashButton, '조 정하기').first);
     await tester.pumpAndSettle();
@@ -256,5 +260,48 @@ void main() {
     expect(remote.lastPayload!.map((a) => a.userId), [11, 12, 13, 14, 15]);
     expect(find.text('6명의 조가 정해졌어요.'), findsWidgets);
     expect(find.text('자동 배정 5명 · 직접 정함 1명'), findsOneWidget);
+  });
+
+  testWidgets(
+    '운영 탭 → 새 학기 조 편성 → 제출 현황 → 미제출 부원 시트 → 이름 → 부원 상세 → 뒤로(제출 현황을 다시 받음)',
+    (tester) async {
+      await start(tester);
+      await openMenu(tester, '새 학기 조 편성');
+      expect(find.text('제출 5명 · 미제출 2명'), findsOneWidget);
+      expect(remote.statusCalls.length, 1);
+
+      await tester.tap(find.widgetWithText(SmashButton, '미제출 부원 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SmashSheetFrame),
+          matching: find.text('이도윤'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MemberDetailPage), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('뒤로'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SemesterPage), findsOneWidget);
+      expect(remote.statusCalls.length, 2, reason: '돌아오면 조용히 다시 받는다');
+    },
+  );
+
+  testWidgets('제출 현황 서버가 아직 없어도(404) 새 학기 조 편성의 나머지는 그대로 쓴다', (tester) async {
+    await start(tester);
+    remote.statusError = DioException(
+      requestOptions: RequestOptions(path: '/x'),
+      type: DioExceptionType.badResponse,
+      response: Response(
+        requestOptions: RequestOptions(path: '/x'),
+        statusCode: 404,
+      ),
+    );
+    await openMenu(tester, '새 학기 조 편성');
+    expect(find.text('가능 요일 제출 현황을 불러오지 못했어요.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SmashButton, '미리보기 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.text('대상 7명 · 배정 5명 · 배정 못 함 2명'), findsOneWidget);
   });
 }

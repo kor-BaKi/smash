@@ -5,6 +5,7 @@ import '../../core/design/components/components.dart';
 import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
+import '../members/member_detail_page.dart';
 import '../members/members_provider.dart';
 import 'group_messages.dart';
 import 'group_models.dart';
@@ -24,6 +25,7 @@ class SemesterPreset {
     this.openConfirm,
     this.openChangeFor,
     this.openManualFor,
+    this.openUnsubmitted = false,
     this.search = '',
     this.snack,
   });
@@ -40,6 +42,9 @@ class SemesterPreset {
 
   /// 이 부원의 조 정하기 시트를 연다 (미리보기의 배정 못 한 부원, 또는 완료 화면)
   final int? openManualFor;
+
+  /// 열자마자 미제출 부원 시트를 연다
+  final bool openUnsubmitted;
   final String search;
   final String? snack;
 }
@@ -76,6 +81,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(membersProvider.notifier).load();
+      _n.loadStatus();
       final snack = widget.preset?.snack;
       if (snack != null) showSmashSnackBar(context, snack);
     });
@@ -232,6 +238,13 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
       return;
     }
     final preview = state.preview;
+    if (p.openUnsubmitted && state.status != null) {
+      _presetShown = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openUnsubmitted(state.status!);
+      });
+      return;
+    }
     if (p.openConfirm != null && preview != null && !state.confirmed) {
       _presetShown = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -322,9 +335,84 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     if (state.lastReset != null) _resetResult(state.lastReset!),
   ]);
 
+  /// 가능 요일 제출 현황 (맨 위 카드): 제출 N명, 미제출 M명, 대상 T명. 미제출이 있으면 목록 시트로 가는 단추가 있다.
+  /// 받지 못해도(서버 미배포 404, 권한 403, 네트워크) 작은 오류와 "다시 시도"만 보이고 아래 기능은 그대로 쓴다
+  Widget _statusCard(SemesterState state) {
+    final status = state.status;
+    final Widget body;
+    if (state.statusPhase == LoadPhase.failed) {
+      body = SmashInlineNotice(
+        message: GroupMessages.statusFailed,
+        tone: SmashNoticeTone.warning,
+        actionLabel: '다시 시도',
+        onAction: _n.loadStatus,
+      );
+    } else if (status == null) {
+      body = Semantics(
+        container: true,
+        label: '가능 요일 제출 현황을 불러오고 있어요',
+        child: const ExcludeSemantics(
+          child: SmashSkeletonPulse(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SmashSkeleton(height: 22, width: 200),
+                SizedBox(height: SmashSpacing.xs),
+                SmashSkeleton(height: 16, width: 100),
+              ],
+            ),
+          ),
+        ),
+      );
+    } else {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: SmashLabel(
+              '제출 ${status.submittedCount}명 · 미제출 ${status.notSubmittedCount}명',
+              style: SmashText.tabular(SmashText.bodyStrong),
+            ),
+          ),
+          const SizedBox(height: SmashSpacing.xs),
+          _caption('대상 ${status.targetCount}명'),
+          if (status.notSubmittedCount > 0) ...[
+            const SizedBox(height: SmashSpacing.sm),
+            SmashButton(
+              label: '미제출 부원 보기',
+              icon: Icons.people_outline,
+              variant: SmashButtonVariant.secondary,
+              size: SmashButtonSize.medium,
+              onPressed: () => _openUnsubmitted(status),
+            ),
+          ] else if (status.targetCount > 0) ...[
+            const SizedBox(height: SmashSpacing.xs),
+            SmashLabel(GroupMessages.allSubmitted, style: SmashText.body),
+          ],
+        ],
+      );
+    }
+    return _step('가능 요일 제출 현황', [body]);
+  }
+
+  Future<void> _openUnsubmitted(AvailabilityStatus status) async {
+    final id = await showUnsubmittedSheet(
+      context,
+      members: status.notSubmitted,
+    );
+    if (id == null || !mounted) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => MemberDetailPage(memberId: id)),
+    );
+    if (!mounted) return;
+    ref.read(membersProvider.notifier).refresh();
+    _n.loadStatus(silent: true);
+  }
+
   Widget _step2() => _step('2. 가능 요일 받기', [
     SmashLabel(
-      '부원이 앱에서 가능한 요일을 내야 자동 배정 대상이 돼요. 아직 내지 않은 부원은 자동 배정에서 제외돼요. 부원 홈에 조 배정 안내가 보여요.',
+      '새 학기를 시작하면 부원이 가능 요일을 다시 내야 해요. 부원은 앱 홈의 안내 카드에서 낼 수 있어요. 아직 내지 않은 부원은 자동 배정에서 제외돼요.',
       style: SmashText.body,
     ),
   ]);
@@ -939,7 +1027,10 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
           ),
           body: RefreshIndicator(
             onRefresh: () async {
-              await ref.read(membersProvider.notifier).refresh();
+              await Future.wait([
+                ref.read(membersProvider.notifier).refresh(),
+                _n.loadStatus(silent: true),
+              ]);
             },
             child: CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -949,6 +1040,8 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                   padding: const EdgeInsets.all(SmashSpacing.md),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
+                      _statusCard(state),
+                      const SizedBox(height: SmashSpacing.md),
                       _step1(state),
                       const SizedBox(height: SmashSpacing.md),
                       _step2(),

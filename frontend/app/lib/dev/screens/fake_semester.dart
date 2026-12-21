@@ -27,6 +27,9 @@ class FakeSemesterRemote extends SemesterRemote {
     this.assignError,
     this.hangSummary = false,
     this.hangPreview = false,
+    this.statusValue,
+    this.statusError,
+    this.hangStatus = false,
   });
 
   ResetSummary summaryValue;
@@ -43,10 +46,26 @@ class FakeSemesterRemote extends SemesterRemote {
   bool hangSummary;
   bool hangPreview;
 
+  /// 가능 요일 제출 현황. [statusError]가 있으면 그 오류로 실패한다 (서버가 아직 배포되지 않은 때의 404 등)
+  AvailabilityStatus? statusValue;
+  Object? statusError;
+  bool hangStatus;
+
   final List<String> calls = [];
+
+  /// 제출 현황 호출 기록 (다른 호출 순서를 확인하는 테스트가 흔들리지 않게 따로 둔다)
+  final List<String> statusCalls = [];
   List<({int userId, int groupId})>? lastPayload;
   String? lastToken;
   List<int>? lastBasedOn;
+
+  @override
+  Future<AvailabilityStatus> availabilityStatus() async {
+    statusCalls.add('availabilityStatus');
+    if (hangStatus) return Completer<AvailabilityStatus>().future;
+    if (statusError != null) throw statusError!;
+    return statusValue ?? sampleStatus();
+  }
 
   @override
   Future<ResetSummary> summary() async {
@@ -150,5 +169,16 @@ AssignmentPreview samplePreview() => const AssignmentPreview(
     PreviewDistribution(groupId: 1, label: '월 1-3시', count: 3),
     PreviewDistribution(groupId: 2, label: '화 3-5시', count: 3),
     PreviewDistribution(groupId: 3, label: '수 1-3시', count: 3),
+  ],
+);
+
+/// 갤러리와 테스트가 같이 쓰는 제출 현황 예: 대상 7명 중 5명 제출, 2명 미제출 (미리보기 예의 배정 못 함 2명과 같은 부원)
+AvailabilityStatus sampleStatus() => const AvailabilityStatus(
+  targetCount: 7,
+  submittedCount: 5,
+  notSubmittedCount: 2,
+  notSubmitted: [
+    NotSubmittedMember(userId: 16, name: '이도윤'),
+    NotSubmittedMember(userId: 17, name: '최하린'),
   ],
 );

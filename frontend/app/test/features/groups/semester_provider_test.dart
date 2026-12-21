@@ -640,4 +640,102 @@ void main() {
       expect(n.state.leftover.map((u) => u.userId), [17]);
     });
   });
+
+  group('가능 요일 제출 현황', () {
+    test('받으면 숫자와 미제출 목록(서버 순서 그대로)이 된다', () async {
+      setup(r: FakeSemesterRemote(previewValue: samplePreview()));
+      await n.loadStatus();
+      expect(n.state.statusPhase, LoadPhase.ready);
+      expect(n.state.status!.submittedCount, 5);
+      expect(n.state.status!.notSubmittedCount, 2);
+      expect(n.state.status!.targetCount, 7);
+      expect(n.state.status!.notSubmitted.map((m) => m.userId), [16, 17]);
+    });
+
+    test('응답 JSON을 읽는다 (래퍼 안의 data 모양)', () {
+      final s = AvailabilityStatus.fromJson({
+        'targetCount': 3,
+        'submittedCount': 1,
+        'notSubmittedCount': 2,
+        'notSubmitted': [
+          {'userId': 5, 'name': '강하준'},
+          {'userId': 7, 'name': '김서연'},
+        ],
+      });
+      expect(s.targetCount, 3);
+      expect(s.submittedCount, 1);
+      expect(s.notSubmitted.map((m) => m.name), ['강하준', '김서연']);
+    });
+
+    test('받지 못하면 실패이고, 다른 기능(미리보기, 확정)은 영향이 없다', () async {
+      setup(
+        r: FakeSemesterRemote(
+          previewValue: samplePreview(),
+          statusError: response(404, 'X'),
+        ),
+      );
+      await n.loadStatus();
+      expect(n.state.statusPhase, LoadPhase.failed);
+      await n.loadPreview();
+      expect(n.state.previewPhase, LoadPhase.ready);
+      expect((await n.confirm()).ok, isTrue);
+    });
+
+    test('보던 값이 있으면 조용히 다시 받다가 실패해도 그대로 둔다', () async {
+      setup();
+      await n.loadStatus();
+      remote.statusError = network();
+      await n.loadStatus(silent: true);
+      expect(n.state.statusPhase, LoadPhase.ready);
+      expect(n.state.status, isNotNull);
+    });
+
+    test('조용하지 않게 다시 받다가 실패하면 실패 상태가 된다 (다시 시도 단추)', () async {
+      setup();
+      await n.loadStatus();
+      remote.statusError = network();
+      await n.loadStatus();
+      expect(n.state.statusPhase, LoadPhase.failed);
+    });
+
+    test('초기화에 성공하면 제출 현황을 다시 받는다', () async {
+      setup();
+      await n.loadStatus();
+      remote.statusCalls.clear();
+      await n.reset();
+      expect(remote.statusCalls, ['availabilityStatus']);
+    });
+
+    test('초기화에 실패하면 다시 받지 않는다', () async {
+      setup();
+      remote.resetError = response(500, 'X');
+      remote.statusCalls.clear();
+      await n.reset();
+      expect(remote.statusCalls, isEmpty);
+    });
+
+    test('확정에 성공하면 제출 현황을 다시 받는다. 확정이 실패하면 받지 않는다', () async {
+      setup();
+      await n.loadPreview();
+      remote.confirmError = response(409, 'ASSIGNMENT_CONFLICT');
+      remote.statusCalls.clear();
+      await n.confirm();
+      expect(remote.statusCalls, isEmpty);
+      remote.confirmError = null;
+      await n.confirm();
+      expect(remote.statusCalls, ['availabilityStatus']);
+    });
+
+    test('제출 현황이 실패해도 초기화와 확정의 결과는 그대로 성공이다', () async {
+      setup(
+        r: FakeSemesterRemote(
+          previewValue: samplePreview(),
+          statusError: network(),
+        ),
+      );
+      expect((await n.reset()).ok, isTrue);
+      await n.loadPreview();
+      expect((await n.confirm()).ok, isTrue);
+    });
+  });
 }
