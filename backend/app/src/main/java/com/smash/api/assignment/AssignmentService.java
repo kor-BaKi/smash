@@ -32,6 +32,8 @@ public class AssignmentService {
     private final MemberAvailabilityRepository availabilityRepository;
 
     // 가능 요일 제출
+    // 순서: 활동 중인 계정인가 → 이미 조가 있는가 → 조가 모두 있는가 → 저장.
+    // 조가 하나라도 없으면 기존 가능 요일을 지우기 전에 거절한다 (일부만 저장되거나 기존 값이 사라지는 일이 없다)
     @Transactional
     public List<AvailabilityResponse> submitAvailability(Long userId, AvailabilityRequest request) {
         User user = userRepository.findById(userId)
@@ -39,19 +41,37 @@ public class AssignmentService {
                         "RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."
                 ));
 
+        // 가입이 끝나지 않았거나 탈퇴한 계정은 낼 수 없다 (로그인이 막는 계정과 같은 기준, 이미 받은 토큰으로 오는 요청을 막는다)
+        if (user.getStatus() != Status.ACTIVE || user.getDeletedAt() != null) {
+            throw new BusinessException("NOT_ACTIVE", "가입이 완료되지 않은 계정입니다.");
+        }
+
         if (user.getGroupId() != null) {
             throw new BusinessException("ALREADY_ASSIGNED", "이미 배정이 완료되어 수정할 수 없습니다.");
+        }
+
+        // 같은 조를 여러 번 보내도 한 번만 저장한다 (처음 나온 순서 유지)
+        Set<Long> groupIds = new LinkedHashSet<>();
+        for (Long groupId : request.getGroupIds()) {
+            if (groupId == null) {
+                throw new BusinessException("INVALID_REQUEST", "조 번호가 비어 있습니다.");
+            }
+            groupIds.add(groupId);
+        }
+
+        List<Group> groups = new ArrayList<>();
+        for (Long groupId : groupIds) {
+            groups.add(groupRepository.findById(groupId)
+                    .orElseThrow(() -> new BusinessException(
+                            "RESOURCE_NOT_FOUND", "존재하지 않는 조입니다."
+                    )));
         }
 
         // 기존 가능요일 전체 삭제 후 재저장 (덮어쓰기)
         availabilityRepository.deleteByUser(user);
 
         List<MemberAvailability> availabilities = new ArrayList<>();
-        for (Long groupId : request.getGroupIds()) {
-            Group group = groupRepository.findById(groupId)
-                    .orElseThrow(() -> new BusinessException(
-                            "RESOURCE_NOT_FOUND", "존재하지 않는 조입니다."
-                    ));
+        for (Group group : groups) {
             availabilities.add(MemberAvailability.builder()
                     .user(user)
                     .group(group)
@@ -87,6 +107,32 @@ public class AssignmentService {
                         .label(a.getGroup().getLabel())
                         .build())
                 .toList();
+    }
+
+    // 가능 요일 제출 현황 (관리자). 읽기 전용, 쿼리는 부원 수와 상관없이 두 번이다:
+    // 대상(미리보기와 같은 조회) 한 번, 가능 요일이 있는 사용자 id 집합 한 번.
+    @Transactional(readOnly = true)
+    public AvailabilityStatusResponse getAvailabilityStatus() {
+        List<User> targets = userRepository.findUnassignedMembers();
+        Set<Long> submittedIds = availabilityRepository.findSubmittedUserIds();
+
+        List<AvailabilityStatusResponse.NotSubmittedItem> notSubmitted = targets.stream()
+                .filter(u -> !submittedIds.contains(u.getId()))
+                .sorted(Comparator
+                        .comparing(User::getName, Comparator.nullsLast(Comparator.<String>naturalOrder()))
+                        .thenComparing(User::getId))
+                .map(u -> AvailabilityStatusResponse.NotSubmittedItem.builder()
+                        .userId(u.getId())
+                        .name(u.getName())
+                        .build())
+                .toList();
+
+        return AvailabilityStatusResponse.builder()
+                .targetCount(targets.size())
+                .submittedCount(targets.size() - notSubmitted.size())
+                .notSubmittedCount(notSubmitted.size())
+                .notSubmitted(notSubmitted)
+                .build();
     }
 
     // 자동 배정

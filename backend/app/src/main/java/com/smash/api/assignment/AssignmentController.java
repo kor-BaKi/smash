@@ -83,6 +83,11 @@ public class AssignmentController {
         return ResponseEntity.ok(ApiResponse.success(assignmentService.resetSemester(adminId)));
     }
 
+    @GetMapping("/api/v1/admin/availability/status")
+    public ResponseEntity<ApiResponse<AvailabilityStatusResponse>> getAvailabilityStatus() {
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.getAvailabilityStatus()));
+    }
+
     @DeleteMapping("/api/v1/admin/availability")
     public ResponseEntity<ApiResponse<Void>> resetAll() {
         assignmentService.resetAllAvailability();
