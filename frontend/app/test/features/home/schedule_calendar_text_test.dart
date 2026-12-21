@@ -113,7 +113,8 @@ void main() {
     test('문구는 해요체이고 SUITE가 못 그리는 글자와 "특수문자", 옛 용어가 없다', () {
       final all = [
         ScheduleCalendarText.complete('이번 달'),
-        ScheduleCalendarText.noGuarantee('이번 달'),
+        ScheduleCalendarText.noGuarantee('이번 달', hasGroup: true),
+        ScheduleCalendarText.noGuarantee('이번 달', hasGroup: false),
         ScheduleCalendarText.noRecords('이번 달'),
         ScheduleCalendarText.carryoverNote(DateTime(2026, 12, 2)),
         ScheduleCalendarText.countOnly('이번 달', s(0, 1)),
@@ -124,8 +125,10 @@ void main() {
         expect(t, isNot(contains('구성원')), reason: t);
       }
       expect(all[0], '이번 달 활동을 모두 채웠어요');
-      expect(all[2], '이번 달에는 참여 기록이 없어요');
-      expect(all[3], '12월 2일 활동을 대신했어요');
+      expect(all[1], '이번 달에는 채울 정규 활동이 없어요.');
+      expect(all[2], '이번 달에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.');
+      expect(all[3], '이번 달에는 참여 기록이 없어요');
+      expect(all[4], '12월 2일 활동을 대신했어요');
     });
   });
 

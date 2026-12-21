@@ -74,9 +74,11 @@ abstract final class ScheduleCalendarText {
 
   static String complete(String name) => '$name 활동을 모두 채웠어요';
 
-  /// 보장 횟수가 0일 때(조가 없거나 그 달에 채울 정규 활동이 없음)의 안내
-  static String noGuarantee(String name) =>
-      '$name에는 채울 정규 활동이 없어요. 조가 없다면 홈의 안내를 확인해 주세요.';
+  /// 보장 횟수가 0일 때(조가 없거나 그 달에 채울 정규 활동이 없음)의 안내.
+  /// 조가 없으면 조가 정해지면 정규 활동이 보인다고 알리고, 조가 있으면(그 달에 정규 활동이 없는 것이다) 조 이야기를 하지 않는다
+  static String noGuarantee(String name, {required bool hasGroup}) => hasGroup
+      ? '$name에는 채울 정규 활동이 없어요.'
+      : '$name에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.';
 
   static String noRecords(String name) => '$name에는 참여 기록이 없어요';
 

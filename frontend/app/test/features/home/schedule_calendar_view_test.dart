@@ -239,12 +239,23 @@ void main() {
     testWidgets('보장 횟수가 0이면 0/0 대신 안내이다 (진행 막대도 없다)', (tester) async {
       await open(tester, data: month(0, 0, const []));
       expect(find.textContaining('0/0'), findsNothing);
+      expect(text('이번 달에는 채울 정규 활동이 없어요.'), findsOneWidget);
       expect(
-        text('이번 달에는 채울 정규 활동이 없어요. 조가 없다면 홈의 안내를 확인해 주세요.'),
-        findsOneWidget,
+        find.textContaining('조가 정해지면'),
+        findsNothing,
+        reason: '조가 있으면 조 이야기를 하지 않는다',
       );
       expect(find.byType(FractionallySizedBox), findsNothing);
       expect(find.textContaining('모두 채웠어요'), findsNothing);
+    });
+
+    testWidgets('조가 없는 부원은 "조가 정해지면 정규 활동이 보여요."가 붙는다', (tester) async {
+      await open(
+        tester,
+        user: UserInfo(id: 5, name: '새부원', role: 'MEMBER', studentNo: '9'),
+        data: month(0, 0, const []),
+      );
+      expect(text('이번 달에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.'), findsOneWidget);
     });
 
     testWidgets('보장 횟수 0인데 참여가 있으면 "이번 달 1회 참여"만 보인다', (tester) async {

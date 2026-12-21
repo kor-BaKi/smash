@@ -354,6 +354,7 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
       name: ScheduleCalendarText.monthName(_month, now),
       summary: summary,
       hasRecords: data.shown.isNotEmpty,
+      hasGroup: ref.watch(authProvider.select((s) => s.user?.groupId)) != null,
     );
   }
 
@@ -466,11 +467,15 @@ class _SummaryCard extends StatelessWidget {
     required this.name,
     required this.summary,
     required this.hasRecords,
+    required this.hasGroup,
   });
 
   final String name;
   final MonthSummary summary;
   final bool hasRecords;
+
+  /// 내 조가 있는가 (없을 때만 "조가 정해지면" 안내가 붙는다)
+  final bool hasGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -486,7 +491,7 @@ class _SummaryCard extends StatelessWidget {
       }
       return SmashInlineNotice(
         tone: SmashNoticeTone.info,
-        message: ScheduleCalendarText.noGuarantee(name),
+        message: ScheduleCalendarText.noGuarantee(name, hasGroup: hasGroup),
       );
     }
 
