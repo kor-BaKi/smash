@@ -5,12 +5,12 @@ import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
 import '../../free_period_admin/free_period_page.dart';
+import '../../invite_code_admin/invite_code_page.dart';
 import '../../schedule_admin/schedule_admin_page.dart';
 import '../../groups/groups_page.dart';
 import '../../groups/semester_page.dart';
 import '../../members/members_page.dart';
 import 'dues_page.dart';
-import 'invite_code_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
 import '../../activity_admin/attendance_page.dart';
@@ -121,9 +121,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.key_outlined,
         label: '가입코드 관리',
-        // invite_code_page: 현재 가입코드 보기와 복사, 가입코드 발급/재발급, 코드 활성화 스위치("끄면 신규 가입이 막혀요")
+        // invite_code_admin(새 화면): 가입코드 가림/보기와 복사, 사용 중/꺼짐 상태와 스위치, 처음 만들기와 확인 시트를 거친 다시 만들기
         description: '가입코드를 발급하고 켜고 꺼요',
-        builder: (_) => const InviteCodePage(),
+        builder: (_) => const InviteCodeAdminPage(),
       ),
     ],
   ),

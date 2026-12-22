@@ -16,7 +16,7 @@ import 'package:app/features/free_period_admin/free_period_page.dart';
 import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/semester_page.dart';
 import 'package:app/features/home/page/home_page.dart';
-import 'package:app/features/home/page/invite_code_page.dart';
+import 'package:app/features/invite_code_admin/invite_code_page.dart';
 import 'package:app/features/members/members_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/schedule_admin/schedule_admin_page.dart';
@@ -69,7 +69,7 @@ void main() {
     '새 학기 조 편성': SemesterPage,
     '지원서 관리': ApplicationsPage,
     '지원서 양식 관리': ApplicationFormManagePage,
-    '가입코드 관리': InviteCodePage,
+    '가입코드 관리': InviteCodeAdminPage,
     '정규활동 요일': ScheduleAdminPage,
     '자유활동 기간 설정': FreePeriodAdminPage,
     '회비 관리': DuesPage,
@@ -84,7 +84,7 @@ void main() {
     '새 학기 조 편성': 'SemesterPage',
     '지원서 관리': 'ApplicationsPage',
     '지원서 양식 관리': 'ApplicationFormManagePage',
-    '가입코드 관리': 'InviteCodePage',
+    '가입코드 관리': 'InviteCodeAdminPage',
     '정규활동 요일': 'ScheduleAdminPage',
     '자유활동 기간 설정': 'FreePeriodAdminPage',
     '회비 관리': 'DuesPage',

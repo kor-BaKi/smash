@@ -100,4 +100,10 @@ const migratedScreens = <String>[
   'lib/features/free_period_admin/free_period_messages.dart', // S11a 문구와 오류 종류
   'lib/features/free_period_admin/free_period_provider.dart', // S11a 상태와 쓰기
   'lib/features/free_period_admin/free_period_remote.dart', // S11a 서버 호출
+  'lib/features/invite_code_admin/invite_code_page.dart', // S11b 가입코드 화면
+  'lib/features/invite_code_admin/invite_code_sheets.dart', // S11b 다시 만들기 확인 시트
+  'lib/features/invite_code_admin/invite_code_models.dart', // S11b 코드 모델, 끊어 보기, 읽기
+  'lib/features/invite_code_admin/invite_code_messages.dart', // S11b 문구와 오류 종류
+  'lib/features/invite_code_admin/invite_code_provider.dart', // S11b 상태와 쓰기
+  'lib/features/invite_code_admin/invite_code_remote.dart', // S11b 서버 호출
 ];
