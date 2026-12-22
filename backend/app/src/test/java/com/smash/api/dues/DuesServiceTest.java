@@ -77,10 +77,13 @@ class DuesServiceTest {
     @Test
     @DisplayName("회비 전체 초기화 성공")
     void reset_success() {
+        given(duesPaymentRepository.count()).willReturn(3L);
+
         // when
-        duesService.reset();
+        int deleted = duesService.reset(11L);
 
         // then
+        assertThat(deleted).isEqualTo(3);
         verify(duesPaymentRepository, times(1)).deleteAll();
     }
 }

@@ -3,9 +3,11 @@ package com.smash.api.dues;
 import com.smash.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -37,8 +39,8 @@ public class DuesController {
 
     // 전체 초기화
     @DeleteMapping("/api/v1/admin/dues")
-    public ResponseEntity<ApiResponse<Void>> reset() {
-        duesService.reset();
-        return ResponseEntity.ok(ApiResponse.success(null));
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> reset(@AuthenticationPrincipal Long adminId) {
+        int deleted = duesService.reset(adminId);
+        return ResponseEntity.ok(ApiResponse.success(Map.of("deletedCount", deleted)));
     }
 }
