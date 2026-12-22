@@ -476,7 +476,7 @@ void main() {
         '지원서 관리': 'ApplicationsPage',
         '지원서 양식 관리': 'ApplicationFormManagePage',
         '가입코드 관리': 'InviteCodePage',
-        '정규활동 요일': 'SchedulePage',
+        '정규활동 요일': 'ScheduleAdminPage',
         '자유활동 기간 설정': 'FreePeriodPage',
         '회비 관리': 'DuesPage',
       };

@@ -4,13 +4,13 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
+import '../../schedule_admin/schedule_admin_page.dart';
 import '../../groups/groups_page.dart';
 import '../../groups/semester_page.dart';
 import '../../members/members_page.dart';
 import 'dues_page.dart';
 import 'free_period_page.dart';
 import 'invite_code_page.dart';
-import 'schedule_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
 import '../../activity_admin/attendance_page.dart';
@@ -133,9 +133,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.date_range_outlined,
         label: '정규활동 요일',
-        // schedule_page: 요일과 시간대마다 스위치, "활성화된 요일에만 매일 자동으로 활동이 생성됩니다."
+        // schedule_admin_page(새 화면): 월~금 x 1-3시/3-5시 칸마다 켜짐/꺼짐, 조가 없는 칸 표시, 끄기 확인 시트, 하단 저장 바
         description: '활동이 생기는 요일을 켜고 꺼요',
-        builder: (_) => const SchedulePage(),
+        builder: (_) => const ScheduleAdminPage(),
       ),
       AdminMenuItem(
         icon: Icons.sports_tennis_outlined,

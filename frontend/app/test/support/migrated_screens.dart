@@ -88,4 +88,10 @@ const migratedScreens = <String>[
   'lib/features/application_form/form_widgets.dart', // S9-3 상태 알약과 주소 시트
   'lib/features/application_form/form_models.dart', // S9-3 양식 모델
   'lib/features/application_form/form_provider.dart', // S9-3 양식 상태
+  'lib/features/schedule_admin/schedule_admin_page.dart', // S11a 정규활동 요일 화면
+  'lib/features/schedule_admin/schedule_sheets.dart', // S11a 끄기 확인 시트
+  'lib/features/schedule_admin/schedule_models.dart', // S11a 칸 모델과 표기
+  'lib/features/schedule_admin/schedule_messages.dart', // S11a 문구와 오류 종류
+  'lib/features/schedule_admin/schedule_provider.dart', // S11a 상태와 저장
+  'lib/features/schedule_admin/schedule_remote.dart', // S11a 서버 호출
 ];

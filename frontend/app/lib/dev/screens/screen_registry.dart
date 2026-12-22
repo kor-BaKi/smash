@@ -20,6 +20,7 @@ import 'groups_states.dart';
 import 'availability_states.dart';
 import 'roster_states.dart';
 import 'semester_states.dart';
+import 'schedule_rules_states.dart';
 
 /// 화면 상태 갤러리에 올라간 화면 목록.
 /// 화면을 옮길 때마다 `ScreenEntry`를 만들어 여기에 한 줄을 더한다.
@@ -46,6 +47,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   availabilityScreenEntry,
   needGroupNoticeScreenEntry,
   rosterPreviewScreenEntry,
+  scheduleAdminScreenEntry,
   applicationFormScreenEntry,
   homeTabScreenEntry,
   homeSheetsScreenEntry,

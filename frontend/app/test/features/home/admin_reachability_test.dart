@@ -19,7 +19,7 @@ import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/invite_code_page.dart';
 import 'package:app/features/members/members_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
-import 'package:app/features/home/page/schedule_page.dart';
+import 'package:app/features/schedule_admin/schedule_admin_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/transport/assign_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
@@ -70,7 +70,7 @@ void main() {
     '지원서 관리': ApplicationsPage,
     '지원서 양식 관리': ApplicationFormManagePage,
     '가입코드 관리': InviteCodePage,
-    '정규활동 요일': SchedulePage,
+    '정규활동 요일': ScheduleAdminPage,
     '자유활동 기간 설정': FreePeriodPage,
     '회비 관리': DuesPage,
   };
@@ -85,7 +85,7 @@ void main() {
     '지원서 관리': 'ApplicationsPage',
     '지원서 양식 관리': 'ApplicationFormManagePage',
     '가입코드 관리': 'InviteCodePage',
-    '정규활동 요일': 'SchedulePage',
+    '정규활동 요일': 'ScheduleAdminPage',
     '자유활동 기간 설정': 'FreePeriodPage',
     '회비 관리': 'DuesPage',
   };
