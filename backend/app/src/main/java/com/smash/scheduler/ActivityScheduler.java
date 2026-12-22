@@ -2,6 +2,7 @@ package com.smash.scheduler;
 
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
+import com.smash.api.semester.SemesterService;
 import com.smash.domain.activity.*;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
@@ -32,10 +33,11 @@ public class ActivityScheduler {
     private final UserRepository userRepository;
     private final FcmService fcmService;
     private final ParticipationRepository participationRepository;
+    private final SemesterService semesterService;
 
     @PostConstruct
     public void runOnStartup() {
-        createDetailActivities();
+        createActivitiesFor(LocalDate.now());
     }
 
     // 알림
@@ -87,25 +89,36 @@ public class ActivityScheduler {
     // 매일 자정에 실행 : [초] : (0 = 0초) [분] : (0 = 0분) [시] (0 = 0시) [일] : (* = 매일) [월] : * = 매월) [요일] : (* = 매일)
     @Scheduled(cron = "0 0 0 * * 1-5")
     @Transactional
-    public void createDetailActivities() {
-        LocalDate today = LocalDate.now();
-        log.info("활동 자동 생성 시작: {}", today);
+    public void createTodayActivities() {
+        createActivitiesFor(LocalDate.now());
+    }
 
-        // 오늘 요일에 해당하는 활성 일정 조회
+    // 그 날짜의 활동을 만든다 (자정 크론, 서버 시작, 학기 저장 직후가 모두 이 메서드를 쓴다).
+    // 등록된 학기가 있는데 그 날짜가 어느 학기에도 속하지 않으면(방학) 만들지 않는다. 학기가 하나도 없으면 제한하지 않는다.
+    @Transactional
+    public void createActivitiesFor(LocalDate date) {
+        log.info("활동 자동 생성 시작: {}", date);
+
+        if (!semesterService.isActivityDay(date)) {
+            log.info("학기 밖이라 활동을 만들지 않습니다: {}", date);
+            return;
+        }
+
+        // 그 날짜 요일에 해당하는 활성 일정 조회
         List<ActivitySchedule> schedules = scheduleRepository.findAllOrderByDayOfWeek()
                 .stream()
                 .filter(s -> s.isActive() && s.getDayOfWeek().name().equals(
-                        today.getDayOfWeek().name().substring(0, 3)))
+                        date.getDayOfWeek().name().substring(0, 3)))
                 .toList();
 
         for (ActivitySchedule schedule : schedules) {
             // 해당 요일+시간대의 조 조회
             groupRepository.findByDayOfWeekAndTimeSlot(
                             schedule.getDayOfWeek(), schedule.getTimeSlot())
-                    .ifPresent(group -> createActivityIfNotExists(group, today));
+                    .ifPresent(group -> createActivityIfNotExists(group, date));
         }
 
-        log.info("활동 자동 생성 완료: {}", today);
+        log.info("활동 자동 생성 완료: {}", date);
     }
 
     public void createActivityIfNotExists(Group group, LocalDate date) { // 활동이 없으면 생성 X
