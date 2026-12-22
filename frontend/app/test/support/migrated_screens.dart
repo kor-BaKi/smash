@@ -94,4 +94,10 @@ const migratedScreens = <String>[
   'lib/features/schedule_admin/schedule_messages.dart', // S11a 문구와 오류 종류
   'lib/features/schedule_admin/schedule_provider.dart', // S11a 상태와 저장
   'lib/features/schedule_admin/schedule_remote.dart', // S11a 서버 호출
+  'lib/features/free_period_admin/free_period_page.dart', // S11a 자유활동 기간 화면
+  'lib/features/free_period_admin/free_period_sheets.dart', // S11a 기간 추가, 수정, 지난 기간, 삭제 확인 시트
+  'lib/features/free_period_admin/free_period_models.dart', // S11a 기간 분류, 겹침, 사전 검사
+  'lib/features/free_period_admin/free_period_messages.dart', // S11a 문구와 오류 종류
+  'lib/features/free_period_admin/free_period_provider.dart', // S11a 상태와 쓰기
+  'lib/features/free_period_admin/free_period_remote.dart', // S11a 서버 호출
 ];

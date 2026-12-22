@@ -4,12 +4,12 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
+import '../../free_period_admin/free_period_page.dart';
 import '../../schedule_admin/schedule_admin_page.dart';
 import '../../groups/groups_page.dart';
 import '../../groups/semester_page.dart';
 import '../../members/members_page.dart';
 import 'dues_page.dart';
-import 'free_period_page.dart';
 import 'invite_code_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
@@ -140,9 +140,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.sports_tennis_outlined,
         label: '자유활동 기간 설정',
-        // free_period_page: 자유활동 기간 추가와 삭제
+        // free_period_page(새 화면, free_period_admin): 진행 중/예정/지난 기간 목록, 기간 추가와 수정과 삭제
         description: '자유활동 기간을 추가하고 지워요',
-        builder: (_) => const FreePeriodPage(),
+        builder: (_) => const FreePeriodAdminPage(),
       ),
       AdminMenuItem(
         icon: Icons.wallet_outlined,
