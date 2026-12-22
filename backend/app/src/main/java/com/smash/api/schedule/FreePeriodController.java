@@ -25,6 +25,13 @@ public class FreePeriodController {
         return ResponseEntity.ok(ApiResponse.success(freePeriodService.add(request)));
     }
 
+    @PutMapping("/api/v1/admin/free-periods/{id}")
+    public ResponseEntity<ApiResponse<FreePeriodResponse>> update(
+            @PathVariable Long id,
+            @RequestBody @Valid FreePeriodRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(freePeriodService.update(id, request)));
+    }
+
     @DeleteMapping("/api/v1/admin/free-periods/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         freePeriodService.delete(id);

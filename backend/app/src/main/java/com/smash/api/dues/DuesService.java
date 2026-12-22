@@ -6,11 +6,13 @@ import com.smash.domain.dues.DuesPaymentRepository;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class DuesService {
@@ -18,10 +20,10 @@ public class DuesService {
     private final DuesPaymentRepository duesPaymentRepository;
     private final UserRepository userRepository;
 
-    // 전체 부원 납부 현황 조회
+    // 활동 중인 부원의 납부 현황 조회 (가입 전, 불합격, 삭제된 계정은 나오지 않는다)
     @Transactional
     public List<DuesResponse> getAll() {
-        List<User> members = userRepository.findAllMembers();
+        List<User> members = userRepository.findAllActiveMembersByName();
         return members.stream()
                 .map(user -> DuesResponse.of(user, duesPaymentRepository.existsByUser(user)))
                 .toList();
@@ -53,10 +55,13 @@ public class DuesService {
         duesPaymentRepository.deleteByUser(user);
     }
 
-    // 전체 초기화
+    // 전체 초기화: 지운 납부 기록 수를 돌려준다. 같은 트랜잭션에서 지우기 전에 센다. 로그에는 관리자 번호와 건수만 남긴다
     @Transactional
-    public void reset() {
+    public int reset(Long adminId) {
+        int deleted = (int) duesPaymentRepository.count();
         duesPaymentRepository.deleteAll();
+        log.info("회비 전체 초기화: adminId={}, deletedCount={}", adminId, deleted);
+        return deleted;
     }
 
     private User getUser(Long userId) {
