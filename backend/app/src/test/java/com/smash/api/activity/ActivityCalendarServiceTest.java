@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.smash.api.semester.SemesterService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -17,13 +18,14 @@ import com.smash.domain.group.DayOfWeek;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
 import com.smash.domain.group.TimeSlot;
+import com.smash.domain.semester.Semester;
+import com.smash.domain.semester.SemesterRepository;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -51,7 +53,8 @@ class ActivityCalendarServiceTest {
     @Mock ActivityRepository activityRepository;
     @Mock ActivityScheduleRepository activityScheduleRepository;
     @Mock FreePeriodRepository freePeriodRepository;
-    @InjectMocks ActivityCalendarService service;
+    @Mock SemesterRepository semesterRepository; // 기본은 학기 0개 (지금 동작)
+    ActivityCalendarService service;
 
     private static final Long USER_ID = 1L;
     private static final Long GROUP_ID = 3L;
@@ -61,6 +64,10 @@ class ActivityCalendarServiceTest {
 
     @BeforeEach
     void setUp() {
+        service = new ActivityCalendarService(userRepository, groupRepository, activityRepository,
+                activityScheduleRepository, freePeriodRepository, new SemesterService(semesterRepository));
+        given(semesterRepository.findAll()).willReturn(List.of());
+
         user = mock(User.class);
         given(user.getGroupId()).willReturn(GROUP_ID);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
@@ -357,6 +364,97 @@ class ActivityCalendarServiceTest {
         assertThat(root.get("myGroup").isNull()).isTrue();
         assertThat(root.get("activities").isArray()).isTrue();
         assertThat(root.get("activities")).isEmpty();
+    }
+
+    // ---------- 학기 일정 (방학에는 예측하지 않는다) ----------
+
+    private void givenSemesters(LocalDate... startEndPairs) {
+        java.util.ArrayList<Semester> list = new java.util.ArrayList<>();
+        for (int i = 0; i < startEndPairs.length; i += 2) {
+            list.add(Semester.builder().startDate(startEndPairs[i]).endDate(startEndPairs[i + 1]).build());
+        }
+        given(semesterRepository.findAll()).willReturn(list);
+    }
+
+    private static LocalDate d(int y, int m, int day) {
+        return LocalDate.of(y, m, day);
+    }
+
+    @Test
+    @DisplayName("학기 0개: 지금과 같다 (수요일 조의 남은 11월 수요일이 모두 예측된다)")
+    void semester_none_projectsLikeBefore() {
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 11, d(2026, 11, 11));
+
+        assertThat(dates(res)).containsExactly(d(2026, 11, 18), d(2026, 11, 25));
+    }
+
+    @Test
+    @DisplayName("학기 안: 종강일 당일까지 예측되고 다음 수요일은 예측되지 않는다")
+    void semester_endDay_inclusive_nextWeekNotProjected() {
+        givenSemesters(d(2026, 9, 1), d(2026, 11, 18));
+
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 11, d(2026, 11, 11));
+
+        assertThat(dates(res)).containsExactly(d(2026, 11, 18)); // 11/25는 방학
+    }
+
+    @Test
+    @DisplayName("학기 안: 시작일 당일부터 예측된다")
+    void semester_startDay_inclusive() {
+        givenSemesters(d(2026, 11, 25), d(2027, 2, 28));
+
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 11, d(2026, 11, 11));
+
+        assertThat(dates(res)).containsExactly(d(2026, 11, 25)); // 11/18은 시작 전
+    }
+
+    @Test
+    @DisplayName("방학: 학기와 학기 사이 달에는 예측이 없다")
+    void vacation_noProjection() {
+        givenSemesters(d(2026, 3, 2), d(2026, 6, 17), d(2026, 9, 2), d(2026, 12, 16));
+
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 7, d(2026, 6, 20));
+
+        assertThat(res.getActivities()).isEmpty();
+        assertThat(res.getMyGroup()).isNotNull(); // 조 정보는 그대로
+    }
+
+    @Test
+    @DisplayName("월 경계: 학기가 달 중간에서 끝나고 시작해도 달마다 학기 안의 날만 예측된다")
+    void monthBoundary_semesterAcrossMonths() {
+        givenSemesters(d(2026, 10, 15), d(2026, 11, 4));
+
+        ActivityCalendarResponse oct = service.getCalendar(USER_ID, 2026, 10, d(2026, 10, 1));
+        ActivityCalendarResponse nov = service.getCalendar(USER_ID, 2026, 11, d(2026, 10, 1));
+
+        assertThat(dates(oct)).containsExactly(d(2026, 10, 21), d(2026, 10, 28)); // 10/14는 시작 전
+        assertThat(dates(nov)).containsExactly(d(2026, 11, 4)); // 11/11부터는 종강 뒤
+    }
+
+    @Test
+    @DisplayName("방학이어도 이미 만들어진 활동 행은 그대로 보인다 (예측만 막는다)")
+    void vacation_existingRowStillShown() {
+        givenSemesters(d(2026, 9, 1), d(2026, 11, 18));
+        givenRows(row(77L, d(2026, 11, 25), ActivityType.REGULAR, false));
+
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 11, d(2026, 11, 11));
+
+        ActivityCalendarResponse.Day day = dayOf(res, d(2026, 11, 25));
+        assertThat(day.isProjected()).isFalse();
+        assertThat(day.getActivityId()).isEqualTo(77L);
+    }
+
+    @Test
+    @DisplayName("학기 안의 예측은 자유활동 기간이면 FREE로 나간다 (학기 판정과 자유활동 판정은 따로)")
+    void semester_inside_freePeriodStillFree() {
+        givenSemesters(d(2026, 9, 1), d(2026, 12, 20));
+        FreePeriod period = FreePeriod.builder().startDate(d(2026, 11, 20)).endDate(d(2026, 11, 30)).build();
+        given(freePeriodRepository.findOverlapping(any(), any())).willReturn(List.of(period));
+
+        ActivityCalendarResponse res = service.getCalendar(USER_ID, 2026, 11, d(2026, 11, 11));
+
+        assertThat(dayOf(res, d(2026, 11, 18)).getActivityType()).isEqualTo("REGULAR");
+        assertThat(dayOf(res, d(2026, 11, 25)).getActivityType()).isEqualTo("FREE");
     }
 
     private Activity rowOf(Group g, Long id, LocalDate date) {

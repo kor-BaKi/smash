@@ -1,6 +1,7 @@
 package com.smash.api.activity;
 
 import com.smash.api.schedule.FreePeriodResponse;
+import com.smash.api.semester.SemesterService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +39,7 @@ public class ActivityCalendarService {
     private final ActivityRepository activityRepository;
     private final ActivityScheduleRepository activityScheduleRepository;
     private final FreePeriodRepository freePeriodRepository;
+    private final SemesterService semesterService;
 
     @Transactional(readOnly = true)
     public ActivityCalendarResponse getCalendar(Long userId, Integer year, Integer month) {
@@ -84,6 +87,9 @@ public class ActivityCalendarService {
                 .stream()
                 .collect(Collectors.toMap(Activity::getActivityDate, Function.identity()));
 
+        // 학기 밖(방학)에는 활동이 만들어지지 않으므로 예측도 하지 않는다 (등록된 학기가 없으면 제한 없음)
+        Predicate<LocalDate> activityDay = semesterService.activityDayRule();
+
         boolean scheduleActive = activityScheduleRepository
                 .findByDayOfWeekAndTimeSlot(group.getDayOfWeek(), group.getTimeSlot())
                 .map(ActivitySchedule::isActive)
@@ -101,7 +107,8 @@ public class ActivityCalendarService {
                         .isCancelled(actual.isCancelled())
                         .isProjected(false)
                         .build());
-            } else if (date.isAfter(today) && scheduleActive && matchesWeekday(group, date)) {
+            } else if (date.isAfter(today) && scheduleActive && matchesWeekday(group, date)
+                    && activityDay.test(date)) {
                 // 활동은 당일에만 생성되므로, 미래는 스케줄러의 생성 규칙대로 계산한다
                 days.add(ActivityCalendarResponse.Day.builder()
                         .date(date)
@@ -125,7 +132,7 @@ public class ActivityCalendarService {
                 .build();
     }
 
-    // ActivityScheduler.createDetailActivities 와 같은 요일 비교 (MON ~ FRI)
+    // ActivityScheduler.createActivitiesFor 와 같은 요일 비교 (MON ~ FRI)
     private boolean matchesWeekday(Group group, LocalDate date) {
         return group.getDayOfWeek().name()
                 .equals(date.getDayOfWeek().name().substring(0, 3));
