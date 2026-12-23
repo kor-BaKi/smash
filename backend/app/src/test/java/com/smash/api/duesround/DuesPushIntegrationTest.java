@@ -115,7 +115,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         doThrow(new RuntimeException("boom")).when(fcmService)
                 .sendSettlementNotification(anyLong(), anyString(), anyString(), anyMap());
         DuesPushService exploding = mock(DuesPushService.class);
-        when(exploding.notifyRoundStarted(anyLong())).thenThrow(new IllegalStateException("push exploded"));
+        when(exploding.notifyRoundStarted(anyLong())).thenThrow(new RuntimeException("push exploded"));
         DuesRoundFacade facade = new DuesRoundFacade(roundService, exploding);
 
         var saved = facade.create(request("11월", d(11, 2), d(11, 27), d(11, 20)));

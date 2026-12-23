@@ -585,6 +585,23 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
     }
 
     @Test
+    @DisplayName("상세: 다른 회차에서 낸 상태는 이 회차에 섞이지 않는다")
+    void detail_otherRoundStateNotMixed() {
+        activateAllDays();
+        Group mon = group(DayOfWeek.MON, TimeSlot.SLOT_13_15);
+        User m = member("가", mon);
+        var first = roundService.create(request("12월", d(11, 30), d(12, 18), d(12, 10)));
+        var second = novemberRound();
+        paymentService.raise(first.getId(), m.getId(), DuesLevel.CONFIRMED, m.getId());
+
+        var detail = roundService.detail(second.getId());
+
+        assertThat(detail.getMembers()).singleElement()
+                .satisfies(x -> assertThat(x.getLevel()).isEqualTo(DuesLevel.NONE));
+        assertThat(detail.getGroups().get(0).getCheckedCount()).isZero();
+    }
+
+    @Test
     @DisplayName("상세: 없는 회차는 RESOURCE_NOT_FOUND")
     void detail_notFound() {
         assertCode(catchThrowable(() -> roundService.detail(1L)), "RESOURCE_NOT_FOUND");
