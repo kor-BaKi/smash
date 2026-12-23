@@ -1,6 +1,11 @@
 package com.smash.api.activity;
 
+import com.smash.api.guarantee.GuaranteeCounter;
+import com.smash.api.guarantee.GuaranteePeriod;
+import com.smash.api.guarantee.GuaranteePeriodService;
 import com.smash.common.exception.BusinessException;
+import com.smash.domain.group.Group;
+import com.smash.domain.group.GroupRepository;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
 import com.smash.domain.activity.ActivityType;
@@ -35,6 +40,9 @@ public class MyParticipationService {
     private final UserRepository userRepository;
     private final ActivityRepository activityRepository;
     private final ParticipationRepository participationRepository;
+    private final GroupRepository groupRepository;
+    private final GuaranteePeriodService periodService;
+    private final GuaranteeCounter guaranteeCounter;
 
     @Transactional(readOnly = true)
     public MyParticipationResponse getMyParticipations(Long userId, String fromText, String toText) {
@@ -73,7 +81,22 @@ public class MyParticipationService {
                     .build());
         }
 
-        return MyParticipationResponse.builder().from(from).to(to).items(items).months(months).build();
+        // 보장 기간별 요약 (고정 분모). months는 위 그대로 두고 새 필드로만 추가한다
+        List<GuaranteePeriod> periods = periodService.periodsCovering(from, to);
+        Group group = user.getGroupId() == null ? null : groupRepository.findById(user.getGroupId()).orElse(null);
+        var guaranteed = guaranteeCounter.guaranteed(group == null ? List.of() : List.of(group), periods);
+        var fulfilled = guaranteeCounter.fulfilled(List.of(userId), periods);
+        List<MyParticipationResponse.PeriodSummary> periodSummaries = periods.stream()
+                .map(p -> MyParticipationResponse.PeriodSummary.builder()
+                        .startDate(p.startDate()).endDate(p.endDate()).kind(p.kind().name())
+                        .roundId(p.roundId()).label(p.label())
+                        .guaranteedCount(guaranteed.of(user.getGroupId(), p))
+                        .participatedCount(fulfilled.of(userId, p))
+                        .build())
+                .toList();
+
+        return MyParticipationResponse.builder().from(from).to(to).items(items).months(months)
+                .today(periodService.today()).periods(periodSummaries).build();
     }
 
     private static LocalDate parse(String text) {

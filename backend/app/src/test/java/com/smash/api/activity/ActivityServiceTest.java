@@ -44,6 +44,7 @@ class ActivityServiceTest {
     @Mock ParticipationRepository participationRepository;
     @Mock UserRepository userRepository;
     @Mock ActivityScheduler activityScheduler;
+    @Mock com.smash.api.guarantee.GuaranteePeriodService periodService;
 
     @InjectMocks ActivityService activityService;
 
@@ -59,6 +60,13 @@ class ActivityServiceTest {
 
     @BeforeEach
     void setUp() {
+        // 회차가 없는 환경: 보장 기간은 달력 월 전체 (예전 "같은 달" 규칙과 같다)
+        given(periodService.periodFor(any())).willAnswer(inv -> {
+            LocalDate date = inv.getArgument(0);
+            java.time.YearMonth ym = java.time.YearMonth.from(date);
+            return new com.smash.api.guarantee.GuaranteePeriod(ym.atDay(1), ym.atEndOfMonth(),
+                    com.smash.api.guarantee.PeriodKind.CALENDAR, null, ym.getMonthValue() + "월");
+        });
         user = mock(User.class);
         given(user.getGroupId()).willReturn(GROUP_ID);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
@@ -325,5 +333,39 @@ class ActivityServiceTest {
 
         given(future.getActivityType()).willReturn(ActivityType.FREE);
         assertThat(activityService.getCarryoverCandidates(USER_ID, CURRENT_ID)).isEmpty();
+    }
+
+    // ---- 이월 범위: 같은 보장 기간 (확정 재검증도 같은 규칙) ----
+
+    @Test
+    @DisplayName("이월 후보 조회는 응답하려는 활동 날짜의 보장 기간(시작~종료)으로 내 조 활동을 읽는다")
+    void candidates_usePeriodRange() {
+        LocalDate periodStart = LocalDate.of(2026, 9, 30);
+        LocalDate periodEnd = LocalDate.of(2026, 10, 21);
+        given(periodService.periodFor(current.getActivityDate())).willReturn(new com.smash.api.guarantee.GuaranteePeriod(
+                periodStart, periodEnd, com.smash.api.guarantee.PeriodKind.ROUND, 7L, "회차"));
+
+        activityService.getCarryoverCandidates(USER_ID, CURRENT_ID);
+
+        verify(activityRepository).findActivitiesByGroupAndMonth(GROUP_ID, periodStart, periodEnd);
+        verify(activityRepository, never()).findActivitiesByGroupAndMonth(eq(GROUP_ID),
+                eq(LocalDate.of(2026, 10, 1)), eq(LocalDate.of(2026, 10, 31)));
+    }
+
+    @Test
+    @DisplayName("이월 확정도 같은 범위로 다시 검증한다: 기간 밖 날짜를 대상으로 보내면 INVALID_CARRYOVER_TARGET")
+    void carryover_targetOutsidePeriod_rejected() {
+        LocalDate periodStart = LocalDate.of(2026, 10, 12);
+        LocalDate periodEnd = LocalDate.of(2026, 10, 18); // 10/21(future)은 기간 밖
+        given(periodService.periodFor(current.getActivityDate())).willReturn(new com.smash.api.guarantee.GuaranteePeriod(
+                periodStart, periodEnd, com.smash.api.guarantee.PeriodKind.ROUND, 7L, "회차"));
+        given(activityRepository.findActivitiesByGroupAndMonth(GROUP_ID, periodStart, periodEnd))
+                .willReturn(List.of(current));
+        ParticipationRequest req = request(ParticipationType.CARRYOVER, FUTURE_ID);
+
+        Throwable thrown = catchThrowable(() -> activityService.participate(USER_ID, CURRENT_ID, req));
+
+        assertBusiness(thrown, "INVALID_CARRYOVER_TARGET");
+        verify(participationRepository, never()).saveAndFlush(any());
     }
 }

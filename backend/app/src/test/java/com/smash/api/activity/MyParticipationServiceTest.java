@@ -37,6 +37,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /** 내 참여 기록 조회: 실제 쿼리(H2)로 서비스까지 확인한다 */
 @DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@org.springframework.context.annotation.Import({com.smash.api.guarantee.GuaranteePeriodService.class, com.smash.api.guarantee.GuaranteeCounter.class,
+        com.smash.api.semester.SemesterService.class, com.smash.config.ClockConfig.class})
 class MyParticipationServiceTest {
 
     @Autowired UserRepository userRepository;
@@ -44,6 +46,8 @@ class MyParticipationServiceTest {
     @Autowired ActivityRepository activityRepository;
     @Autowired ParticipationRepository participationRepository;
     @Autowired EntityManager em;
+    @Autowired com.smash.api.guarantee.GuaranteePeriodService periodService;
+    @Autowired com.smash.api.guarantee.GuaranteeCounter guaranteeCounter;
 
     MyParticipationService service;
     Group wed13;   // 수 1-3시 (내 조)
@@ -53,7 +57,8 @@ class MyParticipationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new MyParticipationService(userRepository, activityRepository, participationRepository);
+        service = new MyParticipationService(userRepository, activityRepository, participationRepository,
+                groupRepository, periodService, guaranteeCounter);
         wed13 = groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.WED).timeSlot(TimeSlot.SLOT_13_15).build());
         fri15 = groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.FRI).timeSlot(TimeSlot.SLOT_15_17).build());
         me = user("20250001", wed13);
@@ -386,12 +391,12 @@ class MyParticipationServiceTest {
 
         assertThat(r.getItems()).hasSize(25);
         assertThat(many).isEqualTo(one);
-        // 사용자 1 + 기록 1 + (한 달) 보장 수 1 + 참여 수 1
-        assertThat(many).isEqualTo(4);
+        // 사용자 1 + 기록 1 + (한 달) 보장 수 1 + 참여 수 1 + 보장 기간 6
+        assertThat(many).isEqualTo(10);
     }
 
     @Test
-    @DisplayName("두 달에 걸쳐도 쿼리는 6번이다 (사용자 1 + 기록 1 + 달마다 2)")
+    @DisplayName("두 달에 걸쳐도 쿼리는 13번이다 (사용자 1 + 기록 1 + 달마다 2 + 보장 기간 6)")
     void queryCountTwoMonths() {
         SessionFactory sf = em.getEntityManagerFactory().unwrap(SessionFactory.class);
         respond(me, regular(wed13, d(2026, 11, 25)), ParticipationType.REGULAR, null);
@@ -401,6 +406,6 @@ class MyParticipationServiceTest {
 
         service.getMyParticipations(me.getId(), "2026-11-20", "2026-12-10");
 
-        assertThat(sf.getStatistics().getPrepareStatementCount()).isEqualTo(6);
+        assertThat(sf.getStatistics().getPrepareStatementCount()).isEqualTo(12);
     }
 }

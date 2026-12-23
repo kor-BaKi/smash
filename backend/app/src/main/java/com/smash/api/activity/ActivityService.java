@@ -1,5 +1,7 @@
 package com.smash.api.activity;
 
+import com.smash.api.guarantee.GuaranteePeriod;
+import com.smash.api.guarantee.GuaranteePeriodService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -19,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -34,6 +35,7 @@ public class ActivityService {
     private final ParticipationRepository participationRepository;
     private final UserRepository userRepository;
     private final ActivityScheduler activityScheduler;
+    private final GuaranteePeriodService periodService;
 
     // D-1. 오늘 내 활동 조회
     @Transactional
@@ -168,12 +170,12 @@ public class ActivityService {
         Activity activity = getActivity(activityId);
         LocalDate today = activity.getActivityDate();
 
-        // 당월 범위
-        YearMonth month = YearMonth.from(today);
-        LocalDate start = month.atDay(1);
-        LocalDate end = month.atEndOfMonth();
+        // 이월 가능 범위 = 응답하려는 활동 날짜의 보장 기간 (회차 안이면 그 회차, 아니면 회차가 덮지 않은 달력 구간)
+        GuaranteePeriod period = periodService.periodFor(today);
+        LocalDate start = period.startDate();
+        LocalDate end = period.endDate();
 
-        // 당월 본인 조 활동 조회
+        // 같은 보장 기간의 본인 조 활동 조회
         List<Activity> myGroupActivities = activityRepository
                 .findActivitiesByGroupAndMonth(user.getGroupId(), start, end);
 
