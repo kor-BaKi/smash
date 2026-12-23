@@ -21,6 +21,8 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import 'package:app/dev/screens/fake_my_dues.dart';
+import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 실제 `routerProvider`로 본 홈의 한 바퀴: "참여 현황 보기" → 시트(응답별 이름) → "호차 배정" → 호차 배정 화면 → 돌아오면 홈.
 /// 부원 계정은 같은 시트를 열어도 미응답과 호차 배정 버튼이 없다.
@@ -142,6 +144,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
           authProvider.overrideWith(
             (r) => FakeAuthNotifier(
               initial: AuthState(

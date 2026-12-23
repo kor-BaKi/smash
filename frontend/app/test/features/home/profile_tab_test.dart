@@ -308,8 +308,8 @@ void main() {
     expect(source.contains('SmashScaffold'), isFalse, reason: '앱바는 셸이 그린다');
     expect(
       'Navigator'.allMatches(source).length,
-      1,
-      reason: '쌓는 화면은 오픈소스 라이선스 하나뿐이다 (시트는 별도 파일)',
+      2,
+      reason: '쌓는 화면은 회비 내역과 오픈소스 라이선스 둘뿐이다 (시트는 별도 파일)',
     );
     expect(
       source.contains('showLicensePage('),

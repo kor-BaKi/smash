@@ -16,6 +16,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/screen_pump.dart';
+import 'package:app/dev/screens/fake_my_dues.dart';
+import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 홈의 "오늘은 활동이 없어요" 자리의 방학 안내: 서버의 학기 정보(`/semesters/current`)로만 정하고,
 /// 받지 못하거나 학기 중이면 지금 문구를 그대로 쓴다. 홈은 이 API 때문에 깨지지 않는다
@@ -54,6 +56,7 @@ void main() {
           transportByActivityProvider.overrideWith(
             (ref, id) => FakeTransportNotifier(),
           ),
+          myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
           semesterCurrentRemoteProvider.overrideWithValue(remote),
         ],
         child: MaterialApp(

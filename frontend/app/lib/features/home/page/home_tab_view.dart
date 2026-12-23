@@ -8,6 +8,8 @@ import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
 import '../model/activity_model.dart';
 import '../../availability/availability_provider.dart';
+import '../../dues_member/dues_member_provider.dart';
+import '../../dues_member/dues_member_section.dart';
 import '../../semester_admin/semester_admin_messages.dart';
 import '../../semester_admin/semester_current.dart';
 import '../provider/activity_provider.dart';
@@ -70,6 +72,8 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       // 투표도 마감 시각이 지났을 수 있다: 열린 투표를 다시 받아 맞춘다 (조용히, 새 주기 호출은 없다)
       ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
       ref.invalidate(semesterCurrentProvider);
+      // 토스에서 돌아왔을 때: 회비 카드도 서버 값으로 맞춘다
+      ref.read(myDuesProvider.notifier).load(force: true);
       _refreshMeOnResume();
     }
   }
@@ -238,6 +242,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       onRefresh: () => Future.wait([
         notifier.loadTodayActivities(),
         _refreshSemester(),
+        ref.read(myDuesProvider.notifier).load(force: true),
         ref.read(pollProvider.notifier).loadOpenPolls(silent: true),
         _refreshMe(),
       ]),
@@ -283,6 +288,8 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
             for (final a in activities)
               padded(_card(a, state.busyActivityIds.contains(a.activityId))),
           const HomePollSection(),
+          // 회비 카드: 투표 구역 아래 (받은 회차가 없거나 받지 못하면 아무것도 그리지 않는다)
+          const HomeDuesSection(),
         ],
       ),
     );

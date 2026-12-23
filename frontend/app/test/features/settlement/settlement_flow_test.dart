@@ -24,6 +24,8 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import 'package:app/dev/screens/fake_my_dues.dart';
+import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 실제 `routerProvider`와 진짜 정산 notifier, 가짜 서버로 본 정산의 한 바퀴:
 /// 알림으로 열기, 등록(GET → POST), 결제자 화면의 확인(PATCH → GET)과 삭제(DELETE), 409와 네트워크 실패 뒤 재시도, 뒤로 가기.
@@ -96,6 +98,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
           authProvider.overrideWith(
             (r) => FakeAuthNotifier(
               initial: AuthState(

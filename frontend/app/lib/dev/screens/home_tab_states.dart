@@ -15,6 +15,9 @@ import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
 import '../../features/semester_admin/semester_current.dart';
 import 'fake_availability.dart';
+import '../../features/dues_member/dues_member_models.dart';
+import '../../features/dues_member/dues_member_remote.dart';
+import 'fake_my_dues.dart';
 import 'fake_semester_admin.dart';
 import 'fake_auth.dart';
 import 'screen_entry.dart';
@@ -112,7 +115,10 @@ List<Override> _overrides(
   Future<void> Function(FakePollNotifier self, bool silent)? onLoadOpenPolls,
   List<TransportGroupInfo> transportGroups = const [],
   SemesterCurrentRemote? semesterRemote,
+  FakeMyDuesRemote? duesRemote,
 }) => [
+  // 회비 카드가 현재 회차를 받는다: 서버 없이 가짜로 바꾼다 (기본은 회차 없음: 카드가 없다)
+  myDuesRemoteProvider.overrideWithValue(duesRemote ?? FakeMyDuesRemote()),
   // 오늘 활동이 없을 때 방학 안내가 학기를 받는다: 서버 없이 가짜로 바꾼다 (기본은 학기 중)
   semesterCurrentRemoteProvider.overrideWithValue(
     semesterRemote ?? FakeSemesterCurrentRemote.inSemester(),
@@ -440,6 +446,31 @@ final homeTabScreenEntry = ScreenEntry(
             options: const ['금요일 저녁', '토요일 점심'],
           ),
         ],
+      ),
+    ),
+    ScreenState(
+      '활동 1개 + 투표 1개 + 회비 카드 (투표 아래)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        polls: [galleryPoll(id: 1, title: 'MT 날짜 정하기')],
+        duesRemote: FakeMyDuesRemote(rounds: [fakeDuesRound()]),
+      ),
+    ),
+    ScreenState(
+      '활동 없음 + 회비 카드 2개 (1차와 기한 지남)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        duesRemote: FakeMyDuesRemote(
+          rounds: [
+            fakeDuesRound(id: 1, level: MyDuesLevel.opened, overdue: true),
+            fakeDuesRound(
+              id: 2,
+              name: '1월 회비',
+              dueDate: DateTime(2026, 12, 30),
+            ),
+          ],
+        ),
       ),
     ),
     ScreenState(

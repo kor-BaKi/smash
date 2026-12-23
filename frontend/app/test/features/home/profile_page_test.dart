@@ -176,7 +176,7 @@ void main() {
     ) async {
       await open(tester);
       final rows = find.byType(SmashListRow);
-      expect(rows, findsNWidgets(3));
+      expect(rows, findsNWidgets(4), reason: '회비 내역, 비밀번호 변경, 로그아웃, 오픈소스 라이선스');
       expect(
         tester.getTopLeft(text('비밀번호 변경')).dy,
         lessThan(tester.getTopLeft(text('로그아웃')).dy),
@@ -203,8 +203,8 @@ void main() {
       }
       expect(
         find.byIcon(Icons.chevron_right),
-        findsNWidgets(4),
-        reason: '세 줄과 탈퇴',
+        findsNWidgets(5),
+        reason: '네 줄과 탈퇴',
       );
       expect(find.textContaining('›'), findsNothing);
     });
@@ -239,7 +239,7 @@ void main() {
           )
           .value;
       expect(on('투표 알림'), isFalse);
-      expect(on('정산 알림'), isTrue);
+      expect(on('정산·회비 알림'), isTrue);
       expect(on('활동 알림'), isFalse);
     });
 
@@ -290,14 +290,14 @@ void main() {
       tester,
     ) async {
       await open(tester, source: FakeProfileDataSource(saveError: true));
-      await tester.tap(text('정산 알림'));
+      await tester.tap(text('정산·회비 알림'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(find.text('알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       final sw = tester.widget<Switch>(
         find.descendant(
           of: find.ancestor(
-            of: text('정산 알림'),
+            of: text('정산·회비 알림'),
             matching: find.byType(SmashSwitchRow),
           ),
           matching: find.byType(Switch),

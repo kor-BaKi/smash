@@ -7,6 +7,8 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
+import '../../dues_member/dues_history_page.dart';
+import '../../dues_member/dues_member_messages.dart';
 import '../provider/activity_provider.dart';
 import '../provider/auth_provider.dart';
 import '../provider/profile_data_source.dart';
@@ -127,6 +129,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  void _openDuesHistory() {
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const DuesHistoryPage()));
+  }
+
   /// Flutter의 라이선스 화면을 연다 (등록된 글꼴 SUITE, Pretendard의 라이선스 전문도 여기에 보인다).
   /// 기본 `showLicensePage`는 앱 바탕 테마(어두운 옛 테마)로 열려서, 새 라이트 테마로 감싸 직접 연다.
   /// 라이선스 화면은 화면 위에 쌓이므로 닫으면 내 정보 탭이 그대로 남는다
@@ -243,8 +251,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ),
           _divider(),
           _switchRow(
-            '정산 알림',
-            '택시비 정산 요청이 올 때',
+            '정산·회비 알림',
+            '택시비 정산 요청과 회비 알림이 올 때',
             _settings.settlement,
             (v) => _changeSetting(_settings.copyWith(settlement: v), _settings),
           ),
@@ -292,6 +300,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ),
           const SmashSectionHeader(title: '알림 설정'),
           Padding(padding: side, child: _notificationCard()),
+          const SmashSectionHeader(title: '회비'),
+          Padding(
+            padding: side,
+            child: _card([
+              _navRow(
+                icon: Icons.receipt_long_outlined,
+                title: DuesMemberMessages.historyTitle,
+                onTap: _openDuesHistory,
+                divider: false,
+              ),
+            ]),
+          ),
           const SmashSectionHeader(title: '계정'),
           Padding(
             padding: side,

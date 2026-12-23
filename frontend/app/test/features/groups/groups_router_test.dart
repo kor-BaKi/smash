@@ -30,6 +30,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import 'package:app/dev/screens/fake_my_dues.dart';
+import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 실제 `routerProvider`로 운영 탭 → 조 관리 → 조 상세 → 뒤로
 void main() {
@@ -56,6 +58,7 @@ void main() {
       ProviderScope(
         overrides: [
           // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
+          myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
           semesterCurrentRemoteProvider.overrideWithValue(
             FakeSemesterCurrentRemote.inSemester(),
           ),

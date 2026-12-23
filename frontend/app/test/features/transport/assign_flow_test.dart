@@ -22,6 +22,8 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import 'package:app/dev/screens/fake_my_dues.dart';
+import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 실제 `routerProvider`와 진짜 배정 notifier, 가짜 서버로 본 호차 배정의 한 바퀴:
 /// 운영 탭의 "호차 배정"으로 들어가서, 사람을 눌러 나누고, 저장하고(POST 본문), 저장 뒤 확인 없이 돌아온다.
@@ -128,6 +130,7 @@ void main() {
       ProviderScope(
         overrides: [
           // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
+          myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
           semesterCurrentRemoteProvider.overrideWithValue(
             FakeSemesterCurrentRemote.inSemester(),
           ),

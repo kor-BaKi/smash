@@ -112,5 +112,14 @@ const migratedScreens = <String>[
   'lib/features/semester_admin/semester_admin_messages.dart', // S12-1 문구와 오류 종류, 홈 방학 문구
   'lib/features/semester_admin/semester_admin_provider.dart', // S12-1 상태와 쓰기
   'lib/features/semester_admin/semester_admin_remote.dart', // S12-1 서버 호출
+  'lib/features/dues_member/dues_member_card.dart', // S13-A 홈 회비 카드
+  'lib/features/dues_member/dues_member_section.dart', // S13-A 홈 회비 구역
+  'lib/features/dues_member/dues_member_sheets.dart', // S13-A 송금했어요 확인 시트
+  'lib/features/dues_member/dues_history_page.dart', // S13-A 내 정보 회비 내역
+  'lib/features/dues_member/dues_member_messages.dart', // S13-A 문구와 오류 종류
+  'lib/features/dues_member/dues_member_models.dart', // S13-A 서버 모델
+  'lib/features/dues_member/dues_member_provider.dart', // S13-A 상태와 쓰기
+  'lib/features/dues_member/dues_member_remote.dart', // S13-A 서버 호출
+  'lib/core/format/bank_names.dart', // S13-A 은행 이름 목록과 토스 값 변환
   'lib/features/semester_admin/semester_current.dart', // S12-1 홈 방학 안내가 받는 학기 정보
 ];

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/dues_member/dues_member_remote.dart';
+import 'fake_my_dues.dart';
 import '../../features/home/activity_failure.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/carryover_candidate_model.dart';
@@ -87,6 +89,8 @@ List<Override> _overrides({
   FakeActivityNotifier Function(FakeActivityNotifier)? tweak,
   UserInfo? user,
 }) => [
+  // 홈의 회비 카드가 받는 요청: 서버 없이 가짜(회차 없음)로 바꾼다
+  myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(
       initial: AuthState(user: user ?? galleryMemberWithGroup),
