@@ -29,12 +29,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 변경 전 이월 후보의 범위(같은 달)를 진짜 쿼리로 고정하는 특성 테스트 */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
+@org.springframework.context.annotation.Import({com.smash.api.guarantee.GuaranteePeriodService.class, com.smash.config.ClockConfig.class})
 class CarryoverCandidatesCharacterizationTest {
 
     @Autowired GroupRepository groupRepository;
     @Autowired UserRepository userRepository;
     @Autowired ActivityRepository activityRepository;
     @Autowired ParticipationRepository participationRepository;
+    @Autowired com.smash.api.guarantee.GuaranteePeriodService periodService;
 
     ActivityService service;
     Group mon;
@@ -43,7 +45,7 @@ class CarryoverCandidatesCharacterizationTest {
     @BeforeEach
     void setUp() {
         service = new ActivityService(activityRepository, participationRepository, userRepository,
-                Mockito.mock(ActivityScheduler.class));
+                Mockito.mock(ActivityScheduler.class), periodService);
         mon = groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.MON).timeSlot(TimeSlot.SLOT_13_15).build());
         User u = User.builder().studentNo("20260001").name("가").password("x").department("학과").phone("010")
                 .role(Role.MEMBER).status(Status.ACTIVE).build();
