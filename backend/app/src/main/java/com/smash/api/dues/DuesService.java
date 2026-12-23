@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+// @deprecated 회비 회차(dues_round, /api/v1/admin/dues/rounds, /api/v1/me/dues)가 대체한다. 옛 앱 빌드가 이 API를 쓰므로 지우지 않는다 (앱이 모두 바뀐 뒤 정리).
 @Slf4j
 @Service
 @RequiredArgsConstructor

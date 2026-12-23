@@ -1,0 +1,212 @@
+package com.smash.api.duesround;
+
+import com.smash.api.fcm.FcmService;
+import com.smash.api.fcm.PushData;
+import com.smash.common.exception.BusinessException;
+import com.smash.domain.duesround.*;
+import com.smash.domain.group.Group;
+import com.smash.domain.group.GroupRepository;
+import com.smash.domain.semester.Semester;
+import com.smash.domain.semester.SemesterRepository;
+import com.smash.domain.user.FcmTokenRepository;
+import com.smash.domain.user.User;
+import com.smash.domain.user.UserRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.util.*;
+import java.util.function.Function;
+
+/**
+ * 회비 푸시. 기존 FcmService를 그대로 쓴다.
+ *
+ * - 푸시에는 부원 이름을 넣지 않는다.
+ * - 토큰이 없는 사용자는 건너뛰고(보낸 인원에 세지 않는다), 한 사람의 실패가 나머지를 막지 않는다.
+ * - 회비 푸시는 "정산 알림" 설정(settlementNotification)을 따른다: 꺼 둔 사용자는 FcmService가 보내지 않는다.
+ *   개강 알림(임원용)은 "활동 알림" 설정을 따른다.
+ * - 독촉은 미납(기록 없음 또는 NONE)에게만 보낸다. 1차(OPENED)와 2차(CONFIRMED)는 제외한다.
+ * - 같은 회차, 종류, 범위, 날짜의 독촉은 한 번만: 발송 전에 dues_reminder_log를 먼저 넣고(유니크 제약), 이미 있으면 보내지 않는다.
+ * - 이 클래스에는 @Transactional이 없다: 로그 INSERT는 바로 커밋되고, 푸시 중 실패가 로그를 되돌리지 않는다.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DuesPushService {
+
+    static final String SCOPE_ALL = "ALL";
+    static final int OPENING_ALERT_DAYS = 7;
+
+    private final DuesRoundRepository roundRepository;
+    private final DuesReminderLogRepository logRepository;
+    private final DuesTargetService targetService;
+    private final GroupRepository groupRepository;
+    private final UserRepository userRepository;
+    private final SemesterRepository semesterRepository;
+    private final FcmTokenRepository fcmTokenRepository;
+    private final FcmService fcmService;
+
+    // ---------------------------------------------------------------- 회차 시작 안내
+
+    /** 회차를 만든 직후, 대상 부원 전원에게 그 부원의 금액과 기한을 알린다 */
+    public int notifyRoundStarted(Long roundId) {
+        DuesRound round = roundRepository.findById(roundId).orElse(null);
+        if (round == null) {
+            return 0;
+        }
+        DuesTargetService.Targets targets = targetService.resolve(roundId);
+        Map<Long, Integer> amountByUser = new HashMap<>();
+        for (DuesTargetService.Target t : targets.members()) {
+            amountByUser.put(t.user().getId(), t.amount().getAmount());
+        }
+        return sendDues(amountByUser.keySet(), roundId, "회비 안내",
+                userId -> String.format("%s 회비는 %,d원이에요. 납부 기한은 %s이에요.",
+                        round.getName(), amountByUser.get(userId), monthDay(round.getDueDate())));
+    }
+
+    // ---------------------------------------------------------------- 수동 독촉
+
+    /** 미납자에게만 보낸다. 같은 회차, 같은 범위(전체 또는 조), 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT) */
+    public int sendManualReminder(Long roundId, Long groupId, LocalDate today) {
+        DuesRound round = roundRepository.findById(roundId)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "회차를 찾을 수 없습니다."));
+        DuesTargetService.Targets targets = targetService.resolve(roundId);
+
+        String scope = SCOPE_ALL;
+        if (groupId != null) {
+            Group group = groupRepository.findById(groupId).orElse(null);
+            if (group == null || targets.groups().stream().noneMatch(g -> g.getId().equals(groupId))) {
+                throw new BusinessException("RESOURCE_NOT_FOUND", "이 회차에 없는 조입니다.");
+            }
+            scope = String.valueOf(groupId);
+        }
+
+        DuesReminderLog claimed = claim(roundId, ReminderKind.MANUAL, scope, today);
+        if (claimed == null) {
+            throw new BusinessException("REMINDER_ALREADY_SENT", "오늘은 이미 같은 범위에 독촉을 보냈습니다.");
+        }
+
+        Set<Long> unpaid = unpaidUserIds(targets, groupId);
+        int sent = sendDues(unpaid, roundId, "회비 납부 안내",
+                userId -> String.format("%s 회비를 아직 내지 않았다면 확인해 주세요. 납부 기한은 %s이에요.",
+                        round.getName(), monthDay(round.getDueDate())));
+        claimed.recordSent(sent);
+        logRepository.save(claimed);
+        return sent;
+    }
+
+    // ---------------------------------------------------------------- 매일 오전 9시
+
+    /** 자동 독촉(기한 3일 전, 당일)과 개강 알림. 한 가지가 실패해도 나머지는 계속한다 */
+    public void runDaily(LocalDate today) {
+        runSafely("D-3 독촉", () -> autoReminders(today, ReminderKind.AUTO_D3, today.plusDays(3),
+                "회비 납부 안내",
+                r -> String.format("%s 회비 납부 기한이 3일 남았어요. (%s까지)", r.getName(), monthDay(r.getDueDate()))));
+        runSafely("D-0 독촉", () -> autoReminders(today, ReminderKind.AUTO_D0, today,
+                "회비 납부 안내",
+                r -> String.format("오늘이 %s 회비 납부 기한이에요.", r.getName())));
+        runSafely("개강 알림", () -> notifyUnassignedBeforeOpening(today));
+    }
+
+    int autoReminders(LocalDate today, ReminderKind kind, LocalDate dueDate, String title,
+                      Function<DuesRound, String> body) {
+        int total = 0;
+        for (DuesRound round : roundRepository.findByDueDate(dueDate)) {
+            DuesReminderLog claimed = claim(round.getId(), kind, SCOPE_ALL, today);
+            if (claimed == null) {
+                continue; // 오늘 이미 보냈다
+            }
+            Set<Long> unpaid = unpaidUserIds(targetService.resolve(round.getId()), null);
+            String text = body.apply(round);
+            int sent = sendDues(unpaid, round.getId(), title, userId -> text);
+            claimed.recordSent(sent);
+            logRepository.save(claimed);
+            total += sent;
+        }
+        return total;
+    }
+
+    /** 학기 시작일이 오늘+7일인 학기가 있으면, 활동 중인데 조가 없는 부원 수를 임원 전원에게 알린다 (0명이면 안 보낸다) */
+    int notifyUnassignedBeforeOpening(LocalDate today) {
+        LocalDate target = today.plusDays(OPENING_ALERT_DAYS);
+        boolean opening = semesterRepository.findAll().stream()
+                .map(Semester::getStartDate).anyMatch(target::equals);
+        if (!opening) {
+            return 0;
+        }
+        int unassigned = userRepository.findUnassignedMembers().size();
+        if (unassigned < 1) {
+            return 0;
+        }
+        List<Long> adminIds = userRepository.findActiveAdmins().stream().map(User::getId).toList();
+        String body = String.format("개강이 7일 남았는데 아직 조에 배정되지 않은 부원이 %d명이에요.", unassigned);
+        int sent = 0;
+        for (Long adminId : withToken(adminIds)) {
+            try {
+                fcmService.sendActivityNotificationToUser(adminId, "개강 안내", body, PushData.semester());
+                sent++;
+            } catch (Exception e) {
+                log.warn("개강 알림 전송 실패: userId={}", adminId, e);
+            }
+        }
+        return sent;
+    }
+
+    // ---------------------------------------------------------------- 내부
+
+    private Set<Long> unpaidUserIds(DuesTargetService.Targets targets, Long groupId) {
+        Set<Long> ids = new LinkedHashSet<>();
+        for (DuesTargetService.Target t : targets.members()) {
+            if (t.unpaid() && (groupId == null || t.group().getId().equals(groupId))) {
+                ids.add(t.user().getId());
+            }
+        }
+        return ids;
+    }
+
+    /** 독촉을 보낼 자리를 먼저 차지한다. 이미 있으면(유니크 제약) null */
+    private DuesReminderLog claim(Long roundId, ReminderKind kind, String scope, LocalDate date) {
+        try {
+            return logRepository.saveAndFlush(DuesReminderLog.builder()
+                    .roundId(roundId).kind(kind).scopeKey(scope).sentDate(date).build());
+        } catch (DataIntegrityViolationException e) {
+            return null;
+        }
+    }
+
+    private List<Long> withToken(Collection<Long> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> tokened = new HashSet<>(fcmTokenRepository.findUserIdsWithToken(userIds));
+        return userIds.stream().filter(tokened::contains).toList();
+    }
+
+    /** 토큰이 있는 사용자에게만 보내고, 보낸 인원을 돌려준다 */
+    private int sendDues(Collection<Long> userIds, Long roundId, String title, Function<Long, String> body) {
+        int sent = 0;
+        for (Long userId : withToken(userIds)) {
+            try {
+                fcmService.sendSettlementNotification(userId, title, body.apply(userId), PushData.dues(roundId));
+                sent++;
+            } catch (Exception e) {
+                log.warn("회비 푸시 전송 실패: userId={}, roundId={}", userId, roundId, e);
+            }
+        }
+        return sent;
+    }
+
+    private static String monthDay(LocalDate date) {
+        return date.getMonthValue() + "월 " + date.getDayOfMonth() + "일";
+    }
+
+    private void runSafely(String what, Runnable task) {
+        try {
+            task.run();
+        } catch (Exception e) {
+            log.error("{} 처리 중 오류", what, e);
+        }
+    }
+}

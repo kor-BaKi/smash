@@ -91,6 +91,7 @@ public class GlobalExceptionHandler {
                  "MEMBER_NOT_PENDING",
                  "ALREADY_DELETED",
                  "MEMBER_NOT_ACTIVE",
+                 "REMINDER_ALREADY_SENT",
                  "APPLICATION_ANONYMIZED",
                  "QUESTION_HAS_ANSWERS",
                  "ALREADY_PAID",

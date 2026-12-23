@@ -17,6 +17,9 @@ public final class PushData {
     public static final String TYPE_POLL = "POLL";
     public static final String TYPE_SETTLEMENT = "SETTLEMENT";
     public static final String TYPE_ACTIVITY = "ACTIVITY";
+    public static final String TYPE_DUES = "DUES";
+    public static final String TYPE_SEMESTER = "SEMESTER";
+    public static final String KEY_ROUND_ID = "roundId";
 
     private PushData() {
     }
@@ -41,6 +44,18 @@ public final class PushData {
         return Map.of(
                 KEY_TYPE, TYPE_ACTIVITY,
                 KEY_ACTIVITY_ID, id(activityId));
+    }
+
+    // 회비 안내와 독촉 알림 → 내 회비 (이름은 넣지 않는다)
+    public static Map<String, String> dues(Long roundId) {
+        return Map.of(
+                KEY_TYPE, TYPE_DUES,
+                KEY_ROUND_ID, id(roundId));
+    }
+
+    // 개강 임박 알림(임원용) → 조 배정 현황
+    public static Map<String, String> semester() {
+        return Map.of(KEY_TYPE, TYPE_SEMESTER);
     }
 
     private static String id(Long value) {
