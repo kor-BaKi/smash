@@ -120,6 +120,26 @@ class GuaranteeCounterTest extends GuaranteeTestBase {
     }
 
     @Test
+    @DisplayName("자유활동 기간 안의 날짜: FREE 행은 세지 않고, 정규 행이 남아 있으면 센다 (행이 우선)")
+    void freePeriodDates_rowDecides() {
+        activateAllDays();
+        var period = decRound();
+        freePeriod(dec(7), dec(8));
+        act(mon13, dec(7), ActivityType.FREE, false);
+        regular(mon13, d(11, 30));
+        today(dec(10));
+
+        assertThat(guaranteedOf(mon13, period)).isEqualTo(2); // 11/30(행), 12/14(예측). 12/7은 자유활동 행
+
+        act(wed13, dec(9), ActivityType.REGULAR, false); // 수요일 12/9는 자유활동 기간 밖
+        assertThat(guaranteedOf(wed13, period)).isEqualTo(2); // 12/9(행), 12/16(예측)
+        var freeDayRegular = act(wed13, dec(2), ActivityType.REGULAR, false);
+        freePeriod(dec(2), dec(2));
+        assertThat(freeDayRegular.getId()).isNotNull();
+        assertThat(guaranteedOf(wed13, period)).isEqualTo(3); // 12/2는 자유활동 기간이지만 정규 행이 있어 센다
+    }
+
+    @Test
     @DisplayName("자유활동 기간의 미래 날짜는 행이 없으면 예측에서 빠진다")
     void futureFreePeriod_excludedFromForecast() {
         activateAllDays();
