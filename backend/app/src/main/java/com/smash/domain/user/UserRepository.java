@@ -48,4 +48,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 회비 목록: 활동 중(ACTIVE)이고 삭제되지 않은 계정만 (임원도 활동 중이면 포함). 이름순. 가입 전과 불합격 계정은 낼 회비가 없다
     @Query("SELECT u FROM User u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL ORDER BY u.name ASC, u.id ASC")
     List<User> findAllActiveMembersByName();
+
+    // 활동 중인 임원 (개강 알림 대상)
+    @Query("SELECT u FROM User u WHERE u.role = 'ADMIN' AND u.status = 'ACTIVE' AND u.deletedAt IS NULL")
+    List<User> findActiveAdmins();
 }
