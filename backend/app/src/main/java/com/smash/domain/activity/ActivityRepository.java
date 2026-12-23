@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,6 +51,14 @@ public interface ActivityRepository extends JpaRepository<Activity, Long> {
             "ORDER BY a.activityDate ASC")
     List<Activity> findAllActivitiesByGroupAndMonth(
             @Param("groupId") Long groupId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
+    // 보장 횟수 계산용: 여러 조의 기간 안 활동 행을 한 번에 (취소 포함, 엔티티 없이 값만)
+    @Query("SELECT new com.smash.domain.activity.ActivityRow(a.group.id, a.activityDate, a.activityType, a.isCancelled) " +
+            "FROM Activity a WHERE a.group.id IN :groupIds AND a.activityDate BETWEEN :start AND :end")
+    List<ActivityRow> findRowsByGroupIdsBetween(
+            @Param("groupIds") Collection<Long> groupIds,
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 }

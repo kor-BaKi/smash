@@ -83,4 +83,25 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
             @Param("userId") Long userId);
 
     boolean existsByActivityAndUser(Activity activity, User user);
+
+    // 충족 계산용: 여러 부원의 기간 안 REGULAR와 CARRYOVER 응답 날짜를 한 번에 (취소된 활동 제외). [userId, activityDate]
+    @Query("SELECT p.user.id, p.activity.activityDate FROM Participation p " +
+            "WHERE p.user.id IN :userIds " +
+            "AND p.activity.activityDate BETWEEN :start AND :end " +
+            "AND p.activity.isCancelled = false " +
+            "AND p.type IN ('REGULAR', 'CARRYOVER')")
+    List<Object[]> findFulfilledDates(
+            @Param("userIds") java.util.Collection<Long> userIds,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
+    // 기간 안 타조참 전체 (활동, 조, 부원을 함께 가져와 N+1이 없다). 취소된 활동 제외
+    @Query("SELECT p FROM Participation p " +
+            "JOIN FETCH p.activity a JOIN FETCH a.group JOIN FETCH p.user " +
+            "WHERE a.activityDate BETWEEN :start AND :end " +
+            "AND a.isCancelled = false AND p.type = 'OTHER_GROUP' " +
+            "ORDER BY a.activityDate ASC, a.id ASC")
+    List<Participation> findAllOtherGroupBetween(
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
 }
