@@ -1,5 +1,11 @@
 package com.smash.api.attendent;
 
+import com.smash.api.guarantee.GuaranteeCounter;
+import com.smash.api.guarantee.GuaranteePeriodService;
+import com.smash.api.semester.SemesterService;
+import com.smash.api.guarantee.GuaranteeCounter;
+import com.smash.api.guarantee.GuaranteePeriodService;
+import com.smash.api.semester.SemesterService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -36,7 +42,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
-@Import(AttendanceService.class)
+@Import({AttendanceService.class, GuaranteePeriodService.class, GuaranteeCounter.class, SemesterService.class,
+        com.smash.config.ClockConfig.class})
 class AttendanceCharacterizationTest {
 
     @Autowired AttendanceService service;
