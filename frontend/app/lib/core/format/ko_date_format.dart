@@ -20,6 +20,15 @@ class KoDateFormat {
     return _withNbsp(DateFormat(pattern, _locale).format(value));
   }
 
+  /// [date]와 같은 표기인데 좁은 곳에서 줄을 바꿀 수 있다: "12월 30일"은 한 덩어리로 두고,
+  /// 연도 뒤와 요일 앞에서만 줄이 바뀐다 ("12월 30일" / "(수)"). 글자가 아주 크고 폭이 좁아도 잘리거나 넘치지 않게 하려는 것이다
+  static String dateWrappable(DateTime value, {DateTime? now}) {
+    var label = date(value, now: now);
+    label = label.replaceFirst('년$nbsp', '년 ');
+    final i = label.lastIndexOf(nbsp);
+    return i < 0 ? label : label.replaceRange(i, i + 1, ' ');
+  }
+
   /// 오후 3:00. 0시대는 "오전 12:xx", 12시대는 "오후 12:xx" 이다.
   static String time(DateTime value) {
     return _withNbsp(DateFormat('a h:mm', _locale).format(value));

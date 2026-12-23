@@ -76,6 +76,10 @@ class SmashDateField extends StatelessWidget {
     final valueText = current == null
         ? null
         : KoDateFormat.date(current, now: today);
+    // 화면에 그리는 글자는 요일 앞에서 줄이 바뀔 수 있다 (글자 2.0배, 폭 320에서도 넘치지 않게). 스크린리더는 위의 글자를 읽는다
+    final shownText = current == null
+        ? null
+        : KoDateFormat.dateWrappable(current, now: today);
     final borderColor = !enabled
         ? SmashColors.line
         : (_hasError ? SmashColors.danger : SmashColors.border);
@@ -126,7 +130,7 @@ class SmashDateField extends StatelessWidget {
                   children: [
                     Expanded(
                       child: SmashLabel(
-                        valueText ?? hint,
+                        shownText ?? hint,
                         style: SmashText.body.copyWith(
                           color: !enabled
                               ? SmashColors.textDisabled

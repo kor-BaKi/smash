@@ -104,4 +104,30 @@ void main() {
       expect(shown, '$label$nbsp${twelve.hour12}:00', reason: '$h시');
     }
   });
+
+  group('줄바꿈이 되는 날짜 (dateWrappable)', () {
+    final now = DateTime(2026, 11, 20);
+
+    test('"M월 D일"은 한 덩어리로 두고 요일 앞만 일반 공백이다', () {
+      final shown = KoDateFormat.dateWrappable(
+        DateTime(2026, 12, 30),
+        now: now,
+      );
+      expect(shown, '12월\u00a030일 (수)');
+    });
+
+    test('올해가 아니면 연도 뒤도 일반 공백이다', () {
+      final shown = KoDateFormat.dateWrappable(DateTime(2027, 1, 4), now: now);
+      expect(shown, '2027년 1월\u00a04일 (월)');
+    });
+
+    test('줄바꿈 없는 표기(date)와 공백 종류만 다르고 글자는 같다', () {
+      for (final d in [DateTime(2026, 11, 20), DateTime(2030, 5, 20)]) {
+        expect(
+          KoDateFormat.dateWrappable(d, now: now).replaceAll(' ', '\u00a0'),
+          KoDateFormat.date(d, now: now),
+        );
+      }
+    });
+  });
 }

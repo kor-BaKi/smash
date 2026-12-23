@@ -17,6 +17,10 @@ final _last = DateTime(2027, 2, 28);
 String f(int y, int m, int d) =>
     KoDateFormat.date(DateTime(y, m, d), now: _today);
 
+/// 날짜 칸(SmashDateField)의 값 표기: 연도 뒤와 요일 앞에서만 줄이 바뀔 수 있다 (글자가 크고 폭이 좁아도 넘치지 않게)
+String fw(int y, int m, int d) =>
+    KoDateFormat.dateWrappable(DateTime(y, m, d), now: _today);
+
 Widget app(Widget Function(BuildContext) builder, {double textScale = 1.0}) =>
     MaterialApp(
       theme: SmashTheme.light(),
@@ -785,17 +789,17 @@ void main() {
 
       await tester.pumpWidget(app((_) => field(value: DateTime(2026, 11, 20))));
       expect(
-        find.text(KoDateFormat.date(DateTime(2026, 11, 20), now: _today)),
+        find.text(KoDateFormat.dateWrappable(DateTime(2026, 11, 20), now: _today)),
         findsOneWidget,
       );
-      expect(find.text(f(2026, 11, 20)), findsOneWidget);
+      expect(find.text(fw(2026, 11, 20)), findsOneWidget);
       expect(
-        tester.widget<Text>(find.text(f(2026, 11, 20))).style!.color,
+        tester.widget<Text>(find.text(fw(2026, 11, 20))).style!.color,
         SmashColors.text,
       );
 
       await tester.pumpWidget(app((_) => field(value: DateTime(2027, 1, 5))));
-      expect(find.text(f(2027, 1, 5)), findsOneWidget);
+      expect(find.text(fw(2027, 1, 5)), findsOneWidget);
     });
 
     testWidgets(
@@ -813,9 +817,9 @@ void main() {
         );
 
         await tester.pumpWidget(app((_) => farField(DateTime(2031, 5, 20))));
-        expect(find.text('5월\u00a020일\u00a0(화)'), findsOneWidget);
+        expect(find.text('5월\u00a020일 (화)'), findsOneWidget);
         await tester.pumpWidget(app((_) => farField(DateTime(2030, 5, 20))));
-        expect(find.text('2030년\u00a05월\u00a020일\u00a0(월)'), findsOneWidget);
+        expect(find.text('2030년 5월\u00a020일 (월)'), findsOneWidget);
       },
     );
 
@@ -998,7 +1002,7 @@ void main() {
 
       expect(find.byType(SmashSheetFrame), findsNothing);
       expect(
-        tester.widget<Text>(find.text(f(2026, 11, 20))).style!.color,
+        tester.widget<Text>(find.text(fw(2026, 11, 20))).style!.color,
         SmashColors.textDisabled,
       );
       expect(

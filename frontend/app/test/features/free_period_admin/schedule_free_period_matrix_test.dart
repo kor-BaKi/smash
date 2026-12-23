@@ -80,15 +80,6 @@ void main() {
                     .evaluate()
                     .isNotEmpty;
                 if (inAppBar) continue;
-                // 날짜 칸의 값 글자는 공용 SmashDateField가 줄바꿈 없이 그린다 (알려진 한계, 보고서에 적음)
-                final inDateField = find
-                    .descendant(
-                      of: find.byType(SmashDateField),
-                      matching: find.byWidget(element.widget),
-                    )
-                    .evaluate()
-                    .isNotEmpty;
-                if (inDateField) continue;
                 expect(
                   box.getMinIntrinsicWidth(double.infinity),
                   lessThanOrEqualTo(box.size.width + 0.5),
