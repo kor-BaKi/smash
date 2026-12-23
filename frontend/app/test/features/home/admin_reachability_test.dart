@@ -20,6 +20,7 @@ import 'package:app/features/invite_code_admin/invite_code_page.dart';
 import 'package:app/features/members/members_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/schedule_admin/schedule_admin_page.dart';
+import 'package:app/features/semester_admin/semester_admin_page.dart';
 import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/transport/assign_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
@@ -36,11 +37,11 @@ import '../../support/fake_http.dart';
 import '../../support/pump.dart';
 import '../../support/screen_pump.dart';
 
-/// 운영 항목 12개와 부원 기능이 실제 화면까지 닿는지 확인한다 (a~e).
+/// 운영 항목 13개와 부원 기능이 실제 화면까지 닿는지 확인한다 (a~e).
 ///   a. 묶음과 항목 집합이 맞고 예전 10개 기능이 하나도 빠지지 않았다
 ///   b. 항목 이름 → 연결된 화면 클래스가 맞다 (소스 확인; 사진은 새 화면 ActivityPhotosPage)
-///   c. 항목을 누르면 화면이 위에 쌓이고 뒤로 가면 운영 탭으로 돌아온다 (가짜 화면으로 12개 모두)
-///   d. 실제 화면까지: 실제 routerProvider 경로(로그인한 임원 → /home → 운영 탭)에서 12개를 모두 열고 닫는다
+///   c. 항목을 누르면 화면이 위에 쌓이고 뒤로 가면 운영 탭으로 돌아온다 (가짜 화면으로 13개 모두)
+///   d. 실제 화면까지: 실제 routerProvider 경로(로그인한 임원 → /home → 운영 탭)에서 13개를 모두 열고 닫는다
 ///   e. 하위 기능 연결(사진, 지원자, 가능 요일 배정, 호차)과 부원 쪽 도달(투표, 알림 설정, 비밀번호 변경, 로그아웃, 탈퇴)
 void main() {
   setUpAll(() async {
@@ -72,6 +73,7 @@ void main() {
     '가입코드 관리': InviteCodeAdminPage,
     '정규활동 요일': ScheduleAdminPage,
     '자유활동 기간 설정': FreePeriodAdminPage,
+    '학기 일정': SemesterAdminPage,
     '회비 관리': DuesPage,
   };
 
@@ -87,12 +89,13 @@ void main() {
     '가입코드 관리': 'InviteCodeAdminPage',
     '정규활동 요일': 'ScheduleAdminPage',
     '자유활동 기간 설정': 'FreePeriodAdminPage',
+    '학기 일정': 'SemesterAdminPage',
     '회비 관리': 'DuesPage',
   };
 
   final allItems = adminMenuSections.expand((s) => s.items).toList();
 
-  /// 목록은 화면보다 길어서(묶음 5개, 항목 12개) 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다
+  /// 목록은 화면보다 길어서(구역 3개, 항목 13개) 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다
   Future<void> reveal(WidgetTester tester, String text) async {
     await tester.scrollUntilVisible(
       find.text(text),
@@ -105,21 +108,19 @@ void main() {
   }
 
   group('a. 묶음과 항목 집합', () {
-    test('5묶음(활동과 사진 / 출석 / 부원과 조 / 모집 / 학기와 재정)에 항목이 2/1/3/3/3개씩 있다', () {
+    test('3구역(자주 쓰는 것 / 모집과 가입 / 학기마다 한 번)에 항목이 7/3/3개씩 있다', () {
       expect(adminMenuSections.map((s) => s.title), [
-        '활동과 사진',
-        '출석',
-        '부원과 조',
-        '모집',
-        '학기와 재정',
+        '자주 쓰는 것',
+        '모집과 가입',
+        '학기마다 한 번',
       ]);
-      expect(adminMenuSections.map((s) => s.items.length), [2, 1, 3, 3, 3]);
+      expect(adminMenuSections.map((s) => s.items.length), [7, 3, 3]);
     });
 
-    test('항목 12개가 하나도 빠지지 않고 중복도 없다 (연결된 화면 종류도 12가지)', () {
+    test('항목 13개가 하나도 빠지지 않고 중복도 없다 (연결된 화면 종류도 13가지)', () {
       expect(allItems.map((i) => i.label).toSet(), pageOf.keys.toSet());
-      expect(allItems.length, 12);
-      expect(pageOf.values.toSet().length, 12);
+      expect(allItems.length, 13);
+      expect(pageOf.values.toSet().length, 13);
     });
   });
 
@@ -131,14 +132,14 @@ void main() {
       final blocks = RegExp(
         r"label: '([^']+)',[\s\S]*?builder: \(_\) => const (\w+)\(\)",
       ).allMatches(source).toList();
-      expect(blocks.length, 12);
+      expect(blocks.length, 13);
       final found = {for (final m in blocks) m.group(1)!: m.group(2)!};
       expect(found, classNameOf);
-      expect(found.values.toSet().length, 12, reason: '한 화면이 두 항목에 연결되지 않는다');
+      expect(found.values.toSet().length, 13, reason: '한 화면이 두 항목에 연결되지 않는다');
     });
   });
 
-  group('c. 누르면 화면이 위에 쌓이고 뒤로 가면 돌아온다 (가짜 화면, 12개 모두)', () {
+  group('c. 누르면 화면이 위에 쌓이고 뒤로 가면 돌아온다 (가짜 화면, 13개 모두)', () {
     final stubs = [
       for (final section in adminMenuSections)
         AdminMenuSection(
@@ -202,7 +203,7 @@ void main() {
     });
   });
 
-  group('d. 실제 routerProvider 경로에서 실제 화면까지 (12개 모두)', () {
+  group('d. 실제 routerProvider 경로에서 실제 화면까지 (13개 모두)', () {
     Future<GoRouter> startApp(WidgetTester tester, UserInfo user) async {
       tester.view.physicalSize = const Size(402, 874);
       tester.view.devicePixelRatio = 1.0;
@@ -285,7 +286,7 @@ void main() {
       });
     }
 
-    testWidgets('묶음 5개의 제목이 운영 탭에서 위에서 아래로 차례로 보인다', (tester) async {
+    testWidgets('구역 3개의 제목이 운영 탭에서 위에서 아래로 차례로 보인다', (tester) async {
       await startApp(tester, FakeAuthNotifier.fakeAdmin);
       await tester.tap(find.bySemanticsLabel(RegExp('^운영, ')));
       await tester.pumpAndSettle();
@@ -295,7 +296,7 @@ void main() {
         expect(find.text(section.title), findsOneWidget);
         tops.add(tester.getTopLeft(find.text(section.title)).dy);
       }
-      expect(tops.length, 5);
+      expect(tops.length, 3);
       expect(find.text('운영'), findsWidgets);
     });
 

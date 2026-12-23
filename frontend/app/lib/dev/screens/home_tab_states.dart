@@ -13,7 +13,9 @@ import '../../features/home/provider/auth_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
+import '../../features/semester_admin/semester_current.dart';
 import 'fake_availability.dart';
+import 'fake_semester_admin.dart';
 import 'fake_auth.dart';
 import 'screen_entry.dart';
 
@@ -109,7 +111,12 @@ List<Override> _overrides(
   PollState? pollState,
   Future<void> Function(FakePollNotifier self, bool silent)? onLoadOpenPolls,
   List<TransportGroupInfo> transportGroups = const [],
+  SemesterCurrentRemote? semesterRemote,
 }) => [
+  // 오늘 활동이 없을 때 방학 안내가 학기를 받는다: 서버 없이 가짜로 바꾼다 (기본은 학기 중)
+  semesterCurrentRemoteProvider.overrideWithValue(
+    semesterRemote ?? FakeSemesterCurrentRemote.inSemester(),
+  ),
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
   ),
@@ -536,6 +543,27 @@ final homeTabScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState('오늘은 활동이 없어요', overrides: _overrides(galleryMemberWithGroup)),
+    ScreenState(
+      '오늘은 활동이 없어요: 방학 (다음 학기 3월 2일)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        semesterRemote: FakeSemesterCurrentRemote.vacationWithNext(),
+      ),
+    ),
+    ScreenState(
+      '오늘은 활동이 없어요: 방학 (다음 학기 미정)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        semesterRemote: FakeSemesterCurrentRemote.vacationNoNext(),
+      ),
+    ),
+    ScreenState(
+      '오늘은 활동이 없어요: 학기 정보를 못 받음 (지금 문구)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        semesterRemote: FakeSemesterCurrentRemote(error: Exception('network')),
+      ),
+    ),
     ScreenState(
       '처음 불러오는 중 (오래 걸림)',
       overrides: _overrides(galleryMemberWithGroup, loaded: false),

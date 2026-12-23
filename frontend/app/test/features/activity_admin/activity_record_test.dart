@@ -1,3 +1,5 @@
+import 'package:app/dev/screens/fake_semester_admin.dart';
+import 'package:app/features/semester_admin/semester_current.dart';
 import 'dart:convert';
 
 import 'package:app/app.dart';
@@ -339,6 +341,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
+            semesterCurrentRemoteProvider.overrideWithValue(
+              FakeSemesterCurrentRemote.inSemester(),
+            ),
             authProvider.overrideWith(
               (r) => FakeAuthNotifier(
                 initial: AuthState(user: galleryAdminWithGroup),
@@ -384,6 +390,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
+            semesterCurrentRemoteProvider.overrideWithValue(
+              FakeSemesterCurrentRemote.inSemester(),
+            ),
             authProvider.overrideWith(
               (r) => FakeAuthNotifier(
                 initial: AuthState(user: galleryMemberWithGroup),
@@ -424,6 +434,10 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
+            semesterCurrentRemoteProvider.overrideWithValue(
+              FakeSemesterCurrentRemote.inSemester(),
+            ),
             authProvider.overrideWith(
               (r) => FakeAuthNotifier(
                 initial: AuthState(user: galleryAdminWithGroup),

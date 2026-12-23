@@ -1,6 +1,6 @@
 /// 푸시 알림이 담아 보내는 이동 정보 (서버 `PushData`와 같은 키와 값).
 ///
-/// 서버가 보내는 알림은 세 종류다. 값은 모두 문자열로 오고, 모르는 종류나 잘못된 값이면 [fromData]가 null을 돌려준다
+/// 서버가 보내는 알림은 다섯 종류다. 값은 모두 문자열로 오고, 모르는 종류나 잘못된 값이면 [fromData]가 null을 돌려준다
 /// (그 알림은 앱만 열고 어디로도 보내지 않는다).
 ///
 /// | type | 담긴 값 | 알림 |
@@ -8,6 +8,8 @@
 /// | `POLL` | `pollId` | 새 투표 등록 |
 /// | `ACTIVITY` | `activityId` | 오늘 활동 마감 임박 (응답하지 않은 부원) |
 /// | `SETTLEMENT` | `activityId`, `transportGroupId` | 택시비 정산 요청 |
+/// | `DUES` | (`roundId`) | 회비 안내와 독촉: 홈으로 간다 (내 회비 화면은 아직 없다) |
+/// | `SEMESTER` | | 개강 전 조 미배정 안내(임원): 홈으로 간다 |
 sealed class PushTarget {
   const PushTarget();
 
@@ -38,10 +40,25 @@ sealed class PushTarget {
         return activityId == null || groupId == null
             ? null
             : SettlementPushTarget(activityId, groupId);
+      case 'DUES':
+      case 'SEMESTER':
+        // 이 알림이 갈 화면이 아직 없어서 값은 읽지 않고 홈으로 보낸다
+        return const HomePushTarget();
       default:
         return null;
     }
   }
+}
+
+/// 회비 안내와 개강 알림: 홈 탭으로 간다 (그 화면들이 생기면 여기서 나눈다)
+class HomePushTarget extends PushTarget {
+  const HomePushTarget();
+
+  @override
+  bool operator ==(Object other) => other is HomePushTarget;
+
+  @override
+  int get hashCode => 'home'.hashCode;
 }
 
 /// 새 투표 알림: 투표 상세로 간다

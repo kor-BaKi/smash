@@ -1,6 +1,9 @@
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_members.dart';
 import 'package:app/dev/screens/fake_semester.dart';
+import 'package:app/dev/screens/fake_semester_admin.dart';
+import 'package:app/features/semester_admin/semester_admin_page.dart';
+import 'package:app/features/semester_admin/semester_admin_remote.dart';
 import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/roster_page.dart';
 import 'package:app/features/groups/semester_confirm_bar.dart';
@@ -13,6 +16,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/screen_pump.dart';
 
@@ -33,7 +37,10 @@ const _onlyUnassigned = AssignmentPreview(
 
 /// 새 학기 조 편성: 세 단계, 초기화 시트(입력 확인, 요약 0, 오류), 미리보기(바꾸기, 분포, 못 한 부원), 확정(체크, payload, 오류 문구), 완료와 직접 정하기
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(() async {
+    await initializeDateFormatting('ko_KR', null);
+    await loadPretendard();
+  });
 
   const groups = [
     MemberGroup(id: 1, label: '월 1-3시'),
@@ -96,6 +103,9 @@ void main() {
         overrides: [
           membersProvider.overrideWith((x) => members),
           semesterRemoteProvider.overrideWithValue(remote),
+          semesterAdminRemoteProvider.overrideWithValue(
+            FakeSemesterAdminRemote(),
+          ),
         ],
         child: MaterialApp(
           builder: (context, child) => MediaQuery(
@@ -1316,6 +1326,98 @@ void main() {
       await tester.tap(inSheet(button('5명 배정 확정하기')));
       await tester.pumpAndSettle();
       expect(remote.statusCalls, ['availabilityStatus']);
+    });
+  });
+
+  group('초기화 직후 "학기 일정도 등록했나요?" 안내', () {
+    Future<void> reset(WidgetTester tester, {Object? error}) async {
+      await openReset(tester);
+      await tester.enterText(inSheet(find.byType(TextField)), '초기화');
+      await tester.pump();
+      await tester.tap(inSheet(button('초기화하기')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('화면을 열었을 때는 보이지 않는다', (tester) async {
+      await open(tester);
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+      expect(button('학기 일정 보기'), findsNothing);
+    });
+
+    testWidgets('시트를 열기만 하고 닫으면 보이지 않는다 (초기화하지 않았다)', (tester) async {
+      await open(tester);
+      await openReset(tester);
+      await tester.tap(inSheet(button('취소')));
+      await tester.pumpAndSettle();
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+    });
+
+    testWidgets('초기화에 성공하면 1단계 카드 아래에 한 번 나타난다', (tester) async {
+      await open(tester);
+      await reset(tester);
+      expect(find.text('학기 일정도 등록했나요?'), findsOneWidget);
+      expect(button('학기 일정 보기'), findsOneWidget);
+      expect(button('나중에'), findsOneWidget);
+      final hint = tester.getTopLeft(find.text('학기 일정도 등록했나요?')).dy;
+      expect(
+        hint,
+        greaterThan(tester.getTopLeft(find.text('1. 지난 학기 정리')).dy),
+        reason: '1단계 아래',
+      );
+      expect(
+        hint,
+        lessThan(tester.getTopLeft(find.text('2. 가능 요일 받기')).dy),
+        reason: '2단계 위',
+      );
+    });
+
+    testWidgets('초기화가 실패하면 나타나지 않는다', (tester) async {
+      await open(tester, r: FakeSemesterRemote(resetError: http(500, 'X')));
+      await reset(tester);
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+    });
+
+    testWidgets('"나중에"를 누르면 사라지고 다시 나타나지 않는다 (저장하지 않는다)', (tester) async {
+      await open(tester);
+      await reset(tester);
+      await tester.ensureVisible(button('나중에'));
+      await tester.tap(button('나중에'));
+      await tester.pumpAndSettle();
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+      expect(remote.calls.where((c) => c == 'reset').length, 1);
+    });
+
+    testWidgets('"학기 일정 보기"는 학기 일정 화면을 열고, 돌아오면 안내는 사라져 있다', (tester) async {
+      await open(tester, viaPush: true);
+      await reset(tester);
+      await tester.ensureVisible(button('학기 일정 보기'));
+      await tester.tap(button('학기 일정 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SemesterAdminPage), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(SemesterAdminPage), findsNothing);
+      expect(find.byType(SemesterPage), findsOneWidget);
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+    });
+
+    testWidgets('화면을 닫았다가 다시 열면 보이지 않는다 (화면 안에서만 기억한다)', (tester) async {
+      await open(tester, viaPush: true);
+      await reset(tester);
+      expect(find.text('학기 일정도 등록했나요?'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('열기'));
+      await tester.pumpAndSettle();
+      expect(find.text('학기 일정도 등록했나요?'), findsNothing);
+    });
+
+    testWidgets('초기화 흐름은 그대로다: reset 한 번, 결과 카드와 토스트', (tester) async {
+      await open(tester);
+      await reset(tester);
+      expect(remote.calls, ['summary', 'reset']);
+      expect(find.text('방금 정리했어요'), findsOneWidget);
+      expect(find.text('지난 학기를 정리했어요.'), findsOneWidget);
     });
   });
 }

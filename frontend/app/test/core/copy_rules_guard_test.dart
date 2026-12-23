@@ -36,7 +36,7 @@ void main() {
 
   /// 예외: 파일 → {문자열 일부: 이유}. 오탐은 이유를 적는다 (이유가 없는 예외는 허용하지 않는다).
   /// 지금은 예외가 하나뿐이다(서버 데이터와 비교하는 상수): S3a-2에서 `home_page.dart`의 "로그인이 필요합니다"를 "로그인이 필요해요"로,
-  /// 운영 탭의 구역 이름 "회원 운영"을 새 5묶음("활동과 사진", "출석", "부원과 조", "모집", "학기와 재정")으로 바꿔 두 예외를 지웠다
+  /// 운영 탭의 구역 이름 "회원 운영"을 새 3구역("자주 쓰는 것", "모집과 가입", "학기마다 한 번")으로 바꿔 두 예외를 지웠다
   const exceptions = <String, Map<String, String>>{
     'lib/features/transport/assign_model.dart': {
       '탈퇴한 회원':
@@ -185,7 +185,7 @@ final d = \'\'\'여러 줄
       'lib/features/home/page/admin_menu_page.dart',
     ).readAsStringSync();
     expect(admin.contains("title: '회원 운영'"), isFalse);
-    for (final title in ['활동과 사진', '출석', '부원과 조', '모집', '학기와 재정']) {
+    for (final title in ['자주 쓰는 것', '모집과 가입', '학기마다 한 번']) {
       expect(admin.contains("title: '$title'"), isTrue, reason: title);
     }
   });

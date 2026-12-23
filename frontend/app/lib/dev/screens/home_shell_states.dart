@@ -217,7 +217,7 @@ final homeShellScreenEntry = ScreenEntry(
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.home),
     ),
     ScreenState(
-      '임원 운영 탭 (12개 항목)',
+      '임원 운영 탭 (13개 항목)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(
@@ -255,7 +255,7 @@ AdminMenuSection _section(
 final adminTabScreenEntry = ScreenEntry(
   name: '운영 탭 (D5)',
   description:
-      '운영진의 운영 탭. 5묶음의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 눌러서 옛 화면(임시 화면)이 열린다',
+      '운영진의 운영 탭. 쓰는 때에 따른 3구역(자주 쓰는 것 / 모집과 가입 / 학기마다 한 번)의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 눌러서 옛 화면(임시 화면)이 열린다',
   path: '/home',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -269,7 +269,7 @@ final adminTabScreenEntry = ScreenEntry(
   stubPaths: const ['/login'],
   states: [
     ScreenState(
-      '기본 (묶음 5개, 항목 12개)',
+      '기본 (구역 3개, 항목 13개)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(

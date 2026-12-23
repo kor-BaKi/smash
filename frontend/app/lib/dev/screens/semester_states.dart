@@ -268,6 +268,20 @@ final semesterScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
+      '초기화 직후: 학기 일정도 등록했나요? 안내',
+      overrides: _o(
+        initial: const SemesterState(
+          lastReset: ResetResult(
+            releasedCount: 120,
+            availabilityDeletedCount: 300,
+            leaderClearedCount: 8,
+            viceLeaderClearedCount: 6,
+          ),
+        ),
+        preset: const SemesterPreset(showScheduleHint: true),
+      ),
+    ),
+    ScreenState(
       '미리보기 만드는 중',
       overrides: _o(
         initial: const SemesterState(previewPhase: LoadPhase.loading),

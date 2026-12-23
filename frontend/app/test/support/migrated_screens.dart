@@ -106,4 +106,11 @@ const migratedScreens = <String>[
   'lib/features/invite_code_admin/invite_code_messages.dart', // S11b 문구와 오류 종류
   'lib/features/invite_code_admin/invite_code_provider.dart', // S11b 상태와 쓰기
   'lib/features/invite_code_admin/invite_code_remote.dart', // S11b 서버 호출
+  'lib/features/semester_admin/semester_admin_page.dart', // S12-1 학기 일정 화면
+  'lib/features/semester_admin/semester_admin_sheets.dart', // S12-1 학기 추가, 수정, 삭제 확인 시트
+  'lib/features/semester_admin/semester_admin_models.dart', // S12-1 학기 분류, 겹침, 사전 검사
+  'lib/features/semester_admin/semester_admin_messages.dart', // S12-1 문구와 오류 종류, 홈 방학 문구
+  'lib/features/semester_admin/semester_admin_provider.dart', // S12-1 상태와 쓰기
+  'lib/features/semester_admin/semester_admin_remote.dart', // S12-1 서버 호출
+  'lib/features/semester_admin/semester_current.dart', // S12-1 홈 방학 안내가 받는 학기 정보
 ];

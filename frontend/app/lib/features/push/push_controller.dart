@@ -21,7 +21,7 @@ import 'push_target.dart';
 /// - **이동은 항상 "홈 탭 위에 대상 화면을 쌓는" 모양**이다: 뒤로 가면 홈 탭이다. 열려 있던 다른 화면(시트, 쌓인 화면)은 먼저 닫는다
 /// - 로그인이 풀려 있으면 로그인 화면이 뜨고, **로그인하면 원래 가려던 곳으로** 간다 (한 번만. 앱이 완전히 꺼지면 사라진다)
 /// - 모르는 종류나 잘못된 알림은 앱을 열기만 하고 어디로도 보내지 않는다
-/// - 알림 세 종류는 모두 부원도 받는 것이라 권한 확인은 서버(화면의 API 오류)에 맡긴다. 임원 전용 알림이 생기면 여기서 막는다
+/// - 알림은 대부분 부원도 받는 것이라 권한 확인은 서버(화면의 API 오류)에 맡긴다. 임원 전용 알림이 생기면 여기서 막는다
 class PushController {
   PushController(this._ref, this._source);
 
@@ -79,6 +79,8 @@ class PushController {
         _ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
       case SettlementPushTarget():
       // 정산은 열 때 서버에서 받는다
+      case HomePushTarget():
+      // 회비와 개강 알림은 화면을 바꾸지 않고 따로 갱신할 것이 없다
       case null:
         break;
     }
@@ -113,6 +115,9 @@ class PushController {
         router.push('/home/poll/$pollId');
       case SettlementPushTarget(:final activityId, :final transportGroupId):
         router.push('/home/settlement/$activityId/$transportGroupId');
+      case HomePushTarget():
+        // 홈 탭만 보인다 (위에서 이미 홈으로 갔다)
+        break;
       case ActivityPushTarget(:final activityId):
         // 오늘 활동 카드가 있는 홈 탭에 둔다. 그 활동이 목록에 없으면(지났거나 취소) 알려 준다
         final notifier = _ref.read(activityProvider.notifier);

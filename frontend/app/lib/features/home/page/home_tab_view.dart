@@ -8,6 +8,8 @@ import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
 import '../model/activity_model.dart';
 import '../../availability/availability_provider.dart';
+import '../../semester_admin/semester_admin_messages.dart';
+import '../../semester_admin/semester_current.dart';
 import '../provider/activity_provider.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
@@ -67,6 +69,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
       // 투표도 마감 시각이 지났을 수 있다: 열린 투표를 다시 받아 맞춘다 (조용히, 새 주기 호출은 없다)
       ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
+      ref.invalidate(semesterCurrentProvider);
       _refreshMeOnResume();
     }
   }
@@ -79,6 +82,11 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     if (ref.read(authProvider).user?.groupId == null) {
       ref.read(availabilitySummaryProvider.notifier).load(silent: true);
     }
+  }
+
+  /// 방학 안내를 서버에서 다시 받게 한다 (빈 상태가 보일 때만 실제로 받는다)
+  Future<void> _refreshSemester() async {
+    ref.invalidate(semesterCurrentProvider);
   }
 
   /// 당겨서 새로고침: 내 정보를 다시 받고, 아직 조가 없으면 가능 요일 안내 카드의 값도 다시 받는다
@@ -229,6 +237,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       // 당겨서 새로고침: 활동, 열린 투표, 내 정보(조 번호)를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
       onRefresh: () => Future.wait([
         notifier.loadTodayActivities(),
+        _refreshSemester(),
         ref.read(pollProvider.notifier).loadOpenPolls(silent: true),
         _refreshMe(),
       ]),
@@ -269,16 +278,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
               ),
             )
           else if (state.activities.isEmpty)
-            padded(
-              const SmashPanel(
-                variant: SmashPanelVariant.tinted,
-                child: SmashStateMessage(
-                  icon: Icons.event_available_outlined,
-                  title: '오늘은 활동이 없어요',
-                  message: '일정 탭에서 다음 활동을 확인해 보세요.',
-                ),
-              ),
-            )
+            padded(const _NoActivityToday())
           else
             for (final a in activities)
               padded(_card(a, state.busyActivityIds.contains(a.activityId))),
@@ -291,6 +291,36 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       title: '홈',
       header: greeting,
       builder: (context, header) => list(header),
+    );
+  }
+}
+
+/// 오늘 활동이 없을 때의 안내. 학기 정보를 받아서 방학이면(`inSemester`가 false) 방학 문구를 보인다.
+/// 받는 중이거나 받지 못하면, 학기 중이면 지금 문구 그대로다 (학기 API가 홈을 깨뜨리지 않는다). 날짜는 서버가 준 값이다 (앱 시계를 쓰지 않는다)
+class _NoActivityToday extends ConsumerWidget {
+  const _NoActivityToday();
+
+  static const normalMessage = '일정 탭에서 다음 활동을 확인해 보세요.';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final semester = ref.watch(semesterCurrentProvider).valueOrNull;
+    final String message;
+    if (semester != null && !semester.inSemester) {
+      final next = semester.next;
+      message = next == null
+          ? VacationMessages.nextUnknown
+          : VacationMessages.nextStarts(next.start);
+    } else {
+      message = normalMessage;
+    }
+    return SmashPanel(
+      variant: SmashPanelVariant.tinted,
+      child: SmashStateMessage(
+        icon: Icons.event_available_outlined,
+        title: '오늘은 활동이 없어요',
+        message: message,
+      ),
     );
   }
 }

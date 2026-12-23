@@ -83,7 +83,7 @@ void main() {
         '부원 일정 탭: 달력',
         '부원 일정 탭: 투표',
         '임원 홈 탭 (탭 4개)',
-        '임원 운영 탭 (12개 항목)',
+        '임원 운영 탭 (13개 항목)',
         '내 정보 탭 (옛 설정 화면 흉내)',
       ]);
       expect(labels.last, startsWith('직접 눌러 보기'));
@@ -122,9 +122,9 @@ void main() {
       expect(scheduleCalendarScreenEntry.stubPaths, ['/login']);
     });
 
-    test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 20가지, 이름 중복 없음)', () {
+    test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 36가지, 이름 중복 없음)', () {
       expect(screenGalleryEntries, contains(homeTabScreenEntry));
-      expect(homeTabScreenEntry.states.length, 33);
+      expect(homeTabScreenEntry.states.length, 36);
       expect(homeTabScreenEntry.path, '/home');
       expect(homeTabScreenEntry.stubPaths, ['/login']);
     });

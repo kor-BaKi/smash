@@ -5,6 +5,7 @@ import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
 import '../../free_period_admin/free_period_page.dart';
+import '../../semester_admin/semester_admin_page.dart';
 import '../../invite_code_admin/invite_code_page.dart';
 import '../../schedule_admin/schedule_admin_page.dart';
 import '../../groups/groups_page.dart';
@@ -40,13 +41,32 @@ class AdminMenuSection {
   final List<AdminMenuItem> items;
 }
 
-/// 운영 메뉴: 업무 5묶음, 항목 12개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정"과 새 화면 "새 학기 조 편성"이 더해졌다).
+/// 운영 메뉴: 쓰는 때에 따라 3구역, 항목 13개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정", "새 학기 조 편성", "학기 일정"이 더해졌다).
+///
+/// - **자주 쓰는 것**: 매주 또는 수시로 여는 것 (회비 확인, 출석, 그날 활동, 호차, 자유활동 기간, 부원과 조)
+/// - **모집과 가입**: 모집 철에 여는 것 (지원서, 지원서 양식, 가입코드)
+/// - **학기마다 한 번**: 학기가 바뀔 때 한 번 하는 것 (학기 일정, 정규활동 요일, 새 학기 조 편성). 위에서 아래가 하는 순서다
+///
 /// 항목 이름은 연결된 화면의 이름을 따르되 "정규활동 일정"만 "정규활동 요일"로 바꿨다(화면 안의 제목은 운영 화면을 옮기는 S8에서 함께 바꾼다).
 /// 설명은 각 화면이 실제로 하는 일을 코드에서 확인해서 적었다 (`admin_menu_page_test`의 설명 목록과 화면 기능 근거 주석 참고).
 final List<AdminMenuSection> adminMenuSections = [
   AdminMenuSection(
-    title: '활동과 사진',
+    title: '자주 쓰는 것',
     items: [
+      AdminMenuItem(
+        icon: Icons.wallet_outlined,
+        label: '회비 관리',
+        // dues_page: 조별(미배정 포함) 탭, 납부 완료 수, 부원별 납부 체크, 전체 초기화
+        description: '조별 회비 납부를 확인해요',
+        builder: (_) => const DuesPage(),
+      ),
+      AdminMenuItem(
+        icon: Icons.fact_check_outlined,
+        label: '출석 현황',
+        // attendance_page(새 화면): 달 고르기 + 조별 현황 / 미달 / 타조참
+        description: '조별 출석과 미달자를 봐요',
+        builder: (_) => const AttendanceStatusPage(),
+      ),
       AdminMenuItem(
         icon: Icons.event_note_outlined,
         label: '날짜별 활동 관리',
@@ -61,23 +81,13 @@ final List<AdminMenuSection> adminMenuSections = [
         description: '활동 당일 호차를 나눠요',
         builder: (_) => const TransportAssignPage(),
       ),
-    ],
-  ),
-  AdminMenuSection(
-    title: '출석',
-    items: [
       AdminMenuItem(
-        icon: Icons.fact_check_outlined,
-        label: '출석 현황',
-        // attendance_page(새 화면): 달 고르기 + 조별 현황 / 미달 / 타조참
-        description: '조별 출석과 미달자를 봐요',
-        builder: (_) => const AttendanceStatusPage(),
+        icon: Icons.sports_tennis_outlined,
+        label: '자유활동 기간 설정',
+        // free_period_page(새 화면, free_period_admin): 진행 중/예정/지난 기간 목록, 기간 추가와 수정과 삭제
+        description: '자유활동 기간을 추가하고 고치고 지워요',
+        builder: (_) => const FreePeriodAdminPage(),
       ),
-    ],
-  ),
-  AdminMenuSection(
-    title: '부원과 조',
-    items: [
       AdminMenuItem(
         icon: Icons.manage_accounts_outlined,
         label: '부원 관리',
@@ -92,17 +102,10 @@ final List<AdminMenuSection> adminMenuSections = [
         description: '조를 만들고 조장과 조원을 관리해요',
         builder: (_) => const GroupsPage(),
       ),
-      AdminMenuItem(
-        icon: Icons.restart_alt,
-        label: '새 학기 조 편성',
-        // semester_page(새 화면, S10-2): 1 지난 학기 정리(영향 요약과 "초기화" 입력 확인) / 2 가능 요일 받기 안내 / 3 자동 배정(미리보기, 부원별 조 바꾸기, 확정, 확정 뒤 직접 정하기)
-        description: '새 학기를 시작하고 조를 자동으로 나눠요',
-        builder: (_) => const SemesterPage(),
-      ),
     ],
   ),
   AdminMenuSection(
-    title: '모집',
+    title: '모집과 가입',
     items: [
       AdminMenuItem(
         icon: Icons.assignment_outlined,
@@ -128,8 +131,15 @@ final List<AdminMenuSection> adminMenuSections = [
     ],
   ),
   AdminMenuSection(
-    title: '학기와 재정',
+    title: '학기마다 한 번',
     items: [
+      AdminMenuItem(
+        icon: Icons.school_outlined,
+        label: '학기 일정',
+        // semester_admin_page(새 화면): 진행 중/예정/지난 학기 목록, 학기 추가와 수정과 삭제(지난 학기는 보기만). 서버가 이 기간에만 활동 투표를 올린다
+        description: '학기 시작일과 종강일을 정해요. 이 기간에만 활동 투표가 올라와요',
+        builder: (_) => const SemesterAdminPage(),
+      ),
       AdminMenuItem(
         icon: Icons.date_range_outlined,
         label: '정규활동 요일',
@@ -138,24 +148,17 @@ final List<AdminMenuSection> adminMenuSections = [
         builder: (_) => const ScheduleAdminPage(),
       ),
       AdminMenuItem(
-        icon: Icons.sports_tennis_outlined,
-        label: '자유활동 기간 설정',
-        // free_period_page(새 화면, free_period_admin): 진행 중/예정/지난 기간 목록, 기간 추가와 수정과 삭제
-        description: '자유활동 기간을 추가하고 지워요',
-        builder: (_) => const FreePeriodAdminPage(),
-      ),
-      AdminMenuItem(
-        icon: Icons.wallet_outlined,
-        label: '회비 관리',
-        // dues_page: 조별(미배정 포함) 탭, 납부 완료 수, 부원별 납부 체크, 전체 초기화
-        description: '조별 회비 납부를 확인해요',
-        builder: (_) => const DuesPage(),
+        icon: Icons.restart_alt,
+        label: '새 학기 조 편성',
+        // semester_page(새 화면, S10-2): 1 지난 학기 정리(영향 요약과 "초기화" 입력 확인) / 2 가능 요일 받기 안내 / 3 자동 배정(미리보기, 부원별 조 바꾸기, 확정, 확정 뒤 직접 정하기)
+        description: '새 학기를 시작하고 조를 자동으로 나눠요',
+        builder: (_) => const SemesterPage(),
       ),
     ],
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 항목 12개를 업무 5묶음의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
+/// 운영진의 "운영" 탭 화면. 운영 항목 13개를 쓰는 때에 따른 3구역의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
 /// - 묶음마다 구역 제목과 그 아래 타일들이다. 구조(묶음, 기능, 순서, 이동 경로)는 [adminMenuSections]가 정한다
 /// - **배치**: 폭이 충분하고 글자가 크지 않으면 2열 격자다. 한 묶음의 마지막 줄에 타일이 하나만 남으면 그 타일은

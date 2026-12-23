@@ -6,6 +6,7 @@ import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../members/member_detail_page.dart';
+import '../semester_admin/semester_admin_page.dart';
 import '../members/members_provider.dart';
 import 'group_messages.dart';
 import 'group_models.dart';
@@ -28,6 +29,7 @@ class SemesterPreset {
     this.openUnsubmitted = false,
     this.search = '',
     this.snack,
+    this.showScheduleHint = false,
   });
 
   final bool openReset;
@@ -47,6 +49,9 @@ class SemesterPreset {
   final bool openUnsubmitted;
   final String search;
   final String? snack;
+
+  /// 초기화가 성공한 직후처럼 "학기 일정도 등록했나요?" 안내를 처음부터 보인다
+  final bool showScheduleHint;
 }
 
 /// 운영 메뉴 "새 학기 조 편성": 새 학기를 시작하며 지난 학기를 정리하고, 가능 요일을 받은 뒤 조를 자동으로 나눈다.
@@ -72,6 +77,9 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
   );
   int? _filterGroupId;
   bool _presetShown = false;
+
+  /// 초기화가 성공한 직후 한 번 보이는 "학기 일정도 등록했나요?" 안내. 화면 안에만 두고 저장하지 않는다
+  late bool _scheduleHint = widget.preset?.showScheduleHint ?? false;
 
   SemesterNotifier get _n => ref.read(semesterProvider.notifier);
 
@@ -106,7 +114,9 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
       initialText: p?.resetText ?? '',
       submitOnOpen: p?.resetSubmitOnOpen ?? false,
     );
-    if (done) _toast('지난 학기를 정리했어요.');
+    if (!done) return;
+    _toast('지난 학기를 정리했어요.');
+    if (mounted) setState(() => _scheduleHint = true);
   }
 
   Future<void> _confirm({bool checked = false}) async {
@@ -321,6 +331,37 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
       child: SmashInlineNotice(title: '방금 정리했어요', message: lines.join('\n')),
     );
   }
+
+  /// 초기화 직후 한 번: 학기 일정 등록을 잊지 않게 알린다. "학기 일정 보기"는 학기 일정 화면으로 가고, "나중에"는 닫는다
+  Widget _scheduleHintCard() => SmashPanel(
+    variant: SmashPanelVariant.tinted,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _heading('학기 일정도 등록했나요?'),
+        const SizedBox(height: SmashSpacing.xs),
+        _caption('학기 일정을 등록하면 그 기간에만 활동 투표가 올라와요.'),
+        const SizedBox(height: SmashSpacing.md),
+        SmashButton(
+          label: '학기 일정 보기',
+          size: SmashButtonSize.medium,
+          onPressed: () {
+            setState(() => _scheduleHint = false);
+            Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const SemesterAdminPage()),
+            );
+          },
+        ),
+        const SizedBox(height: SmashSpacing.xs),
+        SmashButton(
+          label: '나중에',
+          variant: SmashButtonVariant.text,
+          size: SmashButtonSize.medium,
+          onPressed: () => setState(() => _scheduleHint = false),
+        ),
+      ],
+    ),
+  );
 
   Widget _step1(SemesterState state) => _step('1. 지난 학기 정리', [
     _caption('새 학기를 시작할 때 한 번만 해요. 지난 학기의 조 배정, 가능 요일, 조장과 부조장 자리가 지워져요.'),
@@ -1043,6 +1084,10 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                       _statusCard(state),
                       const SizedBox(height: SmashSpacing.md),
                       _step1(state),
+                      if (_scheduleHint) ...[
+                        const SizedBox(height: SmashSpacing.md),
+                        _scheduleHintCard(),
+                      ],
                       const SizedBox(height: SmashSpacing.md),
                       _step2(),
                       const SizedBox(height: SmashSpacing.md),

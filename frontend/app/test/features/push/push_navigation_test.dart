@@ -414,6 +414,61 @@ void main() {
     });
   });
 
+  group('회비(DUES)와 학기(SEMESTER) 알림 → 홈', () {
+    for (final type in ['DUES', 'SEMESTER']) {
+      testWidgets('$type: 알림을 누르면 홈 탭이 보이고 화면이 쌓이지 않는다', (tester) async {
+        await start(tester);
+        await goTab(tester, '일정');
+        await tapAndSettle(tester, {'type': type});
+        expect(find.byType(HomeTabView), findsOneWidget);
+        expect(find.byType(PollDetailPage), findsNothing);
+        expect(find.byType(SettlementPage), findsNothing);
+        await back(tester);
+        expect(find.byType(HomeTabView), findsOneWidget);
+      });
+
+      testWidgets('$type: 앱이 꺼져 있다가 알림으로 시작해도 홈 탭이다', (tester) async {
+        await start(tester, initial: {'type': type});
+        expect(find.byType(HomeTabView), findsOneWidget);
+      });
+
+      testWidgets(
+        '$type: 다른 데이터가 같이 와도 홈 탭이고, 새 서버 호출을 만들지 않는다 (홈이 다시 만들어지며 받는 것 외)',
+        (tester) async {
+          await start(tester);
+          await tapAndSettle(tester, {'type': type, 'roundId': '3'});
+          expect(find.byType(HomeTabView), findsOneWidget);
+          expect(
+            http.requests.where((r) => r.path.contains('/polls/')),
+            isEmpty,
+          );
+        },
+      );
+
+      testWidgets('$type: 앱을 보고 있는 중에 오면 화면을 바꾸지 않고 아무것도 부르지 않는다', (
+        tester,
+      ) async {
+        await start(tester);
+        await goTab(tester, '일정');
+        activities.loadCalls.clear();
+        final before = http.requests.length;
+        source.deliver({'type': type});
+        await tester.pumpAndSettle();
+        expect(find.byType(HomeTabView), findsNothing, reason: '일정 탭 그대로');
+        expect(activities.loadCalls, isEmpty);
+        expect(http.requests.length, before);
+      });
+
+      testWidgets('$type: 로그아웃 상태에서는 로그인 뒤에 홈으로 간다', (tester) async {
+        await start(tester, loggedIn: false);
+        final before = http.requests.length;
+        await tapAndSettle(tester, {'type': type});
+        expect(find.byType(LoginPage), findsOneWidget);
+        expect(http.requests.length, before);
+      });
+    }
+  });
+
   group('모르는 알림', () {
     for (final data in <Map<String, Object?>>[
       {'type': 'SOMETHING_NEW'},
