@@ -137,6 +137,31 @@ class DuesRoundWebTest {
     }
 
     @Test
+    @DisplayName("납부 시작일: 만들기와 수정 요청에서 읽고(없으면 null), 응답에 payStartDate와 collectionStarted가 나간다")
+    void payStartDate_contract() throws Exception {
+        var summary = DuesRoundResponses.Summary.builder().id(3L)
+                .payStartDate(LocalDate.of(2099, 10, 28)).collectionStarted(false).build();
+        when(roundFacade.create(any())).thenReturn(summary);
+        when(roundFacade.update(eq(3L), any())).thenReturn(summary);
+        String withPayStart = ROUND.replace("}", ",\"payStartDate\":\"2099-10-28\"}");
+
+        mvc.perform(post("/api/v1/admin/dues/rounds").header("Authorization", ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(withPayStart))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.payStartDate").value("2099-10-28"))
+                .andExpect(jsonPath("$.data.collectionStarted").value(false));
+        mvc.perform(put("/api/v1/admin/dues/rounds/3").header("Authorization", ADMIN)
+                .contentType(MediaType.APPLICATION_JSON).content(ROUND)).andExpect(status().isOk());
+
+        verify(roundFacade).create(argThat(r -> LocalDate.of(2099, 10, 28).equals(r.getPayStartDate())));
+        verify(roundFacade).update(eq(3L), argThat(r -> r.getPayStartDate() == null));
+
+        mvc.perform(post("/api/v1/admin/dues/rounds").header("Authorization", ADMIN)
+                        .contentType(MediaType.APPLICATION_JSON).content(withPayStart.replace("2099-10-28", "10/28")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+    }
+
+    @Test
     @DisplayName("독촉: 본문이 없어도 되고(전체), groupId를 주면 서비스로 전달되며 sentCount를 돌려준다")
     void reminders_bodyOptional() throws Exception {
         when(pushService.sendManualReminder(eq(1L), isNull(), any(LocalDate.class))).thenReturn(4);

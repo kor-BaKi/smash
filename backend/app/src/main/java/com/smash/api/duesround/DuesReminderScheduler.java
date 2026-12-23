@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.LocalDate;
 
-/** 매일 오전 9시(Asia/Seoul): 기한 3일 전과 당일의 자동 독촉, 개강 7일 전 조 미배정 알림 */
+/** 매일 오전 9시(Asia/Seoul): 납부 시작 알림, 기한 3일 전과 당일의 자동 독촉, 개강 7일 전 조 미배정 알림 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

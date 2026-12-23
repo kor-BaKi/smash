@@ -74,6 +74,7 @@ abstract class DuesTestBase {
     MyDuesService myDuesService;
     GroupAccountService accountService;
     DuesPushService pushService;
+    DuesRoundFacade facade;
 
     private int seq = 0;
 
@@ -96,6 +97,7 @@ abstract class DuesTestBase {
         accountService = tx(new GroupAccountService(accountRepository, groupRepository));
         pushService = new DuesPushService(roundRepository, logRepository, targetService, groupRepository,
                 userRepository, semesterRepository, fcmTokenRepository, fcmService);
+        facade = new DuesRoundFacade(roundService, pushService, clock);
     }
 
     /** 운영에서는 스프링이 @Transactional을 적용해 주므로, 직접 만든 서비스에도 같은 프록시를 씌운다 */

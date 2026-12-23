@@ -53,7 +53,7 @@ public class DuesRoundController {
     @PutMapping("/api/v1/admin/dues/rounds/{id}")
     public ResponseEntity<ApiResponse<Summary>> update(
             @PathVariable Long id, @RequestBody @Valid DuesRoundRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(roundService.update(id, request)));
+        return ResponseEntity.ok(ApiResponse.success(roundFacade.update(id, request)));
     }
 
     @DeleteMapping("/api/v1/admin/dues/rounds/{id}")

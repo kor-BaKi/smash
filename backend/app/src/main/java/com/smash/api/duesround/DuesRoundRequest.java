@@ -24,6 +24,9 @@ public class DuesRoundRequest {
     @NotNull(message = "납부 기한을 입력해주세요.")
     private LocalDate dueDate;
 
+    /** 납부 시작일. 안 보내면 만들 때는 오늘, 수정할 때는 기존 값 (옛 앱은 보내지 않는다) */
+    private LocalDate payStartDate;
+
     private Integer baseFee;
     private Integer perSessionFee;
 
