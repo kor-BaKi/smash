@@ -16,17 +16,19 @@ class SettlementToss {
       '토스 앱을 열 수 없어요. 계좌번호를 복사했어요. 직접 송금해 주세요.';
 
   /// `supertoss://send?bank=은행&accountNo=계좌번호(하이픈 없음)&amount=1인당 금액`.
-  /// 금액은 서버가 준 1인당 금액을 그대로 쓴다. 한글과 공백은 %로 인코딩한다 (공백이 '+'가 되지 않게 직접 인코딩).
+  /// 금액은 서버가 준 1인당 금액을 그대로 쓴다. [origin]은 회비 송금처럼 출처를 밝힐 때만 붙인다 (택시 정산은 붙이지 않는다). 한글과 공백은 %로 인코딩한다 (공백이 '+'가 되지 않게 직접 인코딩).
   static Uri uri({
     required String bank,
     required String accountNumber,
     required int amount,
+    String? origin,
   }) {
     final digits = accountNumber.replaceAll('-', '').trim();
     final query = [
       'bank=${Uri.encodeComponent(bank.trim())}',
       'accountNo=${Uri.encodeComponent(digits)}',
       'amount=$amount',
+      if (origin != null) 'origin=${Uri.encodeComponent(origin)}',
     ].join('&');
     return Uri(scheme: scheme, host: host, query: query);
   }
