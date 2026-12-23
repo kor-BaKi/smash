@@ -11,7 +11,7 @@ import 'package:app/features/application_form/application_form_manage_page.dart'
 import 'package:app/features/applications/applications_page.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/activity_admin/attendance_page.dart';
-import 'package:app/features/home/page/dues_page.dart';
+import 'package:app/features/dues_admin/dues_admin_page.dart';
 import 'package:app/features/free_period_admin/free_period_page.dart';
 import 'package:app/features/groups/groups_page.dart';
 import 'package:app/features/groups/semester_page.dart';
@@ -74,7 +74,7 @@ void main() {
     '정규활동 요일': ScheduleAdminPage,
     '자유활동 기간 설정': FreePeriodAdminPage,
     '학기 일정': SemesterAdminPage,
-    '회비 관리': DuesPage,
+    '회비 관리': DuesAdminPage,
   };
 
   const classNameOf = <String, String>{
@@ -90,7 +90,7 @@ void main() {
     '정규활동 요일': 'ScheduleAdminPage',
     '자유활동 기간 설정': 'FreePeriodAdminPage',
     '학기 일정': 'SemesterAdminPage',
-    '회비 관리': 'DuesPage',
+    '회비 관리': 'DuesAdminPage',
   };
 
   final allItems = adminMenuSections.expand((s) => s.items).toList();

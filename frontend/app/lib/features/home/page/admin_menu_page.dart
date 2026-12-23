@@ -4,6 +4,7 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../application_form/application_form_manage_page.dart';
+import '../../dues_admin/dues_admin_page.dart';
 import '../../free_period_admin/free_period_page.dart';
 import '../../semester_admin/semester_admin_page.dart';
 import '../../invite_code_admin/invite_code_page.dart';
@@ -11,7 +12,6 @@ import '../../schedule_admin/schedule_admin_page.dart';
 import '../../groups/groups_page.dart';
 import '../../groups/semester_page.dart';
 import '../../members/members_page.dart';
-import 'dues_page.dart';
 import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
 import '../../activity_admin/attendance_page.dart';
@@ -56,9 +56,9 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.wallet_outlined,
         label: '회비 관리',
-        // dues_page: 조별(미배정 포함) 탭, 납부 완료 수, 부원별 납부 체크, 전체 초기화
-        description: '조별 회비 납부를 확인해요',
-        builder: (_) => const DuesPage(),
+        // dues_admin_page(새 화면): 회차 목록, 회차 만들기와 수정과 삭제, 조 계좌
+        description: '회비 회차와 조 계좌를 관리해요',
+        builder: (_) => const DuesAdminPage(),
       ),
       AdminMenuItem(
         icon: Icons.fact_check_outlined,

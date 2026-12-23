@@ -61,7 +61,7 @@ void main() {
     '정규활동 요일': '활동이 생기는 요일을 켜고 꺼요',
     '자유활동 기간 설정': '자유활동 기간을 추가하고 고치고 지워요',
     '학기 일정': '학기 시작일과 종강일을 정해요. 이 기간에만 활동 투표가 올라와요',
-    '회비 관리': '조별 회비 납부를 확인해요',
+    '회비 관리': '회비 회차와 조 계좌를 관리해요',
   };
 
   test('3구역의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (항목 13개)', () {
@@ -497,7 +497,7 @@ void main() {
         '정규활동 요일': 'ScheduleAdminPage',
         '자유활동 기간 설정': 'FreePeriodAdminPage',
         '학기 일정': 'SemesterAdminPage',
-        '회비 관리': 'DuesPage',
+        '회비 관리': 'DuesAdminPage',
       };
       await show(tester);
       final context = tester.element(find.byType(AdminMenuPage));

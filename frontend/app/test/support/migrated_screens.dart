@@ -122,4 +122,15 @@ const migratedScreens = <String>[
   'lib/features/dues_member/dues_member_remote.dart', // S13-A 서버 호출
   'lib/core/format/bank_names.dart', // S13-A 은행 이름 목록과 토스 값 변환
   'lib/features/semester_admin/semester_current.dart', // S12-1 홈 방학 안내가 받는 학기 정보
+  'lib/features/dues_admin/dues_admin_page.dart', // S13-B1 회비 관리 첫 화면
+  'lib/features/dues_admin/dues_round_page.dart', // S13-B1 회차 상세
+  'lib/features/dues_admin/dues_round_form_page.dart', // S13-B1 회차 만들기와 수정
+  'lib/features/dues_admin/dues_round_form.dart', // S13-B1 만들기 입력값과 미리보기
+  'lib/features/dues_admin/dues_accounts_page.dart', // S13-B1 조 계좌 화면
+  'lib/features/dues_admin/dues_account_sheet.dart', // S13-B1 조 계좌 입력 시트
+  'lib/features/dues_admin/dues_admin_widgets.dart', // S13-B1 공통 조각과 확인 시트
+  'lib/features/dues_admin/dues_admin_messages.dart', // S13-B1 문구와 오류 종류
+  'lib/features/dues_admin/dues_admin_models.dart', // S13-B1 서버 모델과 입력 규칙
+  'lib/features/dues_admin/dues_admin_provider.dart', // S13-B1 상태와 쓰기
+  'lib/features/dues_admin/dues_admin_remote.dart', // S13-B1 서버 호출
 ];

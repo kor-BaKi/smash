@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/home/model/dues_model.dart';
 import 'package:app/features/home/model/group_model.dart';
+import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/dues_page.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -125,17 +126,10 @@ void main() {
   }
 
   Future<void> enterDues(WidgetTester tester) async {
-    // 운영 목록은 화면보다 길어서 "회비 관리" 줄은 스크롤해야 만들어진다
-    await tester.scrollUntilVisible(
-      find.text('회비 관리'),
-      120,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(
-      find.text('회비 관리'),
-    ); // 만들어지기만 한 줄이 아니라 눈에 보이는 자리로
-    await tester.pump();
-    await tester.tap(find.text('회비 관리'));
+    // 운영 메뉴의 "회비 관리"는 새 화면(DuesAdminPage)을 연다. 옛 화면은 S13-B2에서 지울 때까지 직접 열어 확인한다
+    Navigator.of(
+      tester.element(find.byType(AdminMenuPage)),
+    ).push<void>(MaterialPageRoute(builder: (_) => const DuesPage()));
     await tester.pump();
     for (var i = 0; i < 30; i++) {
       await tester.pump(const Duration(milliseconds: 50));

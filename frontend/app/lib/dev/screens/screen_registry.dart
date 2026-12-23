@@ -23,6 +23,7 @@ import 'my_dues_states.dart';
 import 'semester_admin_states.dart';
 import 'semester_states.dart';
 import 'schedule_rules_states.dart';
+import 'dues_admin_states.dart';
 import 'free_period_states.dart';
 import 'invite_code_states.dart';
 
@@ -54,6 +55,10 @@ final List<ScreenEntry> screenGalleryEntries = [
   scheduleAdminScreenEntry,
   freePeriodScreenEntry,
   semesterAdminScreenEntry,
+  duesAdminScreenEntry,
+  duesRoundScreenEntry,
+  duesRoundFormScreenEntry,
+  duesAccountsScreenEntry,
   myDuesCardScreenEntry,
   myDuesHistoryScreenEntry,
   inviteCodeScreenEntry,
