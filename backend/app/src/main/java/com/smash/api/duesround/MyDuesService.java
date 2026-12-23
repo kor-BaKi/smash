@@ -21,6 +21,7 @@ import com.smash.api.duesround.MyDuesResponses.*;
  * 내 회비 (부원). 대상: ACTIVE이고 삭제되지 않았고 조가 있으며 그 조의 요일 금액 행이 회차에 있는 부원.
  *
  * - 대상이 아니어도 목록 API(current, history)는 오류 없이 빈 목록을 준다 (조가 아직 없는 부원의 홈이 오류 화면이 되지 않게).
+ * - 납부 시작 전 회차는 부원에게 없는 것과 같다: 목록에 나오지 않고, opened와 confirm은 404.
  * - 회차를 가리키는 API(opened, confirm)는 대상이 아니면 404 RESOURCE_NOT_FOUND.
  * - 계좌는 내 조의 것만 내려간다 (다른 조의 group_id로 조회하는 경로가 없다).
  * 이 클래스에는 @Transactional이 없다 (상태 변경의 동시성 처리는 DuesPaymentService).
@@ -43,11 +44,11 @@ public class MyDuesService {
 
     /** 내가 대상인 회차 중 CONFIRMED가 아닌 것, 최신순 최대 2개 */
     public List<Current> current(Long userId) {
-        Mine mine = loadMine(userId);
+        LocalDate today = LocalDate.now(clock);
+        Mine mine = loadMine(userId, today);
         if (mine == null) {
             return List.of();
         }
-        LocalDate today = LocalDate.now(clock);
         Account account = accountOf(mine.group);
         MyGroup myGroup = MyGroup.builder().groupId(mine.group.getId())
                 .dayOfWeek(mine.group.getDayOfWeek()).timeSlot(mine.group.getTimeSlot()).build();
@@ -66,6 +67,7 @@ public class MyDuesService {
             result.add(Current.builder()
                     .roundId(round.getId()).name(round.getName())
                     .startDate(round.getStartDate()).endDate(round.getEndDate()).dueDate(round.getDueDate())
+                    .payStartDate(round.effectivePayStartDate())
                     .today(today).overdue(round.getDueDate().isBefore(today))
                     .sessionCount(amount.getSessionCount())
                     .baseFee(round.getBaseFee()).perSessionFee(round.getPerSessionFee())
@@ -82,7 +84,7 @@ public class MyDuesService {
 
     /** 내가 대상인 회차 최신순 최대 24개 */
     public List<HistoryItem> history(Long userId) {
-        Mine mine = loadMine(userId);
+        Mine mine = loadMine(userId, LocalDate.now(clock));
         if (mine == null) {
             return List.of();
         }
@@ -129,8 +131,8 @@ public class MyDuesService {
                         Map<Long, DuesRoundPayment> paymentByRound) {
     }
 
-    /** 내가 회비 대상이 될 수 있는 상태(ACTIVE, 조 있음)면 회차들과 내 금액, 내 상태를 한 번에 읽는다. 아니면 null */
-    private Mine loadMine(Long userId) {
+    /** 내가 회비 대상이 될 수 있는 상태(ACTIVE, 조 있음)면 납부가 시작된 회차들과 내 금액, 내 상태를 한 번에 읽는다. 아니면 null */
+    private Mine loadMine(Long userId, LocalDate today) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."));
         if (user.getStatus() != Status.ACTIVE || user.getDeletedAt() != null || user.getGroupId() == null) {
@@ -144,13 +146,16 @@ public class MyDuesService {
                 .collect(Collectors.toMap(DuesRoundAmount::getRoundId, a -> a, (a, b) -> a));
         Map<Long, DuesRoundPayment> paymentByRound = paymentRepository.findByUserId(userId).stream()
                 .collect(Collectors.toMap(DuesRoundPayment::getRoundId, p -> p, (a, b) -> a));
-        List<DuesRound> rounds = roundRepository.findAllByOrderByStartDateDescIdDesc();
+        List<DuesRound> rounds = roundRepository.findAllByOrderByStartDateDescIdDesc().stream()
+                .filter(r -> r.collectionStarted(today))
+                .toList();
         return new Mine(user, group, rounds, amountByRound, paymentByRound);
     }
 
     private void requireTarget(Long userId, Long roundId) {
-        Mine mine = loadMine(userId);
-        if (mine == null || !roundRepository.existsById(roundId) || !mine.amountByRound.containsKey(roundId)) {
+        Mine mine = loadMine(userId, LocalDate.now(clock));
+        if (mine == null || mine.rounds.stream().noneMatch(r -> r.getId().equals(roundId))
+                || !mine.amountByRound.containsKey(roundId)) {
             throw new BusinessException("RESOURCE_NOT_FOUND", "회비 대상이 아닙니다.");
         }
     }

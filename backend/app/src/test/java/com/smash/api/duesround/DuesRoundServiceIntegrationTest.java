@@ -272,7 +272,7 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
         var s = novemberRound(); // 4회, 13,000
 
         var req = request("11월", d(11, 2), d(11, 20), d(11, 18)); // 3회
-        var updated = roundService.update(s.getId(), req);
+        var updated = roundService.update(s.getId(), req).summary();
 
         assertThat(updated.getAmounts()).allSatisfy(a -> {
             assertThat(a.getSessionCount()).isEqualTo(3);
@@ -290,7 +290,7 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
         var s = roundService.create(req);
 
         var rename = request("이름만 변경", d(11, 2), d(11, 27), d(11, 22));
-        var updated = roundService.update(s.getId(), rename);
+        var updated = roundService.update(s.getId(), rename).summary();
 
         assertThat(updated.getName()).isEqualTo("이름만 변경");
         assertThat(amountOf(updated, DayOfWeek.MON).getAmount()).isEqualTo(10000);
@@ -305,7 +305,7 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
         var req = request("11월", d(11, 2), d(11, 27), d(11, 20));
         req.setPerSessionFee(3000);
 
-        var updated = roundService.update(s.getId(), req);
+        var updated = roundService.update(s.getId(), req).summary();
 
         assertThat(amountOf(updated, DayOfWeek.MON).getAmount()).isEqualTo(5000 + 3000 * 4);
     }
@@ -361,7 +361,7 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
         var req = request("새 이름", d(11, 2), d(11, 27), d(11, 25));
         req.setAmounts(List.of(amount(DayOfWeek.WED, 9000)));
 
-        var updated = roundService.update(s.getId(), req);
+        var updated = roundService.update(s.getId(), req).summary();
 
         assertThat(updated.getName()).isEqualTo("새 이름");
         assertThat(updated.getDueDate()).isEqualTo(d(11, 25));
@@ -377,7 +377,7 @@ class DuesRoundServiceIntegrationTest extends DuesTestBase {
         var s = novemberRound(); // 기한 11/20
         clock.set(d(11, 25)); // 기한이 지난 뒤
 
-        var keepDue = roundService.update(s.getId(), request("이름", d(11, 2), d(11, 27), d(11, 20)));
+        var keepDue = roundService.update(s.getId(), request("이름", d(11, 2), d(11, 27), d(11, 20))).summary();
         assertThat(keepDue.getName()).isEqualTo("이름");
 
         assertCode(catchThrowable(() -> roundService.update(s.getId(), request("이름", d(11, 2), d(11, 27), d(11, 24)))),

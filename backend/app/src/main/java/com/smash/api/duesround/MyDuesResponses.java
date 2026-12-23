@@ -39,6 +39,7 @@ public final class MyDuesResponses {
         private LocalDate startDate;
         private LocalDate endDate;
         private LocalDate dueDate;
+        private LocalDate payStartDate;  // 납부 시작일
         private LocalDate today;
         private boolean overdue;   // 기한 < 오늘
         private int sessionCount;

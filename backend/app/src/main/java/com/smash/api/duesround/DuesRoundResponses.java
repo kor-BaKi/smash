@@ -84,6 +84,8 @@ public final class DuesRoundResponses {
         private LocalDate startDate;
         private LocalDate endDate;
         private LocalDate dueDate;
+        private LocalDate payStartDate;      // 납부 시작일
+        private boolean collectionStarted;   // 납부가 시작됐는가 (오늘 >= 납부 시작일)
         private int baseFee;
         private int perSessionFee;
         private List<AmountView> amounts;
@@ -120,6 +122,8 @@ public final class DuesRoundResponses {
         private LocalDate startDate;
         private LocalDate endDate;
         private LocalDate dueDate;
+        private LocalDate payStartDate;      // 납부 시작일
+        private boolean collectionStarted;   // 납부가 시작됐는가 (오늘 >= 납부 시작일)
         private int baseFee;
         private int perSessionFee;
         private List<AmountView> amounts;

@@ -9,7 +9,10 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** 독촉 푸시 발송 기록. 같은 회차, 종류, 범위, 날짜는 한 번만 (유니크 제약이 중복 발송을 막는다) */
+/**
+ * 회비 푸시 발송 기록. 같은 회차, 종류, 범위, 날짜는 한 번만 (유니크 제약이 중복 발송을 막는다).
+ * 시작 알림(START)은 날짜와 상관없이 회차당 한 번이라, 보내기 전에 기록이 있는지도 본다
+ */
 @Entity
 @Table(name = "dues_reminder_log",
         uniqueConstraints = @UniqueConstraint(

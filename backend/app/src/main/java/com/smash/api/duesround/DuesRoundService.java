@@ -133,6 +133,9 @@ public class DuesRoundService {
         if (f.due.isBefore(today)) {
             throw invalid("납부 기한은 오늘보다 앞일 수 없습니다.");
         }
+        LocalDate payStart = request.getPayStartDate() == null ? today : request.getPayStartDate();
+        checkNewPayStart(payStart, today);
+        checkPayStartNotAfterDue(payStart, f.due);
         rejectOutsideSemester(f.start, f.end);
 
         ActivityDayCalculator.Result result = planner.plan(f.start, f.end).result();
@@ -142,7 +145,7 @@ public class DuesRoundService {
         Map<DayOfWeek, Integer> overrides = overridesOf(request, result);
 
         DuesRound round = roundRepository.save(DuesRound.builder()
-                .name(f.name).startDate(f.start).endDate(f.end).dueDate(f.due)
+                .name(f.name).startDate(f.start).endDate(f.end).dueDate(f.due).payStartDate(payStart)
                 .baseFee(f.baseFee).perSessionFee(f.perSessionFee).build());
 
         List<DuesRoundAmount> rows = new ArrayList<>();
@@ -154,11 +157,15 @@ public class DuesRoundService {
                     .sessionCount(count).amount(amount).build());
         }
         amountRepository.saveAll(rows);
-        return summary(round, rows);
+        return summary(round, rows, today);
+    }
+
+    /** 수정 결과. startedNow: 이 수정으로 납부 시작일이 오늘이 돼서 지금 걷기 시작했다 (시작 알림을 보낼 때) */
+    public record UpdateResult(Summary summary, boolean startedNow) {
     }
 
     @Transactional
-    public Summary update(Long id, DuesRoundRequest request) {
+    public UpdateResult update(Long id, DuesRoundRequest request) {
         DuesRound round = findRound(id);
         Fields f = validateFields(request);
         LocalDate today = today();
@@ -168,6 +175,19 @@ public class DuesRoundService {
         if (!f.due.equals(round.getDueDate()) && f.due.isBefore(today)) {
             throw invalid("납부 기한은 오늘보다 앞일 수 없습니다.");
         }
+
+        // 납부 시작일: 활동 기간의 시작 여부와는 따로, 납부가 시작되기 전에만 바꿀 수 있다
+        boolean wasCollecting = round.collectionStarted(today);
+        LocalDate payStart = request.getPayStartDate() == null
+                ? round.effectivePayStartDate() : request.getPayStartDate();
+        boolean payStartChanged = !payStart.equals(round.effectivePayStartDate());
+        if (payStartChanged) {
+            if (wasCollecting) {
+                throw invalid("납부가 시작된 회차는 납부 시작일을 바꿀 수 없습니다.");
+            }
+            checkNewPayStart(payStart, today);
+        }
+        checkPayStartNotAfterDue(payStart, f.due);
 
         List<DuesRoundAmount> existing = amountRepository.findByRoundId(id);
 
@@ -180,6 +200,9 @@ public class DuesRoundService {
             }
             round.rename(f.name);
             round.changeDueDate(f.due);
+            if (payStartChanged) {
+                round.changePayStartDate(payStart);
+            }
             Map<DayOfWeek, DuesRoundAmount> byDay = existing.stream()
                     .collect(Collectors.toMap(DuesRoundAmount::getDayOfWeek, a -> a));
             for (DuesRoundRequest.AmountItem item : amountItems(request)) {
@@ -190,7 +213,7 @@ public class DuesRoundService {
                 checkAmount(item.getAmount());
                 row.changeAmount(item.getAmount());
             }
-            return summary(round, existing);
+            return updateResult(round, existing, wasCollecting, today);
         }
 
         // 시작 전 회차: 기간, 기한, 단가, 금액 모두 수정
@@ -211,6 +234,9 @@ public class DuesRoundService {
 
         round.rename(f.name);
         round.changeDueDate(f.due);
+        if (payStartChanged) {
+            round.changePayStartDate(payStart);
+        }
         round.changePeriod(f.start, f.end, f.baseFee, f.perSessionFee);
 
         Map<DayOfWeek, DuesRoundAmount> byDay = existing.stream()
@@ -241,7 +267,7 @@ public class DuesRoundService {
                 amountRepository.delete(row);
             }
         }
-        return summary(round, result2);
+        return updateResult(round, result2, wasCollecting, today);
     }
 
     @Transactional
@@ -264,8 +290,9 @@ public class DuesRoundService {
         Map<Long, List<DuesRoundAmount>> amounts = rounds.isEmpty() ? Map.of()
                 : amountRepository.findByRoundIdIn(rounds.stream().map(DuesRound::getId).toList()).stream()
                 .collect(Collectors.groupingBy(DuesRoundAmount::getRoundId));
+        LocalDate today = today();
         return rounds.stream()
-                .map(r -> summary(r, amounts.getOrDefault(r.getId(), List.of())))
+                .map(r -> summary(r, amounts.getOrDefault(r.getId(), List.of()), today))
                 .toList();
     }
 
@@ -304,6 +331,7 @@ public class DuesRoundService {
         return Detail.builder()
                 .id(round.getId()).name(round.getName())
                 .startDate(round.getStartDate()).endDate(round.getEndDate()).dueDate(round.getDueDate())
+                .payStartDate(round.effectivePayStartDate()).collectionStarted(round.collectionStarted(today()))
                 .baseFee(round.getBaseFee()).perSessionFee(round.getPerSessionFee())
                 .amounts(amountViews(targets.amounts()))
                 .groups(groups).totalExpectedAmount(total).members(members)
@@ -359,6 +387,18 @@ public class DuesRoundService {
         checkAmount(per);
         checkPeriod(r.getStartDate(), r.getEndDate());
         return new Fields(name, r.getStartDate(), r.getEndDate(), r.getDueDate(), base, per);
+    }
+
+    private static void checkNewPayStart(LocalDate payStart, LocalDate today) {
+        if (payStart.isBefore(today)) {
+            throw invalid("납부 시작일은 오늘보다 앞일 수 없습니다.");
+        }
+    }
+
+    private static void checkPayStartNotAfterDue(LocalDate payStart, LocalDate due) {
+        if (payStart.isAfter(due)) {
+            throw invalid("납부 시작일은 납부 기한보다 늦을 수 없습니다.");
+        }
     }
 
     private void checkPeriod(LocalDate start, LocalDate end) {
@@ -474,10 +514,16 @@ public class DuesRoundService {
                 .toList();
     }
 
-    private static Summary summary(DuesRound r, List<DuesRoundAmount> rows) {
+    private static UpdateResult updateResult(DuesRound r, List<DuesRoundAmount> rows, boolean wasCollecting,
+                                             LocalDate today) {
+        return new UpdateResult(summary(r, rows, today), !wasCollecting && r.collectionStarted(today));
+    }
+
+    private static Summary summary(DuesRound r, List<DuesRoundAmount> rows, LocalDate today) {
         return Summary.builder()
                 .id(r.getId()).name(r.getName())
                 .startDate(r.getStartDate()).endDate(r.getEndDate()).dueDate(r.getDueDate())
+                .payStartDate(r.effectivePayStartDate()).collectionStarted(r.collectionStarted(today))
                 .baseFee(r.getBaseFee()).perSessionFee(r.getPerSessionFee())
                 .amounts(amountViews(rows))
                 .build();

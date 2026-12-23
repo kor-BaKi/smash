@@ -27,8 +27,10 @@ import java.util.function.Function;
  * - 토큰이 없는 사용자는 건너뛰고(보낸 인원에 세지 않는다), 한 사람의 실패가 나머지를 막지 않는다.
  * - 회비 푸시는 "정산 알림" 설정(settlementNotification)을 따른다: 꺼 둔 사용자는 FcmService가 보내지 않는다.
  *   개강 알림(임원용)은 "활동 알림" 설정을 따른다.
- * - 독촉은 미납(기록 없음 또는 NONE)에게만 보낸다. 1차(OPENED)와 2차(CONFIRMED)는 제외한다.
+ * - 시작 알림과 독촉은 미납(기록 없음 또는 NONE)에게만 보낸다. 1차(OPENED)와 2차(CONFIRMED)는 제외한다.
  * - 같은 회차, 종류, 범위, 날짜의 독촉은 한 번만: 발송 전에 dues_reminder_log를 먼저 넣고(유니크 제약), 이미 있으면 보내지 않는다.
+ * - 시작 알림은 회차당 한 번이다. 독촉과 같이 기록을 먼저 남기고 보내므로, 보내다 실패해도 다시 보내지 않는다.
+ * - 납부 시작 전 회차에는 아무것도 보내지 않고, 시작 알림이 나간 날에는 자동 독촉을 보내지 않는다.
  * - 이 클래스에는 @Transactional이 없다: 로그 INSERT는 바로 커밋되고, 푸시 중 실패가 로그를 되돌리지 않는다.
  */
 @Slf4j
@@ -50,10 +52,14 @@ public class DuesPushService {
 
     // ---------------------------------------------------------------- 회차 시작 안내
 
-    /** 회차를 만든 직후, 대상 부원 전원에게 그 부원의 금액과 기한을 알린다 */
-    public int notifyRoundStarted(Long roundId) {
+    /**
+     * 납부가 시작된 회차의 미납 부원에게 그 부원의 금액과 기한을 알린다. 회차당 한 번만 보낸다.
+     * 시작 전이거나 기한이 지났거나 이미 보냈으면 보내지 않는다 (0)
+     */
+    public int notifyRoundStarted(Long roundId, LocalDate today) {
         DuesRound round = roundRepository.findById(roundId).orElse(null);
-        if (round == null) {
+        if (round == null || !round.collectionStarted(today) || round.getDueDate().isBefore(today)
+                || logRepository.existsByRoundIdAndKind(roundId, ReminderKind.START)) {
             return 0;
         }
         DuesTargetService.Targets targets = targetService.resolve(roundId);
@@ -61,17 +67,41 @@ public class DuesPushService {
         for (DuesTargetService.Target t : targets.members()) {
             amountByUser.put(t.user().getId(), t.amount().getAmount());
         }
-        return sendDues(amountByUser.keySet(), roundId, "회비 안내",
+        DuesReminderLog claimed = claim(roundId, ReminderKind.START, SCOPE_ALL, today);
+        if (claimed == null) {
+            return 0; // 같은 때에 다른 요청이 먼저 보냈다
+        }
+        int sent = sendDues(unpaidUserIds(targets, null), roundId, "회비 안내",
                 userId -> String.format("%s 회비는 %,d원이에요. 납부 기한은 %s이에요.",
                         round.getName(), amountByUser.get(userId), monthDay(round.getDueDate())));
+        claimed.recordSent(sent);
+        logRepository.save(claimed);
+        return sent;
+    }
+
+    /** 납부가 시작됐는데 아직 알리지 않은 회차 전부. 09시에 서버가 꺼져 있었으면 다음 실행이 보낸다 */
+    int startNotices(LocalDate today) {
+        int total = 0;
+        for (DuesRound round : roundRepository.findStartNoticePending(today)) {
+            if (round.collectionStarted(today)) {
+                total += notifyRoundStarted(round.getId(), today);
+            }
+        }
+        return total;
     }
 
     // ---------------------------------------------------------------- 수동 독촉
 
-    /** 미납자에게만 보낸다. 같은 회차, 같은 범위(전체 또는 조), 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT) */
+    /**
+     * 미납자에게만 보낸다. 같은 회차, 같은 범위(전체 또는 조), 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT).
+     * 납부 시작 전이면 400 INVALID_INPUT이고 기록을 남기지 않는다
+     */
     public int sendManualReminder(Long roundId, Long groupId, LocalDate today) {
         DuesRound round = roundRepository.findById(roundId)
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "회차를 찾을 수 없습니다."));
+        if (!round.collectionStarted(today)) {
+            throw new BusinessException("INVALID_INPUT", "납부가 시작되기 전에는 독촉을 보낼 수 없습니다.");
+        }
         DuesTargetService.Targets targets = targetService.resolve(roundId);
 
         String scope = SCOPE_ALL;
@@ -99,8 +129,10 @@ public class DuesPushService {
 
     // ---------------------------------------------------------------- 매일 오전 9시
 
-    /** 자동 독촉(기한 3일 전, 당일)과 개강 알림. 한 가지가 실패해도 나머지는 계속한다 */
+    /** 납부 시작 알림, 자동 독촉(기한 3일 전, 당일), 개강 알림. 한 가지가 실패해도 나머지는 계속한다 */
     public void runDaily(LocalDate today) {
+        // 시작 알림이 먼저다: 오늘 시작 알림이 나간 회차에는 아래 자동 독촉을 보내지 않는다
+        runSafely("납부 시작 알림", () -> startNotices(today));
         runSafely("D-3 독촉", () -> autoReminders(today, ReminderKind.AUTO_D3, today.plusDays(3),
                 "회비 납부 안내",
                 r -> String.format("%s 회비 납부 기한이 3일 남았어요. (%s까지)", r.getName(), monthDay(r.getDueDate()))));
@@ -114,6 +146,10 @@ public class DuesPushService {
                       Function<DuesRound, String> body) {
         int total = 0;
         for (DuesRound round : roundRepository.findByDueDate(dueDate)) {
+            if (!round.collectionStarted(today)
+                    || logRepository.existsByRoundIdAndKindAndSentDate(round.getId(), ReminderKind.START, today)) {
+                continue; // 납부 시작 전이거나, 오늘 시작 알림이 이미 나갔다
+            }
             DuesReminderLog claimed = claim(round.getId(), kind, SCOPE_ALL, today);
             if (claimed == null) {
                 continue; // 오늘 이미 보냈다

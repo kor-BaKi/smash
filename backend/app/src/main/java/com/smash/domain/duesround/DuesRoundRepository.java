@@ -20,4 +20,11 @@ public interface DuesRoundRepository extends JpaRepository<DuesRound, Long> {
     Optional<DuesRound> findFirstByEndDateBeforeOrderByEndDateDesc(LocalDate date);
 
     List<DuesRound> findByDueDate(LocalDate dueDate);
+
+    // 시작 알림을 보낸 적 없고 기한이 안 지난 회차. 납부가 시작됐는지는 DuesRound.collectionStarted로 본다.
+    // 납부 시작일이 NULL인 회차(옛 서버가 만든 것)는 만들 때 이미 알렸으므로 뺀다
+    @Query("SELECT r FROM DuesRound r WHERE r.payStartDate IS NOT NULL AND r.dueDate >= :today " +
+            "AND NOT EXISTS (SELECT 1 FROM DuesReminderLog l WHERE l.roundId = r.id " +
+            "AND l.kind = com.smash.domain.duesround.ReminderKind.START) ORDER BY r.id ASC")
+    List<DuesRound> findStartNoticePending(@Param("today") LocalDate today);
 }

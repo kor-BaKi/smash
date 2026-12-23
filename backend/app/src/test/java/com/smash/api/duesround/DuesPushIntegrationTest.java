@@ -2,6 +2,7 @@ package com.smash.api.duesround;
 
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.duesround.DuesLevel;
+import com.smash.domain.duesround.DuesReminderLog;
 import com.smash.domain.duesround.ReminderKind;
 import com.smash.domain.group.DayOfWeek;
 import com.smash.domain.group.Group;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,27 +48,35 @@ class DuesPushIntegrationTest extends DuesTestBase {
         for (User u : new User[]{none, opened, confirmed, tueNone}) {
             token(u);
         }
-        var round = novemberRound();
+        var round = facade.create(request("11월 1차", d(11, 2), d(11, 27), d(11, 20))); // 오늘부터 걷는다 (시작 알림도 나간다)
         paymentService.raise(round.getId(), opened.getId(), DuesLevel.OPENED, opened.getId());
         paymentService.raise(round.getId(), confirmed.getId(), DuesLevel.CONFIRMED, confirmed.getId());
+        assertThat(reminderLogs()).isEmpty();
         clearInvocations(fcmService);
         return new Setup(round, mon, tue, none, opened, confirmed, tueNone);
+    }
+
+    /** 시작 알림 기록을 뺀 독촉 기록 */
+    private List<DuesReminderLog> reminderLogs() {
+        return logRepository.findAll().stream().filter(l -> l.getKind() != ReminderKind.START).toList();
     }
 
     // ---------------------------------------------------------------- 회차 시작 푸시
 
     @Test
-    @DisplayName("회차 시작: 대상 부원 전원에게 그 부원의 금액과 기한을 보낸다 (이름은 없다)")
-    void roundStarted_allTargets() {
+    @DisplayName("회차 시작: 미납 부원에게 그 부원의 금액과 기한을 보낸다 (이름은 없다)")
+    void roundStarted_unpaidTargets() {
         Setup s = setup();
+        logRepository.deleteAll(); // 아직 알리지 않은 상태로
 
-        int sent = pushService.notifyRoundStarted(s.round().getId());
+        int sent = pushService.notifyRoundStarted(s.round().getId(), TODAY);
 
-        assertThat(sent).isEqualTo(4);
+        assertThat(sent).isEqualTo(2); // 1차와 2차는 뺀다
         ArgumentCaptor<String> title = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Map<String, String>> data = ArgumentCaptor.forClass(Map.class);
-        verify(fcmService, times(4)).sendSettlementNotification(anyLong(), title.capture(), body.capture(), data.capture());
+        verifySentOnlyTo(s.none(), s.tueNone());
+        verify(fcmService, times(2)).sendSettlementNotification(anyLong(), title.capture(), body.capture(), data.capture());
         assertThat(title.getAllValues()).containsOnly("회비 안내");
         assertThat(body.getAllValues()).allSatisfy(b -> {
             assertThat(b).contains("13,000원").contains("11월 20일");
@@ -88,7 +98,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         token(withToken);
         var round = novemberRound();
 
-        int sent = pushService.notifyRoundStarted(round.getId());
+        int sent = pushService.notifyRoundStarted(round.getId(), TODAY);
 
         assertThat(sent).isEqualTo(1);
         verifySentOnlyTo(withToken);
@@ -98,12 +108,14 @@ class DuesPushIntegrationTest extends DuesTestBase {
     @DisplayName("회차 시작: 한 사람의 전송 실패가 나머지를 막지 않는다")
     void roundStarted_oneFailureDoesNotStopOthers() {
         Setup s = setup();
+        logRepository.deleteAll();
         doThrow(new RuntimeException("fcm down")).when(fcmService)
                 .sendSettlementNotification(eq(s.none().getId()), anyString(), anyString(), anyMap());
 
-        int sent = pushService.notifyRoundStarted(s.round().getId());
+        int sent = pushService.notifyRoundStarted(s.round().getId(), TODAY);
 
-        assertThat(sent).isEqualTo(3);
+        assertThat(sent).isEqualTo(1);
+        verify(fcmService).sendSettlementNotification(eq(s.tueNone().getId()), anyString(), anyString(), anyMap());
     }
 
     @Test
@@ -115,15 +127,15 @@ class DuesPushIntegrationTest extends DuesTestBase {
         doThrow(new RuntimeException("boom")).when(fcmService)
                 .sendSettlementNotification(anyLong(), anyString(), anyString(), anyMap());
         DuesPushService exploding = mock(DuesPushService.class);
-        when(exploding.notifyRoundStarted(anyLong())).thenThrow(new RuntimeException("push exploded"));
-        DuesRoundFacade facade = new DuesRoundFacade(roundService, exploding);
+        when(exploding.notifyRoundStarted(anyLong(), any())).thenThrow(new RuntimeException("push exploded"));
+        DuesRoundFacade facade = new DuesRoundFacade(roundService, exploding, clock);
 
         var saved = facade.create(request("11월", d(11, 2), d(11, 27), d(11, 20)));
 
         assertThat(saved.getId()).isNotNull();
         assertThat(roundRepository.findById(saved.getId())).isPresent();
         assertThat(amountRepository.findByRoundId(saved.getId())).hasSize(5);
-        verify(exploding).notifyRoundStarted(saved.getId());
+        verify(exploding).notifyRoundStarted(saved.getId(), TODAY);
     }
 
     @Test
@@ -131,7 +143,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
     void facade_noPushWhenSaveFails() {
         activateAllDays();
         DuesPushService spy = mock(DuesPushService.class);
-        DuesRoundFacade facade = new DuesRoundFacade(roundService, spy);
+        DuesRoundFacade facade = new DuesRoundFacade(roundService, spy, clock);
 
         assertThat(catchThrowable(() -> facade.create(request("x", d(11, 27), d(11, 2), d(11, 20)))))
                 .isInstanceOf(BusinessException.class);
@@ -190,7 +202,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         assertThat(pushService.sendManualReminder(s.round().getId(), s.mon().getId(), TODAY)).isEqualTo(1);
         // 다음 날은 다시 가능
         assertThat(pushService.sendManualReminder(s.round().getId(), null, TODAY.plusDays(1))).isEqualTo(2);
-        assertThat(logRepository.count()).isEqualTo(3);
+        assertThat(reminderLogs()).hasSize(3);
     }
 
     @Test
@@ -205,7 +217,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
                 () -> pushService.sendManualReminder(s.round().getId(), 98765L, TODAY))).getCode())
                 .isEqualTo("RESOURCE_NOT_FOUND");
         assertThat(fridayGroup.getId()).isNotNull();
-        assertThat(logRepository.count()).isZero();
+        assertThat(reminderLogs()).isEmpty();
     }
 
     @Test
@@ -215,7 +227,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
 
         pushService.sendManualReminder(s.round().getId(), null, TODAY);
 
-        var log = logRepository.findAll().get(0);
+        var log = reminderLogs().get(0);
         assertThat(log.getKind()).isEqualTo(ReminderKind.MANUAL);
         assertThat(log.getScopeKey()).isEqualTo("ALL");
         assertThat(log.getSentCount()).isEqualTo(2);
@@ -232,7 +244,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 17));
 
         verifySentOnlyTo(s.none(), s.tueNone());
-        assertThat(logRepository.findAll()).singleElement()
+        assertThat(reminderLogs()).singleElement()
                 .satisfies(l -> assertThat(l.getKind()).isEqualTo(ReminderKind.AUTO_D3));
     }
 
@@ -244,7 +256,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 20));
 
         verifySentOnlyTo(s.none(), s.tueNone());
-        assertThat(logRepository.findAll()).singleElement()
+        assertThat(reminderLogs()).singleElement()
                 .satisfies(l -> assertThat(l.getKind()).isEqualTo(ReminderKind.AUTO_D0));
     }
 
@@ -257,7 +269,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 21));
 
         verifyNoInteractions(fcmService);
-        assertThat(logRepository.count()).isZero();
+        assertThat(reminderLogs()).isEmpty();
     }
 
     @Test
@@ -269,7 +281,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 17));
 
         verifySentOnlyTo(s.none(), s.tueNone());
-        assertThat(logRepository.count()).isEqualTo(1);
+        assertThat(reminderLogs()).hasSize(1);
     }
 
     @Test
@@ -281,7 +293,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 20));
 
         verify(fcmService, times(2)).sendSettlementNotification(eq(s.none().getId()), anyString(), anyString(), anyMap());
-        assertThat(logRepository.count()).isEqualTo(2);
+        assertThat(reminderLogs()).hasSize(2);
     }
 
     @Test
@@ -306,7 +318,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         pushService.runDaily(d(11, 17));
 
         verify(fcmService).sendSettlementNotification(eq(s.tueNone().getId()), anyString(), anyString(), anyMap());
-        assertThat(logRepository.findAll().get(0).getSentCount()).isEqualTo(1);
+        assertThat(reminderLogs().get(0).getSentCount()).isEqualTo(1);
     }
 
     // ---------------------------------------------------------------- 개강 알림
