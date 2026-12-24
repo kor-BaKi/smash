@@ -31,6 +31,8 @@ import java.util.function.Function;
  * - 같은 회차, 종류, 범위, 날짜의 독촉은 한 번만: 발송 전에 dues_reminder_log를 먼저 넣고(유니크 제약), 이미 있으면 보내지 않는다.
  * - 시작 알림은 회차당 한 번이다. 독촉과 같이 기록을 먼저 남기고 보내므로, 보내다 실패해도 다시 보내지 않는다.
  * - 납부 시작 전 회차에는 아무것도 보내지 않고, 시작 알림이 나간 날에는 자동 독촉을 보내지 않는다.
+ * - 만들기와 수정 직후의 시작 알림, 수동 독촉은 요청 안에서 기록까지만 남기고 발송은 DuesPushDispatcher에 맡긴다.
+ *   매일 09시 작업은 지금 스레드에서 차례대로 보낸다 (시작 알림이 먼저, 그다음 자동 독촉).
  * - 이 클래스에는 @Transactional이 없다: 로그 INSERT는 바로 커밋되고, 푸시 중 실패가 로그를 되돌리지 않는다.
  */
 @Slf4j
@@ -49,33 +51,55 @@ public class DuesPushService {
     private final SemesterRepository semesterRepository;
     private final FcmTokenRepository fcmTokenRepository;
     private final FcmService fcmService;
+    private final DuesPushDispatcher dispatcher;
 
     // ---------------------------------------------------------------- 회차 시작 안내
 
+    /** 자리를 차지한 시작 알림. 같은 스레드에서만 쓴다: 다른 스레드에는 id만 넘긴다 */
+    private record StartClaim(Long logId, DuesRound round, DuesTargetService.Targets targets) {
+    }
+
     /**
      * 납부가 시작된 회차의 미납 부원에게 그 부원의 금액과 기한을 알린다. 회차당 한 번만 보낸다.
-     * 시작 전이거나 기한이 지났거나 이미 보냈으면 보내지 않는다 (0)
+     * 시작 전이거나 기한이 지났거나 이미 보냈으면 보내지 않는다 (0). 다 보낸 뒤에 돌아온다 (매일 09시 작업이 쓴다)
      */
     public int notifyRoundStarted(Long roundId, LocalDate today) {
+        StartClaim claimed = claimRoundStart(roundId, today);
+        return claimed == null ? 0 : sendRoundStarted(claimed.logId(), claimed.round(), claimed.targets());
+    }
+
+    /** notifyRoundStarted와 같은 규칙이지만 기록만 남기고 바로 돌아온다. 발송은 따로 한다 (만들기와 수정 직후) */
+    public void requestRoundStarted(Long roundId, LocalDate today) {
+        StartClaim claimed = claimRoundStart(roundId, today);
+        if (claimed == null) {
+            return;
+        }
+        Long logId = claimed.logId();
+        dispatcher.dispatch("시작 알림 roundId=" + roundId, () -> roundRepository.findById(roundId)
+                .ifPresent(round -> sendRoundStarted(logId, round, targetService.resolve(roundId))));
+    }
+
+    private StartClaim claimRoundStart(Long roundId, LocalDate today) {
         DuesRound round = roundRepository.findById(roundId).orElse(null);
         if (round == null || !round.collectionStarted(today) || round.getDueDate().isBefore(today)
                 || logRepository.existsByRoundIdAndKind(roundId, ReminderKind.START)) {
-            return 0;
+            return null;
         }
         DuesTargetService.Targets targets = targetService.resolve(roundId);
+        DuesReminderLog claimed = claim(roundId, ReminderKind.START, SCOPE_ALL, today);
+        return claimed == null ? null // 같은 때에 다른 요청이 먼저 보냈다
+                : new StartClaim(claimed.getId(), round, targets);
+    }
+
+    private int sendRoundStarted(Long logId, DuesRound round, DuesTargetService.Targets targets) {
         Map<Long, Integer> amountByUser = new HashMap<>();
         for (DuesTargetService.Target t : targets.members()) {
             amountByUser.put(t.user().getId(), t.amount().getAmount());
         }
-        DuesReminderLog claimed = claim(roundId, ReminderKind.START, SCOPE_ALL, today);
-        if (claimed == null) {
-            return 0; // 같은 때에 다른 요청이 먼저 보냈다
-        }
-        int sent = sendDues(unpaidUserIds(targets, null), roundId, "회비 안내",
+        int sent = sendDues(unpaidUserIds(targets, null), round.getId(), "회비 안내",
                 userId -> String.format("%s 회비는 %,d원이에요. 납부 기한은 %s이에요.",
                         round.getName(), amountByUser.get(userId), monthDay(round.getDueDate())));
-        claimed.recordSent(sent);
-        logRepository.save(claimed);
+        logRepository.updateSentCount(logId, sent);
         return sent;
     }
 
@@ -94,7 +118,10 @@ public class DuesPushService {
 
     /**
      * 미납자에게만 보낸다. 같은 회차, 같은 범위(전체 또는 조), 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT).
-     * 납부 시작 전이면 400 INVALID_INPUT이고 기록을 남기지 않는다
+     * 납부 시작 전이면 400 INVALID_INPUT이고 기록을 남기지 않는다.
+     * 기록을 남기면 바로 돌아오고 발송은 따로 한다.
+     *
+     * @return 알림 대상 인원: 요청한 때에 미납이고 기기가 등록된 부원 수 (실제로 받은 인원은 아니다)
      */
     public int sendManualReminder(Long roundId, Long groupId, LocalDate today) {
         DuesRound round = roundRepository.findById(roundId)
@@ -113,18 +140,27 @@ public class DuesPushService {
             scope = String.valueOf(groupId);
         }
 
+        int targetCount = withToken(unpaidUserIds(targets, groupId)).size();
         DuesReminderLog claimed = claim(roundId, ReminderKind.MANUAL, scope, today);
         if (claimed == null) {
             throw new BusinessException("REMINDER_ALREADY_SENT", "오늘은 이미 같은 범위에 독촉을 보냈습니다.");
         }
+        Long logId = claimed.getId();
+        dispatcher.dispatch("독촉 roundId=" + roundId + " 범위=" + scope,
+                () -> sendManual(logId, roundId, groupId));
+        return targetCount;
+    }
 
-        Set<Long> unpaid = unpaidUserIds(targets, groupId);
-        int sent = sendDues(unpaid, roundId, "회비 납부 안내",
+    /** 미납자를 다시 조회해서 보낸다: 기다리는 사이에 낸 부원에게는 가지 않는다 */
+    private void sendManual(Long logId, Long roundId, Long groupId) {
+        DuesRound round = roundRepository.findById(roundId).orElse(null);
+        if (round == null) {
+            return; // 기다리는 사이에 회차가 지워졌다
+        }
+        int sent = sendDues(unpaidUserIds(targetService.resolve(roundId), groupId), roundId, "회비 납부 안내",
                 userId -> String.format("%s 회비를 아직 내지 않았다면 확인해 주세요. 납부 기한은 %s이에요.",
                         round.getName(), monthDay(round.getDueDate())));
-        claimed.recordSent(sent);
-        logRepository.save(claimed);
-        return sent;
+        logRepository.updateSentCount(logId, sent);
     }
 
     // ---------------------------------------------------------------- 매일 오전 9시
@@ -224,11 +260,17 @@ public class DuesPushService {
     private int sendDues(Collection<Long> userIds, Long roundId, String title, Function<Long, String> body) {
         int sent = 0;
         for (Long userId : withToken(userIds)) {
+            if (Thread.currentThread().isInterrupted()) {
+                log.warn("서버 종료로 회비 푸시를 멈춥니다: roundId={}, 보낸 인원={}", roundId, sent);
+                break;
+            }
             try {
                 fcmService.sendSettlementNotification(userId, title, body.apply(userId), PushData.dues(roundId));
                 sent++;
             } catch (Exception e) {
-                log.warn("회비 푸시 전송 실패: userId={}, roundId={}", userId, roundId, e);
+                // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
+                log.warn("회비 푸시 전송 실패: userId={}, roundId={}, 오류={}",
+                        userId, roundId, e.getClass().getSimpleName());
             }
         }
         return sent;

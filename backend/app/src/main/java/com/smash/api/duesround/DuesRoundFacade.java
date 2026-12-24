@@ -10,7 +10,7 @@ import java.time.LocalDate;
 /**
  * 회차를 저장한 뒤, 오늘 납부가 시작됐으면 시작 푸시를 보낸다 (시작일이 미래면 매일 09시 작업이 보낸다).
  * @Transactional이 없다: DuesRoundService의 create와 update가 반환될 때 이미 커밋돼 있고,
- * 푸시 실패(예외)는 잡아서 로그만 남기므로 저장도 응답도 그대로다.
+ * 발송은 다른 스레드가 하므로 응답은 기다리지 않는다. 기록을 남기다 실패해도 로그만 남기므로 저장도 응답도 그대로다.
  */
 @Slf4j
 @Service
@@ -39,7 +39,7 @@ public class DuesRoundFacade {
 
     private void notifyStarted(Long roundId) {
         try {
-            pushService.notifyRoundStarted(roundId, LocalDate.now(clock));
+            pushService.requestRoundStarted(roundId, LocalDate.now(clock));
         } catch (Exception e) {
             log.error("회차 시작 푸시 실패: roundId={}", roundId, e);
         }

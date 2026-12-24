@@ -204,7 +204,7 @@ class DuesPayStartIntegrationTest extends DuesTestBase {
         verifyNoInteractions(push);
 
         withMock.update(id, march(feb(18), feb(26)));
-        verify(push).notifyRoundStarted(id, feb(18));
+        verify(push).requestRoundStarted(id, feb(18));
     }
 
     @Test

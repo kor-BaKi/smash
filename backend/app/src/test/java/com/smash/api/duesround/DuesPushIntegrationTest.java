@@ -127,7 +127,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         doThrow(new RuntimeException("boom")).when(fcmService)
                 .sendSettlementNotification(anyLong(), anyString(), anyString(), anyMap());
         DuesPushService exploding = mock(DuesPushService.class);
-        when(exploding.notifyRoundStarted(anyLong(), any())).thenThrow(new RuntimeException("push exploded"));
+        doThrow(new RuntimeException("push exploded")).when(exploding).requestRoundStarted(anyLong(), any());
         DuesRoundFacade facade = new DuesRoundFacade(roundService, exploding, clock);
 
         var saved = facade.create(request("11월", d(11, 2), d(11, 27), d(11, 20)));
@@ -135,7 +135,7 @@ class DuesPushIntegrationTest extends DuesTestBase {
         assertThat(saved.getId()).isNotNull();
         assertThat(roundRepository.findById(saved.getId())).isPresent();
         assertThat(amountRepository.findByRoundId(saved.getId())).hasSize(5);
-        verify(exploding).notifyRoundStarted(saved.getId(), TODAY);
+        verify(exploding).requestRoundStarted(saved.getId(), TODAY);
     }
 
     @Test
