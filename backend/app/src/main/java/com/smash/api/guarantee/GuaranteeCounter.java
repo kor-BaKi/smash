@@ -1,11 +1,11 @@
 package com.smash.api.guarantee;
 
+import com.smash.api.activity.ActiveSlots;
 import com.smash.api.activity.ActivityDayCalculator;
 import com.smash.api.semester.SemesterService;
 import com.smash.domain.activity.ActivityRepository;
 import com.smash.domain.activity.ActivityRow;
 import com.smash.domain.activity.ActivityScheduleRepository;
-import com.smash.domain.activity.ActivitySchedule;
 import com.smash.domain.activity.ActivityType;
 import com.smash.domain.activity.FreePeriod;
 import com.smash.domain.activity.FreePeriodRepository;
@@ -27,8 +27,10 @@ import java.util.function.Predicate;
  * 조의 보장 횟수 = 기간 안에서 그 조 요일의 날짜 중
  * - 학기가 등록돼 있는데 학기 밖인 날은 어떤 경우에도 세지 않는다.
  * - 이미 활동 행이 있는 날: 정규(REGULAR)이고 취소되지 않았을 때만 센다 (자유활동 행, 취소 행은 안 센다).
- * - 활동 행이 없고 오늘 이후(오늘 포함)인 날: 규칙으로 예측한다 (그 요일에 활성 일정이 있고, 자유활동 기간이 아님).
- * - 활동 행이 없고 오늘 이전인 날: 세지 않는다.
+ * - 활동 행이 없고 내일 이후인 날: 규칙으로 예측한다 (그 조의 요일과 시간대에 켜진 일정이 있고, 자유활동 기간이 아님).
+ *   일정 판정은 활동을 실제로 만드는 ActivityScheduler와 같은 ActiveSlots를 쓴다.
+ * - 활동 행이 없고 오늘이거나 오늘 이전인 날: 세지 않는다. 오늘 활동은 자정에 이미 만들어졌으므로, 행이 없으면 활동이 없는 날이다
+ *   (활동 요일 낮에 일정을 켜면 그날은 활동이 생기지 않는다. 세면 다음 날 분모가 다시 줄어든다).
  * 날짜 계산은 회비 미리보기와 같은 ActivityDayCalculator를 쓴다.
  */
 @Service
@@ -69,12 +71,7 @@ public class GuaranteeCounter {
         LocalDate max = periods.stream().map(GuaranteePeriod::endDate).max(Comparator.naturalOrder()).orElseThrow();
         LocalDate today = periodService.today();
 
-        Set<DayOfWeek> activeDays = EnumSet.noneOf(DayOfWeek.class);
-        for (ActivitySchedule schedule : scheduleRepository.findAll()) {
-            if (schedule.isActive()) {
-                activeDays.add(schedule.getDayOfWeek());
-            }
-        }
+        ActiveSlots activeSlots = ActiveSlots.of(scheduleRepository.findAll());
         List<FreePeriod> freePeriods = freePeriodRepository.findOverlapping(min, max);
         Predicate<LocalDate> semesterRule = semesterService.activityDayRule();
 
@@ -85,7 +82,7 @@ public class GuaranteeCounter {
         }
 
         for (GuaranteePeriod period : periods) {
-            // 다섯 요일 모두 활성으로 두고 날짜를 나눈다 (행이 이미 있는 비활성 요일 날짜도 봐야 해서). 예측만 활성 요일로 제한한다
+            // 다섯 요일 모두 활성으로 두고 날짜를 나눈다 (행이 이미 있는 비활성 요일 날짜도 봐야 해서). 예측만 켜진 요일과 시간대로 제한한다
             ActivityDayCalculator.Result plan = ActivityDayCalculator.calculate(
                     period.startDate(), period.endDate(), EnumSet.allOf(DayOfWeek.class), freePeriods, semesterRule);
             for (Group group : groups) {
@@ -97,7 +94,7 @@ public class GuaranteeCounter {
                         ActivityRow row = groupRows.get(date);
                         if (row != null) {
                             count += countable(row) ? 1 : 0;
-                        } else if (!date.isBefore(today) && activeDays.contains(group.getDayOfWeek())) {
+                        } else if (date.isAfter(today) && activeSlots.hasActivity(group, date)) {
                             count++;
                         }
                     }

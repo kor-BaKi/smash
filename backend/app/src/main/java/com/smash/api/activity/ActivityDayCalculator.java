@@ -19,7 +19,7 @@ import java.util.function.Predicate;
  *   학기 판정은 SemesterService.activityDayRule()과 같은 규칙이다 (등록된 학기가 0개면 항상 true).
  * - 한 날짜가 학기 밖이면서 자유활동이면 학기 밖으로만 기록한다 (활동 자체가 안 만들어지는 날).
  *
- * 요일 비교는 이 한 곳에 둔다. ActivityScheduler와 ActivityCalendarService에 복사된 비교는 이번에는 건드리지 않는다.
+ * 날짜를 활동 요일로 바꾸는 규칙(toGroupDay)은 이 한 곳에 둔다. 시간대까지 보는 판정은 ActiveSlots에 있다.
  */
 public final class ActivityDayCalculator {
 

@@ -5,7 +5,6 @@ import com.smash.api.semester.SemesterService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
-import com.smash.domain.activity.ActivitySchedule;
 import com.smash.domain.activity.ActivityScheduleRepository;
 import com.smash.domain.activity.ActivityType;
 import com.smash.domain.activity.FreePeriod;
@@ -90,10 +89,10 @@ public class ActivityCalendarService {
         // 학기 밖(방학)에는 활동이 만들어지지 않으므로 예측도 하지 않는다 (등록된 학기가 없으면 제한 없음)
         Predicate<LocalDate> activityDay = semesterService.activityDayRule();
 
-        boolean scheduleActive = activityScheduleRepository
+        // 일정 판정은 활동을 실제로 만드는 ActivityScheduler와 같은 ActiveSlots를 쓴다
+        ActiveSlots activeSlots = ActiveSlots.of(activityScheduleRepository
                 .findByDayOfWeekAndTimeSlot(group.getDayOfWeek(), group.getTimeSlot())
-                .map(ActivitySchedule::isActive)
-                .orElse(false);
+                .stream().toList());
 
         // 날짜를 하루씩 순회하므로 날짜당 한 건만 나오고, 월 경계에서도 중복되지 않는다
         List<ActivityCalendarResponse.Day> days = new ArrayList<>();
@@ -107,7 +106,7 @@ public class ActivityCalendarService {
                         .isCancelled(actual.isCancelled())
                         .isProjected(false)
                         .build());
-            } else if (date.isAfter(today) && scheduleActive && matchesWeekday(group, date)
+            } else if (date.isAfter(today) && activeSlots.hasActivity(group, date)
                     && activityDay.test(date)) {
                 // 활동은 당일에만 생성되므로, 미래는 스케줄러의 생성 규칙대로 계산한다
                 days.add(ActivityCalendarResponse.Day.builder()
@@ -130,12 +129,6 @@ public class ActivityCalendarService {
                 .activities(days)
                 .freePeriods(freePeriods)
                 .build();
-    }
-
-    // ActivityScheduler.createActivitiesFor 와 같은 요일 비교 (MON ~ FRI)
-    private boolean matchesWeekday(Group group, LocalDate date) {
-        return group.getDayOfWeek().name()
-                .equals(date.getDayOfWeek().name().substring(0, 3));
     }
 
     // ActivityScheduler.resolveActivityType 과 같은 규칙: 자유 활동 기간이면 FREE

@@ -1,5 +1,7 @@
 package com.smash.scheduler;
 
+import com.smash.api.activity.ActiveSlots;
+import com.smash.api.activity.ActivityDayCalculator;
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
 import com.smash.api.semester.SemesterService;
@@ -111,17 +113,12 @@ public class ActivityScheduler {
             return;
         }
 
-        // 그 날짜 요일에 해당하는 활성 일정 조회
-        List<ActivitySchedule> schedules = scheduleRepository.findAllOrderByDayOfWeek()
-                .stream()
-                .filter(s -> s.isActive() && s.getDayOfWeek().name().equals(
-                        date.getDayOfWeek().name().substring(0, 3)))
-                .toList();
+        // 그 날짜에 켜져 있는 시간대 (보장 횟수와 달력의 예측도 같은 판정을 쓴다)
+        List<TimeSlot> slots = ActiveSlots.of(scheduleRepository.findAllOrderByDayOfWeek()).on(date);
 
-        for (ActivitySchedule schedule : schedules) {
+        for (TimeSlot slot : slots) {
             // 해당 요일+시간대의 조 조회
-            groupRepository.findByDayOfWeekAndTimeSlot(
-                            schedule.getDayOfWeek(), schedule.getTimeSlot())
+            groupRepository.findByDayOfWeekAndTimeSlot(ActivityDayCalculator.toGroupDay(date), slot)
                     .ifPresent(group -> createActivityIfNotExists(group, date));
         }
 

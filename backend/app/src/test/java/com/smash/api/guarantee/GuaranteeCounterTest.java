@@ -200,8 +200,8 @@ class GuaranteeCounterTest extends GuaranteeTestBase {
     }
 
     @Test
-    @DisplayName("오늘 이전이면서 행이 없는 날은 세지 않는다. 오늘 행이 없으면 예측으로 센다")
-    void pastWithoutRow_notCounted_todayWithoutRow_counted() {
+    @DisplayName("오늘과 오늘 이전 중 행이 없는 날은 세지 않는다 (오늘 활동은 자정에 이미 만들어진다). 내일부터는 예측으로 센다")
+    void pastOrTodayWithoutRow_notCounted() {
         activateAllDays();
         var period = decRound();
         regular(mon13, dec(7));
@@ -209,8 +209,10 @@ class GuaranteeCounterTest extends GuaranteeTestBase {
 
         assertThat(guaranteedOf(mon13, period)).isEqualTo(2); // 12/7(행), 12/14(예측)
 
-        today(dec(14)); // 12/14 당일, 행 없음 → 예측
+        today(dec(13)); // 하루 전까지는 예측
         assertThat(guaranteedOf(mon13, period)).isEqualTo(2);
+        today(dec(14)); // 12/14 당일, 행 없음 → 활동이 없는 날
+        assertThat(guaranteedOf(mon13, period)).isEqualTo(1);
         today(dec(15));
         assertThat(guaranteedOf(mon13, period)).isEqualTo(1);
     }
