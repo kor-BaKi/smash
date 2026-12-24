@@ -1,11 +1,11 @@
 package com.smash.api.fcm;
 
-import com.google.firebase.FirebaseOptions;
 import com.smash.api.poll.PollRequest;
 import com.smash.api.poll.PollService;
 import com.smash.api.transport.TaxiSettlementRequest;
 import com.smash.api.transport.TaxiSettlementService;
 import com.smash.common.crypto.FieldCrypto;
+import com.smash.config.FcmConfig;
 import com.smash.domain.activity.*;
 import com.smash.domain.group.DayOfWeek;
 import com.smash.domain.group.Group;
@@ -82,7 +82,7 @@ abstract class PushTestBase {
 
     @BeforeEach
     void wire() {
-        firebase.start(FirebaseOptions.builder().setCredentials(FakeFirebase.CREDENTIALS));
+        firebase.start(FcmConfig.options(FakeFirebase.CREDENTIALS)); // 운영과 같은 설정
         fcmService = new FcmService(tokenRepository, userRepository, settingRepository);
         dispatcher = new PushDispatcher(txManager);
         wireServices();

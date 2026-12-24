@@ -15,6 +15,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import java.net.SocketTimeoutException;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 한 명에게 보내다 예외가 나도 나머지는 받고, 실패 로그에 개인정보가 없다 */
@@ -96,5 +99,21 @@ class PushFailureTest extends PushTestBase {
         assertFailureLogIsClean("활동 마감 알림 전송 실패");
         assertThat(logs.list).anySatisfy(e ->
                 assertThat(e.getFormattedMessage()).contains("activityId=" + activity.getId()));
+    }
+
+    @Test
+    @DisplayName("Firebase 요청마다 연결 5초, 응답 10초 제한이 실제로 걸리고, 시간 초과는 다시 보내지 않고 다음 사람으로 넘어간다")
+    void timeout_isSetAndNotRetried() {
+        firebase.onSend = token -> {
+            if (token.equals("나고장-tok")) {
+                throw new SocketTimeoutException("timeout");
+            }
+        };
+
+        pollService.create(first.getId(), pollRequest("회식", true));
+        finishSending();
+
+        assertThat(firebase.timeouts).hasSize(3).containsOnly(List.of(5_000, 10_000)); // 세 명에게 한 번씩
+        assertThat(sentTokens()).containsExactly("가부원-tok", "다부원-tok");
     }
 }
