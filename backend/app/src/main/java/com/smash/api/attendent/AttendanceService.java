@@ -5,6 +5,8 @@ import com.smash.api.guarantee.GuaranteePeriod;
 import com.smash.api.guarantee.GuaranteePeriodService;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.ActivityRepository;
+import com.smash.domain.activity.ActivityRow;
+import com.smash.domain.activity.ActivityType;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
 import com.smash.domain.participation.Participation;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -49,14 +52,14 @@ public class AttendanceService {
         int guaranteedCount = activityRepository
                 .findRegularActivitiesByGroupAndMonth(groupId, start, end).size();
 
-        // 해당 조 부원 목록
-        List<User> members = userRepository.findByGroupId(groupId);
+        // 해당 조의 활동 중인 부원과 각자의 충족 횟수
+        List<User> members = userRepository.findActiveMembersByGroupId(groupId);
 
+        Map<Long, Integer> fulfilledByUser = fulfilledBetween(members, start, end);
         List<AttendanceResponse.MemberAttendance> memberAttendances = new ArrayList<>();
 
         for (User member : members) {
-            int fulfilled = participationRepository
-                    .countFulfilledByUserAndMonth(member.getId(), start, end);
+            int fulfilled = fulfilledByUser.getOrDefault(member.getId(), 0);
             int shortfall = Math.max(0, guaranteedCount - fulfilled);
 
             memberAttendances.add(AttendanceResponse.MemberAttendance.builder()
@@ -87,18 +90,17 @@ public class AttendanceService {
         LocalDate end = yearMonth.atEndOfMonth();
 
         List<Group> allGroups = groupRepository.findAll();
+        List<User> allMembers = activeMembersWithGroup();
+        Map<Long, List<User>> membersByGroup = allMembers.stream().collect(Collectors.groupingBy(User::getGroupId));
+        Map<Long, Integer> guaranteedByGroup = regularActivitiesBetween(allGroups, start, end);
+        Map<Long, Integer> fulfilledByUser = fulfilledBetween(allMembers, start, end);
         List<ShortfallResponse> result = new ArrayList<>();
 
-
         for (Group group : allGroups) {
-            int guaranteedCount = activityRepository
-                    .findRegularActivitiesByGroupAndMonth(group.getId(), start, end).size();
+            int guaranteedCount = guaranteedByGroup.getOrDefault(group.getId(), 0);
 
-            List<User> members = userRepository.findByGroupId(group.getId());
-
-            for (User member : members) {
-                int fulfilled = participationRepository
-                        .countFulfilledByUserAndMonth(member.getId(), start, end);
+            for (User member : membersByGroup.getOrDefault(group.getId(), List.of())) {
+                int fulfilled = fulfilledByUser.getOrDefault(member.getId(), 0);
                 int shortfall = Math.max(0, guaranteedCount - fulfilled);
 
                 if (shortfall > 0) {
@@ -152,7 +154,7 @@ public class AttendanceService {
     }
 
     // ------------------------------------------------------------------------------------------
-    // date 경로: 그 날짜의 보장 기간과 고정 분모. year/month 경로(위)는 그대로 둔다
+    // date 경로: 그 날짜의 보장 기간과 고정 분모
     // ------------------------------------------------------------------------------------------
 
     // E-1 (date). 조별 충족 현황
@@ -165,7 +167,7 @@ public class AttendanceService {
         LocalDate today = periodService.today();
         boolean ended = period.endedBefore(today);
 
-        List<User> members = userRepository.findByGroupId(groupId);
+        List<User> members = userRepository.findActiveMembersByGroupId(groupId);
         int guaranteed = guaranteeCounter.guaranteed(List.of(group), List.of(period)).of(groupId, period);
         var fulfilled = guaranteeCounter.fulfilled(members.stream().map(User::getId).toList(), List.of(period));
 
@@ -198,14 +200,10 @@ public class AttendanceService {
         PeriodView view = PeriodView.of(period, today);
 
         List<Group> groups = groupRepository.findAll();
-        Map<Long, List<User>> membersByGroup = new HashMap<>();
-        List<Long> userIds = new ArrayList<>();
-        for (User user : userRepository.findByGroupIdIsNotNull()) {
-            membersByGroup.computeIfAbsent(user.getGroupId(), k -> new ArrayList<>()).add(user);
-            userIds.add(user.getId());
-        }
+        List<User> members = activeMembersWithGroup();
+        Map<Long, List<User>> membersByGroup = members.stream().collect(Collectors.groupingBy(User::getGroupId));
         var guaranteed = guaranteeCounter.guaranteed(groups, List.of(period));
-        var fulfilled = guaranteeCounter.fulfilled(userIds, List.of(period));
+        var fulfilled = guaranteeCounter.fulfilled(members.stream().map(User::getId).toList(), List.of(period));
 
         List<ShortfallResponse> result = new ArrayList<>();
         for (Group group : groups) {
@@ -251,6 +249,39 @@ public class AttendanceService {
                         .period(view)
                         .build());
             }
+        }
+        return result;
+    }
+
+    // 조가 있는 활동 중(ACTIVE)이고 삭제되지 않은 부원. 타조참과 같은 기준이다
+    private List<User> activeMembersWithGroup() {
+        return userRepository.findAllActiveMembers().stream().filter(u -> u.getGroupId() != null).toList();
+    }
+
+    // 조별 정규이고 취소되지 않은 활동 수 (조 수와 상관없이 조회 한 번)
+    private Map<Long, Integer> regularActivitiesBetween(List<Group> groups, LocalDate start, LocalDate end) {
+        Map<Long, Integer> result = new HashMap<>();
+        if (groups.isEmpty()) {
+            return result;
+        }
+        for (ActivityRow row : activityRepository.findRowsByGroupIdsBetween(
+                groups.stream().map(Group::getId).toList(), start, end)) {
+            if (row.activityType() == ActivityType.REGULAR && !row.cancelled()) {
+                result.merge(row.groupId(), 1, Integer::sum);
+            }
+        }
+        return result;
+    }
+
+    // 부원별 충족(REGULAR + CARRYOVER) 횟수 (부원 수와 상관없이 조회 한 번)
+    private Map<Long, Integer> fulfilledBetween(List<User> members, LocalDate start, LocalDate end) {
+        Map<Long, Integer> result = new HashMap<>();
+        if (members.isEmpty()) {
+            return result;
+        }
+        for (Object[] row : participationRepository.findFulfilledDates(
+                members.stream().map(User::getId).toList(), start, end)) {
+            result.merge((Long) row[0], 1, Integer::sum);
         }
         return result;
     }

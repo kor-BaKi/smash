@@ -11,14 +11,17 @@ import com.smash.domain.group.DayOfWeek;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.TimeSlot;
 import com.smash.domain.participation.ParticipationType;
+import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import org.hibernate.SessionFactory;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -250,6 +253,24 @@ class AttendanceByDateTest extends GuaranteeTestBase {
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getGuaranteed()).isEqualTo(5); // 11/2(행), 11/9, 11/16, 11/23, 11/30 (오늘 11/3 이후는 예측)
         assertThat(result.get(0).getPeriod().getKind()).isEqualTo(PeriodKind.CALENDAR);
+    }
+
+    @Test
+    @DisplayName("date 경로도 활동 중(ACTIVE)이고 삭제되지 않은 부원만 나온다 (조별 현황, 미달 목록)")
+    void byDate_activeOnly() {
+        scenario();
+        for (Status status : new Status[]{Status.PENDING, Status.REJECTED}) {
+            User u = user(status.name(), mon13);
+            ReflectionTestUtils.setField(u, "status", status);
+        }
+        ReflectionTestUtils.setField(user("삭제", mon13), "deletedAt", LocalDateTime.now());
+        flushClear();
+        today(dec(8));
+
+        assertThat(service.getAttendanceByDate(mon13.getId(), "2026-12-07").getMembers())
+                .extracting(AttendanceResponse.MemberAttendance::getName).containsExactly("가");
+        assertThat(service.getShortfallByDate("2026-12-07"))
+                .extracting(ShortfallResponse::getName).containsExactly("가");
     }
 
     // ---------------------------------------------------------------- 타조참
