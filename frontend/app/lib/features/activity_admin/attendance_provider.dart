@@ -1,34 +1,40 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_client.dart';
 import '../../core/api/attendance_api.dart';
-import '../../core/api/availability_api.dart';
 import '../home/model/attendance_model.dart';
 import '../home/model/availability_model.dart';
+import '../home/model/guarantee_period.dart';
+import '../home/provider/auth_provider.dart';
+import 'activity_day_model.dart' show addDays, serverDateText;
 import 'activity_day_provider.dart' show serverDayFromHeader;
 
-enum LoadStatus { idle, loading, ready, failed }
+enum LoadStatus { loading, ready, failed }
 
-/// 한 구역(조별, 미달, 타조참)의 불러오기 상태. 이전 값은 다시 받는 동안에도 남긴다
+/// 한 구역(조별, 남은 횟수, 타조참)의 상태. 이전 값은 다시 받는 동안에도 남긴다
 class Section<T> {
-  const Section({this.status = LoadStatus.idle, this.data, this.error});
+  const Section({this.status = LoadStatus.loading, this.data, this.error});
+  const Section.ready(T this.data) : status = LoadStatus.ready, error = null;
+  const Section.failed(this.error) : status = LoadStatus.failed, data = null;
 
   final LoadStatus status;
   final T? data;
   final Object? error;
 
-  Section<T> loading() => Section(status: LoadStatus.loading, data: data);
+  Section<T> loading() => Section(data: data);
 }
 
 enum AttendanceTab { group, shortfall, otherGroup }
 
 class AttendanceViewState {
   const AttendanceViewState({
-    required this.year,
-    required this.month,
-    this.serverMonth,
-    this.groups = const Section(),
+    this.phase = LoadStatus.loading,
+    this.error,
+    this.today,
+    this.date,
+    this.period,
+    this.moving = false,
+    this.moveFailures = 0,
+    this.groups = const [],
     this.selectedGroupId,
     this.group = const Section(),
     this.shortfall = const Section(),
@@ -36,30 +42,41 @@ class AttendanceViewState {
     this.tab = AttendanceTab.group,
   });
 
-  final int year;
-  final int month;
+  /// 화면 전체: 처음 기간을 알기 전에는 loading, 끝내 알지 못하면 failed
+  final LoadStatus phase;
+  final Object? error;
 
-  /// 서버가 알려 준 이번 달 (응답 머리글의 시각). 알기 전에는 null
-  final DateTime? serverMonth;
-  final Section<List<GroupItem>> groups;
+  /// 서버의 오늘 (응답 머리글)
+  final DateTime? today;
+
+  /// 보고 있는 기간을 부른 날짜. 세 조회가 모두 이 날짜를 보낸다
+  final DateTime? date;
+  final GuaranteePeriod? period;
+
+  /// 다른 기간을 받는 중 (받을 때까지 보던 기간을 그대로 보인다)
+  final bool moving;
+
+  /// 기간을 옮기지 못한 횟수. 화면이 바뀐 것을 보고 알린다
+  final int moveFailures;
+  final List<GroupItem> groups;
   final int? selectedGroupId;
   final Section<GroupAttendance> group;
   final Section<List<ShortfallMember>> shortfall;
   final Section<List<OtherGroupMember>> otherGroup;
   final AttendanceTab tab;
 
-  /// 서버의 이번 달보다 뒤로는 가지 않는다 (서버의 달을 모르면 넘어갈 수 있게 둔다)
-  bool get canGoNext {
-    final s = serverMonth;
-    if (s == null) return true;
-    return DateTime(year, month).isBefore(DateTime(s.year, s.month));
-  }
+  /// 끝난 기간에서만 다음으로 간다: 오늘이 든 기간이 마지막이다 (끝났는지는 서버가 판정한다)
+  bool get canGoNext => period?.ended ?? false;
 
   AttendanceViewState copyWith({
-    int? year,
-    int? month,
-    DateTime? serverMonth,
-    Section<List<GroupItem>>? groups,
+    LoadStatus? phase,
+    Object? error,
+    DateTime? today,
+    DateTime? date,
+    GuaranteePeriod? period,
+    bool? moving,
+    int? moveFailures,
+    List<GroupItem>? groups,
     int? selectedGroupId,
     Section<GroupAttendance>? group,
     Section<List<ShortfallMember>>? shortfall,
@@ -67,9 +84,13 @@ class AttendanceViewState {
     AttendanceTab? tab,
   }) {
     return AttendanceViewState(
-      year: year ?? this.year,
-      month: month ?? this.month,
-      serverMonth: serverMonth ?? this.serverMonth,
+      phase: phase ?? this.phase,
+      error: error ?? this.error,
+      today: today ?? this.today,
+      date: date ?? this.date,
+      period: period ?? this.period,
+      moving: moving ?? this.moving,
+      moveFailures: moveFailures ?? this.moveFailures,
       groups: groups ?? this.groups,
       selectedGroupId: selectedGroupId ?? this.selectedGroupId,
       group: group ?? this.group,
@@ -80,137 +101,164 @@ class AttendanceViewState {
   }
 }
 
-/// 출석 현황. 서버 호출은 [AttendanceApi]와 같다 (`GET /admin/attendance`, `/shortfall`, `/other-group`)와 `GET /groups`.
-/// 구역마다 요청 번호를 두어 늦게 도착한 이전 달/조의 응답이 지금 보는 값을 덮지 않는다
+/// 출석 현황. 서버 호출은 [AttendanceApi]뿐이다.
+///
+/// - 처음: 조 목록을 받으며 서버의 오늘을 알고, 그 날짜로 세 조회를 한 번에 부른다
+/// - 기간은 응답에서 읽는다. 남은 횟수와 타조참은 목록이 비면 기간도 없어서, 늘 기간을 주는 조별 조회를 함께 부른다.
+///   그래서 조 하나(내 조, 없으면 첫 조)를 처음부터 고른 채로 시작한다
+/// - 이전과 다음은 시작일 하루 전, 끝일 하루 뒤를 보낸다. 세 응답이 다 오면 기간과 내용을 한꺼번에 바꾼다
+/// - 새로 부르면 앞선 요청의 응답은 버린다. 옮기는 중에 또 누르면 이어서 옮긴다
 class AttendanceNotifier extends StateNotifier<AttendanceViewState> {
-  AttendanceNotifier(DateTime initialMonth)
-    : super(
-        AttendanceViewState(year: initialMonth.year, month: initialMonth.month),
-      );
+  AttendanceNotifier({this.myGroupId}) : super(const AttendanceViewState());
 
-  int _groupsSeq = 0;
+  final int? myGroupId;
+
+  int _viewSeq = 0;
   int _groupSeq = 0;
   int _shortfallSeq = 0;
   int _otherSeq = 0;
 
-  /// 처음 열 때: 조 목록과 이번 달의 세 구역을 받는다
+  /// 세 구역을 함께 받는 중인 날짜 (없으면 null)
+  DateTime? _loading;
+
+  /// 옮기는 중에 또 누른 칸 수. 도착한 기간에서 이어서 옮긴다 (이전은 음수)
+  int _queued = 0;
+
+  /// 처음 열 때와 전체 다시 시도
   Future<void> start() async {
-    await Future.wait([loadGroups(), _loadShortfall(), _loadOtherGroup()]);
-  }
-
-  Future<void> loadGroups() async {
-    final seq = ++_groupsSeq;
-    state = state.copyWith(groups: state.groups.loading());
+    final seq = ++_viewSeq;
+    state = AttendanceViewState(tab: state.tab);
     try {
-      final data = await AvailabilityApi.getGroups();
-      if (seq != _groupsSeq) return;
-      final groups = [
-        for (final e in data) GroupItem.fromJson(e as Map<String, dynamic>),
+      final (:groups, :dateHeader) = await AttendanceApi.getGroups();
+      if (!mounted || seq != _viewSeq) return;
+      final today = serverDayFromHeader(dateHeader);
+      // 자기 시계로 대신하지 않는다
+      if (today == null) throw const FormatException('date header');
+      final items = [
+        for (final e in groups) GroupItem.fromJson(e as Map<String, dynamic>),
       ];
+      if (items.isEmpty) {
+        state = state.copyWith(phase: LoadStatus.ready, today: today);
+        return;
+      }
+      final mine = items.where((g) => g.id == myGroupId).firstOrNull;
       state = state.copyWith(
-        groups: Section(status: LoadStatus.ready, data: groups),
+        groups: items,
+        today: today,
+        selectedGroupId: (mine ?? items.first).id,
       );
+      await _load(today);
     } catch (e) {
-      if (seq != _groupsSeq) return;
-      state = state.copyWith(
-        groups: Section(
-          status: LoadStatus.failed,
-          error: e,
-          data: state.groups.data,
-        ),
-      );
+      if (!mounted || seq != _viewSeq) return;
+      state = state.copyWith(phase: LoadStatus.failed, error: e);
     }
   }
 
-  Future<void> _loadShortfall() async {
-    final seq = ++_shortfallSeq;
-    final year = state.year, month = state.month;
-    state = state.copyWith(shortfall: state.shortfall.loading());
+  Future<Section<T>> _try<T>(Future<T> Function() fetch) async {
     try {
-      final response = await ApiClient.instance.get<dynamic>(
-        '/admin/attendance/shortfall',
-        queryParameters: {'year': year, 'month': month},
-      );
-      if (seq != _shortfallSeq) return;
-      _noteServerMonth(response);
-      final list = [
-        for (final e in (response.data as Map)['data'] as List)
-          ShortfallMember.fromJson(e as Map<String, dynamic>),
-      ]..sort((a, b) => a.name.compareTo(b.name));
-      state = state.copyWith(
-        shortfall: Section(status: LoadStatus.ready, data: list),
-      );
+      return Section.ready(await fetch());
     } catch (e) {
-      if (seq != _shortfallSeq) return;
-      state = state.copyWith(
-        shortfall: Section(status: LoadStatus.failed, error: e),
-      );
+      return Section.failed(e);
     }
   }
 
-  Future<void> _loadOtherGroup() async {
-    final seq = ++_otherSeq;
-    final year = state.year, month = state.month;
-    state = state.copyWith(otherGroup: state.otherGroup.loading());
-    try {
-      final data = await AttendanceApi.getOtherGroup(year: year, month: month);
-      if (seq != _otherSeq) return;
-      final list = [
-        for (final e in data)
-          OtherGroupMember.fromJson(e as Map<String, dynamic>),
-      ]..sort((a, b) => a.name.compareTo(b.name));
-      state = state.copyWith(
-        otherGroup: Section(status: LoadStatus.ready, data: list),
-      );
-    } catch (e) {
-      if (seq != _otherSeq) return;
-      state = state.copyWith(
-        otherGroup: Section(status: LoadStatus.failed, error: e),
-      );
-    }
-  }
-
-  Future<void> _loadGroupAttendance() async {
-    final id = state.selectedGroupId;
-    if (id == null) return;
-    final seq = ++_groupSeq;
-    final year = state.year, month = state.month;
-    state = state.copyWith(group: state.group.loading());
-    try {
-      final data = await AttendanceApi.getAttendance(
-        groupId: id,
-        year: year,
-        month: month,
-      );
-      if (seq != _groupSeq) return;
-      final att = GroupAttendance.fromJson(data);
-      final sorted = [...att.members]..sort((a, b) => a.name.compareTo(b.name));
-      state = state.copyWith(
-        group: Section(
-          status: LoadStatus.ready,
-          data: GroupAttendance(
-            groupId: att.groupId,
-            groupLabel: att.groupLabel,
-            year: att.year,
-            month: att.month,
-            guaranteedCount: att.guaranteedCount,
-            members: sorted,
+  Future<Section<GroupAttendance>> _fetchGroup(DateTime date, int groupId) =>
+      _try(
+        () async => GroupAttendance.fromJson(
+          await AttendanceApi.getAttendance(
+            groupId: groupId,
+            date: serverDateText(date),
           ),
         ),
       );
-    } catch (e) {
-      if (seq != _groupSeq) return;
-      state = state.copyWith(
-        group: Section(status: LoadStatus.failed, error: e),
-      );
+
+  Future<Section<List<ShortfallMember>>> _fetchShortfall(DateTime date) => _try(
+    () async => ShortfallMember.listFromJson(
+      await AttendanceApi.getShortfall(serverDateText(date)),
+    ),
+  );
+
+  Future<Section<List<OtherGroupMember>>> _fetchOther(DateTime date) => _try(
+    () async => OtherGroupMember.listFromJson(
+      await AttendanceApi.getOtherGroup(serverDateText(date)),
+    ),
+  );
+
+  /// [date]가 든 기간의 세 구역을 받아 한꺼번에 바꾼다
+  Future<void> _load(DateTime date) async {
+    final groupId = state.selectedGroupId;
+    if (groupId == null) return;
+    final seq = ++_viewSeq;
+    _loading = date;
+    final (group, shortfall, other) = await (
+      _fetchGroup(date, groupId),
+      _fetchShortfall(date),
+      _fetchOther(date),
+    ).wait;
+    if (!mounted || seq != _viewSeq) return;
+
+    final period =
+        group.data?.period ??
+        shortfall.data?.firstOrNull?.period ??
+        other.data?.firstOrNull?.period;
+    if (period == null) {
+      // 어느 기간인지 모른다: 보던 기간이 있으면 그대로 둔다
+      final moving = state.moving;
+      _loading = null;
+      _queued = 0;
+      state = state.period == null
+          ? state.copyWith(phase: LoadStatus.failed, error: group.error)
+          : state.copyWith(
+              moving: false,
+              moveFailures: state.moveFailures + (moving ? 1 : 0),
+            );
+      return;
     }
+    if (_queued != 0) {
+      final step = _queued.sign;
+      _queued -= step;
+      if (step < 0 || period.ended) return _go(period, step);
+      _queued = 0;
+    }
+
+    // 다시 받기가 한 구역에서 실패하면 보던 값을 둔다. 다른 기간의 값은 남기지 않는다
+    final same = state.period?.sameAs(period) ?? false;
+    Section<T> keep<T>(Section<T> old, Section<T> fresh) =>
+        same && fresh.status == LoadStatus.failed && old.data != null
+        ? Section.ready(old.data as T)
+        : fresh;
+    _loading = null;
+    _groupSeq++;
+    _shortfallSeq++;
+    _otherSeq++;
+    state = state.copyWith(
+      phase: LoadStatus.ready,
+      date: date,
+      period: period,
+      moving: false,
+      group: state.group.data?.groupId == groupId
+          ? keep(state.group, group)
+          : group,
+      shortfall: keep(state.shortfall, shortfall),
+      otherGroup: keep(state.otherGroup, other),
+    );
   }
 
-  void _noteServerMonth(Response<dynamic> response) {
-    final day = serverDayFromHeader(response.headers.value('date'));
-    if (day != null && state.serverMonth == null) {
-      state = state.copyWith(serverMonth: DateTime(day.year, day.month));
+  /// 시작일 하루 전 또는 끝일 하루 뒤가 든 기간으로
+  Future<void> _go(GuaranteePeriod from, int step) =>
+      _load(step < 0 ? addDays(from.start, -1) : addDays(from.end, 1));
+
+  /// 이전(-1), 다음(1) 기간으로 옮긴다
+  Future<void> move(int step) {
+    final period = state.period;
+    if (period == null) return Future.value();
+    if (state.moving) {
+      _queued += step;
+      return Future.value();
     }
+    if (step > 0 && !state.canGoNext) return Future.value();
+    state = state.copyWith(moving: true);
+    return _go(period, step);
   }
 
   void selectTab(AttendanceTab tab) => state = state.copyWith(tab: tab);
@@ -218,36 +266,50 @@ class AttendanceNotifier extends StateNotifier<AttendanceViewState> {
   Future<void> selectGroup(int groupId) {
     if (state.selectedGroupId == groupId) return Future.value();
     state = state.copyWith(selectedGroupId: groupId);
-    return _loadGroupAttendance();
+    // 세 구역을 받는 중이면 새 조로 다시 받는다 (앞 요청에는 이전 조가 들어 있다)
+    final loading = _loading;
+    return loading == null ? retryGroup() : _load(loading);
   }
 
-  /// 월을 옮긴다. 이전 월의 응답은 요청 번호로 걸러진다
-  Future<void> changeMonth(int delta) {
-    if (delta > 0 && !state.canGoNext) return Future.value();
-    final next = DateTime(state.year, state.month + delta);
-    state = state.copyWith(year: next.year, month: next.month);
-    return Future.wait([
-      _loadShortfall(),
-      _loadOtherGroup(),
-      if (state.selectedGroupId != null) _loadGroupAttendance(),
-    ]);
+  Future<void> retryGroup() async {
+    final date = state.date, id = state.selectedGroupId;
+    if (date == null || id == null) return;
+    final seq = ++_groupSeq;
+    state = state.copyWith(group: state.group.loading());
+    final result = await _fetchGroup(date, id);
+    if (mounted && seq == _groupSeq) state = state.copyWith(group: result);
   }
 
-  Future<void> retryGroups() => loadGroups();
-  Future<void> retryGroup() => _loadGroupAttendance();
-  Future<void> retryShortfall() => _loadShortfall();
-  Future<void> retryOtherGroup() => _loadOtherGroup();
+  Future<void> retryShortfall() async {
+    final date = state.date;
+    if (date == null) return;
+    final seq = ++_shortfallSeq;
+    state = state.copyWith(shortfall: state.shortfall.loading());
+    final result = await _fetchShortfall(date);
+    if (mounted && seq == _shortfallSeq) {
+      state = state.copyWith(shortfall: result);
+    }
+  }
 
-  /// 당겨서 새로고침, 앱 복귀: 보던 달을 모두 다시 받는다
-  Future<void> refresh() => Future.wait([
-    if (state.groups.status == LoadStatus.failed) loadGroups(),
-    _loadShortfall(),
-    _loadOtherGroup(),
-    if (state.selectedGroupId != null) _loadGroupAttendance(),
-  ]);
+  Future<void> retryOtherGroup() async {
+    final date = state.date;
+    if (date == null) return;
+    final seq = ++_otherSeq;
+    state = state.copyWith(otherGroup: state.otherGroup.loading());
+    final result = await _fetchOther(date);
+    if (mounted && seq == _otherSeq) state = state.copyWith(otherGroup: result);
+  }
+
+  /// 당겨서 새로고침, 앱 복귀, 회차가 바뀐 뒤: 보던 기간(옮기는 중이면 가려던 기간)을 다시 받는다
+  Future<void> refresh() {
+    final date = _loading ?? state.date;
+    if (date != null) return _load(date);
+    return state.phase == LoadStatus.loading ? Future.value() : start();
+  }
 }
 
 final attendanceViewProvider =
     StateNotifierProvider.autoDispose<AttendanceNotifier, AttendanceViewState>(
-      (ref) => AttendanceNotifier(DateTime.now()),
+      (ref) =>
+          AttendanceNotifier(myGroupId: ref.read(authProvider).user?.groupId),
     );

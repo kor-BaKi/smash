@@ -173,7 +173,7 @@ class _ResetSheetState extends ConsumerState<_ResetSheet> {
         _line(Icons.payments_outlined, '회비 (회비는 회비 관리에서 따로 초기화해요)'),
         const SizedBox(height: SmashSpacing.xs),
         const SmashInlineNotice(
-          message: '되돌릴 수 없어요. 지난 달 출석 현황의 조별 부원 목록도 비게 돼요.',
+          message: '되돌릴 수 없어요. 지난 기간 출석 현황의 조별 부원 목록도 비게 돼요.',
           tone: SmashNoticeTone.warning,
         ),
         if (s.isEmpty)

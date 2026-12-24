@@ -219,7 +219,7 @@ void main() {
       expect(find.text('조(요일과 시간대), 활동과 참석 기록'), findsOneWidget);
       expect(find.text('회비 (회비는 회비 관리에서 따로 초기화해요)'), findsOneWidget);
       expect(
-        find.textContaining('되돌릴 수 없어요. 지난 달 출석 현황의 조별 부원 목록도 비게 돼요.'),
+        find.textContaining('되돌릴 수 없어요. 지난 기간 출석 현황의 조별 부원 목록도 비게 돼요.'),
         findsOneWidget,
       );
     });

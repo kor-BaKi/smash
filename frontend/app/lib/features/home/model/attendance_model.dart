@@ -1,18 +1,26 @@
+import 'guarantee_period.dart';
+
+/// 남은 횟수: 서버가 센 값(`remaining`). 앱이 다시 계산하지 않는다
+int _remaining(Map<String, dynamic> json) => json['remaining'] as int;
+
+/// 끝난 기간에서 못 채웠을 때만 true이다 (서버가 판정한다)
+bool _final(Map<String, dynamic> json) => json['isFinalShortfall'] == true;
+
 class MemberAttendance {
   final int userId;
   final String name;
   final int fulfilled;
   final int guaranteed;
-  final int shortfall;
-  final bool isShortfall;
+  final int remaining;
+  final bool isFinalShortfall;
 
   MemberAttendance({
     required this.userId,
     required this.name,
     required this.fulfilled,
     required this.guaranteed,
-    required this.shortfall,
-    required this.isShortfall,
+    required this.remaining,
+    this.isFinalShortfall = false,
   });
 
   factory MemberAttendance.fromJson(Map<String, dynamic> json) {
@@ -21,8 +29,8 @@ class MemberAttendance {
       name: json['name'],
       fulfilled: json['fulfilled'],
       guaranteed: json['guaranteed'],
-      shortfall: json['shortfall'],
-      isShortfall: json['isShortfall'],
+      remaining: _remaining(json),
+      isFinalShortfall: _final(json),
     );
   }
 }
@@ -30,33 +38,34 @@ class MemberAttendance {
 class GroupAttendance {
   final int groupId;
   final String groupLabel;
-  final int year;
-  final int month;
   final int guaranteedCount;
   final List<MemberAttendance> members;
+  final GuaranteePeriod? period;
 
   GroupAttendance({
     required this.groupId,
     required this.groupLabel,
-    required this.year,
-    required this.month,
     required this.guaranteedCount,
     required this.members,
+    this.period,
   });
 
+  /// 부원은 남은 횟수가 많은 순, 같으면 이름순이다
   factory GroupAttendance.fromJson(Map<String, dynamic> json) {
     return GroupAttendance(
       groupId: json['groupId'],
       groupLabel: json['groupLabel'],
-      year: json['year'],
-      month: json['month'],
       guaranteedCount: json['guaranteedCount'],
-      members: (json['members'] as List)
-          .map((m) => MemberAttendance.fromJson(m))
-          .toList(),
+      members: [
+        for (final m in json['members'] as List) MemberAttendance.fromJson(m),
+      ]..sort((a, b) => _byRemaining(a.remaining, a.name, b.remaining, b.name)),
+      period: GuaranteePeriod.tryFromJson(json['period']),
     );
   }
 }
+
+int _byRemaining(int aLeft, String aName, int bLeft, String bName) =>
+    aLeft != bLeft ? bLeft.compareTo(aLeft) : aName.compareTo(bName);
 
 class ShortfallMember {
   final int userId;
@@ -64,7 +73,9 @@ class ShortfallMember {
   final String groupLabel;
   final int fulfilled;
   final int guaranteed;
-  final int shortfall;
+  final int remaining;
+  final bool isFinalShortfall;
+  final GuaranteePeriod? period;
 
   ShortfallMember({
     required this.userId,
@@ -72,7 +83,9 @@ class ShortfallMember {
     required this.groupLabel,
     required this.fulfilled,
     required this.guaranteed,
-    required this.shortfall,
+    required this.remaining,
+    this.isFinalShortfall = false,
+    this.period,
   });
 
   factory ShortfallMember.fromJson(Map<String, dynamic> json) {
@@ -82,9 +95,16 @@ class ShortfallMember {
       groupLabel: json['groupLabel'],
       fulfilled: json['fulfilled'],
       guaranteed: json['guaranteed'],
-      shortfall: json['shortfall'],
+      remaining: _remaining(json),
+      isFinalShortfall: _final(json),
+      period: GuaranteePeriod.tryFromJson(json['period']),
     );
   }
+
+  /// 남은 횟수가 많은 순, 같으면 이름순
+  static List<ShortfallMember> listFromJson(List<dynamic> json) => [
+    for (final e in json) ShortfallMember.fromJson(e as Map<String, dynamic>),
+  ]..sort((a, b) => _byRemaining(a.remaining, a.name, b.remaining, b.name));
 }
 
 class OtherGroupMember {
@@ -92,12 +112,14 @@ class OtherGroupMember {
   final String name;
   final int count;
   final List<OtherGroupActivity> activities;
+  final GuaranteePeriod? period;
 
   OtherGroupMember({
     required this.userId,
     required this.name,
     required this.count,
     required this.activities,
+    this.period,
   });
 
   factory OtherGroupMember.fromJson(Map<String, dynamic> json) {
@@ -108,8 +130,14 @@ class OtherGroupMember {
       activities: (json['activities'] as List)
           .map((a) => OtherGroupActivity.fromJson(a))
           .toList(),
+      period: GuaranteePeriod.tryFromJson(json['period']),
     );
   }
+
+  /// 이름순
+  static List<OtherGroupMember> listFromJson(List<dynamic> json) => [
+    for (final e in json) OtherGroupMember.fromJson(e as Map<String, dynamic>),
+  ]..sort((a, b) => a.name.compareTo(b.name));
 }
 
 class OtherGroupActivity {

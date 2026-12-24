@@ -127,7 +127,7 @@ void main() {
       await tester.tap(button('자유 활동으로 바꾸기'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('정규 활동 수에서 빠져서 부원의 보장 횟수가 줄어요'),
+        find.textContaining('이 활동이 든 기간의 보장 횟수가 줄어요'),
         findsOneWidget,
       );
       expect(find.textContaining('이미 한 응답과 충족 횟수는 바뀌지 않아요'), findsOneWidget);
@@ -354,11 +354,7 @@ void main() {
             activityDayProvider.overrideWith((r) => day),
             attendanceViewProvider.overrideWith(
               (r) => FakeAttendanceNotifier(
-                AttendanceViewState(
-                  year: 2026,
-                  month: 12,
-                  groups: const Section(status: LoadStatus.ready, data: []),
-                ),
+                const AttendanceViewState(phase: LoadStatus.ready),
               ),
             ),
           ],

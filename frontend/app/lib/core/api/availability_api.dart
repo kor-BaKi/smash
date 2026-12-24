@@ -4,12 +4,6 @@ import 'package:dio/dio.dart';
 class AvailabilityApi {
   static final Dio _dio = ApiClient.instance;
 
-  /// 전체 조 목록 조회: `GET /groups` (출석 현황이 쓴다)
-  static Future<List<dynamic>> getGroups() async {
-    final response = await _dio.get('/groups');
-    return response.data['data'];
-  }
-
   /// 가능 요일 제출 (전체 교체): `PUT /me/availability`. 서버가 저장한 가능 요일의 조 번호를 돌려준다
   static Future<List<int>> submitAvailability(List<int> groupIds) async {
     final response = await _dio.put(

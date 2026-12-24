@@ -66,8 +66,7 @@ class FakeActivityPhotosNotifier extends ActivityPhotosNotifier {
 }
 
 class FakeAttendanceNotifier extends AttendanceNotifier {
-  FakeAttendanceNotifier(AttendanceViewState initial)
-    : super(DateTime(initial.year, initial.month)) {
+  FakeAttendanceNotifier(AttendanceViewState initial) {
     state = initial;
   }
 
@@ -76,6 +75,9 @@ class FakeAttendanceNotifier extends AttendanceNotifier {
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  Future<void> move(int step) async {}
 
   @override
   Future<void> selectGroup(int groupId) async {

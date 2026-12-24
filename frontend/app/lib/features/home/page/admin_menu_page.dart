@@ -63,7 +63,7 @@ final List<AdminMenuSection> adminMenuSections = [
       AdminMenuItem(
         icon: Icons.fact_check_outlined,
         label: '출석 현황',
-        // attendance_page(새 화면): 달 고르기 + 조별 현황 / 미달 / 타조참
+        // attendance_page(새 화면): 기간 고르기 + 조별 현황 / 미달 / 타조참
         description: '조별 출석과 미달자를 봐요',
         builder: (_) => const AttendanceStatusPage(),
       ),

@@ -19,6 +19,7 @@ import '../../features/home/model/activity_admin_model.dart';
 import '../../features/home/model/activity_detail_model.dart';
 import '../../features/home/model/activity_photo_model.dart';
 import '../../features/home/model/attendance_model.dart';
+import '../../features/home/model/guarantee_period.dart';
 import '../../features/home/model/availability_model.dart';
 import '../../features/home/provider/auth_provider.dart';
 import '../../features/home/provider/participation_sheet_provider.dart';
@@ -512,45 +513,43 @@ final _groups = [
   GroupItem(id: 3, label: '목 3-5시', dayOfWeek: 'THU', timeSlot: 'S2'),
 ];
 
-GroupAttendance _att() => GroupAttendance(
+GuaranteePeriod _attPeriod({bool ended = false}) => ended
+    ? GuaranteePeriod(
+        start: DateTime(2026, 11, 1),
+        end: DateTime(2026, 11, 30),
+        label: '11월',
+        ended: true,
+      )
+    : GuaranteePeriod(
+        start: DateTime(2026, 12, 1),
+        end: DateTime(2027, 1, 15),
+        label: '겨울 1차 회비',
+        isRound: true,
+        roundId: 1,
+      );
+
+/// 가짜 이름, 채운 횟수
+const _attMembers = [('김하늘', 1), ('박바다', 2), ('강하준', 3), ('이구름', 3)];
+
+GroupAttendance _att({
+  bool ended = false,
+  int guaranteed = 3,
+  bool full = false,
+}) => GroupAttendance(
   groupId: 2,
   groupLabel: '목 1-3시',
-  year: 2026,
-  month: 12,
-  guaranteedCount: 3,
+  guaranteedCount: guaranteed,
+  period: _attPeriod(ended: ended),
   members: [
-    MemberAttendance(
-      userId: 1,
-      name: '강하준',
-      fulfilled: 3,
-      guaranteed: 3,
-      shortfall: 0,
-      isShortfall: false,
-    ),
-    MemberAttendance(
-      userId: 2,
-      name: '김하늘',
-      fulfilled: 1,
-      guaranteed: 3,
-      shortfall: 2,
-      isShortfall: true,
-    ),
-    MemberAttendance(
-      userId: 3,
-      name: '박바다',
-      fulfilled: 2,
-      guaranteed: 3,
-      shortfall: 1,
-      isShortfall: true,
-    ),
-    MemberAttendance(
-      userId: 4,
-      name: '이구름',
-      fulfilled: 3,
-      guaranteed: 3,
-      shortfall: 0,
-      isShortfall: false,
-    ),
+    for (final (i, (name, count)) in _attMembers.indexed)
+      MemberAttendance(
+        userId: i + 1,
+        name: name,
+        fulfilled: guaranteed == 0 ? 0 : (full ? guaranteed : count),
+        guaranteed: guaranteed,
+        remaining: guaranteed == 0 || full ? 0 : guaranteed - count,
+        isFinalShortfall: ended && !full && count < guaranteed,
+      ),
   ],
 );
 
@@ -563,112 +562,155 @@ List<Override> _attOverrides(AttendanceViewState s) => [
 
 AttendanceViewState _attState({
   AttendanceTab tab = AttendanceTab.group,
-  int? group = 2,
+  bool ended = false,
+  bool moving = false,
+  GroupAttendance? att,
   Section<GroupAttendance>? groupSection,
   Section<List<ShortfallMember>>? shortfall,
   Section<List<OtherGroupMember>>? other,
 }) => AttendanceViewState(
-  year: 2026,
-  month: 12,
-  serverMonth: DateTime(2026, 12),
-  groups: Section(status: LoadStatus.ready, data: _groups),
-  selectedGroupId: group,
-  group: groupSection ?? Section(status: LoadStatus.ready, data: _att()),
+  phase: LoadStatus.ready,
+  today: DateTime(2026, 12, 10),
+  date: ended ? DateTime(2026, 11, 30) : DateTime(2026, 12, 10),
+  period: _attPeriod(ended: ended),
+  moving: moving,
+  groups: _groups,
+  selectedGroupId: 2,
+  group: groupSection ?? Section.ready(att ?? _att(ended: ended)),
   shortfall:
       shortfall ??
-      Section(
-        status: LoadStatus.ready,
-        data: [
+      Section.ready([
+        for (final (i, (name, count)) in _attMembers.take(2).indexed)
           ShortfallMember(
-            userId: 2,
-            name: '김하늘',
+            userId: i + 1,
+            name: name,
             groupLabel: '목 1-3시',
-            fulfilled: 1,
+            fulfilled: count,
             guaranteed: 3,
-            shortfall: 2,
+            remaining: 3 - count,
+            isFinalShortfall: ended,
           ),
-          ShortfallMember(
-            userId: 3,
-            name: '박바다',
-            groupLabel: '목 1-3시',
-            fulfilled: 2,
-            guaranteed: 3,
-            shortfall: 1,
-          ),
-        ],
-      ),
+      ]),
   otherGroup:
       other ??
-      Section(
-        status: LoadStatus.ready,
-        data: [
-          OtherGroupMember(
-            userId: 5,
-            name: '최노을',
-            count: 2,
-            activities: [
-              OtherGroupActivity(
-                activityId: 11,
-                date: '2026-12-03',
-                groupLabel: '화 1-3시',
-              ),
-              OtherGroupActivity(
-                activityId: 12,
-                date: '2026-12-10',
-                groupLabel: '목 3-5시',
-              ),
-            ],
-          ),
-        ],
-      ),
+      Section.ready([
+        OtherGroupMember(
+          userId: 5,
+          name: '최노을',
+          count: 2,
+          activities: [
+            OtherGroupActivity(
+              activityId: 11,
+              date: '2026-12-03',
+              groupLabel: '화 1-3시',
+            ),
+            OtherGroupActivity(
+              activityId: 12,
+              date: '2026-12-10',
+              groupLabel: '목 3-5시',
+            ),
+          ],
+        ),
+      ]),
   tab: tab,
 );
 
 final attendanceScreenEntry = ScreenEntry(
   name: '출석 현황 (S9-1)',
   description:
-      '임원이 달을 고르고 조별 충족, 미달 부원, 타조참 기록을 본다 (읽기 전용). 이름은 가나다 순, 학번은 보이지 않는다',
+      '임원이 보장 기간을 고르고 조별 충족, 남은 횟수(끝난 기간이면 미달), 타조참 기록을 본다 (읽기 전용). 남은 횟수가 많은 순, 같으면 이름순이고 학번은 보이지 않는다',
   path: '/admin/attendance-status',
   builder: (_) =>
       Theme(data: AppTheme.dark(), child: const AttendanceStatusPage()),
   states: [
-    ScreenState('조별 (미달 있음)', overrides: _attOverrides(_attState())),
     ScreenState(
-      '조를 아직 안 고름',
+      '조별: 진행 중 (미달이라고 하지 않음)',
+      overrides: _attOverrides(_attState()),
+    ),
+    ScreenState(
+      '조별: 끝난 기간 (미달 표시)',
+      overrides: _attOverrides(_attState(ended: true)),
+    ),
+    ScreenState(
+      '조별: 끝난 기간, 미달 없음',
       overrides: _attOverrides(
-        _attState(group: null, groupSection: const Section()),
+        _attState(ended: true, att: _att(ended: true, full: true)),
       ),
     ),
     ScreenState(
-      '미달 부원',
+      '조별: 보장 0회',
+      overrides: _attOverrides(_attState(att: _att(guaranteed: 0))),
+    ),
+    ScreenState(
+      '조별: 부원이 없는 조',
+      overrides: _attOverrides(
+        _attState(
+          att: GroupAttendance(
+            groupId: 2,
+            groupLabel: '목 1-3시',
+            guaranteedCount: 3,
+            members: const [],
+          ),
+        ),
+      ),
+    ),
+    ScreenState(
+      '남은 횟수: 진행 중',
       overrides: _attOverrides(_attState(tab: AttendanceTab.shortfall)),
+    ),
+    ScreenState(
+      '미달: 끝난 기간',
+      overrides: _attOverrides(
+        _attState(tab: AttendanceTab.shortfall, ended: true),
+      ),
+    ),
+    ScreenState(
+      '미달: 끝난 기간, 미달 없음',
+      overrides: _attOverrides(
+        _attState(
+          tab: AttendanceTab.shortfall,
+          ended: true,
+          shortfall: const Section.ready([]),
+        ),
+      ),
     ),
     ScreenState(
       '타조참',
       overrides: _attOverrides(_attState(tab: AttendanceTab.otherGroup)),
     ),
     ScreenState(
-      '빈 달 (미달 없음)',
+      '타조참 없음',
       overrides: _attOverrides(
         _attState(
-          tab: AttendanceTab.shortfall,
-          shortfall: const Section(status: LoadStatus.ready, data: []),
+          tab: AttendanceTab.otherGroup,
+          other: const Section.ready([]),
         ),
       ),
     ),
     ScreenState(
-      '빈 달 (타조참 없음)',
+      '다른 기간을 받는 중 (보던 내용을 둔 채 흐려짐)',
+      overrides: _attOverrides(_attState(moving: true)),
+    ),
+    ScreenState(
+      '처음 불러오는 중',
+      overrides: _attOverrides(const AttendanceViewState()),
+    ),
+    ScreenState(
+      '처음 불러오기 실패',
       overrides: _attOverrides(
-        _attState(
-          tab: AttendanceTab.otherGroup,
-          other: const Section(status: LoadStatus.ready, data: []),
-        ),
+        const AttendanceViewState(phase: LoadStatus.failed),
+      ),
+    ),
+    ScreenState(
+      '조가 아직 없음',
+      overrides: _attOverrides(
+        const AttendanceViewState(phase: LoadStatus.ready),
       ),
     ),
     ScreenState(
       '조별 불러오기 실패',
       overrides: _attOverrides(
-        _attState(groupSection: const Section(status: LoadStatus.failed)),
+        _attState(groupSection: const Section.failed(null)),
       ),
     ),
     ScreenState(
@@ -676,7 +718,7 @@ final attendanceScreenEntry = ScreenEntry(
       overrides: _attOverrides(
         _attState(
           tab: AttendanceTab.shortfall,
-          shortfall: const Section(status: LoadStatus.failed),
+          shortfall: const Section.failed(null),
         ),
       ),
     ),

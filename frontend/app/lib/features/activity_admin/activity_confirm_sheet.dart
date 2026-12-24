@@ -93,7 +93,7 @@ ActivityConfirmData cancelActivityConfirm(String activityTitle) =>
       effects: const [
         (
           Icons.event_busy_outlined,
-          '이번 달 정규 활동 수에서 빠져요. 부원의 충족 횟수와 타조참 기록에서도 빠져요.',
+          '부원이 채울 보장 횟수에서 빠져요. 부원의 충족 횟수와 타조참 기록에서도 빠져요.',
         ),
         (Icons.visibility_off_outlined, '부원 홈에서 사라지고, 부원은 더 이상 응답할 수 없어요.'),
         (Icons.how_to_reg_outlined, '이미 한 응답은 지워지지 않고 그대로 남아요.'),
@@ -111,7 +111,7 @@ ActivityConfirmData restoreActivityConfirm(String activityTitle) =>
       effects: const [
         (
           Icons.event_available_outlined,
-          '이번 달 정규 활동 수에 다시 들어가요. 부원의 충족 횟수와 타조참 기록에도 다시 세요.',
+          '부원이 채울 보장 횟수에 다시 들어가요. 부원의 충족 횟수와 타조참 기록에도 다시 세요.',
         ),
         (Icons.visibility_outlined, '부원 홈에 다시 보이고 응답할 수 있어요.'),
         (Icons.notifications_off_outlined, '부원에게 알림은 가지 않아요.'),
@@ -123,7 +123,7 @@ ActivityConfirmData restoreActivityConfirm(String activityTitle) =>
 ActivityConfirmData toFreeConfirm(String activityTitle) => ActivityConfirmData(
   title: '$activityTitle을 자유 활동으로 바꿀까요?',
   effects: const [
-    (Icons.event_busy_outlined, '이번 달 정규 활동 수에서 빠져서 부원의 보장 횟수가 줄어요.'),
+    (Icons.event_busy_outlined, '이 활동이 든 기간의 보장 횟수가 줄어요.'),
     (Icons.how_to_reg_outlined, '이미 한 응답과 충족 횟수는 바뀌지 않아요.'),
     (Icons.touch_app_outlined, '앞으로 응답할 때는 자유 참석과 불참 중에서 골라요.'),
     (Icons.notifications_off_outlined, '부원에게 알림은 가지 않아요.'),
@@ -137,7 +137,7 @@ ActivityConfirmData toRegularConfirm(String activityTitle) =>
     ActivityConfirmData(
       title: '$activityTitle을 정규 활동으로 바꿀까요?',
       effects: const [
-        (Icons.event_available_outlined, '이번 달 정규 활동 수에 더해져서 부원의 보장 횟수가 늘어요.'),
+        (Icons.event_available_outlined, '이 활동이 든 기간의 보장 횟수가 늘어요.'),
         (Icons.how_to_reg_outlined, '이미 한 자유 참석 응답은 충족 횟수에 세지 않아요.'),
         (Icons.touch_app_outlined, '앞으로 응답할 때는 정규 활동의 선택지로 골라요.'),
         (Icons.notifications_off_outlined, '부원에게 알림은 가지 않아요.'),
