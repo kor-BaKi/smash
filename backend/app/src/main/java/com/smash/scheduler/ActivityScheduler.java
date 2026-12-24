@@ -71,16 +71,23 @@ public class ActivityScheduler {
             List<User> members = userRepository.findByGroupId(activity.getGroup().getId());
 
             for (User user : members) {
-                boolean hasParticipated = participationRepository
-                        .existsByActivityAndUser(activity, user);
+                // 한 명이 실패해도 나머지에게는 계속 보낸다
+                try {
+                    boolean hasParticipated = participationRepository
+                            .existsByActivityAndUser(activity, user);
 
-                if (!hasParticipated) {
-                    fcmService.sendActivityNotificationToUser(
-                            user.getId(),
-                            "오늘 활동 마감 임박 ⏰",
-                            activity.getGroup().getLabel() + " 활동 참여 여부를 선택해주세요.",
-                            PushData.activity(activity.getId())
-                    );
+                    if (!hasParticipated) {
+                        fcmService.sendActivityNotificationToUser(
+                                user.getId(),
+                                "오늘 활동 마감 임박 ⏰",
+                                activity.getGroup().getLabel() + " 활동 참여 여부를 선택해주세요.",
+                                PushData.activity(activity.getId())
+                        );
+                    }
+                } catch (Exception e) {
+                    // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
+                    log.warn("활동 마감 알림 전송 실패: userId={}, activityId={}, 오류={}",
+                            user.getId(), activity.getId(), e.getClass().getSimpleName());
                 }
             }
         }

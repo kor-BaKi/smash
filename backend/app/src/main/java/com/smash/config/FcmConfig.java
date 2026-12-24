@@ -19,11 +19,27 @@ import java.io.InputStream;
 @Configuration
 public class FcmConfig {
 
+    // 알림 요청 하나의 제한 시간. SDK 기본값은 둘 다 0(무제한)이라, 응답이 없으면 알림 스레드가 영영 묶인다.
+    // 연결은 5초, 연결된 뒤 응답은 10초 동안 아무것도 오지 않으면 그 기기만 실패로 넘긴다.
+    // 둘을 더해도 종료 대기(PushDispatcher.SHUTDOWN_WAIT 40초)보다 짧아, 종료할 때 멈춰 있던 요청도 대기 시간 안에 끝난다.
+    // 시간 초과는 SDK가 다시 보내지 않는다 (같은 알림이 두 번 가지 않게). 503 응답의 재시도는 이 제한과 별개다.
+    static final int CONNECT_TIMEOUT_MILLIS = 5_000;
+    static final int READ_TIMEOUT_MILLIS = 10_000;
+
+    public static FirebaseOptions.Builder options(GoogleCredentials credentials) {
+        return FirebaseOptions.builder()
+                .setCredentials(credentials)
+                .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
+                .setReadTimeout(READ_TIMEOUT_MILLIS);
+    }
+
     @PostConstruct // Spring이 이 Bean을 생성한 직후 자동으로 이 메서드를 실행
     public void initialize() throws IOException {
+        initialize(getClass().getClassLoader().getResourceAsStream("firebase-service-account.json"));
+    }
 
-        InputStream serviceAccount =
-                getClass().getClassLoader().getResourceAsStream("firebase-service-account.json");
+    // 키 파일을 받는 버전: 진짜 키 없이 설정을 확인하는 테스트를 위해 분리
+    void initialize(InputStream serviceAccount) throws IOException {
 //        아까 resources 폴더에 넣은 JSON 파일을 읽어옵니다.
 //        이 JSON 파일 안에는:
 //          - Firebase 프로젝트 ID
@@ -34,9 +50,7 @@ public class FcmConfig {
 //        이것으로 서버가 Firebase에 인증합니다.
 //        (구글에게 "나는 smash 프로젝트 서버야"라고 증명)
 
-        FirebaseOptions options = FirebaseOptions.builder()
-                .setCredentials(GoogleCredentials.fromStream(serviceAccount))
-                .build();
+        FirebaseOptions options = options(GoogleCredentials.fromStream(serviceAccount)).build();
         // JSON 파일로 Google 인증 정보를 만들고
         // Firebase 옵션에 설정합니다.
 

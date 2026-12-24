@@ -2,6 +2,7 @@ package com.smash.api.poll;
 
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.poll.Poll;
 import com.smash.domain.poll.PollOptionRepository;
@@ -9,16 +10,17 @@ import com.smash.domain.poll.PollRepository;
 import com.smash.domain.poll.PollVoteRepository;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -47,15 +49,24 @@ class PollServiceTest {
     @Mock PollVoteRepository pollVoteRepository;
     @Mock UserRepository userRepository;
     @Mock FcmService fcmService;
-    @InjectMocks PollService pollService;
+    // 알림은 따로 보내므로, 보낸 것을 보기 전에 dispatcher.shutdown()으로 끝나기를 기다린다
+    private final PushDispatcher dispatcher = new PushDispatcher(mock(PlatformTransactionManager.class));
+    private PollService pollService;
 
     private static final Long USER_ID = 1L;
     private static final Long POLL_ID = 10L;
 
     private Poll saved;
 
+    @AfterEach
+    void closeDispatcher() {
+        dispatcher.shutdown();
+    }
+
     @BeforeEach
     void setUp() {
+        pollService = new PollService(pollRepository, pollOptionRepository, pollVoteRepository, userRepository,
+                fcmService, dispatcher);
         User user = mock(User.class);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
 
@@ -144,6 +155,7 @@ class PollServiceTest {
         PollRequest req = request(LocalDateTime.now().plusHours(3), true);
 
         pollService.create(USER_ID, req);
+        dispatcher.shutdown();
 
         // 제목과 본문은 그대로, data에는 투표 id가 문자열로 담긴다
         verify(fcmService).sendPollNotification(
@@ -156,6 +168,7 @@ class PollServiceTest {
     @DisplayName("트랜잭션 안에서는 커밋 전에 알림을 보내지 않고, 커밋 뒤에 보낸다")
     void create_pushIsSentOnlyAfterCommit() {
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
 
@@ -164,10 +177,11 @@ class PollServiceTest {
             for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
                 sync.afterCommit();
             }
+            dispatcher.shutdown();
             verify(fcmService).sendPollNotification(
                     eq("새 투표가 열렸어요"), eq("MT 날짜 정하기"), eq(PushData.poll(POLL_ID)));
         } finally {
-            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.clear();
         }
     }
 
@@ -175,14 +189,16 @@ class PollServiceTest {
     @DisplayName("롤백되면(커밋 콜백이 불리지 않으면) 알림은 가지 않는다")
     void create_rolledBackSendsNoPush() {
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
             for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
                 sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
             }
+            dispatcher.shutdown();
             verify(fcmService, never()).sendPollNotification(anyString(), anyString(), anyMap());
         } finally {
-            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.clear();
         }
     }
 
@@ -190,14 +206,16 @@ class PollServiceTest {
     @DisplayName("알림 옵션이 꺼져 있으면 커밋 뒤에도 알림을 보내지 않는다")
     void create_noOptionNoPushAfterCommit() {
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), false));
             for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
                 sync.afterCommit();
             }
+            dispatcher.shutdown();
             verify(fcmService, never()).sendPollNotification(anyString(), anyString(), anyMap());
         } finally {
-            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.clear();
         }
     }
 
@@ -207,6 +225,7 @@ class PollServiceTest {
         doThrow(new RuntimeException("FCM down")).when(fcmService)
                 .sendPollNotification(anyString(), anyString(), anyMap());
         TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
         try {
             PollResponse res = pollService.create(USER_ID, request(LocalDateTime.now().plusHours(3), true));
             assertThat(res.getTitle()).isEqualTo("MT 날짜 정하기");
@@ -218,7 +237,7 @@ class PollServiceTest {
             });
             assertThat(thrown).isNull();
         } finally {
-            TransactionSynchronizationManager.clearSynchronization();
+            TransactionSynchronizationManager.clear();
         }
     }
 

@@ -2,6 +2,7 @@ package com.smash.api.transport;
 
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -9,6 +10,7 @@ import com.smash.domain.transport.*;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +20,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TaxiSettlementService {
@@ -29,7 +32,7 @@ public class TaxiSettlementService {
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
     private final FcmService fcmService;
-
+    private final PushDispatcher dispatcher;
 
     // 정산 생성
     @Transactional
@@ -113,20 +116,45 @@ public class TaxiSettlementService {
                 paymentRepository.findBySettlement(settlement);
 
         if (request.isSendNotification()) {
-            for (TransportMember member : members) {
-                if(!member.getUser().getId().equals(payerId)) {
-                    fcmService.sendSettlementNotification(
-                            member.getUser().getId(),
-                            "택시비 정산 요청",
-                            settlementMessage(amountPerPerson, payer.getName()),
-                            PushData.settlement(activityId, groupId)
-                    );
-                }
-            }
+            List<Long> riderIds = members.stream()
+                    .map(member -> member.getUser().getId())
+                    .filter(id -> !id.equals(payerId))
+                    .toList();
+            requestSettlementPush(settlement.getId(), activityId, groupId, riderIds);
         }
 
-
         return TaxiSettlementResponse.of(settlement, payments);
+    }
+
+    // 정산 요청 알림. 커밋된 뒤에 요청과 따로 보낸다: 정산이 저장되지 않으면 가지 않고, 알림이 실패해도 정산은 남는다.
+    // 다른 스레드에는 id만 넘기고 금액과 결제자 이름은 보낼 때 다시 읽는다
+    private void requestSettlementPush(Long settlementId, Long activityId, Long groupId, List<Long> riderIds) {
+        dispatcher.dispatch("정산 요청 알림 settlementId=" + settlementId,
+                () -> sendSettlementPush(settlementId, activityId, groupId, riderIds));
+    }
+
+    private void sendSettlementPush(Long settlementId, Long activityId, Long groupId, List<Long> riderIds) {
+        TaxiSettlement settlement = settlementRepository.findById(settlementId).orElse(null);
+        if (settlement == null) {
+            return; // 기다리는 사이에 결제자가 정산을 지웠다
+        }
+        User payer = userRepository.findById(settlement.getPayer().getId()).orElseThrow();
+        String body = settlementMessage(settlement.getAmountPerPerson(), payer.getName());
+        for (Long riderId : riderIds) {
+            if (Thread.currentThread().isInterrupted()) {
+                log.warn("서버 종료로 정산 요청 알림을 멈춥니다: settlementId={}", settlementId);
+                break;
+            }
+            // 한 명이 실패해도 나머지에게는 계속 보낸다
+            try {
+                fcmService.sendSettlementNotification(
+                        riderId, "택시비 정산 요청", body, PushData.settlement(activityId, groupId));
+            } catch (Exception e) {
+                // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
+                log.warn("정산 요청 알림 전송 실패: userId={}, settlementId={}, 오류={}",
+                        riderId, settlementId, e.getClass().getSimpleName());
+            }
+        }
     }
 
     // 정산 요청 알림 본문 예: "6,500원을 김결제님께 송금해 주세요."

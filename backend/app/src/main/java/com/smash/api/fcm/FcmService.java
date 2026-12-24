@@ -53,15 +53,24 @@ public class FcmService {
         }
     }
 
-    // 투표 알림 - 전체 유저 중 투표 알림 ON인 유저에게만 전송
+    // 투표 알림 - 전체 유저 중 투표 알림 ON인 유저에게만 전송. 한 명이 실패해도 나머지에게는 계속 보낸다
     public void sendPollNotification(String title, String body, Map<String, String> data) {
         List<User> users = userRepository.findAll();
         for (User user : users) {
-            notificationSettingRepository.findByUser(user).ifPresent(setting -> {
-                if (setting.isPollNotification()) {
-                    sendToUser(user.getId(), title, body, data);
-                }
-            });
+            if (Thread.currentThread().isInterrupted()) {
+                log.warn("서버 종료로 투표 알림을 멈춥니다");
+                break;
+            }
+            try {
+                notificationSettingRepository.findByUser(user).ifPresent(setting -> {
+                    if (setting.isPollNotification()) {
+                        sendToUser(user.getId(), title, body, data);
+                    }
+                });
+            } catch (Exception e) {
+                // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
+                log.warn("투표 알림 전송 실패: userId={}, 오류={}", user.getId(), e.getClass().getSimpleName());
+            }
         }
     }
 
