@@ -4,6 +4,7 @@ import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_auth.dart';
+import 'package:app/features/dues_admin/dues_admin_provider.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/semester_admin/semester_admin_page.dart';
@@ -267,7 +268,11 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [authProvider.overrideWith((r) => fake)],
+          overrides: [
+            // 임원 홈의 다음 회비 기간 카드가 회차와 학기를 받는 요청은 이 시험이 보는 것이 아니다 (알릴 것 없음으로 고정)
+            duesNextRoundProvider.overrideWith((ref) async => null),
+            authProvider.overrideWith((r) => fake),
+          ],
           child: Consumer(
             builder: (context, r, _) => MaterialApp.router(
               locale: const Locale('ko', 'KR'),

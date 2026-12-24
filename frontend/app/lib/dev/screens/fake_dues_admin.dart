@@ -1,7 +1,11 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+
 import '../../features/dues_admin/dues_admin_models.dart';
 import '../../features/dues_admin/dues_admin_remote.dart';
+import '../../features/dues_admin/dues_check_provider.dart';
+import '../../features/dues_member/dues_member_models.dart' show MyDuesLevel;
 import '../../features/free_period_admin/free_period_models.dart';
 import '../../features/semester_admin/semester_admin_models.dart';
 import 'fake_semester_admin.dart';
@@ -28,6 +32,8 @@ List<DuesRound> fakeDuesRounds() => [
     name: '3월 회비',
     start: _d(2027, 3, 2),
     end: _d(2027, 3, 31),
+    payStart: _d(2027, 3, 2),
+    collectionStarted: false,
     due: _d(2027, 3, 10),
     baseFee: 5000,
     perSessionFee: 2000,
@@ -38,6 +44,8 @@ List<DuesRound> fakeDuesRounds() => [
     name: '12월 회비',
     start: _d(2026, 12, 1),
     end: _d(2026, 12, 31),
+    payStart: _d(2026, 12, 1),
+    collectionStarted: true,
     due: _d(2026, 12, 28),
     baseFee: 5000,
     perSessionFee: 2000,
@@ -48,12 +56,87 @@ List<DuesRound> fakeDuesRounds() => [
     name: '11월 회비',
     start: _d(2026, 11, 2),
     end: _d(2026, 11, 30),
+    payStart: _d(2026, 11, 2),
+    collectionStarted: true,
     due: _d(2026, 11, 10),
     baseFee: 5000,
     perSessionFee: 2000,
     amounts: _amounts(4, 13000),
   ),
 ];
+
+/// 회비 대상 부원 [count]명 (조 10개에 차례로 나눈다). 앞에서부터 [checked]명이 체크돼 있고, 그중 셋에 하나는 1차다.
+/// 이름과 학번은 명백한 가짜 값이다
+List<DuesMember> fakeDuesMembers({int count = 80, int checked = 0}) => [
+  for (var i = 0; i < count; i++)
+    DuesMember(
+      userId: i + 1,
+      name: '부원${'${i + 1}'.padLeft(3, '0')}',
+      studentNo: '${i + 1}'.padLeft(8, '0'),
+      groupId: i % 10 + 1,
+      level: i >= checked
+          ? MyDuesLevel.none
+          : i % 3 == 0
+          ? MyDuesLevel.opened
+          : MyDuesLevel.confirmed,
+    ),
+];
+
+/// 서버의 상세 응답과 같은 계산 (조 10개, 금액 × 인원)
+DuesRoundDetail fakeDuesDetail(DuesRound round, List<DuesMember> members) {
+  final groups = [
+    for (final a in fakeDuesAccounts())
+      () {
+        final mine = members.where((m) => m.groupId == a.groupId);
+        final amount = round.amountOf(a.day)!;
+        return DuesGroupStatus(
+          groupId: a.groupId,
+          day: a.day,
+          slot: a.slot,
+          memberCount: mine.length,
+          expected: amount * mine.length,
+          checkedCount: mine.where((m) => m.checked).length,
+          amount: amount,
+        );
+      }(),
+  ];
+  return DuesRoundDetail(
+    round: round,
+    totalExpected: groups.fold(0, (sum, g) => sum + g.expected),
+    groups: groups,
+    members: members,
+  );
+}
+
+/// 기기에 저장하지 않는 가짜 조 필터 기억
+class FakeDuesFilterStorage extends DuesFilterStorage {
+  FakeDuesFilterStorage([this.saved]);
+
+  ({int? groupId})? saved;
+
+  @override
+  Future<({int? groupId})?> read() async => saved;
+
+  @override
+  Future<void> write(int? groupId) async => saved = (groupId: groupId);
+}
+
+/// 서버의 오류 응답 하나
+DioException fakeDuesError(int status, [String? code]) {
+  final o = RequestOptions(path: '/admin/dues');
+  return DioException(
+    requestOptions: o,
+    type: DioExceptionType.badResponse,
+    response: Response(
+      requestOptions: o,
+      statusCode: status,
+      data: {
+        'success': false,
+        'error': {'code': code, 'message': '서버 문구'},
+      },
+    ),
+  );
+}
 
 /// 조 10개. [registered]개까지 계좌가 있다. [bank]로 은행 이름을 바꿀 수 있다
 List<DuesGroupAccount> fakeDuesAccounts({
@@ -98,8 +181,12 @@ class FakeDuesAdminRemote extends DuesAdminRemote {
     this.noDateHeader = false,
     this.hangFetch = false,
     this.hangPreview = false,
-    this.checked = 0,
-    this.members = 80,
+    int checked = 0,
+    int members = 80,
+    List<DuesMember>? memberList,
+    List<Object> paymentErrors = const [],
+    List<Object> remindErrors = const [],
+    this.paymentGate,
   }) : rounds = rounds ?? fakeDuesRounds(),
        accounts = accounts ?? fakeDuesAccounts(),
        freePeriods =
@@ -107,6 +194,10 @@ class FakeDuesAdminRemote extends DuesAdminRemote {
            [FreePeriod(id: 1, start: _d(2027, 4, 19), end: _d(2027, 4, 23))],
        semesters = semesters ?? fakeSemesters(),
        today = today ?? fakeDuesToday,
+       members =
+           memberList ?? fakeDuesMembers(count: members, checked: checked),
+       paymentErrors = [...paymentErrors],
+       remindErrors = [...remindErrors],
        fetchErrors = [...fetchErrors],
        detailErrors = [...detailErrors],
        previewErrors = [...previewErrors],
@@ -127,8 +218,18 @@ class FakeDuesAdminRemote extends DuesAdminRemote {
   bool noDateHeader;
   bool hangFetch;
   bool hangPreview;
-  int checked;
-  int members;
+  List<DuesMember> members;
+  final List<Object> paymentErrors;
+  final List<Object> remindErrors;
+
+  /// 있으면 체크 저장이 이것이 끝날 때까지 기다린다
+  Completer<void>? paymentGate;
+
+  /// 있으면 상세 응답이 **떠난 때의 값**을 들고 이것이 끝날 때까지 기다린다 (늦은 응답 시험)
+  Completer<void>? detailGate;
+
+  /// 오늘 독촉을 보낸 범위 (회차와 조. 조가 null이면 전체)
+  final Set<(int, int?)> reminded = {};
   Future<DuesPreview> Function(int baseFee, int perSessionFee)? onPreview;
 
   /// 있으면 쓰기가 이것이 끝날 때까지 기다린다 (두 번 누르기 시험)
@@ -158,18 +259,38 @@ class FakeDuesAdminRemote extends DuesAdminRemote {
     if (hangFetch) return Completer<DuesDetailResult>().future;
     if (detailErrors.isNotEmpty) throw detailErrors.removeAt(0);
     final round = rounds.firstWhere((r) => r.id == id);
-    return DuesDetailResult(
-      detail: DuesRoundDetail(
-        round: round,
-        totalExpected: round.amounts.fold(
-          0,
-          (sum, a) => sum + a.amount * (members ~/ 5),
-        ),
-        memberCount: members,
-        checkedCount: checked,
-      ),
+    final result = DuesDetailResult(
+      detail: fakeDuesDetail(round, [...members]),
       serverToday: today,
     );
+    await detailGate?.future;
+    return result;
+  }
+
+  @override
+  Future<MyDuesLevel> setPayment(int roundId, int userId, bool checked) async {
+    calls.add('payment $roundId $userId $checked');
+    final level = checked ? MyDuesLevel.confirmed : MyDuesLevel.none;
+    void apply() => members = [
+      for (final m in members)
+        if (m.userId == userId) m.withLevel(level) else m,
+    ];
+    await paymentGate?.future;
+    if (paymentErrors.isNotEmpty) {
+      if (applyOnError) apply();
+      throw paymentErrors.removeAt(0);
+    }
+    apply();
+    return level;
+  }
+
+  @override
+  Future<void> remind(int roundId, int? groupId) async {
+    calls.add('remind $roundId ${groupId ?? 'all'}');
+    if (remindErrors.isNotEmpty) throw remindErrors.removeAt(0);
+    if (!reminded.add((roundId, groupId))) {
+      throw fakeDuesError(409, 'REMINDER_ALREADY_SENT');
+    }
   }
 
   @override
@@ -252,6 +373,8 @@ class FakeDuesAdminRemote extends DuesAdminRemote {
     name: d.name,
     start: d.start,
     end: d.end,
+    payStart: d.payStart ?? today,
+    collectionStarted: !(d.payStart ?? today).isAfter(today),
     due: d.due,
     baseFee: d.baseFee,
     perSessionFee: d.perSessionFee,

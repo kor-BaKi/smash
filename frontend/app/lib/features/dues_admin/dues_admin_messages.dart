@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/error/error_messages.dart';
+import '../dues_member/dues_member_messages.dart' show myDuesDay;
 import '../free_period_admin/free_period_models.dart';
 import '../settlement/settlement_math.dart';
 import 'dues_admin_models.dart';
@@ -12,6 +13,15 @@ enum DuesErrorKind {
 
   /// 400인데 다시 받아 보니 회차가 이미 시작돼 있다 (기간을 바꾸거나 지울 수 없다)
   started,
+
+  /// 400인데 다시 받아 보니 납부가 이미 시작돼 있다 (납부 시작일을 바꿀 수 없다)
+  payStarted,
+
+  /// 409 MEMBER_NOT_ACTIVE: 활동 중인 부원이 아니다
+  notActive,
+
+  /// 409 REMINDER_ALREADY_SENT: 오늘 같은 범위로 이미 알림을 보냈다
+  alreadySent,
 
   /// 409 OVERLAPPING_PERIOD: 다른 회차와 겹친다
   overlap,
@@ -33,6 +43,8 @@ DuesErrorKind duesErrorKindOf(Object? error) {
   }
   final status = error.response?.statusCode;
   final code = ErrorMessages.codeOf(error);
+  if (code == 'MEMBER_NOT_ACTIVE') return DuesErrorKind.notActive;
+  if (code == 'REMINDER_ALREADY_SENT') return DuesErrorKind.alreadySent;
   if (code == 'OVERLAPPING_PERIOD' || status == 409) {
     return DuesErrorKind.overlap;
   }
@@ -66,7 +78,7 @@ class DuesAdminMessages {
   static const sectionUpcoming = '예정';
   static const sectionPast = '지난 회차';
   static const emptyTitle = '아직 만든 회차가 없어요';
-  static const emptyMessage = '회차를 만들면 부원이 홈에서 회비를 확인해요.';
+  static const emptyMessage = '회차를 만들면 납부 시작일부터 부원이 홈에서 회비를 확인해요.';
   static const loading = '회차를 불러오고 있어요';
   static const loadFailedTitle = '회차를 불러오지 못했어요';
   static const loadFailedMessage = '잠시 뒤 다시 시도해 주세요.';
@@ -74,11 +86,20 @@ class DuesAdminMessages {
   static String missingAccounts(int n) => '계좌를 등록하지 않은 조가 $n개 있어요.';
   static const openAccounts = '조 계좌 보기';
   static const dueLabel = '납부 기한';
+  static const payStartLabel = '납부 시작일';
+  static const payPeriodLabel = '납부 기간';
+
+  /// 납부 기간의 상태 (활동 기간의 진행 중, 예정과 다른 말을 쓴다)
+  static String payPhase(DuesPayPhase p) => switch (p) {
+    DuesPayPhase.before => '납부 예정',
+    DuesPayPhase.collecting => '걷는 중',
+    DuesPayPhase.overdue => '기한 지남',
+  };
 
   static String stage(DuesRoundStage s) => switch (s) {
-    DuesRoundStage.ongoing => sectionOngoing,
-    DuesRoundStage.upcoming => sectionUpcoming,
-    DuesRoundStage.past => sectionPast,
+    DuesRoundStage.ongoing => '활동 진행 중',
+    DuesRoundStage.upcoming => '활동 예정',
+    DuesRoundStage.past => '활동 끝남',
   };
 
   // ---------------------------------------------------------- 상세
@@ -87,10 +108,20 @@ class DuesAdminMessages {
   static const detailGoneTitle = '없어진 회차예요';
   static const detailGoneMessage = '다른 임원이 지웠을 수 있어요. 목록에서 다시 확인해 주세요.';
   static const backToList = '목록으로';
-  static const periodLabel = '기간';
+  static const periodLabel = '활동 기간';
   static const amountsTitle = '요일별 금액';
   static const totalTitle = '전체 예상 회비';
   static String totalNote(int members) => '지금 조에 있는 부원 $members명으로 계산했어요.';
+  static String checkedTotal(int count, int amount) =>
+      '지금까지 $count명, ${won(amount)}을 체크했어요.';
+  static const groupsTitle = '조별 현황';
+  static const groupsNote = '체크한 인원과 금액이에요. 조를 누르면 부원을 확인해요.';
+  static String groupCount(int checked, int members) => '$checked/$members명';
+  static String groupAmount(int checked, int expected) =>
+      '${won(checked)} / ${won(expected)}';
+  static String groupSpoken(DuesGroupStatus g) =>
+      '${g.label}, ${g.memberCount}명 중 ${g.checkedCount}명 체크, 예상 ${won(g.expected)} 중 ${won(g.checkedAmount)}';
+  static const openCheck = '납부 확인하기';
   static const noTargets = '지금 조에 있는 부원이 없어요.';
   static const editLabel = '수정하기';
   static const deleteLabel = '삭제하기';
@@ -115,6 +146,10 @@ class DuesAdminMessages {
   static const endBeforeStart = '끝일이 시작일보다 빨라요.';
   static const tooLong = '기간은 시작일부터 100일 뒤까지만 정할 수 있어요.';
   static const alreadyEnded = '이미 끝난 기간이에요. 끝일을 오늘이나 그 뒤로 골라 주세요.';
+  static const payStartHelper = '이날부터 부원에게 보이고 알림이 가요.';
+  static const payStartLocked = '납부가 이미 시작돼서 바꿀 수 없어요.';
+  static const payStartInPast = '납부 시작일은 오늘이나 그 뒤로 골라 주세요.';
+  static const payStartAfterDue = '납부 시작일이 납부 기한보다 늦어요.';
   static const dueInPast = '납부 기한은 오늘이나 그 뒤로 골라 주세요.';
   static const periodMeaning = '이 기간은 활동 보장 횟수와 이월을 세는 기준이기도 해요.';
 
@@ -170,14 +205,17 @@ class DuesAdminMessages {
   static const amountApply = '이 금액으로 하기';
 
   static const periodLocked =
-      '이미 시작한 회차라 기간과 요금은 바꿀 수 없어요. 활동 보장과 이월을 이 기간으로 세고 있어요.';
+      '이미 시작한 회차라 활동 기간과 요금은 바꿀 수 없어요. 활동 보장과 이월을 이 기간으로 세고 있어요.';
   static const saveLabel = '저장하기';
   static const saveNoPush = '저장해도 부원에게 알림은 가지 않아요. 금액이 바뀌었다면 따로 알려 주세요.';
 
   // ---------------------------------------------------------- 확인 시트
   static const confirmCreateTitle = '이 내용으로 만들까요?';
   static const confirmEditTitle = '이 내용으로 저장할까요?';
-  static const createPush = '만들면 부원에게 알림이 가요. 조에 있는 부원의 홈에도 바로 회비 카드가 보여요.';
+  static const createPush = '만들면 바로 부원에게 알림이 가요.';
+  static const savePush = '저장하면 바로 부원에게 알림이 가요.';
+  static String laterPush(DateTime payStart, DateTime today) =>
+      '${myDuesDay(payStart, today)}부터 부원에게 보이고, 오전 9시에 알림이 가요.';
   static const createSubmit = '회차 만들기';
   static const keepEditing = '계속 고치기';
   static const saving = '저장하는 중이에요. 잠시만 기다려 주세요.';
@@ -197,6 +235,7 @@ class DuesAdminMessages {
   static String forError(DuesErrorKind kind, DuesOp op) => switch (kind) {
     DuesErrorKind.overlap => '다른 회차와 기간이 겹쳐요. 날짜를 바꿔 주세요.',
     DuesErrorKind.notFound => '없어진 회차예요. 목록에서 다시 확인해 주세요.',
+    DuesErrorKind.payStarted => '납부가 이미 시작해서 납부 시작일을 바꿀 수 없어요. 최신 내용으로 바꿨어요.',
     DuesErrorKind.started =>
       op == DuesOp.delete
           ? '회차가 이미 시작해서 지울 수 없어요. 최신 내용으로 바꿨어요.'
@@ -204,8 +243,10 @@ class DuesAdminMessages {
     DuesErrorKind.invalid =>
       op == DuesOp.delete
           ? '지금은 이 회차를 지울 수 없어요.'
-          : '기간, 납부 기한, 금액을 다시 확인해 주세요. 학기 밖 날짜가 있을 수도 있어요.',
-    DuesErrorKind.failed => switch (op) {
+          : '활동 기간, 납부 기간, 금액을 다시 확인해 주세요. 학기 밖 날짜가 있을 수도 있어요.',
+    DuesErrorKind.failed ||
+    DuesErrorKind.notActive ||
+    DuesErrorKind.alreadySent => switch (op) {
       DuesOp.create => '회차를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
       DuesOp.update => '회차를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
       DuesOp.delete => '회차를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.',
@@ -215,6 +256,80 @@ class DuesAdminMessages {
           ? '회차가 만들어졌는지 확인하지 못했어요. 목록을 먼저 확인해 주세요.'
           : '처리됐는지 확인하지 못했어요. 목록을 먼저 확인해 주세요.',
   };
+
+  // ---------------------------------------------------------- 납부 확인
+  static const checkTitle = '납부 확인';
+  static const backLabel = '돌아가기';
+  static const checkLoading = '부원 목록을 불러오고 있어요';
+  static const checkFailedTitle = '부원 목록을 불러오지 못했어요';
+  static const refreshFailed = '새로 고치지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const groupFilter = '조';
+  static const allGroups = '전체';
+  static const unconfirmedOnly = '송금 확인 안 된 사람만 보기';
+  static const confirmedPill = '송금 확인';
+  static const checkedLabel = '체크한 금액';
+
+  /// 조 하나: "3명 × 13,000원 = 39,000원"
+  static String groupSum(int count, int amount) =>
+      '$count명 × ${won(amount)} = ${won(count * amount)}';
+
+  /// 전체: 요일마다 금액이 달라서 합계만 보인다
+  static String allSum(int count, int total) => '$count명, 합계 ${won(total)}';
+  static String expectedSum(int members, int amount) =>
+      '예상 $members명, ${won(amount)}';
+  static const compareHint = '계좌에 들어온 금액과 다르면 송금 확인이 안 된 부원부터 확인해 주세요.';
+  static String notStartedNotice(DateTime? payStart, DateTime today) =>
+      payStart == null
+      ? '아직 납부가 시작되지 않아서 부원에게 보이지 않아요.'
+      : '${myDuesDay(payStart, today)}부터 걷어요. 그 전에는 부원에게 보이지 않아요.';
+  static const noMembersTitle = '회비를 낼 부원이 없어요';
+  static const noMembersMessage = '조에 부원이 들어오면 여기에 보여요.';
+  static const allConfirmedTitle = '모두 송금 확인됐어요';
+  static const allConfirmedMessage = '확인할 부원이 남아 있지 않아요.';
+  static const savingRow = '저장하는 중';
+  static const savingLeave = '저장하는 중이에요. 잠시만 기다려 주세요.';
+
+  static const openedMessage = '부원이 토스를 열었거나 계좌번호를 복사했어요. 계좌를 확인한 뒤 골라 주세요.';
+  static const markConfirmed = '송금 확인';
+  static const revert = '미납으로 되돌리기';
+  static const revertTitle = '미납으로 되돌릴까요?';
+  static String revertMessage(String name) =>
+      '$name 부원이에요. 부원에게 "입금이 확인되지 않았어요"라고 보여요.';
+  static const keep = '그대로 두기';
+
+  static String payError(DuesErrorKind kind, String name) => switch (kind) {
+    DuesErrorKind.notActive => '$name 부원은 활동 중이 아니에요. 목록을 다시 받았어요.',
+    DuesErrorKind.notFound => '$name 부원은 회비 대상이 아니에요. 목록을 다시 받았어요.',
+    DuesErrorKind.unknownOutcome =>
+      '$name 부원이 저장됐는지 확인하지 못했어요. 당겨서 새로 고침해 주세요.',
+    _ => '$name 부원을 저장하지 못해서 원래대로 돌렸어요.',
+  };
+
+  // ---------------------------------------------------------- 독촉
+  static String remindLabel(int unpaid) => '미납 $unpaid명에게 알림 보내기';
+  static const remindTitle = '알림을 보낼까요?';
+  static String remindMessage(int unpaid) =>
+      '미납 $unpaid명에게 알림을 보내요. 1차로 체크된 부원에게는 가지 않아요. 하루에 한 번만 보낼 수 있어요.';
+  static const remindConfirm = '알림 보내기';
+  static const remindCancel = '보내지 않기';
+  static const reminding = '알림을 보내는 중이에요. 잠시만 기다려 주세요.';
+  static const reminded = '알림을 보냈어요.';
+  static const remindNoUnpaid = '미납인 부원이 없어서 보낼 알림이 없어요.';
+  static const remindNotStarted = '납부가 시작된 뒤에 미납 알림을 보낼 수 있어요.';
+  static const remindSentToday = '오늘은 이미 알림을 보냈어요. 내일 다시 보낼 수 있어요.';
+  static String remindError(DuesErrorKind kind) => switch (kind) {
+    DuesErrorKind.alreadySent => remindSentToday,
+    DuesErrorKind.invalid => remindNotStarted,
+    DuesErrorKind.notFound => '회차나 조가 없어졌어요. 목록을 다시 받았어요.',
+    DuesErrorKind.unknownOutcome =>
+      '알림이 갔는지 확인하지 못했어요. 나중에 다시 눌러도 하루에 한 번만 가요.',
+    _ => '알림을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  };
+
+  // ---------------------------------------------------------- 임원 홈 카드
+  static const nextRoundTitle = '다음 회비 기간을 아직 안 정했어요';
+  static String nextRoundMessage(DuesNextRound n) =>
+      '${n.last.name} 활동 기간이 ${myDuesDay(n.last.end, n.today)}에 ${n.ended ? '끝났어요' : '끝나요'}. 눌러서 회차를 만들어 주세요.';
 
   // ---------------------------------------------------------- 조 계좌
   static const accountsTitle = '조 계좌';
@@ -253,3 +368,8 @@ class DuesAdminMessages {
 /// 읽어 주는 기간 ("12월 1일 (화)부터 12월 31일 (목)까지")
 String duesSpokenPeriod(DateTime start, DateTime end, DateTime today) =>
     '${periodSpokenDate(start, today)}부터 ${periodSpokenDate(end, today)}까지';
+
+/// 읽어 주는 납부 기간. 납부 시작일을 모르면 기한만 읽는다
+String duesSpokenPay(DuesRound r, DateTime today) => r.payStart == null
+    ? '${DuesAdminMessages.dueLabel} ${periodSpokenDate(r.due, today)}'
+    : '${DuesAdminMessages.payPeriodLabel} ${duesSpokenPeriod(r.payStart!, r.due, today)}';

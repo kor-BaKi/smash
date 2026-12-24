@@ -133,4 +133,7 @@ const migratedScreens = <String>[
   'lib/features/dues_admin/dues_admin_models.dart', // S13-B1 서버 모델과 입력 규칙
   'lib/features/dues_admin/dues_admin_provider.dart', // S13-B1 상태와 쓰기
   'lib/features/dues_admin/dues_admin_remote.dart', // S13-B1 서버 호출
+  'lib/features/dues_admin/dues_check_page.dart', // S13-B2 납부 확인
+  'lib/features/dues_admin/dues_check_provider.dart', // S13-B2 체크와 독촉 상태
+  'lib/features/dues_admin/dues_next_round_card.dart', // S13-B2 임원 홈의 다음 회비 기간 카드
 ];

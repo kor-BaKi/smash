@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:app/core/storage/dues_filter_storage.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_dues_admin.dart';
 import 'package:app/dev/screens/fake_free_period.dart';
@@ -60,6 +61,7 @@ void main() {
             FakeSemesterAdminRemote(semesters: semesters),
           ),
           freePeriodRemoteProvider.overrideWithValue(FakeFreePeriodRemote()),
+          duesFilterStorageProvider.overrideWithValue(FakeDuesFilterStorage()),
           authProvider.overrideWith(
             (r) => FakeAuthNotifier(
               initial: AuthState(
@@ -127,7 +129,7 @@ void main() {
       expect(find.text(M.missingAccounts(0)), findsNothing);
       await t.tap(
         find.bySemanticsLabel(
-          '12월 회비, 12월 1일 (화)부터 12월 31일 (목)까지, 납부 기한 12월 28일 (월)',
+          '12월 회비, 걷는 중, 활동 기간 12월 1일 (화)부터 12월 31일 (목)까지, 납부 기간 12월 1일 (화)부터 12월 28일 (월)까지',
         ),
       );
       await t.pumpAndSettle();
@@ -427,6 +429,7 @@ void main() {
       expect(fields, {
         M.startLabel: false,
         M.endLabel: false,
+        M.payStartLabel: false,
         M.dueLabel: true,
       });
       expect(find.text(M.baseFeeLabel), findsNothing);

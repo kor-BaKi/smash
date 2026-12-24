@@ -362,5 +362,110 @@ void main() {
       expect(f.dueError, isNull);
       f.dispose();
     });
+
+    testWidgets('납부 시작일: 기본은 오늘이고, 오늘보다 앞이거나 기한보다 늦으면 막는다', (t) async {
+      final f = form(FakeDuesAdminRemote());
+      expect(f.payStart, fakeDuesToday);
+      expect(f.dirty, isFalse);
+      await fill(t, f);
+      expect(f.draft().toBody()['payStartDate'], '2026-12-23');
+      expect(f.push, DuesPush.now);
+      expect(f.fieldsOk, isTrue);
+
+      f.setPayStart(d(2026, 12, 22));
+      expect(f.payStartError, DuesAdminMessages.payStartInPast);
+      expect(f.fieldsOk, isFalse);
+      f.setPayStart(d(2027, 4, 10));
+      expect(f.payStartError, DuesAdminMessages.payStartAfterDue);
+      expect(f.readyToSave, isFalse);
+      f.setPayStart(april.due);
+      expect(f.payStartError, isNull, reason: '기한과 같은 날은 된다');
+      expect(f.push, DuesPush.later);
+      expect(f.draft().toBody()['payStartDate'], '2027-04-09');
+      f.dispose();
+    });
+
+    testWidgets('납부가 시작된 회차는 납부 시작일이 바뀌지 않고, 시작 전이면 활동이 시작됐어도 바꾼다', (t) async {
+      final [_, started, _] = fakeDuesRounds();
+      final f = form(FakeDuesAdminRemote(), original: started);
+      f.setPayStart(d(2026, 12, 25));
+      expect(f.payStart, started.payStart);
+      expect(f.push, DuesPush.none);
+      expect(f.payStartError, isNull);
+      expect(f.draft().payStart, started.payStart);
+      f.dispose();
+
+      final e = form(
+        FakeDuesAdminRemote(),
+        original: DuesRound(
+          id: 2,
+          name: started.name,
+          start: started.start,
+          end: started.end,
+          payStart: d(2026, 12, 26),
+          collectionStarted: false,
+          due: started.due,
+          baseFee: 5000,
+          perSessionFee: 2000,
+          amounts: started.amounts,
+        ),
+      );
+      expect(e.locked, isTrue);
+      expect(e.push, DuesPush.later);
+      e.setPayStart(fakeDuesToday);
+      expect(e.push, DuesPush.now);
+      expect(e.dirty, isTrue);
+      e.dispose();
+    });
+
+    testWidgets('납부 시작일이 없는 옛 서버의 회차를 고치면 그 값을 보내지 않는다', (t) async {
+      final [_, r, _] = fakeDuesRounds();
+      final f = form(
+        FakeDuesAdminRemote(),
+        original: DuesRound(
+          id: r.id,
+          name: r.name,
+          start: r.start,
+          end: r.end,
+          due: r.due,
+          baseFee: r.baseFee,
+          perSessionFee: r.perSessionFee,
+          amounts: r.amounts,
+        ),
+      );
+      expect(f.fieldsOk, isTrue);
+      expect(f.dirty, isFalse);
+      expect(f.draft().toBody().containsKey('payStartDate'), isFalse);
+      f.dispose();
+    });
+  });
+
+  test('고치는 사이 납부가 시작됐으면 이유가 "납부 시작됨"이다', () async {
+    final (n, r) = await ready(FakeDuesAdminRemote());
+    final saved = r.rounds.first;
+    r.rounds = [
+      DuesRound(
+        id: 3,
+        name: saved.name,
+        start: saved.start,
+        end: saved.end,
+        payStart: d(2026, 12, 23),
+        due: saved.due,
+        baseFee: saved.baseFee,
+        perSessionFee: saved.perSessionFee,
+        amounts: saved.amounts,
+      ),
+    ];
+    r.writeErrors.add(http(400, 'INVALID_INPUT'));
+    final draft = DuesRoundDraft(
+      name: saved.name,
+      start: saved.start,
+      end: saved.end,
+      payStart: d(2027, 3, 5),
+      due: saved.due,
+      baseFee: saved.baseFee,
+      perSessionFee: saved.perSessionFee,
+    );
+    expect((await n.update(3, draft)).error, DuesErrorKind.payStarted);
   });
 }

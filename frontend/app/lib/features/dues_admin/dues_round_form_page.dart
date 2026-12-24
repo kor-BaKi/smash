@@ -26,6 +26,7 @@ class DuesFormPreset {
     this.start,
     this.end,
     this.due,
+    this.payStart,
     this.overrides = const {},
     this.cleared = false,
     this.showErrors = false,
@@ -39,6 +40,7 @@ class DuesFormPreset {
   final DateTime? start;
   final DateTime? end;
   final DateTime? due;
+  final DateTime? payStart;
   final Map<DuesDay, int> overrides;
   final bool cleared;
   final bool showErrors;
@@ -51,8 +53,8 @@ class DuesFormPreset {
 /// 회차 만들기와 수정.
 ///
 /// - 만들기와 시작 전 회차의 수정은 3단계다: 기간 → 자유활동 확인 → 금액
-/// - 시작한 회차([DuesRoundForm.locked])는 한 화면에서 이름, 기한, 요일별 금액만 고친다
-/// - 저장은 항상 확인 시트를 거친다. 만들기는 **부원에게 바로 알림이 가는 일**이라 그 사실을 시트에 적는다
+/// - 시작한 회차([DuesRoundForm.locked])는 한 화면에서 이름, 납부 기간, 요일별 금액만 고친다
+/// - 저장은 항상 확인 시트를 거친다. **부원에게 알림이 언제 가는지**([DuesRoundForm.push]) 시트에 적는다
 class DuesRoundFormPage extends ConsumerStatefulWidget {
   const DuesRoundFormPage({
     super.key,
@@ -94,6 +96,7 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
       if (p.start != null) _form.setStart(p.start!);
       if (p.end != null) _form.setEnd(p.end!);
       if (p.due != null) _form.setDue(p.due!);
+      if (p.payStart != null) _form.setPayStart(p.payStart!);
       if (p.showErrors) _form.revealErrors();
     }
     if (!_form.locked) {
@@ -177,7 +180,11 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
           : DuesAdminMessages.saveLabel,
       cancelLabel: DuesAdminMessages.keepEditing,
       busyMessage: DuesAdminMessages.saving,
-      closeOn: const {DuesErrorKind.started, DuesErrorKind.notFound},
+      closeOn: const {
+        DuesErrorKind.started,
+        DuesErrorKind.payStarted,
+        DuesErrorKind.notFound,
+      },
       errorText: (k) => DuesAdminMessages.forError(k, op),
       initialError: widget.preset?.confirmError,
       onConfirm: () async {
@@ -198,6 +205,7 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
           name: draft.name,
           start: draft.start,
           end: draft.end,
+          payStart: draft.payStart,
           due: draft.due,
           today: widget.today,
         ),
@@ -212,13 +220,20 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
             ),
           ),
         const SizedBox(height: SmashSpacing.sm),
-        if (original == null)
-          const SmashInlineNotice(
-            message: DuesAdminMessages.createPush,
+        switch (_form.push) {
+          DuesPush.now => SmashInlineNotice(
+            message: original == null
+                ? DuesAdminMessages.createPush
+                : DuesAdminMessages.savePush,
             tone: SmashNoticeTone.warning,
-          )
-        else
-          const SmashInlineNotice(message: DuesAdminMessages.saveNoPush),
+          ),
+          DuesPush.later => SmashInlineNotice(
+            message: DuesAdminMessages.laterPush(draft.payStart!, widget.today),
+          ),
+          DuesPush.none => const SmashInlineNotice(
+            message: DuesAdminMessages.saveNoPush,
+          ),
+        },
         if (!_form.locked && _form.startsNow) ...[
           const SizedBox(height: SmashSpacing.sm),
           const SmashInlineNotice(
@@ -334,6 +349,31 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
     errorText: _form.showErrors ? _form.nameError : null,
   );
 
+  /// 납부 기간: 시작일 ~ 기한. 납부가 시작된 회차는 시작일을 잠그고 이유를 보인다
+  List<Widget> _payFields() => [
+    const SmashSectionHeader(
+      title: DuesAdminMessages.payPeriodLabel,
+      padding: EdgeInsets.zero,
+    ),
+    if (_form.payStart != null)
+      SmashDateField(
+        label: DuesAdminMessages.payStartLabel,
+        value: _form.payStart,
+        onChanged: _form.setPayStart,
+        firstDate: _form.payStartLocked ? _form.payStart! : widget.today,
+        lastDate: _form.payStartLocked
+            ? _form.payStart!
+            : DateTime(widget.today.year + 2, 12, 31),
+        helper: _form.payStartLocked
+            ? DuesAdminMessages.payStartLocked
+            : DuesAdminMessages.payStartHelper,
+        errorText: _form.payStartError,
+        enabled: !_form.payStartLocked,
+        today: widget.today,
+      ),
+    _dueField(),
+  ];
+
   Widget _dueField() => SmashDateField(
     label: DuesAdminMessages.dueLabel,
     value: _form.due,
@@ -347,6 +387,10 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
   );
 
   List<Widget> _periodStep() => [
+    const SmashSectionHeader(
+      title: DuesAdminMessages.periodLabel,
+      padding: EdgeInsets.zero,
+    ),
     SmashDateField(
       label: DuesAdminMessages.startLabel,
       value: _form.start,
@@ -369,7 +413,7 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
       errorText: _form.showErrors || _form.end != null ? _form.endError : null,
       today: widget.today,
     ),
-    _dueField(),
+    ..._payFields(),
     _nameField(),
   ];
 
@@ -465,6 +509,10 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
   List<Widget> _lockedBody() => [
     const SmashInlineNotice(message: DuesAdminMessages.periodLocked),
     _nameField(),
+    const SmashSectionHeader(
+      title: DuesAdminMessages.periodLabel,
+      padding: EdgeInsets.zero,
+    ),
     SmashDateField(
       label: DuesAdminMessages.startLabel,
       value: _form.start,
@@ -483,7 +531,7 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
       enabled: false,
       today: widget.today,
     ),
-    _dueField(),
+    ..._payFields(),
     _daysPanel(_form.preview!),
   ];
 

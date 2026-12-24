@@ -43,48 +43,75 @@ class _DuesAdminPageState extends ConsumerState<DuesAdminPage> {
   void _push(Widget page) =>
       Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
 
-  Widget _row(DuesRound round, DateTime today) => Padding(
-    padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
-    child: SmashPressable(
-      onPressed: () => _push(DuesRoundPage(roundId: round.id)),
-      semanticLabel:
-          '${round.name}, ${duesSpokenPeriod(round.start, round.end, today)}, ${DuesAdminMessages.dueLabel} ${periodSpokenDate(round.due, today)}',
-      borderRadius: SmashRadius.circular(SmashRadius.lg),
-      builder: (context, states) => SmashPanel(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SmashLabel(round.name, style: SmashText.bodyStrong),
-                  DuesPeriodText(
-                    start: round.start,
-                    end: round.end,
-                    today: today,
-                  ),
-                  Wrap(
-                    spacing: SmashSpacing.xs,
-                    children: [
-                      SmashLabel(
-                        DuesAdminMessages.dueLabel,
-                        style: SmashText.caption,
-                      ),
-                      SmashLabel(
-                        periodDateText(round.due, today),
-                        style: SmashText.caption,
-                      ),
-                    ],
-                  ),
-                ],
+  Widget _period(String label, DateTime? start, DateTime end, DateTime today) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: SmashSpacing.xs),
+          SmashLabel(
+            label,
+            style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
+          ),
+          if (start == null)
+            SmashLabel(periodDateText(end, today), style: SmashText.body)
+          else
+            DuesPeriodText(start: start, end: end, today: today),
+        ],
+      );
+
+  Widget _row(DuesRound round, DateTime today) {
+    final phase = round.payPhaseAt(today);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+      child: SmashPressable(
+        onPressed: () => _push(DuesRoundPage(roundId: round.id)),
+        semanticLabel: [
+          round.name,
+          DuesAdminMessages.payPhase(phase),
+          '${DuesAdminMessages.periodLabel} ${duesSpokenPeriod(round.start, round.end, today)}',
+          duesSpokenPay(round, today),
+        ].join(', '),
+        borderRadius: SmashRadius.circular(SmashRadius.lg),
+        builder: (context, states) => SmashPanel(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: SmashSpacing.sm,
+                      runSpacing: SmashSpacing.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        SmashLabel(round.name, style: SmashText.bodyStrong),
+                        DuesPayBadge(phase),
+                      ],
+                    ),
+                    _period(
+                      DuesAdminMessages.periodLabel,
+                      round.start,
+                      round.end,
+                      today,
+                    ),
+                    _period(
+                      round.payStart == null
+                          ? DuesAdminMessages.dueLabel
+                          : DuesAdminMessages.payPeriodLabel,
+                      round.payStart,
+                      round.due,
+                      today,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(Icons.chevron_right, color: SmashColors.textSecondary),
-          ],
+              const Icon(Icons.chevron_right, color: SmashColors.textSecondary),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   List<Widget> _section(String title, List<DuesRound> rounds, DateTime today) =>
       [

@@ -8,6 +8,8 @@ import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
 import '../model/activity_model.dart';
 import '../../availability/availability_provider.dart';
+import '../../dues_admin/dues_admin_provider.dart';
+import '../../dues_admin/dues_next_round_card.dart';
 import '../../dues_member/dues_member_provider.dart';
 import '../../dues_member/dues_member_section.dart';
 import '../../semester_admin/semester_admin_messages.dart';
@@ -72,6 +74,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       // 투표도 마감 시각이 지났을 수 있다: 열린 투표를 다시 받아 맞춘다 (조용히, 새 주기 호출은 없다)
       ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
       ref.invalidate(semesterCurrentProvider);
+      ref.invalidate(duesNextRoundProvider);
       // 토스에서 돌아왔을 때: 회비 카드도 서버 값으로 맞춘다
       ref.read(myDuesProvider.notifier).load(force: true);
       _refreshMeOnResume();
@@ -89,8 +92,10 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
   }
 
   /// 방학 안내를 서버에서 다시 받게 한다 (빈 상태가 보일 때만 실제로 받는다)
+  /// 임원의 다음 회비 기간 카드도 같다 (부원의 홈에는 없으므로 부르지 않는다)
   Future<void> _refreshSemester() async {
     ref.invalidate(semesterCurrentProvider);
+    ref.invalidate(duesNextRoundProvider);
   }
 
   /// 당겨서 새로고침: 내 정보를 다시 받고, 아직 조가 없으면 가능 요일 안내 카드의 값도 다시 받는다
@@ -288,6 +293,8 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
             for (final a in activities)
               padded(_card(a, state.busyActivityIds.contains(a.activityId))),
           const HomePollSection(),
+          // 임원에게만: 다음 회비 기간을 정하지 않았으면 알린다 (받지 못하면 아무것도 그리지 않는다)
+          const HomeNextRoundCard(),
           // 회비 카드: 투표 구역 아래 (받은 회차가 없거나 받지 못하면 아무것도 그리지 않는다)
           const HomeDuesSection(),
         ],

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
 import '../../core/theme/app_theme.dart';
+import '../../features/dues_admin/dues_admin_remote.dart';
+import '../../features/semester_admin/semester_admin_remote.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/availability/availability_remote.dart';
 import '../../features/home/page/admin_menu_page.dart';
@@ -16,6 +18,8 @@ import '../../features/home/provider/calendar_events_provider.dart';
 import '../../features/home/provider/participation_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
+import 'fake_dues_admin.dart';
+import 'fake_semester_admin.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
 import 'fake_availability.dart';
@@ -156,6 +160,11 @@ List<Override> _overrides(
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
   ),
+  // 임원의 홈이 다음 회비 기간 카드를 위해 받는 회차: 서버 없이 가짜(회차 없음)로 바꾼다
+  duesAdminRemoteProvider.overrideWithValue(
+    FakeDuesAdminRemote(rounds: const []),
+  ),
+  semesterAdminRemoteProvider.overrideWithValue(FakeSemesterAdminRemote()),
   // 조가 없는 부원의 안내 카드가 가능 요일을 받는다: 서버 없이 "안 냄"으로 뜨도록 가짜로 바꾼다
   availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
   _initialTabProvider.overrideWithValue(tab),

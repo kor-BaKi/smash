@@ -37,6 +37,23 @@ class DuesPeriodText extends StatelessWidget {
   );
 }
 
+/// 납부 상태 알약 (납부 예정, 걷는 중, 기한 지남)
+class DuesPayBadge extends StatelessWidget {
+  const DuesPayBadge(this.phase, {super.key});
+
+  final DuesPayPhase phase;
+
+  @override
+  Widget build(BuildContext context) => SmashBadge(
+    label: DuesAdminMessages.payPhase(phase),
+    tone: switch (phase) {
+      DuesPayPhase.before => SmashBadgeTone.neutral,
+      DuesPayPhase.collecting => SmashBadgeTone.info,
+      DuesPayPhase.overdue => SmashBadgeTone.warning,
+    },
+  );
+}
+
 /// 작은 이름표와 그 아래의 값. 스크린리더는 한 번에 읽는다
 class DuesFact extends StatelessWidget {
   const DuesFact({super.key, required this.label, required this.child});
@@ -62,7 +79,7 @@ class DuesFact extends StatelessWidget {
   );
 }
 
-/// 회차의 이름, 기간, 납부 기한 (상세와 확인 시트가 함께 쓴다)
+/// 회차의 이름, 활동 기간, 납부 기간 (상세와 확인 시트가 함께 쓴다). 상태 알약은 각 기간의 아래에 붙는다
 class DuesRoundFacts extends StatelessWidget {
   const DuesRoundFacts({
     super.key,
@@ -71,33 +88,56 @@ class DuesRoundFacts extends StatelessWidget {
     required this.end,
     required this.due,
     required this.today,
-    this.badge,
+    this.payStart,
+    this.stage,
+    this.payPhase,
   });
 
   final String name;
   final DateTime start;
   final DateTime end;
+  final DateTime? payStart;
   final DateTime due;
   final DateTime today;
-  final Widget? badge;
+  final DuesRoundStage? stage;
+  final DuesPayPhase? payPhase;
+
+  Widget _with(Widget value, Widget? badge) => badge == null
+      ? value
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            value,
+            const SizedBox(height: SmashSpacing.xs),
+            badge,
+          ],
+        );
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (badge != null) ...[
-        Align(alignment: Alignment.centerLeft, child: badge!),
-        const SizedBox(height: SmashSpacing.xs),
-      ],
       SmashLabel(name, style: SmashText.heading),
       const SizedBox(height: SmashSpacing.md),
       DuesFact(
         label: DuesAdminMessages.periodLabel,
-        child: DuesPeriodText(start: start, end: end, today: today),
+        child: _with(
+          DuesPeriodText(start: start, end: end, today: today),
+          stage == null
+              ? null
+              : SmashBadge(label: DuesAdminMessages.stage(stage!)),
+        ),
       ),
       DuesFact(
-        label: DuesAdminMessages.dueLabel,
-        child: SmashLabel(periodDateText(due, today), style: SmashText.body),
+        label: payStart == null
+            ? DuesAdminMessages.dueLabel
+            : DuesAdminMessages.payPeriodLabel,
+        child: _with(
+          payStart == null
+              ? SmashLabel(periodDateText(due, today), style: SmashText.body)
+              : DuesPeriodText(start: payStart!, end: due, today: today),
+          payPhase == null ? null : DuesPayBadge(payPhase!),
+        ),
       ),
     ],
   );

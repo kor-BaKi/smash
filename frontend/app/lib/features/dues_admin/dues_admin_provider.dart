@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../free_period_admin/free_period_models.dart' show dayOnly;
+import '../semester_admin/semester_admin_remote.dart';
 import 'dues_admin_messages.dart';
 import 'dues_admin_models.dart';
 import 'dues_admin_remote.dart';
@@ -33,7 +34,7 @@ class DuesWriteResult {
 
 /// 회차 목록을 받고, 만들고, 고치고, 지운다.
 ///
-/// - 쓰기 요청은 **절대로 자동으로 다시 보내지 않는다** (만들기는 부원에게 푸시가 가는 일이다)
+/// - 쓰기 요청은 **절대로 자동으로 다시 보내지 않는다** (만들기와 수정은 부원에게 푸시가 갈 수 있는 일이다)
 /// - 서버에 닿았는지 알 수 없으면(시간 초과 등) 목록을 다시 받아 결과가 있는지 확인한다
 /// - 처리 중에 또 부르면 같은 요청의 결과를 기다린다 (두 번 눌러도 한 번만 간다)
 class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
@@ -120,7 +121,12 @@ class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
           saved.end != draft.end ||
           saved.baseFee != draft.baseFee ||
           saved.perSessionFee != draft.perSessionFee;
-      return _started(saved) && locked ? DuesErrorKind.started : null;
+      if (_started(saved) && locked) return DuesErrorKind.started;
+      final payLocked =
+          draft.payStart != null && saved.payStart != draft.payStart;
+      return saved.collectionStarted && payLocked
+          ? DuesErrorKind.payStarted
+          : null;
     },
   );
 
@@ -172,6 +178,9 @@ class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
         case DuesErrorKind.invalid:
           return DuesWriteResult.failed(fresh ? refused?.call() ?? kind : kind);
         case DuesErrorKind.started:
+        case DuesErrorKind.payStarted:
+        case DuesErrorKind.notActive:
+        case DuesErrorKind.alreadySent:
         case DuesErrorKind.overlap:
         case DuesErrorKind.notFound:
         case DuesErrorKind.failed:
@@ -191,6 +200,27 @@ final duesRoundDetailProvider = FutureProvider.autoDispose
     .family<DuesDetailResult, int>(
       (ref, id) => ref.watch(duesAdminRemoteProvider).fetchDetail(id),
     );
+
+/// 임원 홈의 "다음 회비 기간" 카드. 알릴 것이 없거나 **회차나 학기를 받지 못하면 null**이다: 카드만 숨는다.
+/// 임원의 홈에서만 부른다 (부원 계정은 이 요청을 보내지 않는다)
+final duesNextRoundProvider = FutureProvider.autoDispose<DuesNextRound?>((
+  ref,
+) async {
+  final remote = ref.watch(duesAdminRemoteProvider);
+  final semesters = ref.watch(semesterAdminRemoteProvider);
+  try {
+    final (list, terms) = await (remote.fetchRounds(), semesters.fetch()).wait;
+    final today = list.serverToday;
+    if (today == null) return null;
+    return DuesNextRound.of(
+      rounds: list.rounds,
+      semesters: terms.semesters,
+      today: today,
+    );
+  } catch (_) {
+    return null;
+  }
+});
 
 /// 조 계좌 목록. 메모리에만 두고, 회비 관리 화면들이 모두 닫히면 사라진다
 class DuesAccountsState {

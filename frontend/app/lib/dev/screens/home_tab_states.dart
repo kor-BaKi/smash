@@ -13,10 +13,13 @@ import '../../features/home/provider/auth_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
+import '../../features/semester_admin/semester_admin_remote.dart';
 import '../../features/semester_admin/semester_current.dart';
 import 'fake_availability.dart';
+import '../../features/dues_admin/dues_admin_remote.dart';
 import '../../features/dues_member/dues_member_models.dart';
 import '../../features/dues_member/dues_member_remote.dart';
+import 'fake_dues_admin.dart';
 import 'fake_my_dues.dart';
 import 'fake_semester_admin.dart';
 import 'fake_auth.dart';
@@ -116,7 +119,13 @@ List<Override> _overrides(
   List<TransportGroupInfo> transportGroups = const [],
   SemesterCurrentRemote? semesterRemote,
   FakeMyDuesRemote? duesRemote,
+  FakeDuesAdminRemote? roundsRemote,
 }) => [
+  // 임원의 홈은 다음 회비 기간 카드를 위해 회차와 학기를 받는다 (기본은 알릴 것이 없음: 카드가 없다)
+  duesAdminRemoteProvider.overrideWithValue(
+    roundsRemote ?? FakeDuesAdminRemote(),
+  ),
+  semesterAdminRemoteProvider.overrideWithValue(FakeSemesterAdminRemote()),
   // 회비 카드가 현재 회차를 받는다: 서버 없이 가짜로 바꾼다 (기본은 회차 없음: 카드가 없다)
   myDuesRemoteProvider.overrideWithValue(duesRemote ?? FakeMyDuesRemote()),
   // 오늘 활동이 없을 때 방학 안내가 학기를 받는다: 서버 없이 가짜로 바꾼다 (기본은 학기 중)
@@ -571,6 +580,24 @@ final homeTabScreenEntry = ScreenEntry(
           ),
         ],
         polls: [galleryPoll()],
+      ),
+    ),
+    ScreenState(
+      '임원 홈: 다음 회비 기간을 정하지 않음 (곧 끝남)',
+      overrides: _overrides(
+        galleryAdminWithGroup,
+        activities: [galleryActivity(group: _slot1)],
+        roundsRemote: FakeDuesAdminRemote(
+          rounds: fakeDuesRounds().sublist(1),
+          today: DateTime(2026, 12, 24),
+        ),
+      ),
+    ),
+    ScreenState(
+      '임원 홈: 다음 회비 기간을 정하지 않음 (이미 끝남)',
+      overrides: _overrides(
+        galleryAdminWithGroup,
+        roundsRemote: FakeDuesAdminRemote(rounds: fakeDuesRounds().sublist(2)),
       ),
     ),
     ScreenState('오늘은 활동이 없어요', overrides: _overrides(galleryMemberWithGroup)),

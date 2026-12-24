@@ -9,11 +9,12 @@ import 'dues_admin_models.dart';
 import 'dues_admin_provider.dart';
 import 'dues_admin_remote.dart';
 import 'dues_admin_widgets.dart';
+import 'dues_check_page.dart';
 import 'dues_round_form_page.dart';
 
-/// 회차 상세: 기간과 기한, 요일별 금액, 전체 예상 회비, 수정과 삭제.
+/// 회차 상세: 활동 기간과 납부 기간, 전체 예상 회비, 조별 현황, 요일별 금액, 수정과 삭제.
 ///
-/// 구역은 [_sections]의 목록이다. 조별 납부 현황(S13-B2)은 여기에 구역 하나로 더한다.
+/// 전체 예상 회비를 가장 크게 보인다 (총무가 계좌 총액과 비교한다). 조를 누르면 그 조의 납부 확인 화면이 열린다.
 class DuesRoundPage extends ConsumerStatefulWidget {
   const DuesRoundPage({
     super.key,
@@ -105,6 +106,60 @@ class _DuesRoundPageState extends ConsumerState<DuesRoundPage> {
     _reload();
   }
 
+  /// 납부 확인 화면에 다녀오면 조별 현황이 바뀌었을 수 있다
+  Future<void> _check(DateTime today, [int? groupId]) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DuesCheckPage(
+          roundId: widget.roundId,
+          today: today,
+          groupId: groupId,
+        ),
+      ),
+    );
+    if (mounted) _reload();
+  }
+
+  Widget _groupRow(DuesGroupStatus g, DateTime today) => SmashPressable(
+    onPressed: () => _check(today, g.groupId),
+    semanticLabel: DuesAdminMessages.groupSpoken(g),
+    minSize: const Size(0, 56),
+    builder: (context, states) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: SmashSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: SmashSpacing.sm,
+              children: [
+                Wrap(
+                  spacing: SmashSpacing.sm,
+                  children: [
+                    SmashLabel(g.label, style: SmashText.bodyStrong),
+                    SmashLabel(
+                      DuesAdminMessages.groupCount(
+                        g.checkedCount,
+                        g.memberCount,
+                      ),
+                      style: SmashText.tabular(SmashText.body),
+                    ),
+                  ],
+                ),
+                SmashLabel(
+                  DuesAdminMessages.groupAmount(g.checkedAmount, g.expected),
+                  style: SmashText.tabular(SmashText.caption),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: SmashColors.textSecondary),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> _sections(DuesRoundDetail detail, DateTime today) {
     final round = detail.round;
     final stage = round.stageAt(today);
@@ -114,16 +169,76 @@ class _DuesRoundPageState extends ConsumerState<DuesRoundPage> {
           name: round.name,
           start: round.start,
           end: round.end,
+          payStart: round.payStart,
           due: round.due,
           today: today,
-          badge: SmashBadge(
-            label: DuesAdminMessages.stage(stage),
-            tone: stage == DuesRoundStage.ongoing
-                ? SmashBadgeTone.info
-                : SmashBadgeTone.neutral,
+          stage: stage,
+          payPhase: round.payPhaseAt(today),
+        ),
+      ),
+      SmashPanel(
+        variant: SmashPanelVariant.tinted,
+        child: MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SmashLabel(
+                DuesAdminMessages.totalTitle,
+                style: SmashText.bodyStrong,
+              ),
+              SmashLabel(
+                DuesAdminMessages.won(detail.totalExpected),
+                // 글자를 크게 키우면 좁은 화면에서 금액이 잘리므로 한 단계 작은 글자로 쓴다
+                style: SmashText.tabular(
+                  MediaQuery.textScalerOf(context).scale(1) > 1.2
+                      ? SmashText.title
+                      : SmashText.display,
+                ),
+              ),
+              if (detail.memberCount > 0)
+                SmashLabel(
+                  DuesAdminMessages.checkedTotal(
+                    detail.checkedCount,
+                    detail.checkedAmount,
+                  ),
+                  style: SmashText.body,
+                ),
+              SmashLabel(
+                detail.memberCount == 0
+                    ? DuesAdminMessages.noTargets
+                    : DuesAdminMessages.totalNote(detail.memberCount),
+                style: SmashText.caption,
+              ),
+            ],
           ),
         ),
       ),
+      if (detail.memberCount > 0)
+        SmashButton(
+          label: DuesAdminMessages.openCheck,
+          onPressed: () => _check(today),
+        ),
+      if (detail.groups.isNotEmpty)
+        SmashPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SmashLabel(
+                DuesAdminMessages.groupsTitle,
+                style: SmashText.heading,
+              ),
+              SmashLabel(
+                DuesAdminMessages.groupsNote,
+                style: SmashText.caption,
+              ),
+              const SizedBox(height: SmashSpacing.sm),
+              for (final g in detail.groups) ...[
+                const Divider(height: 1, color: SmashColors.line),
+                _groupRow(g, today),
+              ],
+            ],
+          ),
+        ),
       SmashPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -144,29 +259,6 @@ class _DuesRoundPageState extends ConsumerState<DuesRoundPage> {
                 ),
               ),
           ],
-        ),
-      ),
-      SmashPanel(
-        child: MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SmashLabel(
-                DuesAdminMessages.totalTitle,
-                style: SmashText.bodyStrong,
-              ),
-              SmashLabel(
-                DuesAdminMessages.won(detail.totalExpected),
-                style: SmashText.tabular(SmashText.title),
-              ),
-              SmashLabel(
-                detail.memberCount == 0
-                    ? DuesAdminMessages.noTargets
-                    : DuesAdminMessages.totalNote(detail.memberCount),
-                style: SmashText.caption,
-              ),
-            ],
-          ),
         ),
       ),
       if (stage != DuesRoundStage.upcoming)

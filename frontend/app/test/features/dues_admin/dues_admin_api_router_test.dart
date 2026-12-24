@@ -11,7 +11,12 @@ import 'package:app/features/dues_admin/dues_admin_messages.dart';
 import 'package:app/features/dues_admin/dues_admin_models.dart';
 import 'package:app/features/dues_admin/dues_admin_page.dart';
 import 'package:app/features/dues_admin/dues_admin_remote.dart';
+import 'package:app/features/dues_admin/dues_check_page.dart';
+import 'package:app/features/dues_admin/dues_next_round_card.dart';
+import 'package:app/features/dues_admin/dues_round_form_page.dart';
 import 'package:app/features/dues_admin/dues_round_page.dart';
+import 'package:app/features/dues_member/dues_member_models.dart'
+    show MyDuesLevel;
 import 'package:app/features/free_period_admin/free_period_models.dart';
 import 'package:app/features/free_period_admin/free_period_page.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -49,6 +54,8 @@ void main() {
     ...period(r.id, r.start, r.end),
     'name': r.name,
     'dueDate': day(r.due),
+    'payStartDate': day(r.payStart!),
+    'collectionStarted': r.collectionStarted,
     'baseFee': r.baseFee,
     'perSessionFee': r.perSessionFee,
     'amounts': [
@@ -60,31 +67,37 @@ void main() {
         },
     ],
   };
-  Map<String, Object?> detail(DuesRound r) => {
-    ...summary(r),
-    'groups': [
-      {
-        'groupId': 1,
-        'dayOfWeek': 'MON',
-        'timeSlot': 'SLOT_13_15',
-        'memberCount': 8,
-        'expectedAmount': 104000,
-        'checkedCount': 3,
-        'confirmedCount': 1,
-      },
-      {
-        'groupId': 2,
-        'dayOfWeek': 'MON',
-        'timeSlot': 'SLOT_15_17',
-        'memberCount': 7,
-        'expectedAmount': 91000,
-        'checkedCount': 0,
-        'confirmedCount': 0,
-      },
-    ],
-    'totalExpectedAmount': 195000,
-    'members': <Object>[],
-  };
+  Map<String, Object?> detail(DuesRound r) {
+    final d = fakeDuesDetail(r, server.members);
+    return {
+      ...summary(r),
+      'groups': [
+        for (final g in d.groups)
+          {
+            'groupId': g.groupId,
+            'dayOfWeek': g.day.server,
+            'timeSlot': g.slot == '1-3시' ? 'SLOT_13_15' : 'SLOT_15_17',
+            'memberCount': g.memberCount,
+            'expectedAmount': g.expected,
+            'checkedCount': g.checkedCount,
+            'confirmedCount': 0,
+          },
+      ],
+      'totalExpectedAmount': d.totalExpected,
+      'members': [
+        for (final m in d.members)
+          {
+            'userId': m.userId,
+            'name': m.name,
+            'studentNo': m.studentNo,
+            'groupId': m.groupId,
+            'level': m.level.name.toUpperCase(),
+            'revertedAt': null,
+          },
+      ],
+    };
+  }
+
   Map<String, Object?> preview(DuesPreview p, RequestOptions o) => {
     'startDate': o.queryParameters['startDate'],
     'endDate': o.queryParameters['endDate'],
@@ -131,6 +144,7 @@ void main() {
       start: parseServerDay(m['startDate'] as String)!,
       end: parseServerDay(m['endDate'] as String)!,
       due: parseServerDay(m['dueDate'] as String)!,
+      payStart: parseServerDay(m['payStartDate'] as String)!,
       baseFee: m['baseFee'] as int,
       perSessionFee: m['perSessionFee'] as int,
       amounts: {
@@ -185,6 +199,36 @@ void main() {
       }
       return ok(detail(server.rounds.firstWhere((r) => r.id == id)));
     }
+    final pay = RegExp(
+      r'/admin/dues/rounds/(\d+)/members/(\d+)/payment$',
+    ).firstMatch(path);
+    if (pay != null) {
+      final level = await server.setPayment(
+        int.parse(pay[1]!),
+        int.parse(pay[2]!),
+        (o.data as Map)['checked'] as bool,
+      );
+      return ok({
+        'roundId': int.parse(pay[1]!),
+        'userId': int.parse(pay[2]!),
+        'level': level.name.toUpperCase(),
+        'revertedAt': null,
+      });
+    }
+    final remind = RegExp(
+      r'/admin/dues/rounds/(\d+)/reminders$',
+    ).firstMatch(path);
+    if (remind != null) {
+      try {
+        await server.remind(
+          int.parse(remind[1]!),
+          (o.data as Map)['groupId'] as int?,
+        );
+      } on DioException catch (e) {
+        return jsonResponse(e.response!.statusCode!, e.response!.data);
+      }
+      return ok({'sentCount': 3});
+    }
     if (path.endsWith('/admin/dues/accounts')) {
       return ok(server.accounts.map(account).toList());
     }
@@ -236,6 +280,8 @@ void main() {
       rounds: [fakeDuesRounds()[2]],
       accounts: fakeDuesAccounts(registered: 0),
       freePeriods: [],
+      members: 20,
+      checked: 3,
     );
     adapter = FakeHttpAdapter(handle);
     ApiClient.instance.httpClientAdapter = adapter;
@@ -252,9 +298,18 @@ void main() {
       expect(adapter.requests.last.path, '/admin/dues/rounds');
       final r = await api.fetchDetail(1);
       expect(adapter.requests.last.path, '/admin/dues/rounds/1');
-      expect(r.detail.totalExpected, 195000);
-      expect(r.detail.memberCount, 15);
+      expect(r.detail.totalExpected, 260000);
+      expect(r.detail.memberCount, 20);
       expect(r.detail.checkedCount, 3);
+      expect(r.detail.checkedAmount, 39000);
+      expect(r.detail.groups.map((g) => g.label).take(3), [
+        '월 1-3시',
+        '월 3-5시',
+        '화 1-3시',
+      ]);
+      expect(r.detail.members.first.name, '부원001');
+      expect(r.detail.round.payStart, DateTime(2026, 11, 2));
+      expect(r.detail.round.collectionStarted, isTrue);
       expect(r.detail.round.amounts.first.amount, 13000);
     });
 
@@ -283,6 +338,7 @@ void main() {
         start: DateTime(2026, 12, 1),
         end: DateTime(2026, 12, 31),
         due: DateTime(2026, 12, 28),
+        payStart: DateTime(2026, 12, 24),
         baseFee: 5000,
         perSessionFee: 2000,
         amounts: const {DuesDay.fri: 9000, DuesDay.mon: 8000},
@@ -292,6 +348,7 @@ void main() {
         'startDate': '2026-12-01',
         'endDate': '2026-12-31',
         'dueDate': '2026-12-28',
+        'payStartDate': '2026-12-24',
         'baseFee': 5000,
         'perSessionFee': 2000,
         'amounts': [
@@ -310,6 +367,35 @@ void main() {
       await api.delete(made.id);
       o = adapter.requests.last;
       expect((o.method, o.path), ('DELETE', '/admin/dues/rounds/${made.id}'));
+    });
+
+    test('체크와 되돌리기, 독촉: 방법과 경로와 본문', () async {
+      expect(await api.setPayment(1, 5, true), MyDuesLevel.confirmed);
+      var o = adapter.requests.last;
+      expect(
+        (o.method, o.path),
+        ('PUT', '/admin/dues/rounds/1/members/5/payment'),
+      );
+      expect(o.data, {'checked': true});
+      expect(await api.setPayment(1, 5, false), MyDuesLevel.none);
+      expect(adapter.requests.last.data, {'checked': false});
+
+      await api.remind(1, 3);
+      o = adapter.requests.last;
+      expect((o.method, o.path), ('POST', '/admin/dues/rounds/1/reminders'));
+      expect(o.data, {'groupId': 3});
+      await api.remind(1, null);
+      expect(adapter.requests.last.data, isEmpty, reason: '없으면 전체다');
+      await expectLater(
+        api.remind(1, 3),
+        throwsA(
+          isA<DioException>().having(
+            duesErrorKindOf,
+            '종류',
+            DuesErrorKind.alreadySent,
+          ),
+        ),
+      );
     });
 
     test('계좌: 등록 전은 null이고, 저장은 PUT이다', () async {
@@ -338,7 +424,12 @@ void main() {
       ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
         (o) async => ok({'accountNumber': fakeDuesNumber}),
       );
-      for (final call in [api.fetchRounds, api.fetchAccounts]) {
+      for (final call in [
+        api.fetchRounds,
+        api.fetchAccounts,
+        () => api.fetchDetail(1),
+        () => api.setPayment(1, 5, true),
+      ]) {
         await expectLater(
           call(),
           throwsA(
@@ -378,8 +469,8 @@ void main() {
       await settle(t);
     }
 
-    Future<void> startApp(WidgetTester t) async {
-      t.view.physicalSize = const Size(402, 1600);
+    Future<void> startHome(WidgetTester t) async {
+      t.view.physicalSize = const Size(402, 2600);
       t.view.devicePixelRatio = 1.0;
       addTearDown(t.view.reset);
       await t.pumpWidget(
@@ -400,6 +491,10 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+    }
+
+    Future<void> startApp(WidgetTester t) async {
+      await startHome(t);
       await t.tap(find.bySemanticsLabel(RegExp('^운영, ')));
       await t.pumpAndSettle();
       await t.ensureVisible(find.text('회비 관리'));
@@ -448,7 +543,7 @@ void main() {
       await t.tap(find.text('12월 회비'));
       await settle(t);
       expect(find.byType(DuesRoundPage), findsOneWidget);
-      expect(find.text('195,000원'), findsOneWidget);
+      expect(find.text('260,000원'), findsOneWidget);
 
       await tap(t, M.editLabel);
       await t.enterText(find.byType(TextField), '연말 회비');
@@ -466,6 +561,95 @@ void main() {
       expect(find.byType(DuesRoundPage), findsNothing);
       expect(find.text('연말 회비'), findsNothing);
       expect(find.text('11월 회비'), findsOneWidget);
+    });
+
+    testWidgets('미래 납부 시작일로 만들기 → 상세 → 조 줄 → 납부 확인 → 체크 → 되돌리기, 시작된 뒤 독촉', (
+      t,
+    ) async {
+      await startApp(t);
+      await tap(t, M.createLabel);
+      await pick(t, M.startLabel, 24);
+      await pick(t, M.endLabel, 31);
+      await pick(t, M.payStartLabel, 26);
+      await pick(t, M.dueLabel, 28);
+      await tap(t, M.nextLabel);
+      await tap(t, M.freeConfirm);
+      await tap(t, M.createLabel);
+      expect(find.text('12월 26일부터 부원에게 보이고, 오전 9시에 알림이 가요.'), findsOneWidget);
+      expect(find.text(M.createPush), findsNothing);
+      await tap(t, M.createSubmit);
+      final body =
+          adapter.requests.where((r) => r.method == 'POST').last.data as Map;
+      expect(body['payStartDate'], '2026-12-26');
+
+      await t.tap(find.text('12월 회비'));
+      await settle(t);
+      expect(find.text('납부 예정'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel(RegExp('^월 1-3시, 2명 중 1명 체크')));
+      await settle(t);
+      expect(find.byType(DuesCheckPage), findsOneWidget);
+      expect(find.text('1명 × 13,000원 = 13,000원'), findsOneWidget);
+      expect(find.text(M.remindNotStarted), findsOneWidget);
+      await t.tap(find.text('부원011'));
+      await settle(t);
+      expect(find.text('2명 × 13,000원 = 26,000원'), findsOneWidget);
+      await t.tap(find.text('부원011'));
+      await settle(t);
+      await t.tap(find.text(M.revert));
+      await settle(t);
+      final id = server.rounds.first.id;
+      expect(server.calls.where((c) => c.startsWith('payment')), [
+        'payment $id 11 true',
+        'payment $id 11 false',
+      ]);
+      await t.tap(find.text('부원011'));
+      await settle(t);
+      await t.tap(find.bySemanticsLabel('뒤로').last);
+      await settle(t);
+      expect(
+        find.bySemanticsLabel(RegExp('^월 1-3시, 2명 중 2명 체크')),
+        findsOneWidget,
+        reason: '조별 현황을 다시 받았다',
+      );
+      await t.tap(find.bySemanticsLabel('뒤로').last);
+      await settle(t);
+
+      // 이미 걷는 회차에서는 고른 조의 미납 부원에게 알림을 보낸다
+      await t.tap(find.text('11월 회비'));
+      await settle(t);
+      await t.tap(find.bySemanticsLabel(RegExp('^화 1-3시, ')));
+      await settle(t);
+      await tap(t, M.remindLabel(1));
+      expect(server.count('remind'), 0);
+      await tap(t, M.remindConfirm);
+      expect(server.calls.last, 'remind 1 3');
+      expect(find.text(M.reminded), findsOneWidget);
+      expect(find.text(M.remindSentToday), findsOneWidget);
+      expect(await const FlutterSecureStorage().readAll(), {
+        'dues_group_filter': '3',
+      });
+    });
+
+    testWidgets('임원 홈 카드 → 회차 만들기 → 만들면 카드가 사라진다', (t) async {
+      await startHome(t);
+      expect(find.text(M.nextRoundTitle), findsOneWidget);
+      await t.ensureVisible(find.text(M.nextRoundTitle));
+      await t.pump();
+      await t.tap(find.text(M.nextRoundTitle));
+      await settle(t);
+      expect(find.byType(DuesRoundFormPage), findsOneWidget);
+      await pick(t, M.startLabel, 24);
+      await pick(t, M.endLabel, 31);
+      await pick(t, M.dueLabel, 28);
+      await tap(t, M.nextLabel);
+      await tap(t, M.freeConfirm);
+      await tap(t, M.createLabel);
+      await tap(t, M.createSubmit);
+      expect(server.count('create'), 1);
+      expect(find.byType(DuesRoundFormPage), findsNothing);
+      expect(find.byType(HomeNextRoundCard), findsOneWidget);
+      // 12월 31일 뒤로 남은 학기 날짜가 없다
+      expect(find.text(M.nextRoundTitle), findsNothing);
     });
 
     testWidgets('조 계좌 등록: 안내 → 입력 → 확인 → 저장하면 첫 화면의 수가 줄어든다', (t) async {

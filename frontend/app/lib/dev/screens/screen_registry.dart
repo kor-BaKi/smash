@@ -59,6 +59,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   duesRoundScreenEntry,
   duesRoundFormScreenEntry,
   duesAccountsScreenEntry,
+  duesCheckScreenEntry,
   myDuesCardScreenEntry,
   myDuesHistoryScreenEntry,
   inviteCodeScreenEntry,

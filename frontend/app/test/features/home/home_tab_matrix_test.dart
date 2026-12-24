@@ -17,7 +17,7 @@ void main() {
 
   final states = homeTabScreenEntry.states;
 
-  test('행렬이 검증하는 상태가 계획한 38가지다', () {
+  test('행렬이 검증하는 상태가 계획한 40가지다', () {
     expect(states.map((s) => s.label), [
       '활동 1개, 응답 전 (마감 전, 참여 / 불참)',
       '활동 2개 (내 조 1-3시 + 다른 조 3-5시, 서버는 거꾸로 줌)',
@@ -49,6 +49,8 @@ void main() {
       '투표 영역 불러오기 실패 (안내와 다시 시도, 활동 카드는 그대로)',
       '투표 새로고침 실패 (보이던 투표는 그대로)',
       '임원 홈 (조 있음, 활동 2개와 투표)',
+      '임원 홈: 다음 회비 기간을 정하지 않음 (곧 끝남)',
+      '임원 홈: 다음 회비 기간을 정하지 않음 (이미 끝남)',
       '오늘은 활동이 없어요',
       '오늘은 활동이 없어요: 방학 (다음 학기 3월 2일)',
       '오늘은 활동이 없어요: 방학 (다음 학기 미정)',
@@ -58,7 +60,7 @@ void main() {
       '새로고침 실패 (보이던 활동은 그대로)',
       '긴 이름과 긴 조 이름, 긴 투표 이름 (큰 글자에서 줄바꿈)',
     ]);
-    expect(states.length, 38);
+    expect(states.length, 40);
   });
 
   for (final state in states) {
@@ -83,10 +85,7 @@ void main() {
             // 화면 제목은 "홈"이고 셸 앱바는 없다. 큰 제목 자리는 인사말이다
             expect(find.byType(SmashAppBar), findsNothing);
             expect(find.byType(SmashLargeTitle), findsNothing);
-            expect(
-              tabTitle(tester),
-              '홈',
-            );
+            expect(tabTitle(tester), '홈');
 
             // 탭 막대는 키보드가 없을 때만
             expect(

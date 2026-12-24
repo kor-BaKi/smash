@@ -9,6 +9,9 @@ import 'dues_admin_messages.dart';
 import 'dues_admin_models.dart';
 import 'dues_admin_remote.dart';
 
+/// 저장하면 부원에게 알림이 언제 가는가
+enum DuesPush { none, now, later }
+
 /// 회차 만들기와 (시작 전) 수정의 입력값과 미리보기.
 ///
 /// - 횟수와 계산 금액은 미리보기(서버)의 값이다. 기간이나 요금이 바뀌면 입력이 [debounce] 동안 멈춘 뒤에 한 번만 다시 받고,
@@ -22,6 +25,7 @@ class DuesRoundForm extends ChangeNotifier {
       start = r.start;
       end = r.end;
       due = r.due;
+      payStart = r.payStart;
       name.text = r.name;
       _nameByHand = true;
       base.text = SettlementMath.formatNumber(r.baseFee);
@@ -70,6 +74,9 @@ class DuesRoundForm extends ChangeNotifier {
   DateTime? end;
   DateTime? due;
 
+  /// 납부 시작일. 만들 때의 기본값은 서버의 오늘이다 (옛 서버의 회차를 고칠 때만 null)
+  late DateTime? payStart = dayOnly(today);
+
   /// 등록된 학기 (받지 못했으면 null)
   List<AdminSemester>? semesters;
 
@@ -101,6 +108,15 @@ class DuesRoundForm extends ChangeNotifier {
   bool get locked =>
       original != null && original!.stageAt(today) != DuesRoundStage.upcoming;
 
+  /// 납부가 시작된 회차는 납부 시작일을 바꿀 수 없다 (활동 기간의 [locked]와 따로다)
+  bool get payStartLocked => original?.collectionStarted ?? false;
+
+  /// 저장하면 알림이 언제 가는가. 이미 시작된 회차는 더 가지 않는다
+  DuesPush get push {
+    if (payStartLocked || payStart == null) return DuesPush.none;
+    return payStart!.isAfter(dayOnly(today)) ? DuesPush.later : DuesPush.now;
+  }
+
   // ------------------------------------------------------------ 입력
 
   void setStart(DateTime d) {
@@ -122,6 +138,12 @@ class DuesRoundForm extends ChangeNotifier {
 
   void setDue(DateTime d) {
     due = d;
+    notifyListeners();
+  }
+
+  void setPayStart(DateTime d) {
+    if (payStartLocked || d == payStart) return;
+    payStart = d;
     notifyListeners();
   }
 
@@ -256,10 +278,21 @@ class DuesRoundForm extends ChangeNotifier {
     return null;
   }
 
+  String? get payStartError {
+    final p = payStart;
+    if (p == null || payStartLocked) return null;
+    if (p.isBefore(dayOnly(today))) return DuesAdminMessages.payStartInPast;
+    if (due != null && p.isAfter(due!)) {
+      return DuesAdminMessages.payStartAfterDue;
+    }
+    return null;
+  }
+
   bool get fieldsOk =>
       nameError == null &&
       startError == null &&
       endError == null &&
+      payStartError == null &&
       dueError == null;
 
   /// 날짜를 바꾸기 전에는 다음으로 갈 수 없다
@@ -283,6 +316,7 @@ class DuesRoundForm extends ChangeNotifier {
       return start != null ||
           end != null ||
           due != null ||
+          payStart != dayOnly(today) ||
           name.text.trim().isNotEmpty ||
           baseFee != DuesRules.defaultBaseFee ||
           perFee != DuesRules.defaultPerSessionFee;
@@ -291,6 +325,7 @@ class DuesRoundForm extends ChangeNotifier {
         start != r.start ||
         end != r.end ||
         due != r.due ||
+        payStart != r.payStart ||
         baseFee != r.baseFee ||
         perFee != r.perSessionFee ||
         (preview != null &&
@@ -318,6 +353,7 @@ class DuesRoundForm extends ChangeNotifier {
     start: start!,
     end: end!,
     due: due!,
+    payStart: payStart,
     baseFee: baseFee!,
     perSessionFee: perFee!,
     amounts: editing

@@ -6,6 +6,7 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/features/dues_admin/dues_admin_provider.dart';
 import 'package:app/features/home/page/participation_sheet.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -145,6 +146,8 @@ void main() {
       ProviderScope(
         overrides: [
           myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
+          // 임원 홈의 다음 회비 기간 카드가 회차와 학기를 받는 요청은 이 시험이 보는 것이 아니다 (알릴 것 없음으로 고정)
+          duesNextRoundProvider.overrideWith((ref) async => null),
           authProvider.overrideWith(
             (r) => FakeAuthNotifier(
               initial: AuthState(

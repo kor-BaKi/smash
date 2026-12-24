@@ -1,4 +1,5 @@
 import 'package:app/dev/screens/fake_semester_admin.dart';
+import 'package:app/features/dues_admin/dues_admin_provider.dart';
 import 'package:app/features/semester_admin/semester_current.dart';
 import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
@@ -131,6 +132,8 @@ void main() {
         overrides: [
           // 홈의 방학 안내가 학기를 받는 요청은 이 시험이 보는 것이 아니다 (학기 중으로 고정)
           myDuesRemoteProvider.overrideWithValue(FakeMyDuesRemote()),
+          // 임원 홈의 다음 회비 기간 카드가 회차와 학기를 받는 요청은 이 시험이 보는 것이 아니다 (알릴 것 없음으로 고정)
+          duesNextRoundProvider.overrideWith((ref) async => null),
           semesterCurrentRemoteProvider.overrideWithValue(
             FakeSemesterCurrentRemote.inSemester(),
           ),

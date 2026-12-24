@@ -1,11 +1,12 @@
 import '../activity_admin/activity_day_model.dart';
+import '../dues_member/dues_member_models.dart' show MyDuesLevel, myDuesLevelOf;
 import '../free_period_admin/free_period_models.dart';
 import '../semester_admin/semester_admin_models.dart';
 
 // 임원 쪽 회비: 서버(`DuesRoundResponses`, `GroupAccountService`)가 주는 값의 모델.
 //
 // 횟수와 계산 금액은 서버가 센 값만 쓴다 (앱에서 다시 계산하지 않는다).
-// 계좌번호와 예금주는 금융 정보다: `toString`에 넣지 않고, 앱 안에 저장하지 않고, 메모리 상태로만 둔다.
+// 계좌번호와 예금주는 금융 정보이고 부원 이름과 학번은 개인정보다: `toString`에 넣지 않고, 앱 안에 저장하지 않고, 메모리 상태로만 둔다.
 
 /// 활동 요일 (서버의 `DayOfWeek`: MON ~ FRI)
 enum DuesDay {
@@ -61,8 +62,11 @@ class DuesDayAmount {
   }
 }
 
-/// 회차가 오늘(서버) 기준으로 어디에 있는가
+/// 회차의 **활동 기간**이 오늘(서버) 기준으로 어디에 있는가
 enum DuesRoundStage { ongoing, upcoming, past }
+
+/// 회차의 **납부 기간**이 어디에 있는가 (활동 기간과 따로 움직인다: 활동 전에 미리 걷을 수도 있다)
+enum DuesPayPhase { before, collecting, overdue }
 
 /// 회차 하나 (목록과 저장 응답의 `Summary`)
 class DuesRound {
@@ -75,12 +79,20 @@ class DuesRound {
     required this.baseFee,
     required this.perSessionFee,
     required this.amounts,
+    this.payStart,
+    this.collectionStarted = true,
   });
 
   final int id;
   final String name;
   final DateTime start;
   final DateTime end;
+
+  /// 납부 시작일. 이 날부터 부원에게 보이고 알림이 간다. 납부 시작일이 생기기 전의 서버는 주지 않는다 (null)
+  final DateTime? payStart;
+
+  /// 납부가 시작됐는가 (서버가 판정한다. 주지 않는 옛 서버의 회차는 만들자마자 시작된 것이다)
+  final bool collectionStarted;
   final DateTime due;
   final int baseFee;
   final int perSessionFee;
@@ -95,6 +107,18 @@ class DuesRound {
     if (start.isAfter(t)) return DuesRoundStage.upcoming;
     return DuesRoundStage.ongoing;
   }
+
+  /// 기한 당일까지는 걷는 중이다
+  DuesPayPhase payPhaseAt(DateTime today) {
+    if (!collectionStarted) return DuesPayPhase.before;
+    return due.isBefore(dayOnly(today))
+        ? DuesPayPhase.overdue
+        : DuesPayPhase.collecting;
+  }
+
+  /// 그 요일의 금액 (이 회차에 없는 요일이면 null)
+  int? amountOf(DuesDay day) =>
+      amounts.where((a) => a.day == day).firstOrNull?.amount;
 
   static DuesRound? tryFromJson(Object? json) {
     if (json is! Map) return null;
@@ -122,6 +146,8 @@ class DuesRound {
       start: start,
       end: end,
       due: due,
+      payStart: _day(json['payStartDate']),
+      collectionStarted: json['collectionStarted'] != false,
       baseFee: base,
       perSessionFee: per,
       amounts: [for (final a in amounts) ?DuesDayAmount.tryFromJson(a)]
@@ -130,13 +156,137 @@ class DuesRound {
   }
 }
 
-/// 회차 상세 (`Detail`). 조별 현황과 부원 목록은 이 화면이 아직 쓰지 않아 인원 합계만 읽는다
+/// 조 하나의 납부 현황 (`Detail.groups`)
+class DuesGroupStatus {
+  const DuesGroupStatus({
+    required this.groupId,
+    required this.day,
+    required this.slot,
+    required this.memberCount,
+    required this.expected,
+    required this.checkedCount,
+    required this.amount,
+  });
+
+  final int groupId;
+  final DuesDay day;
+
+  /// "1-3시"
+  final String slot;
+  final int memberCount;
+
+  /// 예상 금액 (서버 값: 요일 금액 × 인원)
+  final int expected;
+
+  /// 송금했다고 표시된 인원 (1차와 2차)
+  final int checkedCount;
+
+  /// 이 요일의 한 명 금액
+  final int amount;
+
+  /// 체크된 금액. 같은 조는 금액이 같다
+  int get checkedAmount => checkedCount * amount;
+
+  /// "월 1-3시"
+  String get label => '${day.short} $slot';
+
+  static DuesGroupStatus? _tryFromJson(Object? json, DuesRound round) {
+    if (json is! Map) return null;
+    final id = _int(json['groupId']);
+    final day = DuesDay.of(json['dayOfWeek']);
+    final slot = duesSlotLabel(json['timeSlot']);
+    final members = _int(json['memberCount']);
+    final expected = _int(json['expectedAmount']);
+    final checked = _int(json['checkedCount']);
+    final amount = day == null ? null : round.amountOf(day);
+    if (id == null ||
+        day == null ||
+        slot == null ||
+        members == null ||
+        expected == null ||
+        checked == null ||
+        amount == null) {
+      return null;
+    }
+    return DuesGroupStatus(
+      groupId: id,
+      day: day,
+      slot: slot,
+      memberCount: members,
+      expected: expected,
+      checkedCount: checked,
+      amount: amount,
+    );
+  }
+}
+
+/// 회비 대상 부원 하나 (`Detail.members`). 이름과 학번은 화면에만 보인다
+class DuesMember {
+  const DuesMember({
+    required this.userId,
+    required this.name,
+    required this.studentNo,
+    required this.groupId,
+    required this.level,
+  });
+
+  final int userId;
+  final String name;
+  final String studentNo;
+  final int groupId;
+  final MyDuesLevel level;
+
+  /// 1차와 2차 모두 체크된 것이다
+  bool get checked => level != MyDuesLevel.none;
+  bool get confirmed => level == MyDuesLevel.confirmed;
+
+  DuesMember withLevel(MyDuesLevel level) => DuesMember(
+    userId: userId,
+    name: name,
+    studentNo: studentNo,
+    groupId: groupId,
+    level: level,
+  );
+
+  static DuesMember? _tryFromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = _int(json['userId']);
+    final name = json['name'];
+    final studentNo = json['studentNo'];
+    final groupId = _int(json['groupId']);
+    final level = myDuesLevelOf(json['level']);
+    if (id == null || name is! String || groupId == null || level == null) {
+      return null;
+    }
+    return DuesMember(
+      userId: id,
+      name: name,
+      studentNo: studentNo is String ? studentNo : '',
+      groupId: groupId,
+      level: level,
+    );
+  }
+
+  @override
+  String toString() => 'DuesMember($userId)';
+}
+
+/// 미납, 1차, 2차 순서. 같은 상태는 이름순
+List<DuesMember> sortDuesMembers(Iterable<DuesMember> members) =>
+    [...members]..sort((a, b) {
+      final byLevel = a.level.index.compareTo(b.level.index);
+      if (byLevel != 0) return byLevel;
+      final byName = a.name.compareTo(b.name);
+      return byName != 0 ? byName : a.userId.compareTo(b.userId);
+    });
+
+/// 회차 상세 (`Detail`): 조별 현황과 회비 대상 부원
 class DuesRoundDetail {
   const DuesRoundDetail({
     required this.round,
     required this.totalExpected,
-    required this.memberCount,
-    required this.checkedCount,
+    required this.groups,
+    required this.members,
   });
 
   final DuesRound round;
@@ -144,30 +294,35 @@ class DuesRoundDetail {
   /// 전체 예상 회비 (서버가 지금 조원 수로 계산한 값)
   final int totalExpected;
 
+  /// 요일과 시간대 순서 (서버가 정렬해서 준다)
+  final List<DuesGroupStatus> groups;
+  final List<DuesMember> members;
+
   /// 회비 대상 부원 수
-  final int memberCount;
+  int get memberCount => groups.fold(0, (n, g) => n + g.memberCount);
 
   /// 이미 송금했다고 표시된 부원 수 (1차와 2차)
-  final int checkedCount;
+  int get checkedCount => groups.fold(0, (n, g) => n + g.checkedCount);
+
+  /// 체크된 금액
+  int get checkedAmount => groups.fold(0, (n, g) => n + g.checkedAmount);
 
   static DuesRoundDetail? tryFromJson(Object? json) {
     final round = DuesRound.tryFromJson(json);
     if (round == null || json is! Map) return null;
     final total = _int(json['totalExpectedAmount']);
     final groups = _list(json['groups']);
-    if (total == null || groups == null) return null;
-    var members = 0;
-    var checked = 0;
-    for (final g in groups) {
-      if (g is! Map) continue;
-      members += _int(g['memberCount']) ?? 0;
-      checked += _int(g['checkedCount']) ?? 0;
-    }
+    final members = _list(json['members']);
+    if (total == null || groups == null || members == null) return null;
+    final g = [for (final x in groups) ?DuesGroupStatus._tryFromJson(x, round)];
+    final m = [for (final x in members) ?DuesMember._tryFromJson(x)];
+    // 하나라도 못 읽으면 합계가 틀린 채로 보이므로 전체를 어긋난 응답으로 본다
+    if (g.length != groups.length || m.length != members.length) return null;
     return DuesRoundDetail(
       round: round,
       totalExpected: total,
-      memberCount: members,
-      checkedCount: checked,
+      groups: g,
+      members: m,
     );
   }
 }
@@ -308,12 +463,16 @@ class DuesRoundDraft {
     required this.due,
     required this.baseFee,
     required this.perSessionFee,
+    this.payStart,
     this.amounts = const {},
   });
 
   final String name;
   final DateTime start;
   final DateTime end;
+
+  /// null이면 보내지 않는다 (서버가 저장된 값을 그대로 둔다)
+  final DateTime? payStart;
   final DateTime due;
   final int baseFee;
   final int perSessionFee;
@@ -325,6 +484,7 @@ class DuesRoundDraft {
     'name': name,
     'startDate': serverDateText(start),
     'endDate': serverDateText(end),
+    if (payStart != null) 'payStartDate': serverDateText(payStart!),
     'dueDate': serverDateText(due),
     'baseFee': baseFee,
     'perSessionFee': perSessionFee,
@@ -341,6 +501,7 @@ class DuesRoundDraft {
       r.start == start &&
       r.end == end &&
       r.due == due &&
+      (payStart == null || r.payStart == payStart) &&
       r.baseFee == baseFee &&
       r.perSessionFee == perSessionFee &&
       amounts.entries.every(
@@ -485,3 +646,53 @@ class DuesAccountInput {
 /// 서버 규칙: 숫자와 하이픈만 8~30자. 하이픈만 있는 값은 계좌번호가 아니므로 앱이 먼저 막는다
 bool isDuesAccountNumber(String text) =>
     RegExp(r'^[0-9-]{8,30}$').hasMatch(text) && text.contains(RegExp('[0-9]'));
+
+/// 임원 홈의 "다음 회비 기간" 카드에 필요한 것
+class DuesNextRound {
+  const DuesNextRound({required this.last, required this.today});
+
+  /// 활동 기간이 가장 늦게 끝나는 회차
+  final DuesRound last;
+
+  /// 서버의 오늘
+  final DateTime today;
+
+  bool get ended => last.end.isBefore(dayOnly(today));
+
+  /// 마지막 회차가 끝나기 며칠 전부터 알리는가
+  static const noticeDays = 7;
+
+  /// 방학이면 다음 학기 시작일까지 며칠 이하로 남았을 때부터 알리는가
+  static const vacationNoticeDays = 14;
+
+  /// 알릴 것이 없으면 null: 회차가 하나도 없거나, 마지막 회차가 7일보다 더 남았거나,
+  /// 학기가 등록돼 있는데 마지막 회차 뒤로 남은 학기 날짜가 없으면(곧 방학) 알리지 않는다.
+  /// 방학(오늘이 등록된 학기 밖)이면 다음 학기 시작이 14일 이하로 남았을 때만 알린다
+  static DuesNextRound? of({
+    required List<DuesRound> rounds,
+    required List<AdminSemester> semesters,
+    required DateTime today,
+  }) {
+    if (rounds.isEmpty) return null;
+    final last = rounds.reduce((a, b) => b.end.isAfter(a.end) ? b : a);
+    final t = dayOnly(today);
+    if (last.end.isAfter(DateTime(t.year, t.month, t.day + noticeDays))) {
+      return null;
+    }
+    final daysLeft = semesters.any(
+      (s) => s.end.isAfter(last.end) && !s.end.isBefore(t),
+    );
+    if (semesters.isNotEmpty && !daysLeft) return null;
+    final inTerm = semesters.any(
+      (s) => !s.start.isAfter(t) && !s.end.isBefore(t),
+    );
+    if (semesters.isNotEmpty && !inTerm) {
+      final noticeEnd = DateTime(t.year, t.month, t.day + vacationNoticeDays);
+      final opensSoon = semesters.any(
+        (s) => s.start.isAfter(t) && !s.start.isAfter(noticeEnd),
+      );
+      if (!opensSoon) return null;
+    }
+    return DuesNextRound(last: last, today: t);
+  }
+}

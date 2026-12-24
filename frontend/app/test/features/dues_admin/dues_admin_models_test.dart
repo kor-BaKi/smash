@@ -4,6 +4,7 @@ import 'package:app/dev/screens/fake_dues_admin.dart';
 import 'package:app/dev/screens/fake_semester_admin.dart';
 import 'package:app/features/dues_admin/dues_admin_messages.dart';
 import 'package:app/features/dues_admin/dues_admin_models.dart';
+import 'package:app/features/semester_admin/semester_admin_models.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -171,5 +172,156 @@ void main() {
         expect(DuesAdminMessages.forError(k, op), isNot(contains('서버 문구')));
       }
     }
+  });
+
+  test('새 409 두 가지는 겹침과 다른 종류다', () {
+    expect(
+      duesErrorKindOf(http(409, 'MEMBER_NOT_ACTIVE')),
+      DuesErrorKind.notActive,
+    );
+    expect(
+      duesErrorKindOf(http(409, 'REMINDER_ALREADY_SENT')),
+      DuesErrorKind.alreadySent,
+    );
+  });
+
+  test('납부 상태: 서버가 시작했다고 해야 걷는 중이고, 기한 당일까지 걷는 중이다', () {
+    final [before, collecting, _] = fakeDuesRounds();
+    expect(before.payPhaseAt(fakeDuesToday), DuesPayPhase.before);
+    expect(collecting.payPhaseAt(collecting.due), DuesPayPhase.collecting);
+    expect(collecting.payPhaseAt(d(2026, 12, 29)), DuesPayPhase.overdue);
+  });
+
+  Map<String, Object?> json({
+    Map<String, Object?> round = const {},
+    List<Object?>? groups,
+    List<Object?>? members,
+  }) => {
+    'id': 2,
+    'name': '12월 회비',
+    'startDate': '2026-12-01',
+    'endDate': '2026-12-31',
+    'dueDate': '2026-12-28',
+    'baseFee': 5000,
+    'perSessionFee': 2000,
+    'amounts': [
+      {'dayOfWeek': 'MON', 'sessionCount': 4, 'amount': 13000},
+    ],
+    'totalExpectedAmount': 26000,
+    'groups':
+        groups ??
+        [
+          {
+            'groupId': 1,
+            'dayOfWeek': 'MON',
+            'timeSlot': 'SLOT_13_15',
+            'memberCount': 2,
+            'expectedAmount': 26000,
+            'checkedCount': 1,
+            'confirmedCount': 0,
+          },
+        ],
+    'members':
+        members ??
+        [
+          {
+            'userId': 1,
+            'name': '부원001',
+            'studentNo': '00000001',
+            'groupId': 1,
+            'level': 'OPENED',
+            'revertedAt': null,
+          },
+        ],
+    ...round,
+  };
+
+  test('납부 시작일을 주지 않는 옛 서버의 회차는 이미 걷는 중으로 읽는다', () {
+    final old = DuesRound.tryFromJson(json())!;
+    expect(old.payStart, isNull);
+    expect(old.collectionStarted, isTrue);
+    final fresh = DuesRound.tryFromJson(
+      json(round: {'payStartDate': '2026-12-26', 'collectionStarted': false}),
+    )!;
+    expect(fresh.payStart, d(2026, 12, 26));
+    expect(fresh.collectionStarted, isFalse);
+  });
+
+  test('상세: 체크된 금액은 인원 × 요일 금액이고, 하나라도 못 읽으면 어긋난 응답이다', () {
+    final detail = DuesRoundDetail.tryFromJson(json())!;
+    expect(detail.groups.single.checkedAmount, 13000);
+    expect(detail.members.single.level.name, 'opened');
+    expect(DuesRoundDetail.tryFromJson(json(groups: [{}])), isNull);
+    expect(DuesRoundDetail.tryFromJson(json(members: [{}])), isNull);
+  });
+
+  test('부원의 이름과 학번은 글자로 바꿔도 나오지 않는다', () {
+    final m = fakeDuesMembers().first;
+    expect('$m', isNot(contains(m.name)));
+    expect('$m', isNot(contains(m.studentNo)));
+  });
+
+  group('다음 회비 기간 카드', () {
+    // 마지막 회차는 12월 31일에 끝나고, 다음 학기는 3월 2일 ~ 6월 18일이다
+    final rounds = fakeDuesRounds().skip(1).toList();
+    DuesNextRound? at(
+      DateTime today, {
+      List<DuesRound>? list,
+      List<AdminSemester>? semesters,
+    }) => DuesNextRound.of(
+      rounds: list ?? rounds,
+      semesters: semesters ?? fakeSemesters(),
+      today: today,
+    );
+
+    test('끝나기 7일 전부터 보이고 8일 전에는 안 보인다. 끝난 뒤에도 보인다', () {
+      expect(at(d(2026, 12, 23)), isNull);
+      expect(at(d(2026, 12, 24)), isNotNull);
+      expect(at(d(2026, 12, 31))!.ended, isFalse);
+      expect(at(d(2027, 3, 2))!.ended, isTrue);
+      expect(at(d(2026, 12, 24))!.last.id, 2);
+    });
+
+    test('다음 회차가 있거나 회차가 하나도 없으면 안 보인다', () {
+      expect(at(d(2026, 12, 30), list: fakeDuesRounds()), isNull);
+      expect(at(d(2026, 12, 30), list: const []), isNull);
+    });
+
+    test('마지막 회차 뒤로 남은 학기 날짜가 없으면 안 보이고, 학기가 0개면 보인다', () {
+      final only = [fakeSemesters()[2]];
+      expect(at(d(2026, 12, 30), semesters: only), isNull);
+      expect(at(d(2026, 12, 30), semesters: const []), isNotNull);
+      // 회차 뒤로 학기 날짜가 있었지만 그것도 지났다
+      final november = [fakeDuesRounds()[2]];
+      expect(at(d(2026, 12, 1), list: november, semesters: only), isNotNull);
+      expect(at(d(2027, 1, 5), list: november, semesters: only), isNull);
+    });
+
+    test('방학에는 다음 학기 시작 14일 전부터 보이고 15일 전에는 안 보인다', () {
+      expect(at(d(2027, 1, 1)), isNull, reason: '종강 다음 날');
+      expect(at(d(2027, 2, 15)), isNull, reason: '15일 전');
+      expect(at(d(2027, 2, 16)), isNotNull, reason: '14일 전');
+      expect(at(d(2027, 3, 1)), isNotNull, reason: '개강 전날');
+      expect(at(d(2027, 2, 15), semesters: const []), isNotNull);
+    });
+
+    test('종강 당일과 개강 당일은 학기 중 조건을 따른다', () {
+      final november = [fakeDuesRounds()[2]];
+      expect(at(d(2026, 12, 31), list: november), isNotNull);
+      expect(at(d(2027, 3, 2)), isNotNull);
+      // 개강 당일에 마지막 회차가 8일 남았으면 안 보이고 7일 남았으면 보인다
+      DuesRound until(DateTime end) => DuesRound(
+        id: 9,
+        name: '3월 회비',
+        start: d(2027, 3, 2),
+        end: end,
+        due: d(2027, 3, 5),
+        baseFee: 5000,
+        perSessionFee: 2000,
+        amounts: const [],
+      );
+      expect(at(d(2027, 3, 2), list: [until(d(2027, 3, 10))]), isNull);
+      expect(at(d(2027, 3, 2), list: [until(d(2027, 3, 9))]), isNotNull);
+    });
   });
 }
