@@ -70,10 +70,12 @@ public abstract class GuaranteeTestBase {
         clock.set(date);
     }
 
-    /** 월~금 모두 활성 */
+    /** 월~금 두 시간대 모두 활성 */
     protected void activateAllDays() {
         for (DayOfWeek day : DayOfWeek.values()) {
-            scheduleRepository.save(ActivitySchedule.builder().dayOfWeek(day).timeSlot(TimeSlot.SLOT_13_15).isActive(true).build());
+            for (TimeSlot slot : TimeSlot.values()) {
+                scheduleRepository.save(ActivitySchedule.builder().dayOfWeek(day).timeSlot(slot).isActive(true).build());
+            }
         }
     }
 

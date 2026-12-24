@@ -5,6 +5,9 @@ import com.smash.auth.JwtProvider;
 import com.smash.common.exception.BusinessException;
 import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.config.SecurityConfig;
+import com.smash.domain.user.Role;
+import com.smash.domain.user.User;
+import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -15,9 +18,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** date 파라미터의 HTTP 계약: 있으면 date 경로, 없으면 예전 year/month 경로, 보안과 오류 코드 */
@@ -28,6 +33,7 @@ class AttendanceDateWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean AttendanceService attendanceService;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean UserRepository userRepository;
 
     private static final String ADMIN = "Bearer admin";
     private static final String MEMBER = "Bearer member";
@@ -42,6 +48,7 @@ class AttendanceDateWebTest {
         when(jwtProvider.isAccessToken("member")).thenReturn(true);
         when(jwtProvider.getUserId("member")).thenReturn(22L);
         when(jwtProvider.getRole("member")).thenReturn("MEMBER");
+        when(userRepository.findById(22L)).thenReturn(Optional.of(User.builder().role(Role.MEMBER).build()));
     }
 
     @Test
@@ -97,12 +104,16 @@ class AttendanceDateWebTest {
     }
 
     @Test
-    @DisplayName("date도 year/month도 없으면 예전처럼 500이다 (처리되지 않은 예외). date 형식 오류는 INVALID_INPUT 400")
+    @DisplayName("date도 year/month도 없으면 세 경로 모두 400 INVALID_INPUT이고 서비스를 부르지 않는다. date 형식 오류도 같다")
     void missingAndInvalid() throws Exception {
-        mvc.perform(get("/api/v1/admin/attendance/shortfall").header("Authorization", ADMIN))
-                .andExpect(status().isInternalServerError());
-        mvc.perform(get("/api/v1/admin/attendance/other-group?year=2026").header("Authorization", ADMIN))
-                .andExpect(status().isInternalServerError());
+        for (String url : new String[]{"/api/v1/admin/attendance?groupId=1", "/api/v1/admin/attendance/shortfall",
+                "/api/v1/admin/attendance/other-group", "/api/v1/admin/attendance/other-group?year=2026"}) {
+            mvc.perform(get(url).header("Authorization", ADMIN))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
+        }
+        verifyNoInteractions(attendanceService);
         when(attendanceService.getShortfallByDate("abc")).thenThrow(new BusinessException("INVALID_INPUT", "형식"));
 
         mvc.perform(get("/api/v1/admin/attendance/shortfall?date=abc").header("Authorization", ADMIN))

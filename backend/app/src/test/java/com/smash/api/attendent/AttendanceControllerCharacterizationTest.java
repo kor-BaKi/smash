@@ -4,6 +4,9 @@ import com.smash.auth.JwtAuthenticationFilter;
 import com.smash.auth.JwtProvider;
 import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.config.SecurityConfig;
+import com.smash.domain.user.Role;
+import com.smash.domain.user.User;
+import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,6 +32,7 @@ class AttendanceControllerCharacterizationTest {
     @Autowired MockMvc mvc;
     @MockitoBean AttendanceService attendanceService;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean UserRepository userRepository;
 
     private static final String ADMIN = "Bearer admin";
     private static final String MEMBER = "Bearer member";
@@ -42,6 +47,7 @@ class AttendanceControllerCharacterizationTest {
         when(jwtProvider.isAccessToken("member")).thenReturn(true);
         when(jwtProvider.getUserId("member")).thenReturn(22L);
         when(jwtProvider.getRole("member")).thenReturn("MEMBER");
+        when(userRepository.findById(22L)).thenReturn(Optional.of(User.builder().role(Role.MEMBER).build()));
     }
 
     @Test
@@ -83,10 +89,11 @@ class AttendanceControllerCharacterizationTest {
     }
 
     @Test
-    @DisplayName("year 또는 month가 빠졌거나 정수가 아니면 지금은 500이다 (처리되지 않은 예외로 떨어진다)")
+    @DisplayName("year나 month가 빠지면 400 INVALID_INPUT이다. 정수가 아니거나 groupId가 빠지면 지금은 500이다")
     void missingOrBadParams() throws Exception {
         mvc.perform(get("/api/v1/admin/attendance/shortfall?month=11").header("Authorization", ADMIN))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"));
         mvc.perform(get("/api/v1/admin/attendance/shortfall?year=2026&month=abc").header("Authorization", ADMIN))
                 .andExpect(status().isInternalServerError());
         mvc.perform(get("/api/v1/admin/attendance?year=2026&month=11").header("Authorization", ADMIN))

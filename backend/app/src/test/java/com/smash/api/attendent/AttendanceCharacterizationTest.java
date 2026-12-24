@@ -51,6 +51,7 @@ class AttendanceCharacterizationTest {
     @Autowired UserRepository userRepository;
     @Autowired ActivityRepository activityRepository;
     @Autowired ParticipationRepository participationRepository;
+    @Autowired jakarta.persistence.EntityManager em;
 
     Group mon;
     Group wed;
@@ -70,6 +71,13 @@ class AttendanceCharacterizationTest {
             u.assignGroup(g.getId());
         }
         return userRepository.save(u);
+    }
+
+    /** 상태는 ACTIVE인 채로 삭제 표시만 있는 계정 */
+    private void deleted(String name, Group g) {
+        User u = user(name, g, Status.ACTIVE);
+        org.springframework.test.util.ReflectionTestUtils.setField(u, "deletedAt", java.time.LocalDateTime.now());
+        userRepository.save(u);
     }
 
     private Activity act(Group g, LocalDate date, ActivityType type, boolean cancelled) {
@@ -176,18 +184,20 @@ class AttendanceCharacterizationTest {
     }
 
     @Test
-    @DisplayName("E-1: 조의 부원은 상태와 상관없이 그 조에 속한 모든 사용자이고, 다른 조 부원은 나오지 않는다")
+    @DisplayName("E-1: 그 조의 활동 중(ACTIVE)이고 삭제되지 않은 부원만 나온다 (가입 전, 불합격, 다른 조는 없다)")
     void attendance_membersOfGroup() {
         regular(mon, d(11, 2));
         user("활동", mon, Status.ACTIVE);
         user("대기", mon, Status.PENDING);
+        user("불합격", mon, Status.REJECTED);
+        deleted("삭제", mon);
         user("다른조", wed, Status.ACTIVE);
         user("조없음", null, Status.ACTIVE);
 
         var names = service.getAttendance(mon.getId(), 2026, 11).getMembers().stream()
                 .map(AttendanceResponse.MemberAttendance::getName).toList();
 
-        assertThat(names).containsExactlyInAnyOrder("활동", "대기");
+        assertThat(names).containsExactly("활동");
     }
 
     @Test
@@ -238,6 +248,48 @@ class AttendanceCharacterizationTest {
         user("가", mon, Status.ACTIVE);
 
         assertThat(service.getShortfall(2026, 11)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("E-2: 활동 중(ACTIVE)이고 삭제되지 않은 부원만 나온다")
+    void shortfall_activeOnly() {
+        regular(mon, d(11, 2));
+        user("활동", mon, Status.ACTIVE);
+        user("대기", mon, Status.PENDING);
+        user("불합격", mon, Status.REJECTED);
+        deleted("삭제", mon);
+
+        assertThat(service.getShortfall(2026, 11)).extracting(ShortfallResponse::getName).containsExactly("활동");
+    }
+
+    @Test
+    @DisplayName("E-1, E-2: 부원과 조가 늘어도 쿼리 수가 같다")
+    void queryCountConstant() {
+        regular(mon, d(11, 2));
+        user("첫째", mon, Status.ACTIVE);
+        long attendance = queries(() -> service.getAttendance(mon.getId(), 2026, 11));
+        long shortfall = queries(() -> service.getShortfall(2026, 11));
+
+        Group tue = groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.TUE).timeSlot(TimeSlot.SLOT_13_15).build());
+        regular(tue, d(11, 3));
+        for (int i = 0; i < 5; i++) {
+            user("월" + i, mon, Status.ACTIVE);
+            user("화" + i, tue, Status.ACTIVE);
+        }
+
+        assertThat(service.getShortfall(2026, 11)).hasSize(11);
+        assertThat(queries(() -> service.getAttendance(mon.getId(), 2026, 11))).isEqualTo(attendance);
+        assertThat(queries(() -> service.getShortfall(2026, 11))).isEqualTo(shortfall);
+    }
+
+    private long queries(Runnable task) {
+        em.flush();
+        em.clear();
+        var stats = em.getEntityManagerFactory().unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+        task.run();
+        return stats.getPrepareStatementCount();
     }
 
     // ---------------------------------------------------------------- E-3 타조참

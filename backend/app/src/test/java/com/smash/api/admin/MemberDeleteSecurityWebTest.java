@@ -4,6 +4,9 @@ import com.smash.auth.JwtAuthenticationFilter;
 import com.smash.auth.JwtProvider;
 import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.config.SecurityConfig;
+import com.smash.domain.user.Role;
+import com.smash.domain.user.User;
+import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -12,6 +15,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -32,6 +37,7 @@ class MemberDeleteSecurityWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean AdminMemberService service;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean UserRepository userRepository;
 
     @BeforeEach
     void tokens() {
@@ -43,6 +49,7 @@ class MemberDeleteSecurityWebTest {
         when(jwtProvider.isAccessToken("member")).thenReturn(true);
         when(jwtProvider.getUserId("member")).thenReturn(22L);
         when(jwtProvider.getRole("member")).thenReturn("MEMBER");
+        when(userRepository.findById(22L)).thenReturn(Optional.of(User.builder().role(Role.MEMBER).build()));
     }
 
     @Test
