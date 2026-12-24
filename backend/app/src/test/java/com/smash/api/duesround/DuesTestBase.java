@@ -2,6 +2,7 @@ package com.smash.api.duesround;
 
 import com.smash.api.activity.ActivityDayPlanner;
 import com.smash.api.fcm.FcmService;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.api.semester.SemesterService;
 import com.smash.common.crypto.FieldCrypto;
 import com.smash.domain.activity.ActivitySchedule;
@@ -95,7 +96,7 @@ abstract class DuesTestBase {
         myDuesService = new MyDuesService(userRepository, groupRepository, roundRepository, amountRepository,
                 paymentRepository, accountRepository, paymentService, clock);
         accountService = tx(new GroupAccountService(accountRepository, groupRepository));
-        pushService = pushService(new DuesPushDispatcher(txManager) {
+        pushService = pushService(new PushDispatcher(txManager) {
             @Override
             public void dispatch(String what, Runnable task) {
                 task.run(); // 무엇을 누구에게 보내는지만 보는 시험은 그 자리에서 보낸다. 따로 보내기는 DuesPushAsyncTest가 본다
@@ -104,7 +105,7 @@ abstract class DuesTestBase {
         facade = new DuesRoundFacade(roundService, pushService, clock);
     }
 
-    DuesPushService pushService(DuesPushDispatcher dispatcher) {
+    DuesPushService pushService(PushDispatcher dispatcher) {
         return new DuesPushService(roundRepository, logRepository, targetService, groupRepository,
                 userRepository, semesterRepository, fcmTokenRepository, fcmService, dispatcher);
     }

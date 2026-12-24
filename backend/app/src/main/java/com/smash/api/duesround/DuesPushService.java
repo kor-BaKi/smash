@@ -2,6 +2,7 @@ package com.smash.api.duesround;
 
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.duesround.*;
 import com.smash.domain.group.Group;
@@ -31,7 +32,7 @@ import java.util.function.Function;
  * - 같은 회차, 종류, 범위, 날짜의 독촉은 한 번만: 발송 전에 dues_reminder_log를 먼저 넣고(유니크 제약), 이미 있으면 보내지 않는다.
  * - 시작 알림은 회차당 한 번이다. 독촉과 같이 기록을 먼저 남기고 보내므로, 보내다 실패해도 다시 보내지 않는다.
  * - 납부 시작 전 회차에는 아무것도 보내지 않고, 시작 알림이 나간 날에는 자동 독촉을 보내지 않는다.
- * - 만들기와 수정 직후의 시작 알림, 수동 독촉은 요청 안에서 기록까지만 남기고 발송은 DuesPushDispatcher에 맡긴다.
+ * - 만들기와 수정 직후의 시작 알림, 수동 독촉은 요청 안에서 기록까지만 남기고 발송은 PushDispatcher에 맡긴다.
  *   매일 09시 작업은 지금 스레드에서 차례대로 보낸다 (시작 알림이 먼저, 그다음 자동 독촉).
  * - 이 클래스에는 @Transactional이 없다: 로그 INSERT는 바로 커밋되고, 푸시 중 실패가 로그를 되돌리지 않는다.
  */
@@ -51,7 +52,7 @@ public class DuesPushService {
     private final SemesterRepository semesterRepository;
     private final FcmTokenRepository fcmTokenRepository;
     private final FcmService fcmService;
-    private final DuesPushDispatcher dispatcher;
+    private final PushDispatcher dispatcher;
 
     // ---------------------------------------------------------------- 회차 시작 안내
 

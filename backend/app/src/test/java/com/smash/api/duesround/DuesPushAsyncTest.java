@@ -3,6 +3,7 @@ package com.smash.api.duesround;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.duesround.DuesReminderLog;
 import com.smash.domain.duesround.ReminderKind;
@@ -44,14 +45,14 @@ class DuesPushAsyncTest extends DuesTestBase {
 
     private static final long LIMIT = 10; // 초. 바르게 동작하면 여기까지 기다리는 일이 없다
 
-    private final List<DuesPushDispatcher> opened = new ArrayList<>();
+    private final List<PushDispatcher> opened = new ArrayList<>();
     private final CountDownLatch gate = new CountDownLatch(1);
     private final CountDownLatch sending = new CountDownLatch(1);
     private final List<Long> sentTo = Collections.synchronizedList(new ArrayList<>());
     private final List<String> threads = Collections.synchronizedList(new ArrayList<>());
     private ListAppender<ILoggingEvent> logs;
 
-    private DuesPushDispatcher dispatcher;
+    private PushDispatcher dispatcher;
     private DuesPushService push;
     private DuesRoundFacade asyncFacade;
     private Group mon;
@@ -81,21 +82,21 @@ class DuesPushAsyncTest extends DuesTestBase {
     @AfterEach
     void closeAll() {
         gate.countDown();
-        opened.forEach(DuesPushDispatcher::shutdown);
+        opened.forEach(PushDispatcher::shutdown);
         logger().detachAppender(logs);
     }
 
     private static Logger logger() {
-        return (Logger) LoggerFactory.getLogger("com.smash.api.duesround");
+        return (Logger) LoggerFactory.getLogger("com.smash.api");
     }
 
-    private DuesPushDispatcher open(int threadCount, int queue, Duration wait) {
-        DuesPushDispatcher d = new DuesPushDispatcher(txManager, threadCount, queue, wait);
+    private PushDispatcher open(int threadCount, int queue, Duration wait) {
+        PushDispatcher d = new PushDispatcher(txManager, threadCount, queue, wait);
         opened.add(d);
         return d;
     }
 
-    private void use(DuesPushDispatcher d) {
+    private void use(PushDispatcher d) {
         dispatcher = d;
         push = pushService(d);
         asyncFacade = new DuesRoundFacade(roundService, push, clock);
@@ -152,7 +153,7 @@ class DuesPushAsyncTest extends DuesTestBase {
         gate.countDown();
         dispatcher.shutdown();
         assertThat(sentTo).containsExactlyElementsOf(ids(a, b, c));
-        assertThat(threads).allMatch(name -> name.startsWith("dues-push-"));
+        assertThat(threads).allMatch(name -> name.startsWith("push-"));
         assertThat(log(ReminderKind.START).getSentCount()).isEqualTo(3);
     }
 
@@ -384,9 +385,9 @@ class DuesPushAsyncTest extends DuesTestBase {
     void contextClose_waitsForSending() throws Exception {
         AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
         context.registerBean(PlatformTransactionManager.class, () -> txManager);
-        context.registerBean(DuesPushDispatcher.class);
+        context.registerBean(PushDispatcher.class);
         context.refresh();
-        use(context.getBean(DuesPushDispatcher.class));
+        use(context.getBean(PushDispatcher.class));
         CountDownLatch closed = new CountDownLatch(1);
         AtomicBoolean closedTooEarly = new AtomicBoolean();
         onSend(userId -> {
@@ -463,7 +464,7 @@ class DuesPushAsyncTest extends DuesTestBase {
                 .withBean(PlatformTransactionManager.class, () -> txManager);
         List<List<String>> names = new ArrayList<>();
         base.run(ctx -> names.add(List.of(ctx.getBeanNamesForType(Executor.class))));
-        base.withBean(DuesPushDispatcher.class)
+        base.withBean(PushDispatcher.class)
                 .run(ctx -> names.add(List.of(ctx.getBeanNamesForType(Executor.class))));
 
         assertThat(names.get(0)).contains("applicationTaskExecutor", "taskScheduler");
