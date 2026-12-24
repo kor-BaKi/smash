@@ -71,7 +71,8 @@ public class DuesRoundController {
                 roundService.setPayment(id, userId, request.getChecked(), adminId)));
     }
 
-    // 미납자에게만 푸시. 같은 회차, 같은 범위, 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT)
+    // 미납자에게만 푸시. 같은 회차, 같은 범위, 같은 날에는 한 번만 (두 번째는 409 REMINDER_ALREADY_SENT).
+    // 발송은 응답 뒤에 하므로 sentCount는 보낸 인원이 아니라 알림 대상 인원이다
     @PostMapping("/api/v1/admin/dues/rounds/{id}/reminders")
     public ResponseEntity<ApiResponse<ReminderResult>> remind(
             @PathVariable Long id, @RequestBody(required = false) ReminderRequest request) {

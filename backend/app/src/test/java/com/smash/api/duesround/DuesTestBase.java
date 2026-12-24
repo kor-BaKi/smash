@@ -95,9 +95,18 @@ abstract class DuesTestBase {
         myDuesService = new MyDuesService(userRepository, groupRepository, roundRepository, amountRepository,
                 paymentRepository, accountRepository, paymentService, clock);
         accountService = tx(new GroupAccountService(accountRepository, groupRepository));
-        pushService = new DuesPushService(roundRepository, logRepository, targetService, groupRepository,
-                userRepository, semesterRepository, fcmTokenRepository, fcmService);
+        pushService = pushService(new DuesPushDispatcher(txManager) {
+            @Override
+            public void dispatch(String what, Runnable task) {
+                task.run(); // 무엇을 누구에게 보내는지만 보는 시험은 그 자리에서 보낸다. 따로 보내기는 DuesPushAsyncTest가 본다
+            }
+        });
         facade = new DuesRoundFacade(roundService, pushService, clock);
+    }
+
+    DuesPushService pushService(DuesPushDispatcher dispatcher) {
+        return new DuesPushService(roundRepository, logRepository, targetService, groupRepository,
+                userRepository, semesterRepository, fcmTokenRepository, fcmService, dispatcher);
     }
 
     /** 운영에서는 스프링이 @Transactional을 적용해 주므로, 직접 만든 서비스에도 같은 프록시를 씌운다 */

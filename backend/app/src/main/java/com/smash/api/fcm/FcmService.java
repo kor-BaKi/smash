@@ -123,19 +123,13 @@ public class FcmService {
             log.info("FCM 전송 성공: {}", response);
         } catch (FirebaseMessagingException e) {
             MessagingErrorCode code = e.getMessagingErrorCode();
-            log.error("FCM 전송 실패 - token: {}, code: {}, error: {}",
-                    maskToken(token), code, e.getMessage());
+            log.error("FCM 전송 실패 - code: {}, error: {}", code, e.getMessage());
 
             // 앱 삭제·재설치로 더 이상 유효하지 않은 토큰은 정리한다
             if (code == MessagingErrorCode.UNREGISTERED) {
                 fcmTokenRepository.deleteByToken(token);
             }
         }
-    }
-
-    private String maskToken(String token) {
-        if (token == null || token.length() <= 8) return "***";
-        return token.substring(0, 8) + "...";
     }
 
     // 로그아웃 시 토큰 삭제
