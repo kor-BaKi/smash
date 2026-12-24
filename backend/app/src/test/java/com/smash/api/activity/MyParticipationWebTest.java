@@ -5,6 +5,7 @@ import com.smash.auth.JwtProvider;
 import com.smash.common.exception.BusinessException;
 import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.config.SecurityConfig;
+import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ class MyParticipationWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean MyParticipationService service;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean UserRepository userRepository;
 
     private static final String URL = "/api/v1/me/participations";
 

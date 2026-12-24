@@ -5,6 +5,9 @@ import com.smash.auth.JwtProvider;
 import com.smash.common.exception.BusinessException;
 import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.config.SecurityConfig;
+import com.smash.domain.user.Role;
+import com.smash.domain.user.User;
+import com.smash.domain.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +17,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -38,6 +43,7 @@ class GroupSafetyWebTest {
     @Autowired MockMvc mvc;
     @MockitoBean AssignmentService service;
     @MockitoBean JwtProvider jwtProvider;
+    @MockitoBean UserRepository userRepository;
 
     @BeforeEach
     void tokens() {
@@ -49,6 +55,7 @@ class GroupSafetyWebTest {
         when(jwtProvider.isAccessToken("member")).thenReturn(true);
         when(jwtProvider.getUserId("member")).thenReturn(22L);
         when(jwtProvider.getRole("member")).thenReturn("MEMBER");
+        when(userRepository.findById(22L)).thenReturn(Optional.of(User.builder().role(Role.MEMBER).build()));
     }
 
     // ---------------------------------------------------------------- 조 비우기
