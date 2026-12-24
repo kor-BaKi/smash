@@ -7,6 +7,7 @@ import '../../../core/design/radius.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/carryover_candidate_model.dart';
+import '../model/guarantee_period.dart';
 import '../provider/activity_provider.dart';
 
 /// 서버가 준 날짜("2026-12-20")를 "12월 20일 (토)"로 바꾼다. 요일은 날짜로 계산한다 (시각은 만들지 않는다).
@@ -23,6 +24,21 @@ String carryoverDateSpoken(String date) {
   if (d == null) return date;
   return '${d.month}월 ${d.day}일 ${_weekdayShort(d)}요일';
 }
+
+/// 이월할 수 있는 범위를 부르는 말. 이월은 활동이 든 보장 기간 안에서만 된다 (서버 규칙).
+///
+/// - 회차 안: 그 활동 기간의 날짜 범위. 회차가 일부를 덮은 달의 남은 구간도 달 전체가 아니므로 날짜 범위이다
+/// - 회차가 없는 달: "같은 달 안에서"
+/// - 기간을 받지 못했으면(null): 달이라고 단정하지 않는다
+String carryoverScope(GuaranteePeriod? period, String activityDate) {
+  if (period == null) return '같은 활동 기간 안에서';
+  if (period.isWholeMonth) return '같은 달 안에서';
+  final reference = DateTime.tryParse(activityDate) ?? period.start;
+  return '${GuaranteePeriodText.range(period, reference)} 안에서';
+}
+
+/// 화면을 연 사이 활동 기간이 바뀌어 서버가 거절했을 때의 안내
+const carryoverPeriodChanged = '활동 기간이 바뀌어서 이 날짜로는 이월할 수 없어요. 날짜를 다시 확인해 주세요.';
 
 String _weekdayShort(DateTime d) => '월화수목금토일'[d.weekday - 1];
 
@@ -50,6 +66,7 @@ class CarryoverSheetPreset {
 Future<bool> showCarryoverSheet(
   BuildContext context, {
   required int activityId,
+  required String activityDate,
   required String groupLabel,
   CarryoverSheetPreset? preset,
 }) async {
@@ -59,6 +76,7 @@ Future<bool> showCarryoverSheet(
     enableDrag: false,
     builder: (_) => _CarryoverSheet(
       activityId: activityId,
+      activityDate: activityDate,
       groupLabel: groupLabel,
       preset: preset,
     ),
@@ -69,11 +87,15 @@ Future<bool> showCarryoverSheet(
 class _CarryoverSheet extends ConsumerStatefulWidget {
   const _CarryoverSheet({
     required this.activityId,
+    required this.activityDate,
     required this.groupLabel,
     this.preset,
   });
 
   final int activityId;
+
+  /// 응답하려는 활동의 날짜 (서버 값). 이 날이 든 보장 기간 안에서 이월한다
+  final String activityDate;
   final String groupLabel;
   final CarryoverSheetPreset? preset;
 
@@ -83,7 +105,8 @@ class _CarryoverSheet extends ConsumerStatefulWidget {
 
 class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
   late int? _selected = widget.preset?.selected;
-  bool _requested = false;
+  bool _loaded = false;
+  GuaranteePeriod? _period;
   late bool _submitting = widget.preset?.submitting ?? false;
   late String? _error = widget.preset?.error;
 
@@ -96,14 +119,20 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
   Future<void> _load() async {
     if (!mounted) return;
     setState(() {
-      _requested = true;
+      _loaded = false;
       // 미리 넣은 상태(갤러리)는 처음 한 번 그대로 보인다
       if (widget.preset == null) _error = null;
     });
-    await ref
-        .read(activityProvider.notifier)
-        .loadCarryoverCandidates(widget.activityId);
+    final notifier = ref.read(activityProvider.notifier);
+    final (_, period) = await (
+      notifier.loadCarryoverCandidates(widget.activityId),
+      notifier.guaranteePeriodOf(widget.activityDate),
+    ).wait;
     if (!mounted) return;
+    setState(() {
+      _loaded = true;
+      _period = period;
+    });
     // 다시 불러온 목록에 없는 날짜는 선택에서 뺀다
     final stillThere = ref
         .read(activityProvider)
@@ -137,9 +166,15 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
       _error = failure.message;
     });
     if (failure.code == 'INVALID_CARRYOVER_TARGET') {
-      // 서버가 후보로 인정하지 않는다: 후보를 다시 받아 맞춘다 (오류 문구는 남긴다)
+      // 서버가 후보로 인정하지 않는다: 후보와 기간을 다시 받아 맞춘다. 그 사이 기간이 바뀌었으면 그 이유를 알린다
+      final before = _period;
       await _load();
-      if (mounted) setState(() => _error = failure.message);
+      if (!mounted) return;
+      final after = _period;
+      final changed = before != null && after != null && !before.sameAs(after);
+      setState(
+        () => _error = changed ? carryoverPeriodChanged : failure.message,
+      );
     }
   }
 
@@ -149,7 +184,7 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
       activityProvider.select((s) => s.carryoverCandidates),
     );
     final loading =
-        !_requested ||
+        !_loaded ||
         ref.watch(activityProvider.select((s) => s.isLoadingCandidates));
     final failed = ref.watch(
       activityProvider.select((s) => s.candidatesFailed),
@@ -159,6 +194,8 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
       ..sort((a, b) => a.date.compareTo(b.date));
     final past = candidates.where((c) => !c.isFuture).toList()
       ..sort((a, b) => a.date.compareTo(b.date));
+
+    final scope = carryoverScope(_period, widget.activityDate);
 
     Widget body;
     if (loading) {
@@ -172,10 +209,10 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
         liveRegion: true,
       );
     } else if (candidates.isEmpty) {
-      body = const SmashStateMessage(
+      body = SmashStateMessage(
         icon: Icons.event_busy_outlined,
         title: '이월할 수 있는 활동이 없어요',
-        message: '같은 달 안에서 놓친 활동이 있을 때 이월할 수 있어요',
+        message: '$scope 놓친 활동이 있을 때 이월할 수 있어요',
       );
     } else {
       body = Column(
@@ -231,7 +268,9 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SmashBadge(label: widget.groupLabel),
-              const SmashLabel('같은 달 안에서 보충할 수 있어요', style: SmashText.caption),
+              // 기간을 받기 전에는 비워 둔다 (문구가 바뀌며 깜빡이지 않게)
+              if (!loading)
+                SmashLabel('$scope 보충할 수 있어요', style: SmashText.caption),
             ],
           ),
           const SizedBox(height: SmashSpacing.md),

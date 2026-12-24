@@ -177,7 +177,7 @@ List<Override> _overrides(
   // 일정 탭의 달력은 실제 화면이다: 서버 없이 뜨도록 참여 기록과 행사를 가짜로 바꾼다 (기록 없음)
   participationProvider.overrideWith(
     (ref) => FakeParticipationNotifier(
-      monthBuilder: (_) => const ParticipationMonth(items: [], summary: null),
+      monthBuilder: (_) => const ParticipationMonth(items: [], periods: []),
     ),
   ),
   calendarEventsProvider.overrideWith(

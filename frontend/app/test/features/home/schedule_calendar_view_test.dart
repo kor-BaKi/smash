@@ -7,12 +7,14 @@ import 'package:app/dev/screens/fake_schedule.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/model/calendar_event_model.dart';
+import 'package:app/features/home/model/guarantee_period.dart';
 import 'package:app/features/home/model/participation_model.dart';
 import 'package:app/features/home/model/poll_model.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/schedule_calendar_view.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/calendar_events_provider.dart';
+import 'package:app/features/home/provider/guarantee_revision.dart';
 import 'package:app/features/home/provider/participation_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
 import 'package:app/features/home/schedule_calendar_text.dart';
@@ -24,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/screen_pump.dart';
 
 /// 일정 탭의 달력 화면: 요약(서버 값 그대로), 표시(참여, 이월, 타조참, 행사, 투표), 날짜 목록, 상태, 요청 규칙, 행사 관리.
@@ -60,12 +63,8 @@ void main() {
     int mon = 12,
   }) => ParticipationMonth(
     items: items,
-    summary: MonthSummary(
-      year: year,
-      month: mon,
-      guaranteedCount: guaranteed,
-      participatedCount: participated,
-    ),
+    periods: [monthPeriod(year, mon, guaranteed, participated)],
+    today: DateTime(2026, 12, 9),
   );
 
   final ordinary = month(4, 2, [
@@ -150,6 +149,7 @@ void main() {
                   participation ??
                   ParticipationState(
                     months: {if (data != null) monthKey(d(2026, 12, 1)): data},
+                    today: today,
                   ),
               monthBuilder: monthBuilder,
               onLoad: onLoad,
@@ -186,23 +186,36 @@ void main() {
   }
 
   Finder text(String t) => find.text(t);
+
+  /// 달력 머리의 달 이름 (요약의 기간 이름과 글자가 같을 수 있다)
+  Finder monthTitle(String t) =>
+      find.descendant(of: find.byType(SmashCalendar), matching: text(t));
   Finder markerKey(int y, int m, int day, String shape) =>
       find.byKey(ValueKey('marker|$y-$m-$day|$shape'));
 
-  group('요약: 서버 값을 그대로 쓴다', () {
-    testWidgets('"이번 달 2/4회 참여"와 진행 막대', (tester) async {
+  group('요약: 보장 기간별 횟수, 서버 값을 그대로 쓴다', () {
+    ParticipationMonth periods(List<PeriodSummary> list) =>
+        ParticipationMonth(items: const [], periods: list, today: today);
+    Finder card(String start, {required bool now}) =>
+        find.byKey(ValueKey('period|$start|${now ? 'now' : 'other'}'));
+
+    testWidgets('기간 이름, 날짜 범위, 횟수, 진행 막대', (tester) async {
       await open(tester, data: ordinary);
-      expect(text('이번 달 2/4회 참여'), findsOneWidget);
+      expect(text('12월 1일 ~ 12월 31일'), findsOneWidget);
+      expect(text('2/4회 참여'), findsOneWidget);
+      expect(text('지금'), findsOneWidget);
       final bar = tester.widget<FractionallySizedBox>(
         find.byType(FractionallySizedBox),
       );
       expect(bar.widthFactor, 0.5);
+      expect(find.textContaining('이번 달'), findsNothing);
     });
 
     for (final (g, n) in [(5, 3), (3, 2), (4, 0), (4, 1), (6, 5)]) {
       testWidgets('분모와 분자는 서버가 준 숫자이다: $n/$g (4로 고정하지 않는다)', (tester) async {
         await open(tester, data: month(g, n, const []));
-        expect(text('이번 달 $n/$g회 참여'), findsOneWidget);
+        expect(text('$n/$g회 참여'), findsOneWidget);
+        expect(find.textContaining('모두 채'), findsNothing);
       });
     }
 
@@ -215,15 +228,18 @@ void main() {
           item(3, d(2026, 12, 18), ParticipationKind.regular),
         ]),
       );
-      expect(text('이번 달 1/4회 참여'), findsOneWidget);
+      expect(text('1/4회 참여'), findsOneWidget);
     });
 
-    for (final (g, n) in [(4, 4), (4, 5), (1, 1)]) {
-      testWidgets('채웠으면($n/$g) 완료 문구가 headline이다', (tester) async {
+    for (final (g, n, line) in [
+      (4, 4, '4회를 모두 채웠어요'),
+      (4, 5, '4회를 모두 채우고 1회 더 참여했어요'),
+      (1, 1, '1회를 모두 채웠어요'),
+    ]) {
+      testWidgets('채웠으면($n/$g) "$line"와 체크, 가득 찬 막대', (tester) async {
         await open(tester, data: month(g, n, const []));
-        expect(text('이번 달 활동을 모두 채웠어요'), findsOneWidget);
-        expect(text('이번 달 $n/$g회 참여'), findsOneWidget, reason: '숫자도 함께 보인다');
-        expect(find.byIcon(Icons.check_circle_outline), findsWidgets);
+        expect(text(line), findsOneWidget);
+        expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
         final bar = tester.widget<FractionallySizedBox>(
           find.byType(FractionallySizedBox),
         );
@@ -231,71 +247,124 @@ void main() {
       });
     }
 
-    testWidgets('채우지 못했으면 완료 문구가 없다', (tester) async {
-      await open(tester, data: month(4, 3, const []));
-      expect(find.textContaining('모두 채웠어요'), findsNothing);
-    });
-
-    testWidgets('보장 횟수가 0이면 0/0 대신 안내이다 (진행 막대도 없다)', (tester) async {
-      await open(tester, data: month(0, 0, const []));
-      expect(find.textContaining('0/0'), findsNothing);
-      expect(text('이번 달에는 채울 정규 활동이 없어요.'), findsOneWidget);
-      expect(
-        find.textContaining('조가 정해지면'),
-        findsNothing,
-        reason: '조가 있으면 조 이야기를 하지 않는다',
+    testWidgets('기간이 둘이면 시작일 순서로, 오늘이 든 기간만 크게(막대와 "지금") 보인다', (tester) async {
+      await open(
+        tester,
+        data: periods([
+          PeriodSummary(
+            period: GuaranteePeriod(
+              start: d(2026, 12, 1),
+              end: d(2026, 12, 8),
+              label: '12월',
+            ),
+            guaranteedCount: 1,
+            participatedCount: 1,
+          ),
+          roundPeriod(d(2026, 12, 9), d(2027, 1, 15), 5, 2),
+        ]),
       );
-      expect(find.byType(FractionallySizedBox), findsNothing);
-      expect(find.textContaining('모두 채웠어요'), findsNothing);
+      final before = card('2026-12-01', now: false);
+      final now = card('2026-12-09', now: true);
+      expect(before, findsOneWidget);
+      expect(now, findsOneWidget);
+      expect(tester.getTopLeft(before).dy, lessThan(tester.getTopLeft(now).dy));
+      Finder inCard(Finder c, Finder f) => find.descendant(of: c, matching: f);
+      expect(inCard(before, text('12월 1일 ~ 12월 8일')), findsOneWidget);
+      expect(inCard(now, text('12월 9일 ~ 2027년 1월 15일')), findsOneWidget);
+      expect(inCard(now, text('1차 회비')), findsOneWidget);
+      expect(inCard(now, find.byType(FractionallySizedBox)), findsOneWidget);
+      expect(inCard(before, find.byType(FractionallySizedBox)), findsNothing);
+      expect(inCard(now, text('지금')), findsOneWidget);
+      expect(inCard(before, text('지금')), findsNothing);
+      double size(Finder f) => tester.widget<Text>(f).style!.fontSize!;
+      expect(
+        size(inCard(now, text('2/5회 참여'))),
+        greaterThan(size(inCard(before, text('1회를 모두 채웠어요')))),
+      );
     });
 
-    testWidgets('조가 없는 부원은 "조가 정해지면 정규 활동이 보여요."가 붙는다', (tester) async {
+    testWidgets('지금 기간은 기기 시계가 아니라 서버의 오늘로 가린다', (tester) async {
+      // 기기 시계는 12월 9일, 서버의 오늘은 12월 20일
+      final data = periods([
+        roundPeriod(d(2026, 12, 1), d(2026, 12, 14), 2, 1, name: '앞 회차'),
+        roundPeriod(d(2026, 12, 15), d(2026, 12, 31), 2, 0, name: '뒤 회차'),
+      ]);
+      await open(
+        tester,
+        participation: ParticipationState(
+          months: {'2026-12': data},
+          today: d(2026, 12, 20),
+        ),
+      );
+      expect(card('2026-12-01', now: false), findsOneWidget);
+      expect(card('2026-12-15', now: true), findsOneWidget);
+      expect(
+        tester.widget<SmashCalendar>(find.byType(SmashCalendar)).today,
+        d(2026, 12, 20),
+      );
+    });
+
+    testWidgets('횟수가 모두 0인 기간은 숨긴다', (tester) async {
+      await open(
+        tester,
+        data: periods([
+          roundPeriod(d(2026, 12, 1), d(2026, 12, 14), 2, 1, name: '앞 회차'),
+          roundPeriod(d(2026, 12, 15), d(2026, 12, 31), 0, 0, name: '빈 회차'),
+        ]),
+      );
+      expect(text('앞 회차'), findsOneWidget);
+      expect(text('빈 회차'), findsNothing);
+      expect(find.textContaining('0/0'), findsNothing);
+    });
+
+    testWidgets('보일 기간이 없으면(방학 등) 안내이다 (진행 막대도 없다)', (tester) async {
+      await open(tester, data: month(0, 0, const []));
+      expect(text('이번 달에는 채울 정규 활동이 없어요.'), findsOneWidget);
+      expect(find.textContaining('조가 정해지면'), findsNothing);
+      expect(find.byType(FractionallySizedBox), findsNothing);
+    });
+
+    testWidgets('조가 없는 부원은 조가 정해지면 보인다고 알린다', (tester) async {
       await open(
         tester,
         user: UserInfo(id: 5, name: '새부원', role: 'MEMBER', studentNo: '9'),
         data: month(0, 0, const []),
       );
-      expect(text('이번 달에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.'), findsOneWidget);
+      expect(text('조가 정해지면 채울 활동 횟수가 여기에 보여요.'), findsOneWidget);
     });
 
-    testWidgets('보장 횟수 0인데 참여가 있으면 "이번 달 1회 참여"만 보인다', (tester) async {
+    testWidgets('보장 횟수 0인데 참여가 있으면 "1회 참여"만 보인다', (tester) async {
       await open(tester, data: month(0, 1, const []));
-      expect(text('이번 달 1회 참여'), findsOneWidget);
+      expect(text('1회 참여'), findsOneWidget);
       expect(find.byType(FractionallySizedBox), findsNothing);
     });
 
-    testWidgets('기록이 없으면(보장은 있음) "이번 달에는 참여 기록이 없어요"가 보인다', (tester) async {
-      await open(tester, data: month(4, 0, const []));
-      expect(text('이번 달에는 참여 기록이 없어요'), findsOneWidget);
-      expect(text('이번 달 0/4회 참여'), findsOneWidget);
-    });
-
-    testWidgets('보이는 기록이 있으면 "참여 기록이 없어요"는 없다', (tester) async {
-      await open(tester, data: ordinary);
-      expect(find.textContaining('참여 기록이 없어요'), findsNothing);
-    });
-
-    testWidgets('보이지 않는 종류(불참, 자유활동)만 있으면 기록이 없는 것으로 본다', (tester) async {
-      await open(
-        tester,
-        data: month(4, 0, [
-          item(4, d(2026, 12, 8), ParticipationKind.absent),
-          item(5, d(2026, 12, 5), ParticipationKind.freeAttend),
-        ]),
-      );
-      expect(text('이번 달에는 참여 기록이 없어요'), findsOneWidget);
-    });
-
-    testWidgets('서버 응답에 그 달 요약이 없으면 카드를 보이지 않는다', (tester) async {
-      await open(
-        tester,
-        data: const ParticipationMonth(items: [], summary: null),
-      );
+    testWidgets('서버 응답에 기간이 없으면 카드를 보이지 않는다', (tester) async {
+      await open(tester, data: periods(const []));
       expect(find.textContaining('회 참여'), findsNothing);
+      expect(find.textContaining('정규 활동이 없어요'), findsNothing);
       expect(find.byType(SmashCalendar), findsOneWidget);
     });
 
-    testWidgets('다른 달을 보면 문구가 그 달 이름이 된다: "11월 ..."', (tester) async {
+    testWidgets('실제 시각과 아주 먼 서버의 오늘에서도 그 기간이 "지금"이다', (tester) async {
+      await open(
+        tester,
+        initialMonth: d(2031, 3, 1),
+        participation: ParticipationState(
+          months: {
+            '2031-03': ParticipationMonth(
+              items: const [],
+              periods: [monthPeriod(2031, 3, 4, 2)],
+              today: d(2031, 3, 5),
+            ),
+          },
+          today: d(2031, 3, 5),
+        ),
+      );
+      expect(text('지금'), findsOneWidget);
+    });
+
+    testWidgets('다른 달을 보면 그 달의 기간이고 "지금"이 없다. 올해가 아니면 연도가 붙는다', (tester) async {
       await open(
         tester,
         data: ordinary,
@@ -303,26 +372,76 @@ void main() {
       );
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
-      expect(text('11월 4/5회 참여'), findsOneWidget);
-      expect(find.textContaining('이번 달'), findsNothing);
-    });
-
-    testWidgets('다른 해의 달은 연도가 붙는다: "2027년 1월 ..."', (tester) async {
-      await open(
-        tester,
-        data: ordinary,
-        monthBuilder: (m) => month(4, 4, const [], year: m.year, mon: m.month),
-      );
+      expect(text('11월 1일 ~ 11월 30일'), findsOneWidget);
+      expect(text('4/5회 참여'), findsOneWidget);
+      expect(text('지금'), findsNothing);
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
-      expect(text('2027년 1월 활동을 모두 채웠어요'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+      expect(card('2027-01-01', now: false), findsOneWidget);
+      expect(text('2027년 1월 1일 ~ 2027년 1월 31일'), findsOneWidget);
     });
 
-    testWidgets('스크린리더: 요약이 한 문장으로 읽힌다', (tester) async {
+    testWidgets('스크린리더: 기간이 한 문장으로 읽힌다', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester, data: ordinary);
-      expect(find.bySemanticsLabel('이번 달 2/4회 참여'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('12월, 12월 1일부터 12월 31일까지, 지금 기간, 4회 중 2회 참여'),
+        findsOneWidget,
+      );
       handle.dispose();
+    });
+  });
+
+  group('서버의 오늘과 갱신 신호', () {
+    Future<void> serverToday(FakeParticipationNotifier self, DateTime m) async {
+      self.setMonth(m, month(4, 1, const [], year: m.year, mon: m.month));
+      self.setToday(d(2027, 1, 2));
+    }
+
+    SmashCalendar calendar(WidgetTester tester) =>
+        tester.widget<SmashCalendar>(find.byType(SmashCalendar));
+
+    testWidgets('기기 시계가 틀리면 처음 받은 서버의 오늘로 달과 날짜를 맞춘다', (tester) async {
+      await open(
+        tester,
+        participation: const ParticipationState(),
+        onLoad: (self, m, r) => serverToday(self, m),
+      );
+      expect(calendar(tester).month, d(2027, 1, 1));
+      expect(calendar(tester).selectedDay, d(2027, 1, 2));
+      expect(calendar(tester).today, d(2027, 1, 2));
+    });
+
+    testWidgets('이미 달을 옮겼으면 옮긴 달을 그대로 둔다', (tester) async {
+      var answer = false;
+      await open(
+        tester,
+        participation: const ParticipationState(),
+        onLoad: (self, m, r) async {
+          if (answer) return serverToday(self, m);
+          self.setMonth(m, month(4, 1, const []));
+        },
+      );
+      answer = true;
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      await tester.pumpAndSettle();
+      expect(calendar(tester).month, d(2026, 11, 1));
+    });
+
+    testWidgets('회차, 자유활동 기간, 학기가 바뀌었다는 신호를 받으면 보는 달을 새로 받고 다른 달은 버린다', (
+      tester,
+    ) async {
+      await open(tester, data: ordinary);
+      part.loadCalls.clear();
+      part.keepOnlyCalls.clear();
+      ProviderScope.containerOf(
+        tester.element(find.byType(ScheduleCalendarView)),
+      ).read(guaranteeRevisionProvider.notifier).bump();
+      await tester.pumpAndSettle();
+      expect(part.loadCalls, [('2026-12', true)]);
+      expect(part.keepOnlyCalls, ['2026-12']);
     });
   });
 
@@ -605,17 +724,17 @@ void main() {
         data: ordinary,
         monthBuilder: (m) => month(4, 0, const [], year: m.year, mon: m.month),
       );
-      expect(text('2026년 12월'), findsOneWidget);
+      expect(monthTitle('2026년 12월'), findsOneWidget);
       expect(find.byIcon(Icons.chevron_left), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right), findsOneWidget);
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
-      expect(text('2027년 1월'), findsOneWidget);
+      expect(monthTitle('2027년 1월'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pumpAndSettle();
-      expect(text('2026년 11월'), findsOneWidget);
+      expect(monthTitle('2026년 11월'), findsOneWidget);
     });
 
     testWidgets('가로로 밀어도 달이 넘어간다', (tester) async {
@@ -630,7 +749,7 @@ void main() {
         1500,
       );
       await tester.pumpAndSettle();
-      expect(text('2027년 1월'), findsOneWidget);
+      expect(monthTitle('2027년 1월'), findsOneWidget);
     });
 
     testWidgets('달을 넘기면 그 달 한 번만 요청하고 고른 날이 풀린다', (tester) async {
@@ -659,12 +778,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pumpAndSettle();
-      expect(text('2027년 2월'), findsOneWidget);
+      expect(monthTitle('2027년 2월'), findsOneWidget);
       await tester.tap(find.widgetWithText(SmashButton, '오늘'));
       await tester.pumpAndSettle();
-      expect(text('2026년 12월'), findsOneWidget);
+      expect(monthTitle('2026년 12월'), findsOneWidget);
       expect(text('12월 9일 수요일'), findsOneWidget);
-      expect(text('이번 달 2/4회 참여'), findsOneWidget);
+      expect(text('2/4회 참여'), findsOneWidget);
     });
 
     testWidgets('오늘이 있는 달로 돌아오면 오늘이 다시 선택된다', (tester) async {
@@ -960,7 +1079,7 @@ void main() {
       );
       expect(grid.scale(10), closeTo(13, 0.01));
       final summary = MediaQuery.textScalerOf(
-        tester.element(find.text('이번 달 2/4회 참여')),
+        tester.element(find.text('2/4회 참여')),
       );
       expect(summary.scale(10), 20);
       final list = MediaQuery.textScalerOf(tester.element(find.text('수 1-3시')));

@@ -33,6 +33,9 @@ class FakeParticipationNotifier extends ParticipationNotifier {
     state = state.copyWith(months: {...state.months, monthKey(month): data});
   }
 
+  /// 서버의 오늘을 받은 것처럼 바꾼다
+  void setToday(DateTime today) => state = state.copyWith(today: today);
+
   void setError(DateTime month, Object error) {
     state = state.copyWith(
       loading: {...state.loading}..remove(monthKey(month)),

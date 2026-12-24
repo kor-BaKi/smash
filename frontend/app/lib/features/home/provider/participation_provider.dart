@@ -10,6 +10,7 @@ class ParticipationState {
     this.months = const {},
     this.loading = const {},
     this.errors = const {},
+    this.today,
   });
 
   /// 받아 둔 달 (키는 [monthKey])
@@ -21,6 +22,9 @@ class ParticipationState {
   /// 처음 받으려다 실패한 달 (문구는 화면이 [ErrorMessages]로 만든다). 받아 둔 달의 갱신 실패는 들어가지 않는다
   final Map<String, Object> errors;
 
+  /// 서버의 오늘 (가장 최근 응답). 아직 받은 것이 없으면 null
+  final DateTime? today;
+
   ParticipationMonth? of(DateTime month) => months[monthKey(month)];
   bool isLoading(DateTime month) => loading.contains(monthKey(month));
   Object? errorOf(DateTime month) => errors[monthKey(month)];
@@ -29,10 +33,12 @@ class ParticipationState {
     Map<String, ParticipationMonth>? months,
     Set<String>? loading,
     Map<String, Object>? errors,
+    DateTime? today,
   }) => ParticipationState(
     months: months ?? this.months,
     loading: loading ?? this.loading,
     errors: errors ?? this.errors,
+    today: today ?? this.today,
   );
 }
 
@@ -89,11 +95,14 @@ class ParticipationNotifier extends StateNotifier<ParticipationState> {
         serverDate(last),
       );
       if (_seq[key] != seq) return;
+      final received = ParticipationMonth.fromResponse(
+        data,
+        month.year,
+        month.month,
+      );
       state = state.copyWith(
-        months: {
-          ...state.months,
-          key: ParticipationMonth.fromResponse(data, month.year, month.month),
-        },
+        months: {...state.months, key: received},
+        today: received.today,
         loading: {...state.loading}..remove(key),
         errors: {...state.errors}..remove(key),
       );

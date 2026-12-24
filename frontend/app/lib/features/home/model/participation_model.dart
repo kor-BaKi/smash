@@ -1,3 +1,5 @@
+import 'guarantee_period.dart';
+
 /// 내 참여 기록의 종류. 달력에는 [regular], [carryover], [otherGroup]만 표시한다
 /// ([freeAttend]와 [absent]는 받아도 달력과 목록에 보이지 않는다).
 enum ParticipationKind {
@@ -78,41 +80,59 @@ class MyParticipation {
   }
 }
 
-/// 한 달 요약: 서버가 계산한 값을 그대로 쓴다 (앱이 세지도, 4로 고정하지도 않는다)
-class MonthSummary {
-  const MonthSummary({
-    required this.year,
-    required this.month,
+/// 보장 기간 하나의 횟수: 서버가 계산한 값을 그대로 쓴다 (앱이 세지도, 4로 고정하지도 않는다)
+class PeriodSummary {
+  const PeriodSummary({
+    required this.period,
     required this.guaranteedCount,
     required this.participatedCount,
   });
 
-  final int year;
-  final int month;
+  final GuaranteePeriod period;
 
-  /// 내 조의 그 달 정규 활동 수 (자유활동과 취소된 활동 제외)
+  /// 내 조가 이 기간에 채울 횟수. 기간 내내 같은 값이다 (조가 없으면 0)
   final int guaranteedCount;
 
-  /// 그 달 정규 참여와 이월의 합 (타조참은 들어가지 않는다)
+  /// 기간 안 정규 참여와 이월의 합 (타조참은 들어가지 않는다)
   final int participatedCount;
 
-  factory MonthSummary.fromJson(Map<String, dynamic> json) => MonthSummary(
-    year: json['year'] as int,
-    month: json['month'] as int,
-    guaranteedCount: json['guaranteedCount'] as int,
-    participatedCount: json['participatedCount'] as int,
-  );
+  /// 채울 것도 참여한 것도 없는 기간은 보이지 않는다
+  bool get isBlank => guaranteedCount <= 0 && participatedCount <= 0;
+
+  static PeriodSummary? tryFromJson(Object? json) {
+    final period = GuaranteePeriod.tryFromJson(json);
+    if (period == null) return null;
+    final map = json as Map;
+    return PeriodSummary(
+      period: period,
+      guaranteedCount: map['guaranteedCount'] as int,
+      participatedCount: map['participatedCount'] as int,
+    );
+  }
 }
 
 /// 한 달 치로 받아 둔 내 참여 기록
 class ParticipationMonth {
-  const ParticipationMonth({required this.items, required this.summary});
+  const ParticipationMonth({
+    required this.items,
+    required this.periods,
+    this.today,
+  });
 
   /// 그 달 날짜의 기록 (모든 종류. 달력에 보이는 것만 고르려면 [shown])
   final List<MyParticipation> items;
 
-  /// 서버 응답에 그 달 항목이 없으면 null (요약 카드를 보이지 않는다)
-  final MonthSummary? summary;
+  /// 그 달과 겹치는 보장 기간 (시작일 순서)
+  final List<PeriodSummary> periods;
+
+  /// 서버의 오늘. 기간이 지금인지는 이 값으로만 가린다
+  final DateTime? today;
+
+  /// 화면에 보이는 기간 (횟수가 모두 0인 기간은 뺀다)
+  List<PeriodSummary> get shownPeriods => [
+    for (final p in periods)
+      if (!p.isBlank) p,
+  ];
 
   /// 달력과 목록에 보이는 기록 (참여, 이월, 타조참)
   List<MyParticipation> get shown => [
@@ -128,7 +148,7 @@ class ParticipationMonth {
         item,
   ];
 
-  /// 응답 전체에서 [year]년 [month]월의 기록과 요약을 고른다
+  /// 응답 전체에서 [year]년 [month]월의 기록과, 그 달과 겹치는 기간을 고른다
   factory ParticipationMonth.fromResponse(
     Map<String, dynamic> data,
     int year,
@@ -143,16 +163,22 @@ class ParticipationMonth {
         items.add(item);
       }
     }
-    MonthSummary? summary;
-    for (final raw in (data['months'] as List? ?? const [])) {
-      final candidate = MonthSummary.fromJson(
-        Map<String, dynamic>.from(raw as Map),
-      );
-      if (candidate.year == year && candidate.month == month) {
-        summary = candidate;
-      }
-    }
-    return ParticipationMonth(items: items, summary: summary);
+    final first = DateTime(year, month, 1);
+    final last = DateTime(year, month + 1, 0);
+    final periods = <PeriodSummary>[
+      for (final raw in (data['periods'] as List? ?? const []))
+        ?PeriodSummary.tryFromJson(raw),
+    ];
+    periods.removeWhere(
+      (p) => p.period.end.isBefore(first) || p.period.start.isAfter(last),
+    );
+    periods.sort((a, b) => a.period.start.compareTo(b.period.start));
+    final today = data['today'];
+    return ParticipationMonth(
+      items: items,
+      periods: periods,
+      today: today is String ? parseServerDate(today) : null,
+    );
   }
 }
 

@@ -20,6 +20,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
@@ -115,13 +116,14 @@ void main() {
           if (!isDec)
             item(9, '$y-${m.toString().padLeft(2, '0')}-05', 'REGULAR'),
         ],
-        'months': [
-          {
-            'year': y,
-            'month': m,
-            'guaranteedCount': isDec ? 4 : 5,
-            'participatedCount': isDec ? 2 : 1,
-          },
+        'today': '2026-12-09',
+        'periods': [
+          periodJson(
+            from,
+            o.queryParameters['to'] as String,
+            guaranteed: isDec ? 4 : 5,
+            done: isDec ? 2 : 1,
+          ),
         ],
       });
     }
@@ -204,6 +206,10 @@ void main() {
 
   Finder text(String t) => find.text(t);
 
+  /// 달력 머리의 달 이름 (요약의 기간 이름과 글자가 같을 수 있다)
+  Finder monthTitle(String t) =>
+      find.descendant(of: find.byType(SmashCalendar), matching: text(t));
+
   testWidgets('일정 탭에 들어가면 이번 달 1일~말일로 한 번 요청하고 요약과 표시가 보인다', (tester) async {
     await start(tester);
     expect(participationGets(), isEmpty, reason: '홈에서는 달력 기록을 받지 않는다');
@@ -215,7 +221,7 @@ void main() {
     expect(r.method, 'GET');
     expect(r.path, endsWith('/me/participations'));
     expect(find.byType(ScheduleCalendarView), findsOneWidget);
-    expect(text('이번 달 2/4회 참여'), findsOneWidget);
+    expect(text('2/4회 참여'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('marker|2026-12-4|circle')),
       findsOneWidget,
@@ -258,10 +264,10 @@ void main() {
       '2026-12-01~2026-12-31',
       '2027-01-01~2027-01-31',
     ]);
-    expect(text('2027년 1월 1/5회 참여'), findsOneWidget);
+    expect(text('1/5회 참여'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pumpAndSettle();
-    expect(text('이번 달 2/4회 참여'), findsOneWidget);
+    expect(text('2/4회 참여'), findsOneWidget);
     expect(participationGets(), hasLength(2), reason: '받아 둔 달은 다시 받지 않는다');
   });
 
@@ -281,7 +287,7 @@ void main() {
     expect(find.byType(PollDetailPage), findsNothing);
     expect(find.byType(ScheduleCalendarView), findsOneWidget);
     expect(text('12월 9일 수요일'), findsOneWidget);
-    expect(text('이번 달 2/4회 참여'), findsOneWidget);
+    expect(text('2/4회 참여'), findsOneWidget);
   });
 
   testWidgets('탭을 오간 뒤에도 일정 탭의 달, 달력|투표 전환이 그대로이고 서버 값으로 다시 맞춘다', (
@@ -291,7 +297,7 @@ void main() {
     await goSchedule(tester);
     await tester.tap(find.byIcon(Icons.chevron_right));
     await tester.pumpAndSettle();
-    expect(text('2027년 1월'), findsOneWidget);
+    expect(monthTitle('2027년 1월'), findsOneWidget);
     final before = participationGets().length;
 
     await goHome(tester);
@@ -307,7 +313,7 @@ void main() {
       reason: '그래도 살아 있다',
     );
     await goSchedule(tester);
-    expect(text('2027년 1월'), findsOneWidget, reason: '보던 달이 그대로이다');
+    expect(monthTitle('2027년 1월'), findsOneWidget, reason: '보던 달이 그대로이다');
     expect(
       participationGets().length,
       greaterThan(before),
@@ -357,7 +363,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(text('2027년 1월'), findsOneWidget);
+    expect(monthTitle('2027년 1월'), findsOneWidget);
   });
 
   group('오류', () {
@@ -386,7 +392,7 @@ void main() {
       failNow = false;
       await tester.tap(find.widgetWithText(SmashButton, '다시 시도'));
       await tester.pumpAndSettle();
-      expect(text('이번 달 2/4회 참여'), findsOneWidget);
+      expect(text('2/4회 참여'), findsOneWidget);
       expect(text('참여 기록을 불러오지 못했어요'), findsNothing);
     });
 

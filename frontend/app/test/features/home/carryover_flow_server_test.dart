@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
@@ -83,6 +84,7 @@ void main() {
                         carryoverResult = await showCarryoverSheet(
                           context,
                           activityId: 1,
+                          activityDate: '2026-11-26',
                           groupLabel: '수 1-3시',
                         );
                       } else {
@@ -112,9 +114,21 @@ void main() {
   ];
 
   group('이월', () {
+    ResponseBody periodOf(Map<String, Object?> period) => ok({
+      'today': '2026-11-26',
+      'items': [],
+      'periods': [period],
+    });
+    ResponseBody november() => periodOf(periodJson('2026-11-01', '2026-11-30'));
+    const opened = [
+      'GET /me/activities/1/carryover-candidates',
+      'GET /me/participations',
+    ];
+
     Future<ResponseBody> server(RequestOptions o) async {
       if (o.path.endsWith('/carryover-candidates')) return ok(candidates);
       if (o.path.endsWith('/participation')) return ok();
+      if (o.path.endsWith('/me/participations')) return november();
       if (o.path.endsWith('/today')) {
         return ok([activity(response: 'CARRYOVER')]);
       }
@@ -125,7 +139,7 @@ void main() {
       tester,
     ) async {
       await open(tester, server, carryover: true);
-      expect(calls(), ['GET /me/activities/1/carryover-candidates']);
+      expect(calls(), opened);
       expect(find.text('11월 30일 (월)'), findsOneWidget);
       expect(find.text('11월 19일 (목)'), findsOneWidget);
     });
@@ -136,7 +150,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('닫기'));
       await tester.pumpAndSettle();
-      expect(calls(), ['GET /me/activities/1/carryover-candidates']);
+      expect(calls(), opened);
       expect(carryoverResult, isFalse);
     });
 
@@ -152,7 +166,7 @@ void main() {
         expect(post.path, endsWith('/me/activities/1/participation'));
         expect(post.data, {'type': 'CARRYOVER', 'targetActivityId': 7});
         expect(calls(), [
-          'GET /me/activities/1/carryover-candidates',
+          ...opened,
           'POST /me/activities/1/participation',
           'GET /me/activities/today',
         ]);
@@ -178,6 +192,7 @@ void main() {
             return err(400, 'INVALID_CARRYOVER_TARGET');
           }
           if (o.path.endsWith('/today')) return ok([activity()]);
+          if (o.path.endsWith('/me/participations')) return november();
           return ok(candidates);
         }, carryover: true);
         await tester.tap(find.text('11월 19일 (목)'));
@@ -213,6 +228,57 @@ void main() {
         calls().where((c) => c.endsWith('carryover-candidates')).length,
         2,
       );
+      expect(find.text('11월 30일 (월)'), findsOneWidget);
+    });
+
+    testWidgets('보장 기간은 이 활동의 날짜 하루로 묻고, 회차이면 그 날짜 범위로 안내한다', (tester) async {
+      await open(tester, (o) async {
+        if (o.path.endsWith('/me/participations')) {
+          return periodOf(
+            periodJson('2026-11-09', '2026-12-11', round: '2차 회비'),
+          );
+        }
+        return ok(candidates);
+      }, carryover: true);
+      final r = http.requests.firstWhere(
+        (r) => r.path.endsWith('/me/participations'),
+      );
+      expect(r.queryParameters, {'from': '2026-11-26', 'to': '2026-11-26'});
+      expect(find.text('11월 9일 ~ 12월 11일 안에서 보충할 수 있어요'), findsOneWidget);
+    });
+
+    testWidgets('보장 기간을 받지 못해도 후보는 고를 수 있고, 달이라고 단정하지 않는다', (tester) async {
+      await open(tester, (o) async {
+        if (o.path.endsWith('/me/participations')) return err(500, 'X');
+        return ok(candidates);
+      }, carryover: true);
+      expect(find.text('11월 30일 (월)'), findsOneWidget);
+      expect(find.text('같은 활동 기간 안에서 보충할 수 있어요'), findsOneWidget);
+    });
+
+    testWidgets('화면을 연 사이 회차가 생겨 거절되면 후보와 기간을 다시 받고 이유를 알린다', (tester) async {
+      var changed = false;
+      await open(tester, (o) async {
+        if (o.path.endsWith('/participation')) {
+          changed = true;
+          return err(400, 'INVALID_CARRYOVER_TARGET');
+        }
+        if (o.path.endsWith('/today')) return ok([activity()]);
+        if (o.path.endsWith('/me/participations')) {
+          return changed
+              ? periodOf(periodJson('2026-11-23', '2026-12-31', round: '2차 회비'))
+              : november();
+        }
+        return ok(changed ? [candidates.first] : candidates);
+      }, carryover: true);
+      expect(find.text('같은 달 안에서 보충할 수 있어요'), findsOneWidget);
+      await tester.tap(find.text('11월 19일 (목)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '이월하기'));
+      await tester.pumpAndSettle();
+      expect(find.text(carryoverPeriodChanged), findsOneWidget);
+      expect(find.text('11월 23일 ~ 12월 31일 안에서 보충할 수 있어요'), findsOneWidget);
+      expect(find.text('11월 19일 (목)'), findsNothing, reason: '새 후보에 없다');
       expect(find.text('11월 30일 (월)'), findsOneWidget);
     });
 

@@ -95,7 +95,7 @@ void main() {
       final labels = scheduleCalendarScreenEntry.states
           .map((s) => s.label)
           .toList();
-      expect(labels.length, 17);
+      expect(labels.length, 21);
       for (final needle in [
         '평범한 달',
         '날짜 선택: 참여가 있는 날',
@@ -103,6 +103,9 @@ void main() {
         '날짜 선택: 투표와 행사가 있는 날',
         '날짜 선택: 아무것도 없는 날',
         '요약 완료',
+        '요약 초과',
+        '기간 2개',
+        '방학',
         '참여 기록 없음',
         '처음 불러오는 중',
         '불러오기 실패',

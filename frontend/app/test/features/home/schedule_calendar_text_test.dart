@@ -1,9 +1,12 @@
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/features/home/model/guarantee_period.dart';
 import 'package:app/features/home/model/participation_model.dart';
 import 'package:app/features/home/schedule_calendar_text.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/guarantee_fixtures.dart';
 
 /// 달력 화면의 계산과 문구 (화면 없이): 달 격자(해 넘김, 윤년, 6주 달, 월 경계, 요일 시작), 요약 문구, 투표 기간, 표시 모양
 void main() {
@@ -69,30 +72,99 @@ void main() {
 
   group('요약 문구', () {
     final now = DateTime(2026, 12, 9);
-    MonthSummary s(int g, int n) => MonthSummary(
-      year: 2026,
-      month: 12,
-      guaranteedCount: g,
-      participatedCount: n,
-    );
+    PeriodSummary s(int g, int n) => monthPeriod(2026, 12, g, n);
 
-    test('달 이름: 이번 달, 같은 해의 다른 달, 다른 해', () {
-      expect(ScheduleCalendarText.monthName(DateTime(2026, 12), now), '이번 달');
-      expect(ScheduleCalendarText.monthName(DateTime(2026, 11), now), '11월');
+    test('달 이름: 이번 달, 같은 해의 다른 달, 다른 해. 서버의 오늘을 모르면 달 이름만', () {
+      String name(DateTime m) => ScheduleCalendarText.monthName(m, now);
+      expect(name(DateTime(2026, 12)), '이번 달');
+      expect(name(DateTime(2026, 11)), '11월');
+      expect(name(DateTime(2027, 1)), '2027년 1월');
+      expect(name(DateTime(2025, 12)), '2025년 12월');
+      expect(ScheduleCalendarText.monthName(DateTime(2026, 12), null), '12월');
+    });
+
+    test('횟수: 진행, 다 채움, 더 채움, 보장 0회, 시작 전', () {
+      String count(int g, int n) => ScheduleCalendarText.count(s(g, n), now);
+      expect(count(4, 2), '2/4회 참여');
+      expect(count(3, 0), '0/3회 참여');
+      expect(count(4, 4), '4회를 모두 채웠어요');
+      expect(count(4, 5), '4회를 모두 채우고 1회 더 참여했어요');
+      expect(count(0, 1), '1회 참여');
+      final later = monthPeriod(2027, 1, 4, 0);
+      expect(ScheduleCalendarText.count(later, now), '시작 전 · 보장 4회');
+      expect(ScheduleCalendarText.count(later, null), '0/4회 참여');
       expect(
-        ScheduleCalendarText.monthName(DateTime(2027, 1), now),
-        '2027년 1월',
+        ScheduleCalendarText.count(monthPeriod(2027, 1, 4, 1), now),
+        '1/4회 참여',
       );
       expect(
-        ScheduleCalendarText.monthName(DateTime(2025, 12), now),
-        '2025년 12월',
+        ScheduleCalendarText.count(s(4, 0), DateTime(2026, 12, 1)),
+        '0/4회 참여',
+        reason: '시작일 당일은 시작한 것이다',
       );
     });
 
-    test('진행 문구는 서버 숫자 그대로 "이번 달 N/M회 참여"', () {
-      expect(ScheduleCalendarText.progress('이번 달', s(4, 2)), '이번 달 2/4회 참여');
-      expect(ScheduleCalendarText.progress('11월', s(5, 5)), '11월 5/5회 참여');
-      expect(ScheduleCalendarText.progress('이번 달', s(3, 0)), '이번 달 0/3회 참여');
+    test('지금 기간: 첫날과 마지막 날을 포함한다', () {
+      bool at(int m, int d) =>
+          ScheduleCalendarText.isCurrent(s(4, 0), DateTime(2026, m, d));
+      expect(at(12, 1), isTrue);
+      expect(at(12, 31), isTrue);
+      expect(at(11, 30), isFalse);
+      expect(
+        ScheduleCalendarText.isCurrent(s(4, 0), DateTime(2027, 1, 1)),
+        isFalse,
+      );
+      expect(ScheduleCalendarText.isCurrent(s(4, 0), null), isFalse);
+    });
+
+    test('스크린리더: 이름, 날짜 범위, 지금 기간, 횟수를 한 문장으로', () {
+      expect(
+        ScheduleCalendarText.spoken(s(4, 2), now),
+        '12월, 12월 1일부터 12월 31일까지, 지금 기간, 4회 중 2회 참여',
+      );
+      expect(
+        ScheduleCalendarText.spoken(monthPeriod(2027, 1, 4, 0), now),
+        '2027년 1월, 2027년 1월 1일부터 2027년 1월 31일까지, 시작 전, 보장 4회',
+      );
+      expect(
+        ScheduleCalendarText.spoken(s(10, 10), now),
+        endsWith('10회를 모두 채웠어요'),
+      );
+    });
+
+    test('기간 이름과 범위: 회차 이름은 그대로, 올해가 아닌 날짜에는 연도', () {
+      final round = roundPeriod(
+        DateTime(2026, 12, 7),
+        DateTime(2027, 1, 15),
+        5,
+        1,
+      ).period;
+      expect(GuaranteePeriodText.name(round, now), '1차 회비');
+      expect(GuaranteePeriodText.range(round, now), '12월 7일 ~ 2027년 1월 15일');
+      final last = monthPeriod(2025, 12, 4, 4).period;
+      expect(GuaranteePeriodText.name(last, now), '2025년 12월');
+    });
+
+    test('달 전체인가: 회차가 아니고 1일부터 말일까지일 때만', () {
+      expect(s(4, 0).period.isWholeMonth, isTrue);
+      expect(monthPeriod(2028, 2, 4, 0).period.isWholeMonth, isTrue);
+      expect(
+        roundPeriod(
+          DateTime(2026, 12, 1),
+          DateTime(2026, 12, 31),
+          4,
+          0,
+        ).period.isWholeMonth,
+        isFalse,
+      );
+      expect(
+        GuaranteePeriod(
+          start: DateTime(2026, 12, 16),
+          end: DateTime(2026, 12, 31),
+          label: '12월',
+        ).isWholeMonth,
+        isFalse,
+      );
     });
 
     test('채웠는가: 보장이 있고 참여가 그 이상일 때만 (0/0은 채운 것이 아니다)', () {
@@ -110,25 +182,21 @@ void main() {
       expect(ScheduleCalendarText.fraction(s(5, 0)), 0.0);
     });
 
-    test('문구는 해요체이고 SUITE가 못 그리는 글자와 "특수문자", 옛 용어가 없다', () {
+    test('문구는 SUITE가 못 그리는 글자와 옛 용어, 재촉하는 말이 없다', () {
       final all = [
-        ScheduleCalendarText.complete('이번 달'),
-        ScheduleCalendarText.noGuarantee('이번 달', hasGroup: true),
-        ScheduleCalendarText.noGuarantee('이번 달', hasGroup: false),
-        ScheduleCalendarText.noRecords('이번 달'),
+        for (final (g, n) in [(4, 0), (4, 2), (4, 4), (4, 6), (0, 1)])
+          ScheduleCalendarText.count(s(g, n), now),
+        ScheduleCalendarText.nothingToFill('이번 달', hasGroup: true),
+        ScheduleCalendarText.nothingToFill('이번 달', hasGroup: false),
         ScheduleCalendarText.carryoverNote(DateTime(2026, 12, 2)),
-        ScheduleCalendarText.countOnly('이번 달', s(0, 1)),
       ];
       for (final t in all) {
         expect(RegExp('[–—•～✔✕›‹▾]').hasMatch(t), isFalse, reason: t);
-        expect(t, isNot(contains('회원')), reason: t);
-        expect(t, isNot(contains('구성원')), reason: t);
+        expect(RegExp('회원|구성원|미달|부족|아직|못 ').hasMatch(t), isFalse, reason: t);
       }
-      expect(all[0], '이번 달 활동을 모두 채웠어요');
-      expect(all[1], '이번 달에는 채울 정규 활동이 없어요.');
-      expect(all[2], '이번 달에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.');
-      expect(all[3], '이번 달에는 참여 기록이 없어요');
-      expect(all[4], '12월 2일 활동을 대신했어요');
+      expect(all[5], '이번 달에는 채울 정규 활동이 없어요.');
+      expect(all[6], '조가 정해지면 채울 활동 횟수가 여기에 보여요.');
+      expect(all[7], '12월 2일 활동을 대신했어요');
     });
   });
 

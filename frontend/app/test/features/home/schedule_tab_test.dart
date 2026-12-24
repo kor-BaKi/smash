@@ -20,6 +20,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
@@ -57,12 +58,7 @@ void main() {
             (r) => FakeParticipationNotifier(
               monthBuilder: (m) => ParticipationMonth(
                 items: const [],
-                summary: MonthSummary(
-                  year: m.year,
-                  month: m.month,
-                  guaranteedCount: 4,
-                  participatedCount: 1,
-                ),
+                periods: [monthPeriod(m.year, m.month, 4, 1)],
               ),
             ),
           ),

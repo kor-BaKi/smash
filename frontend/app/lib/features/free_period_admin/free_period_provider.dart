@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../home/provider/guarantee_revision.dart';
 import 'free_period_messages.dart';
 import 'free_period_models.dart';
 import 'free_period_remote.dart';
@@ -45,9 +46,13 @@ class FreePeriodResult {
 /// 자유활동 기간 화면: 목록과 서버의 오늘을 받고, 추가, 수정, 삭제한다.
 /// 쓰기가 끝나면 목록을 서버에서 다시 받는다. 서버에 닿았는지 알 수 없는 오류는 목록을 다시 받아 같은 결과가 있는지 확인한다
 class FreePeriodNotifier extends StateNotifier<FreePeriodState> {
-  FreePeriodNotifier(this._remote) : super(const FreePeriodState());
+  FreePeriodNotifier(this._remote, {this.onPeriodsChanged})
+    : super(const FreePeriodState());
 
   final FreePeriodRemote _remote;
+
+  /// 저장됐거나 저장됐을 수 있을 때 부른다 (보장 횟수를 보여 주는 화면이 다시 받는다)
+  final void Function()? onPeriodsChanged;
 
   Future<void> load() async {
     state = const FreePeriodState();
@@ -132,6 +137,18 @@ class FreePeriodNotifier extends StateNotifier<FreePeriodState> {
     required Future<List<FreePeriod> Function()> Function() run,
     required bool Function(List<FreePeriod> list) confirmed,
   }) async {
+    final result = await _send(op: op, run: run, confirmed: confirmed);
+    if (result.ok || result.error == FreePeriodErrorKind.unknownOutcome) {
+      onPeriodsChanged?.call();
+    }
+    return result;
+  }
+
+  Future<FreePeriodResult> _send({
+    required FreePeriodOp op,
+    required Future<List<FreePeriod> Function()> Function() run,
+    required bool Function(List<FreePeriod> list) confirmed,
+  }) async {
     List<FreePeriod> Function() apply;
     try {
       apply = await run();
@@ -167,5 +184,8 @@ class FreePeriodNotifier extends StateNotifier<FreePeriodState> {
 
 final freePeriodAdminProvider =
     StateNotifierProvider.autoDispose<FreePeriodNotifier, FreePeriodState>(
-      (ref) => FreePeriodNotifier(ref.watch(freePeriodRemoteProvider)),
+      (ref) => FreePeriodNotifier(
+        ref.watch(freePeriodRemoteProvider),
+        onPeriodsChanged: ref.read(guaranteeRevisionProvider.notifier).bump,
+      ),
     );

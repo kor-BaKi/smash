@@ -1,6 +1,7 @@
 import '../../features/home/activity_failure.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/carryover_candidate_model.dart';
+import '../../features/home/model/guarantee_period.dart';
 import '../../features/home/model/poll_model.dart';
 import '../../features/home/model/transport_model.dart';
 import '../../features/home/provider/activity_provider.dart';
@@ -21,6 +22,7 @@ class FakeActivityNotifier extends ActivityNotifier {
     List<CarryoverCandidate> candidates = const [],
     bool candidatesLoading = false,
     bool candidatesFailed = false,
+    this.period,
     this.onLoad,
     this.onParticipate,
     this.onCancel,
@@ -39,6 +41,12 @@ class FakeActivityNotifier extends ActivityNotifier {
 
   /// 불러오기 호출 기록: true이면 조용한 불러오기
   final List<bool> loadCalls = [];
+
+  /// 이월 시트가 받는 보장 기간 (null이면 받지 못한 것이다)
+  GuaranteePeriod? period;
+
+  @override
+  Future<GuaranteePeriod?> guaranteePeriodOf(String date) async => period;
 
   /// 이월 후보 불러오기 호출 기록 (활동 id)
   final List<int> candidateLoadCalls = [];

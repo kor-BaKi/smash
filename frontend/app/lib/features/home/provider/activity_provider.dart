@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/activity_api.dart';
+import '../../../core/api/participation_api.dart';
 import '../activity_failure.dart';
 import '../model/activity_model.dart';
 import '../model/carryover_candidate_model.dart';
+import '../model/guarantee_period.dart';
 
 class ActivityState {
   final List<TodayActivity> activities;
@@ -164,6 +166,23 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
         candidatesFailed: true,
         errorMessage: '이월 후보를 불러오지 못했습니다.',
       );
+    }
+  }
+
+  /// [date](yyyy-MM-dd)가 든 보장 기간. 이월 후보 응답에는 기간이 없어서 내 참여 기록에서 읽는다.
+  /// 안내 문구에만 쓰므로 받지 못하거나 늦으면 null이다 (이월은 그대로 할 수 있다)
+  Future<GuaranteePeriod?> guaranteePeriodOf(String date) async {
+    try {
+      final data = await ParticipationApi.getMine(
+        date,
+        date,
+      ).timeout(const Duration(seconds: 3));
+      final periods = data['periods'];
+      return periods is List && periods.isNotEmpty
+          ? GuaranteePeriod.tryFromJson(periods.first)
+          : null;
+    } catch (_) {
+      return null;
     }
   }
 

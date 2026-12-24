@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/fake_http.dart';
 
 /// 내 참여 기록 조회(`GET /me/participations`)와 달력 행사: 요청 경로와 기간, 응답 해석, 오류, 캐시, 중복 요청,
@@ -54,23 +55,34 @@ void main() {
 
   ResponseBody ok(
     List<Map<String, Object?>> items,
-    List<Map<String, Object?>> months,
+    List<Map<String, Object?>> periods,
   ) => jsonResponse(200, {
     'success': true,
     'data': {
       'from': '2026-12-01',
       'to': '2026-12-31',
       'items': items,
-      'months': months,
+      'periods': periods,
+      'today': '2026-12-09',
+      // 옛 필드도 아직 온다. 앱은 읽지 않는다
+      'months': [
+        {
+          'year': 2026,
+          'month': 12,
+          'guaranteedCount': 77,
+          'participatedCount': 66,
+        },
+      ],
     },
   });
 
-  Map<String, Object?> summary(int y, int m, int g, int n) => {
-    'year': y,
-    'month': m,
-    'guaranteedCount': g,
-    'participatedCount': n,
-  };
+  /// 회차가 없는 달의 기간 하나
+  Map<String, Object?> summary(int y, int m, int g, int n) => periodJson(
+    serverDate(DateTime(y, m, 1)),
+    serverDate(DateTime(y, m + 1, 0)),
+    guaranteed: g,
+    done: n,
+  );
 
   final dec = DateTime(2026, 12, 1);
 
@@ -122,8 +134,8 @@ void main() {
       await notifier.loadMonth(dec);
       final data = notifier.state.of(dec)!;
       expect(data.items, hasLength(3));
-      expect(data.summary!.guaranteedCount, 5);
-      expect(data.summary!.participatedCount, 2);
+      expect(data.periods.single.guaranteedCount, 5);
+      expect(data.periods.single.participatedCount, 2);
       final carry = data.items.firstWhere((e) => e.activityId == 2);
       expect(carry.kind, ParticipationKind.carryover);
       expect(carry.date, DateTime(2026, 12, 10));
@@ -167,19 +179,84 @@ void main() {
       expect(notifier.state.of(dec)!.items.map((e) => e.activityId), [1]);
     });
 
-    test('응답의 months에서 보는 달 항목만 쓴다 (다른 달 요약은 쓰지 않는다)', () async {
+    test('보는 달과 겹치는 기간만, 시작일 순서로 쓴다 (달을 넘기는 회차는 들어간다)', () async {
       serve(
-        (o) async => ok([], [summary(2026, 11, 4, 4), summary(2026, 12, 5, 1)]),
+        (o) async => ok([], [
+          periodJson(
+            '2026-12-31',
+            '2027-02-10',
+            round: '2차 회비',
+            id: 2,
+            guaranteed: 6,
+            done: 0,
+          ),
+          summary(2027, 2, 9, 9),
+          periodJson(
+            '2026-11-09',
+            '2026-12-01',
+            round: '1차 회비',
+            guaranteed: 4,
+            done: 3,
+          ),
+          summary(2026, 11, 8, 8),
+          periodJson('2026-12-02', '2026-12-30', guaranteed: 4, done: 1),
+        ]),
       );
       await notifier.loadMonth(dec);
-      expect(notifier.state.of(dec)!.summary!.guaranteedCount, 5);
-      expect(notifier.state.of(dec)!.summary!.participatedCount, 1);
+      final data = notifier.state.of(dec)!;
+      expect(data.periods.map((p) => p.period.label), [
+        '1차 회비',
+        '12월',
+        '2차 회비',
+      ]);
+      final first = data.periods.first;
+      expect(first.period.isRound, isTrue);
+      expect(first.period.roundId, 1);
+      expect(first.period.end, DateTime(2026, 12, 1));
+      expect((first.guaranteedCount, first.participatedCount), (4, 3));
+      expect(data.periods[1].period.isRound, isFalse);
     });
 
-    test('응답에 그 달 요약이 없으면 요약은 null이다 (화면이 카드를 보이지 않는다)', () async {
-      serve((o) async => ok([], [summary(2026, 11, 4, 4)]));
+    test('횟수가 모두 0인 기간은 보이지 않는다 (하나라도 있으면 보인다)', () async {
+      serve(
+        (o) async => ok([], [
+          periodJson('2026-12-01', '2026-12-05', guaranteed: 0, done: 0),
+          periodJson('2026-12-06', '2026-12-10', guaranteed: 0, done: 1),
+          periodJson('2026-12-11', '2026-12-31', guaranteed: 2, done: 0),
+        ]),
+      );
       await notifier.loadMonth(dec);
-      expect(notifier.state.of(dec)!.summary, isNull);
+      final data = notifier.state.of(dec)!;
+      expect(data.periods, hasLength(3));
+      expect(data.shownPeriods.map((p) => p.period.start.day), [6, 11]);
+    });
+
+    test('서버의 오늘을 담는다', () async {
+      expect(notifier.state.today, isNull);
+      serve((o) async => ok([], []));
+      await notifier.loadMonth(dec);
+      expect(notifier.state.today, DateTime(2026, 12, 9));
+    });
+
+    test('periods가 없으면 기간도 없다 (옛 months로 대신하지 않는다)', () async {
+      serve(
+        (o) async => jsonResponse(200, {
+          'success': true,
+          'data': {
+            'items': [],
+            'months': [
+              {
+                'year': 2026,
+                'month': 12,
+                'guaranteedCount': 4,
+                'participatedCount': 4,
+              },
+            ],
+          },
+        }),
+      );
+      await notifier.loadMonth(dec);
+      expect(notifier.state.of(dec)!.periods, isEmpty);
     });
 
     test('보는 달 밖의 날짜 항목은 버린다', () async {
@@ -341,7 +418,7 @@ void main() {
       );
       await a;
       expect(notifier.state.of(dec)!.items.single.activityId, 2);
-      expect(notifier.state.of(dec)!.summary!.participatedCount, 1);
+      expect(notifier.state.of(dec)!.periods.single.participatedCount, 1);
     });
 
     test('늦은 응답이 실패여도 나중 요청의 성공을 지우지 않는다', () async {

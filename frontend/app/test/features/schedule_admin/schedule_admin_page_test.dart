@@ -336,7 +336,7 @@ void main() {
       expect(find.text('화 3-5시'), findsNWidgets(2));
       expect(find.text('끄면 그 이후 날짜에는 활동이 만들어지지 않아요.'), findsOneWidget);
       expect(find.text('이미 만든 활동은 그대로예요.'), findsOneWidget);
-      expect(find.text('그 달 보장 횟수가 줄 수 있어요.'), findsOneWidget);
+      expect(find.text('부원의 보장 횟수가 줄 수 있어요.'), findsOneWidget);
       await tester.tap(find.text('돌아가기'));
       await tester.pumpAndSettle();
       expect(remote.saveCount, 0);

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../home/provider/guarantee_revision.dart';
 import '../free_period_admin/free_period_models.dart' show dayOnly;
 import 'semester_admin_messages.dart';
 import 'semester_admin_models.dart';
@@ -45,9 +46,13 @@ class SemesterAdminResult {
 /// 학기 일정 화면: 목록과 서버의 오늘을 받고, 추가, 수정, 삭제한다.
 /// 쓰기가 끝나면 목록을 서버에서 다시 받는다. 서버에 닿았는지 알 수 없는 오류는 목록을 다시 받아 같은 결과가 있는지 확인한다
 class SemesterAdminNotifier extends StateNotifier<SemesterAdminState> {
-  SemesterAdminNotifier(this._remote) : super(const SemesterAdminState());
+  SemesterAdminNotifier(this._remote, {this.onPeriodsChanged})
+    : super(const SemesterAdminState());
 
   final SemesterAdminRemote _remote;
+
+  /// 저장됐거나 저장됐을 수 있을 때 부른다 (보장 횟수를 보여 주는 화면이 다시 받는다)
+  final void Function()? onPeriodsChanged;
 
   Future<void> load() async {
     state = const SemesterAdminState();
@@ -124,6 +129,17 @@ class SemesterAdminNotifier extends StateNotifier<SemesterAdminState> {
     required Future<List<AdminSemester> Function()> Function() run,
     required bool Function(List<AdminSemester> list) confirmed,
   }) async {
+    final result = await _send(run: run, confirmed: confirmed);
+    if (result.ok || result.error == SemesterErrorKind.unknownOutcome) {
+      onPeriodsChanged?.call();
+    }
+    return result;
+  }
+
+  Future<SemesterAdminResult> _send({
+    required Future<List<AdminSemester> Function()> Function() run,
+    required bool Function(List<AdminSemester> list) confirmed,
+  }) async {
     List<AdminSemester> Function() apply;
     try {
       apply = await run();
@@ -163,4 +179,9 @@ final semesterAdminProvider =
     StateNotifierProvider.autoDispose<
       SemesterAdminNotifier,
       SemesterAdminState
-    >((ref) => SemesterAdminNotifier(ref.watch(semesterAdminRemoteProvider)));
+    >(
+      (ref) => SemesterAdminNotifier(
+        ref.watch(semesterAdminRemoteProvider),
+        onPeriodsChanged: ref.read(guaranteeRevisionProvider.notifier).bump,
+      ),
+    );

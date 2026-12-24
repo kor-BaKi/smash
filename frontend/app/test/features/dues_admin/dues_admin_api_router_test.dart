@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../support/fake_http.dart';
+import '../../support/guarantee_fixtures.dart';
 import '../../support/screen_pump.dart';
 
 typedef M = DuesAdminMessages;
@@ -561,6 +562,71 @@ void main() {
       expect(find.byType(DuesRoundPage), findsNothing);
       expect(find.text('연말 회비'), findsNothing);
       expect(find.text('11월 회비'), findsOneWidget);
+    });
+
+    testWidgets('일정 탭을 본 뒤 회차를 만들고 지우면 일정 탭의 기간과 횟수가 새 값이다', (t) async {
+      // 서버 규칙 흉내: 회차가 있으면 12월이 앞 구간과 회차로 갈린다
+      ApiClient.instance.httpClientAdapter = adapter = FakeHttpAdapter((
+        o,
+      ) async {
+        if (!o.path.endsWith('/me/participations')) return handle(o);
+        final made = server.rounds.where((r) => r.start.month == 12);
+        return ok({
+          'today': '2026-12-23',
+          'items': <Object>[],
+          'periods': [
+            periodJson(
+              '2026-12-01',
+              made.isEmpty ? '2026-12-31' : '2026-12-23',
+              guaranteed: made.isEmpty ? 5 : 3,
+              done: 2,
+            ),
+            for (final r in made)
+              periodJson(
+                day(r.start),
+                day(r.end),
+                round: r.name,
+                guaranteed: 2,
+                done: 0,
+              ),
+          ],
+        });
+      });
+      int asked() => adapter.count('/me/participations');
+      Future<void> tab(String name) async {
+        await t.tap(find.bySemanticsLabel(RegExp('^$name, ')));
+        await settle(t);
+      }
+
+      await startHome(t);
+      await tab('일정');
+      expect(find.text('2/5회 참여'), findsOneWidget);
+      await tab('운영');
+      await t.ensureVisible(find.text('회비 관리'));
+      await t.pump();
+      await t.tap(find.text('회비 관리'));
+      await settle(t);
+
+      await tap(t, M.createLabel);
+      await pick(t, M.startLabel, 24);
+      await pick(t, M.endLabel, 31);
+      await pick(t, M.dueLabel, 28);
+      await tap(t, M.nextLabel);
+      await tap(t, M.freeConfirm);
+      await tap(t, M.createLabel);
+      final before = asked();
+      await tap(t, M.createSubmit);
+      expect(server.count('create'), 1);
+      expect(asked(), before + 1, reason: '일정 탭으로 가기 전에 이미 다시 받는다');
+
+      await t.tap(find.bySemanticsLabel('뒤로').last);
+      await settle(t);
+      await tab('일정');
+      expect(find.text('2/5회 참여'), findsNothing);
+      expect(find.text('2/3회 참여'), findsOneWidget);
+      expect(find.text('12월 회비'), findsOneWidget);
+      expect(find.text('12월 24일 ~ 12월 31일'), findsOneWidget);
+      expect(find.text('시작 전 · 보장 2회'), findsOneWidget);
     });
 
     testWidgets('미래 납부 시작일로 만들기 → 상세 → 조 줄 → 납부 확인 → 체크 → 되돌리기, 시작된 뒤 독촉', (

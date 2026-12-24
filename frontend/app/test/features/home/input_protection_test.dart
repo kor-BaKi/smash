@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/screen_pump.dart';
 
 /// 입력 중 보호를 적용한 화면(투표 만들기, 행사 추가 시트): 입력이 없으면 바로 나가고, 있으면 확인(계속 작성하기, 나가기),
@@ -372,12 +373,7 @@ void main() {
             (r) => FakeParticipationNotifier(
               monthBuilder: (m) => ParticipationMonth(
                 items: const [],
-                summary: MonthSummary(
-                  year: m.year,
-                  month: m.month,
-                  guaranteedCount: 4,
-                  participatedCount: 0,
-                ),
+                periods: [monthPeriod(m.year, m.month, 4, 0)],
               ),
             ),
           ),

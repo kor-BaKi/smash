@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/guarantee_fixtures.dart';
 import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`(app.dart)로 본 홈: 이월 시트(두 단계)와 이동 방법 시트, 호차 영역이 카드와 이어지는 흐름.
@@ -136,6 +137,29 @@ void main() {
     expect(fake.travelCalls, [(1, 'TOGETHER')]);
     expect(text('이동 방법을 골라 주세요'), findsNothing);
     expect(text('같이 가요'), findsOneWidget, reason: '카드의 이동 방법 줄이 갱신된다');
+  });
+
+  testWidgets('이월 화면은 그 활동이 든 보장 기간으로 설명한다 (회차 안이면 날짜 범위, 회차가 없으면 같은 달)', (
+    tester,
+  ) async {
+    await start(tester, activities: carryoverFake());
+    fake.period = roundPeriod(
+      DateTime(2026, 11, 9),
+      DateTime(2026, 12, 11),
+      5,
+      1,
+    ).period;
+    await tester.tap(button('이월'));
+    await tester.pumpAndSettle();
+    expect(text('11월 9일 ~ 12월 11일 안에서 보충할 수 있어요'), findsOneWidget);
+    expect(find.textContaining('같은 달'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('닫기'));
+    await tester.pumpAndSettle();
+
+    fake.period = monthPeriod(2026, 11, 4, 1).period;
+    await tester.tap(button('이월'));
+    await tester.pumpAndSettle();
+    expect(text('같은 달 안에서 보충할 수 있어요'), findsOneWidget);
   });
 
   testWidgets('이월 후보를 고르기만 하고 닫으면 서버를 부르지 않고 카드도 그대로이며 이동 방법을 묻지 않는다', (

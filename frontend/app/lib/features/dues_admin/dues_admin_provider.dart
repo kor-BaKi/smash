@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../free_period_admin/free_period_models.dart' show dayOnly;
+import '../home/provider/guarantee_revision.dart';
 import '../semester_admin/semester_admin_remote.dart';
 import 'dues_admin_messages.dart';
 import 'dues_admin_models.dart';
@@ -38,9 +39,13 @@ class DuesWriteResult {
 /// - 서버에 닿았는지 알 수 없으면(시간 초과 등) 목록을 다시 받아 결과가 있는지 확인한다
 /// - 처리 중에 또 부르면 같은 요청의 결과를 기다린다 (두 번 눌러도 한 번만 간다)
 class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
-  DuesAdminNotifier(this._remote) : super(const DuesAdminState());
+  DuesAdminNotifier(this._remote, {this.onPeriodsChanged})
+    : super(const DuesAdminState());
 
   final DuesAdminRemote _remote;
+
+  /// 회차가 바뀌었을 수 있을 때 부른다 (보장 기간과 횟수를 보여 주는 화면이 다시 받는다)
+  final void Function()? onPeriodsChanged;
   Future<DuesWriteResult>? _writing;
 
   /// 만들어졌는지 끝내 확인하지 못한 요청. 다시 만들 때 서버가 겹친다고 하면 그 요청이 이미 반영된 것이다
@@ -154,7 +159,12 @@ class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
       refused: refused,
     ).whenComplete(() => _writing = null);
     _writing = job;
-    return job;
+    return job.then((result) {
+      if (result.ok || result.error == DuesErrorKind.unknownOutcome) {
+        onPeriodsChanged?.call();
+      }
+      return result;
+    });
   }
 
   Future<DuesWriteResult> _send(
@@ -192,7 +202,10 @@ class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
 
 final duesAdminProvider =
     StateNotifierProvider.autoDispose<DuesAdminNotifier, DuesAdminState>(
-      (ref) => DuesAdminNotifier(ref.watch(duesAdminRemoteProvider)),
+      (ref) => DuesAdminNotifier(
+        ref.watch(duesAdminRemoteProvider),
+        onPeriodsChanged: ref.read(guaranteeRevisionProvider.notifier).bump,
+      ),
     );
 
 /// 회차 상세 (조원 수에 따라 예상 회비가 바뀌므로 열 때마다 서버에서 받는다)

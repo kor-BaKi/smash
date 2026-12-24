@@ -117,6 +117,7 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       showCarryoverSheet(
         context,
         activityId: activity.activityId,
+        activityDate: activity.activityDate,
         groupLabel: activity.groupLabel,
       ).then((confirmed) {
         if (confirmed) _askTravel(activity.activityId);

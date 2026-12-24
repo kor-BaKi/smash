@@ -11,6 +11,7 @@ import 'fake_my_dues.dart';
 import '../../features/home/activity_failure.dart';
 import '../../features/home/model/activity_model.dart';
 import '../../features/home/model/carryover_candidate_model.dart';
+import '../../features/home/model/guarantee_period.dart';
 import '../../features/home/model/transport_model.dart';
 import '../../features/home/page/carryover_sheet.dart';
 import '../../features/home/page/home_page.dart';
@@ -81,6 +82,22 @@ final _longList = [
 TodayActivity _carryoverActivity() =>
     galleryActivity(group: _slot, buttons: const ['CARRYOVER', 'OTHER_GROUP']);
 
+/// 회차가 없는 달 (11월 전체)
+final _november = GuaranteePeriod(
+  start: DateTime(2026, 11, 1),
+  end: DateTime(2026, 11, 30),
+  label: '11월',
+);
+
+/// 달을 넘기는 회차
+final _round = GuaranteePeriod(
+  start: DateTime(2026, 11, 9),
+  end: DateTime(2026, 12, 11),
+  label: '2차 회비',
+  isRound: true,
+  roundId: 2,
+);
+
 List<Override> _overrides({
   List<TodayActivity>? activities,
   List<CarryoverCandidate> candidates = const [],
@@ -91,6 +108,7 @@ List<Override> _overrides({
   String? transportError,
   _Launch? launch,
   FakeActivityNotifier Function(FakeActivityNotifier)? tweak,
+  GuaranteePeriod? period,
   UserInfo? user,
 }) => [
   // 임원의 홈이 다음 회비 기간 카드를 위해 받는 회차: 서버 없이 가짜(회차 없음)로 바꾼다
@@ -111,7 +129,7 @@ List<Override> _overrides({
       candidates: candidates,
       candidatesLoading: candidatesLoading,
       candidatesFailed: candidatesFailed,
-    );
+    )..period = period ?? _november;
     return tweak == null ? n : tweak(n);
   }),
   pollProvider.overrideWith((ref) => FakePollNotifier()),
@@ -129,6 +147,7 @@ _Launch _carryover({CarryoverSheetPreset? preset}) =>
     (context) => showCarryoverSheet(
       context,
       activityId: 1,
+      activityDate: '2026-11-26',
       groupLabel: _slot,
       preset: preset,
     );
@@ -185,7 +204,29 @@ final homeSheetsScreenEntry = ScreenEntry(
       '이월 시트: 앞으로 있을 활동만 (다른 묶음 제목은 숨김)',
       overrides: _overrides(candidates: _futureOnly, launch: _carryover()),
     ),
+    ScreenState(
+      '이월 시트: 회차 안 (활동 기간의 날짜 범위로 설명)',
+      overrides: _overrides(
+        candidates: _futureOnly,
+        launch: _carryover(),
+        period: _round,
+      ),
+    ),
     ScreenState('이월 시트: 후보 없음', overrides: _overrides(launch: _carryover())),
+    ScreenState(
+      '이월 시트: 회차 안에서 후보 없음',
+      overrides: _overrides(launch: _carryover(), period: _round),
+    ),
+    ScreenState(
+      '이월 시트: 활동 기간이 바뀌어 거절됨 (이유 안내)',
+      overrides: _overrides(
+        candidates: _futureOnly,
+        launch: _carryover(
+          preset: const CarryoverSheetPreset(error: carryoverPeriodChanged),
+        ),
+        period: _round,
+      ),
+    ),
     ScreenState(
       '이월 시트: 불러오기 실패 (다시 시도)',
       overrides: _overrides(candidatesFailed: true, launch: _carryover()),

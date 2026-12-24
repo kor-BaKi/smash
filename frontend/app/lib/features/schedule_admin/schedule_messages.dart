@@ -56,7 +56,7 @@ class ScheduleMessages {
   static const offEffects = [
     '끄면 그 이후 날짜에는 활동이 만들어지지 않아요.',
     '이미 만든 활동은 그대로예요.',
-    '그 달 보장 횟수가 줄 수 있어요.',
+    '부원의 보장 횟수가 줄 수 있어요.',
   ];
   static const offConfirm = '끄고 저장하기';
   static const offCancel = '돌아가기';

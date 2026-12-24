@@ -19,10 +19,10 @@ void main() {
   });
 
   test('갤러리 상태 개수와 이름 규칙', () {
-    expect(scheduleCalendarScreenEntry.states.length, 17);
+    expect(scheduleCalendarScreenEntry.states.length, 21);
     expect(
       scheduleCalendarScreenEntry.states.map((s) => s.label).toSet().length,
-      17,
+      21,
     );
     expect(
       scheduleCalendarScreenEntry.states.last.label,

@@ -6,6 +6,7 @@ import 'package:app/core/design/smash_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/features/home/activity_failure.dart';
 import 'package:app/features/home/model/carryover_candidate_model.dart';
+import 'package:app/features/home/model/guarantee_period.dart';
 import 'package:app/features/home/page/carryover_sheet.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,19 @@ void main() {
     status: 'PAST_ABSENT',
   );
 
+  final november = GuaranteePeriod(
+    start: DateTime(2026, 11, 1),
+    end: DateTime(2026, 11, 30),
+    label: '11월',
+  );
+  final round = GuaranteePeriod(
+    start: DateTime(2026, 11, 9),
+    end: DateTime(2026, 12, 11),
+    label: '2차 회비',
+    isRound: true,
+    roundId: 2,
+  );
+
   late FakeActivityNotifier fake;
   bool? result;
 
@@ -37,6 +51,7 @@ void main() {
     double width = 360,
     double scale = 1.0,
     FakeActivityNotifier? notifier,
+    GuaranteePeriod? period,
   }) async {
     result = null;
     fake =
@@ -46,6 +61,7 @@ void main() {
           candidatesLoading: loading,
           candidatesFailed: failed,
         );
+    fake.period = period;
     tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -67,6 +83,7 @@ void main() {
                   onPressed: () async => result = await showCarryoverSheet(
                     context,
                     activityId: 1,
+                    activityDate: '2026-11-26',
                     groupLabel: '수 1-3시 조',
                   ),
                   child: const Text('열기'),
@@ -106,6 +123,48 @@ void main() {
     });
   });
 
+  group('이월할 수 있는 범위', () {
+    test('회차 없는 달은 "같은 달", 회차와 회차가 일부를 덮은 달은 날짜 범위, 모르면 달이라고 하지 않는다', () {
+      const day = '2026-11-26';
+      expect(carryoverScope(november, day), '같은 달 안에서');
+      expect(carryoverScope(round, day), '11월 9일 ~ 12월 11일 안에서');
+      expect(
+        carryoverScope(
+          GuaranteePeriod(
+            start: DateTime(2026, 11, 16),
+            end: DateTime(2026, 11, 30),
+            label: '11월',
+          ),
+          day,
+        ),
+        '11월 16일 ~ 11월 30일 안에서',
+      );
+      // 회차가 우연히 한 달과 똑같아도 회차이다
+      expect(
+        carryoverScope(
+          GuaranteePeriod(
+            start: DateTime(2026, 11, 1),
+            end: DateTime(2026, 11, 30),
+            label: '11월 회비',
+            isRound: true,
+          ),
+          day,
+        ),
+        '11월 1일 ~ 11월 30일 안에서',
+      );
+      expect(carryoverScope(null, day), '같은 활동 기간 안에서');
+    });
+
+    testWidgets('회차 안에서 후보가 없으면 그 날짜 범위로 안내한다', (tester) async {
+      await open(tester, period: round);
+      expect(
+        text('11월 9일 ~ 12월 11일 안에서 놓친 활동이 있을 때 이월할 수 있어요'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('같은 달'), findsNothing);
+    });
+  });
+
   group('상태', () {
     testWidgets('열면 후보를 서버에서 한 번 불러온다 (이 활동의 id로)', (tester) async {
       await open(tester, candidates: [past(7, '2026-11-19')]);
@@ -141,6 +200,7 @@ void main() {
                   onPressed: () => showCarryoverSheet(
                     context,
                     activityId: 1,
+                    activityDate: '2026-11-26',
                     groupLabel: '수 1-3시 조',
                   ),
                   child: const Text('열기'),
@@ -160,7 +220,7 @@ void main() {
     });
 
     testWidgets('후보 없음: 안내 문구만 있고 이월하기가 없다', (tester) async {
-      await open(tester);
+      await open(tester, period: november);
       expect(text('이월할 수 있는 활동이 없어요'), findsOneWidget);
       expect(text('같은 달 안에서 놓친 활동이 있을 때 이월할 수 있어요'), findsOneWidget);
       expect(confirm(), findsNothing);
@@ -183,6 +243,7 @@ void main() {
       await open(
         tester,
         candidates: [past(7, '2026-11-12'), past(8, '2026-11-19')],
+        period: november,
       );
       expect(text('수 1-3시 조'), findsOneWidget);
       expect(text('같은 달 안에서 보충할 수 있어요'), findsOneWidget);

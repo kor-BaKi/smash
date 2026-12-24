@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/model/calendar_event_model.dart';
+import '../../features/home/model/guarantee_period.dart';
 import '../../features/home/model/participation_model.dart';
 import '../../features/home/model/poll_model.dart';
 import '../../features/home/page/home_page.dart';
@@ -23,7 +24,7 @@ import 'fake_schedule.dart';
 import 'home_tab_states.dart';
 import 'screen_entry.dart';
 
-/// 갤러리의 "오늘": 2026년 12월 9일 수요일 (달력의 오늘 표시와 "이번 달" 판단에 쓴다)
+/// 갤러리의 "오늘": 2026년 12월 9일 수요일 (서버의 오늘과 기기 시계를 같은 날로 고정한다)
 final _galleryToday = DateTime(2026, 12, 9);
 
 class _Preset {
@@ -62,12 +63,51 @@ ParticipationMonth _month(
   int month = 12,
 }) => ParticipationMonth(
   items: items,
-  summary: MonthSummary(
-    year: year,
-    month: month,
-    guaranteedCount: guaranteed,
-    participatedCount: participated,
+  periods: [
+    _period(
+      DateTime(year, month, 1),
+      DateTime(year, month + 1, 0),
+      '$month월',
+      guaranteed,
+      participated,
+    ),
+  ],
+  today: _galleryToday,
+);
+
+PeriodSummary _period(
+  DateTime start,
+  DateTime end,
+  String label,
+  int guaranteed,
+  int participated, {
+  bool round = false,
+}) => PeriodSummary(
+  period: GuaranteePeriod(
+    start: start,
+    end: end,
+    label: label,
+    isRound: round,
+    roundId: round ? 1 : null,
   ),
+  guaranteedCount: guaranteed,
+  participatedCount: participated,
+);
+
+/// 12월에 회차가 끼어 기간이 둘로 갈린 달
+ParticipationMonth _split({bool firstBlank = false}) => ParticipationMonth(
+  items: _ordinary().items,
+  periods: [
+    _period(
+      _d(2026, 12, 1),
+      _d(2026, 12, 6),
+      '12월',
+      firstBlank ? 0 : 1,
+      firstBlank ? 0 : 1,
+    ),
+    _period(_d(2026, 12, 7), _d(2027, 1, 15), '겨울 1차 회비', 5, 1, round: true),
+  ],
+  today: _galleryToday,
 );
 
 /// 평범한 12월 (금 3-5시 조, 보장 4회): 참여 1, 이월 1(12월 10일에 가서 11일을 대신함), 타조참 1
@@ -197,7 +237,10 @@ List<Override> _overrides({
 ];
 
 ParticipationState _loaded(ParticipationMonth data, [DateTime? month]) =>
-    ParticipationState(months: {monthKey(month ?? _d(2026, 12, 1)): data});
+    ParticipationState(
+      months: {monthKey(month ?? _d(2026, 12, 1)): data},
+      today: _galleryToday,
+    );
 
 Widget _scheduleTab(BuildContext context, HomeTab tab, UserInfo user) {
   final preset = ProviderScope.containerOf(context).read(_presetProvider);
@@ -220,7 +263,7 @@ ParticipationMonth _browse(DateTime month) =>
 final scheduleCalendarScreenEntry = ScreenEntry(
   name: '일정 탭 달력 (S5)',
   description:
-      '일정 탭의 달력 쪽. 위에 "이번 달 N/M회 참여" 요약과 진행 막대, 달력(내가 참여한 날은 채운 원, 이월은 마름모, 타조참은 삼각형, 행사는 네모, 투표는 기간 띠), 범례와 "오늘" 버튼, 고른 날의 목록(내 참여 기록, 투표, 행사)이 있다. 달은 이전, 다음 버튼과 가로로 밀어서 옮긴다. 오늘은 2026년 12월 9일이다',
+      '일정 탭의 달력 쪽. 위에 보장 기간별 이름, 날짜 범위, 참여 횟수(오늘이 든 기간은 크게, 진행 막대 포함), 달력(내가 참여한 날은 채운 원, 이월은 마름모, 타조참은 삼각형, 행사는 네모, 투표는 기간 띠), 범례와 "오늘" 버튼, 고른 날의 목록(내 참여 기록, 투표, 행사)이 있다. 달은 이전, 다음 버튼과 가로로 밀어서 옮긴다. 오늘은 2026년 12월 9일이다',
   path: '/home',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -268,8 +311,30 @@ final scheduleCalendarScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '요약 완료 (4/4회: 이번 달 활동을 모두 채웠어요)',
+      '요약 완료 (4/4회: 4회를 모두 채웠어요)',
       overrides: _overrides(participation: _loaded(_complete())),
+    ),
+    ScreenState(
+      '요약 초과 (5/4회: 4회를 모두 채우고 1회 더 참여했어요)',
+      overrides: _overrides(
+        participation: _loaded(_month(4, 5, _complete().items)),
+      ),
+    ),
+    ScreenState(
+      '기간 2개 (12월 앞부분과 오늘이 든 회차)',
+      overrides: _overrides(participation: _loaded(_split())),
+    ),
+    ScreenState(
+      '기간 1개만 보임 (횟수가 모두 0인 앞 기간은 숨김)',
+      overrides: _overrides(participation: _loaded(_split(firstBlank: true))),
+    ),
+    ScreenState(
+      '방학 (조는 있고 채울 활동이 없음: 안내)',
+      overrides: _overrides(
+        participation: _loaded(_empty(0)),
+        events: const [],
+        polls: const [],
+      ),
     ),
     ScreenState(
       '참여 기록 없음 (0/4회)',

@@ -7,10 +7,12 @@ import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
 import '../model/calendar_event_model.dart';
+import '../model/guarantee_period.dart';
 import '../model/participation_model.dart';
 import '../model/poll_model.dart';
 import '../provider/auth_provider.dart';
 import '../provider/calendar_events_provider.dart';
+import '../provider/guarantee_revision.dart';
 import '../provider/participation_provider.dart';
 import '../provider/poll_provider.dart';
 import '../schedule_calendar_text.dart';
@@ -26,23 +28,24 @@ const double scheduleCalendarMaxTextScale = 1.3;
 /// 달력 격자의 좌우 여백 (폭 320에서 날짜 칸 너비가 44 이상이 되는 값: (320 - 2 * 4) / 7)
 const double _gridSideInset = 4;
 
-/// 달력이 "오늘"로 보는 날짜를 주는 곳 (앱은 기기 시계, 테스트와 갤러리는 고정한다).
-/// 마감이나 응답 가능 여부를 정하는 데는 쓰지 않는다 (그건 서버 값만 쓴다)
+/// 서버의 오늘을 아직 모를 때 처음 보일 달을 정하는 시계 (앱은 기기 시계, 테스트와 갤러리는 고정한다).
+/// 서버가 응답하면 "오늘"은 서버 값(`today`)이다. 기간이나 횟수를 정하는 데는 쓰지 않는다
 final scheduleClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
 
-/// 일정 탭의 달력 쪽: 위에 이번 달 참여 요약, 달력(내 참여, 이월, 타조참, 행사, 투표 띠), 범례, 고른 날의 목록.
+/// 일정 탭의 달력 쪽: 위에 보장 기간별 참여 횟수, 달력(내 참여, 이월, 타조참, 행사, 투표 띠), 범례, 고른 날의 목록.
 ///
-/// - **요약**: "이번 달 N/M회 참여". N과 M은 서버(`GET /me/participations`)의 그 달 `participatedCount`, `guaranteedCount` 그대로이다.
-///   채웠으면 완료 문구, M이 0이면(조가 없거나 그 달에 채울 정규 활동이 없음) 0/0 대신 안내이다
+/// - **요약**: 보는 달과 겹치는 보장 기간마다 이름, 날짜 범위, 횟수. 값은 서버(`GET /me/participations`의 `periods`) 그대로이다.
+///   서버의 오늘(`today`)이 든 기간은 크게(진행 막대 포함), 나머지는 한 줄로 보인다. 횟수가 모두 0인 기간은 숨기고,
+///   보일 기간이 없으면(조가 없거나 채울 정규 활동이 없음) 안내이다
 /// - **달력**: 내가 참여, 이월, 타조참을 한 날에 모양이 다른 표시(채운 원, 마름모, 삼각형)를 찍는다. 불참과 자유활동 참석은 표시하지
 ///   않는다. **이월은 내가 실제로 간 날**(서버가 준 `activityDate`)에 찍고, 대신한 날(`carryoverTargetDate`)은 설명으로만 보인다.
 ///   행사는 네모, 투표는 기간 띠이다. 달은 이전, 다음 버튼과 가로로 밀어서 옮기고 "오늘" 버튼으로 돌아온다
 /// - **날짜 목록**: 고른 날의 내 참여 기록, 투표(누르면 투표 상세), 행사. 아무것도 없으면 "이 날은 일정이 없어요"
 /// - **요청**: 보이는 달의 1일~말일로 한 번 요청하고 달마다 캐시한다. 같은 달 중복 요청과 늦게 온 옛 응답은 무시한다.
 ///   앱 복귀, 탭이 다시 보일 때, 당겨서 새로고침은 서버 값으로 다시 받는다 (보이는 내용은 그대로 두고 조용히)
-/// - 마감, 응답 가능 여부는 서버 값만 쓴다. 앱 시계는 "오늘" 표시와 처음 보이는 달에만 쓴다
+/// - 마감, 응답 가능 여부는 서버 값만 쓴다. 앱 시계는 서버가 응답하기 전의 처음 보이는 달에만 쓴다
 class ScheduleCalendarView extends ConsumerStatefulWidget {
   const ScheduleCalendarView({
     super.key,
@@ -65,7 +68,13 @@ class ScheduleCalendarView extends ConsumerStatefulWidget {
 
 class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
     with WidgetsBindingObserver {
-  DateTime get _now => ref.read(scheduleClockProvider)();
+  /// 오늘: 서버 값. 아직 받은 응답이 없을 때만 기기 시계이다
+  DateTime get _now =>
+      ref.read(participationProvider).today ??
+      ref.read(scheduleClockProvider)();
+
+  /// 사용자가 달이나 날짜를 골랐는가 (고르기 전이면 서버의 오늘에 맞춰 옮겨도 된다)
+  bool _touched = false;
 
   late DateTime _month = ScheduleCalendarText.firstOfMonth(
     widget.initialMonth ?? _now,
@@ -137,7 +146,24 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
     ]);
   }
 
+  /// 기기 시계가 틀려서 다른 날로 열렸으면, 처음 받은 서버의 오늘로 맞춘다
+  void _alignToServerToday(DateTime? before, DateTime? today) {
+    if (before != null || today == null || _touched) return;
+    if (widget.initialMonth != null || widget.initialSelectedDay != null) {
+      return;
+    }
+    if (_selected != null && ScheduleCalendarText.sameDay(_selected!, today)) {
+      return;
+    }
+    _showMonth(today);
+  }
+
   void _goMonth(DateTime month) {
+    _touched = true;
+    _showMonth(month);
+  }
+
+  void _showMonth(DateTime month) {
     final first = ScheduleCalendarText.firstOfMonth(month);
     final today = ScheduleCalendarText.dateOnly(_now);
     setState(() {
@@ -221,6 +247,12 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
 
   @override
   Widget build(BuildContext context) {
+    // 회차, 자유활동 기간, 학기가 바뀌면 횟수가 달라진다: 서버 값으로 다시 받는다
+    ref.listen(guaranteeRevisionProvider, (_, _) => _refresh());
+    ref.listen<DateTime?>(
+      participationProvider.select((s) => s.today),
+      _alignToServerToday,
+    );
     final participationState = ref.watch(participationProvider);
     final eventsState = ref.watch(calendarEventsProvider);
     final pollState = ref.watch(pollProvider);
@@ -262,7 +294,7 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
         children: [
           Padding(
             padding: side,
-            child: _summary(participationState, participation, now),
+            child: _summary(participationState, participation),
           ),
           if (pollsFailed || eventsFailed)
             Padding(
@@ -295,7 +327,10 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
                       today: now,
                       periods: periods,
                       markersOn: (day) => markers[day.day] ?? const [],
-                      onDaySelected: (day) => setState(() => _selected = day),
+                      onDaySelected: (day) => setState(() {
+                        _touched = true;
+                        _selected = day;
+                      }),
                       onMonthChanged: _goMonth,
                     ),
                   ),
@@ -325,11 +360,7 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
     );
   }
 
-  Widget _summary(
-    ParticipationState state,
-    ParticipationMonth? data,
-    DateTime now,
-  ) {
+  Widget _summary(ParticipationState state, ParticipationMonth? data) {
     if (data == null) {
       final error = state.errorOf(_month);
       if (error != null && !state.isLoading(_month)) {
@@ -348,13 +379,26 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
       }
       return const _SummarySkeleton();
     }
-    final summary = data.summary;
-    if (summary == null) return const SizedBox.shrink();
-    return _SummaryCard(
-      name: ScheduleCalendarText.monthName(_month, now),
-      summary: summary,
-      hasRecords: data.shown.isNotEmpty,
-      hasGroup: ref.watch(authProvider.select((s) => s.user?.groupId)) != null,
+    if (data.periods.isEmpty) return const SizedBox.shrink();
+    final shown = data.shownPeriods;
+    if (shown.isEmpty) {
+      return SmashInlineNotice(
+        tone: SmashNoticeTone.info,
+        message: ScheduleCalendarText.nothingToFill(
+          ScheduleCalendarText.monthName(_month, state.today),
+          hasGroup:
+              ref.watch(authProvider.select((s) => s.user?.groupId)) != null,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, period) in shown.indexed) ...[
+          if (i > 0) const SizedBox(height: SmashSpacing.sm),
+          _PeriodCard(summary: period, today: state.today),
+        ],
+      ],
     );
   }
 
@@ -461,84 +505,75 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
   }
 }
 
-/// 위쪽 요약 카드
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.name,
-    required this.summary,
-    required this.hasRecords,
-    required this.hasGroup,
-  });
+/// 보장 기간 하나의 횟수. 서버의 오늘이 든 기간은 큰 글자와 진행 막대로, 나머지는 작게 보인다
+class _PeriodCard extends StatelessWidget {
+  const _PeriodCard({required this.summary, required this.today});
 
-  final String name;
-  final MonthSummary summary;
-  final bool hasRecords;
-
-  /// 내 조가 있는가 (없을 때만 "조가 정해지면" 안내가 붙는다)
-  final bool hasGroup;
+  final PeriodSummary summary;
+  final DateTime? today;
 
   @override
   Widget build(BuildContext context) {
-    // 채울 정규 활동이 없으면 0/0 대신 안내이다 (조가 없는 부원도 여기에 온다)
-    if (summary.guaranteedCount <= 0) {
-      if (summary.participatedCount > 0) {
-        return SmashPanel(
-          child: SmashLabel(
-            ScheduleCalendarText.countOnly(name, summary),
-            style: SmashText.tabular(SmashText.heading),
-          ),
-        );
-      }
-      return SmashInlineNotice(
-        tone: SmashNoticeTone.info,
-        message: ScheduleCalendarText.noGuarantee(name, hasGroup: hasGroup),
-      );
-    }
-
-    final complete = ScheduleCalendarText.isComplete(summary);
-    final headline = complete
-        ? ScheduleCalendarText.complete(name)
-        : ScheduleCalendarText.progress(name, summary);
-    final detail = complete
-        ? ScheduleCalendarText.progress(name, summary)
-        : (hasRecords ? null : ScheduleCalendarText.noRecords(name));
-
+    final current = ScheduleCalendarText.isCurrent(summary, today);
+    final reference = today ?? summary.period.start;
+    final count = ScheduleCalendarText.count(summary, today);
+    final range = GuaranteePeriodText.range(summary.period, reference);
+    final secondary = SmashText.tabular(
+      SmashText.caption.copyWith(color: SmashColors.textSecondary),
+    );
     return Semantics(
+      key: ValueKey(
+        'period|${serverDate(summary.period.start)}|${current ? 'now' : 'other'}',
+      ),
       container: true,
-      label: [headline, ?detail].join(', '),
+      label: ScheduleCalendarText.spoken(summary, today),
       excludeSemantics: true,
       child: SmashPanel(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Wrap(
+              spacing: SmashSpacing.sm,
+              runSpacing: SmashSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SmashLabel(
+                  GuaranteePeriodText.name(summary.period, reference),
+                  style: SmashText.bodyStrong,
+                ),
+                if (current)
+                  const SmashBadge(
+                    label: '지금',
+                    tone: SmashBadgeTone.info,
+                    showIcon: false,
+                  ),
+              ],
+            ),
+            SmashLabel(range, style: secondary),
+            const SizedBox(height: SmashSpacing.xs),
             Row(
               children: [
-                if (complete) ...[
-                  const Icon(
+                if (ScheduleCalendarText.isComplete(summary)) ...[
+                  Icon(
                     Icons.check_circle_outline,
-                    size: 22,
+                    size: current ? 22 : 18,
                     color: SmashColors.brand,
                   ),
                   const SizedBox(width: SmashSpacing.xs),
                 ],
                 Expanded(
                   child: SmashLabel(
-                    headline,
-                    style: SmashText.tabular(SmashText.heading),
+                    count,
+                    style: SmashText.tabular(
+                      current ? SmashText.heading : SmashText.body,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: SmashSpacing.sm),
-            _ProgressBar(fraction: ScheduleCalendarText.fraction(summary)),
-            if (detail != null) ...[
-              const SizedBox(height: SmashSpacing.xs),
-              SmashLabel(
-                detail,
-                style: SmashText.tabular(
-                  SmashText.caption.copyWith(color: SmashColors.textSecondary),
-                ),
-              ),
+            if (current && summary.guaranteedCount > 0) ...[
+              const SizedBox(height: SmashSpacing.sm),
+              _ProgressBar(fraction: ScheduleCalendarText.fraction(summary)),
             ],
           ],
         ),

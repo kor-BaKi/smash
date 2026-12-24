@@ -1,5 +1,6 @@
 import '../../core/design/colors.dart';
 import '../../core/design/components/components.dart';
+import 'model/guarantee_period.dart';
 import 'model/participation_model.dart';
 import 'model/poll_model.dart';
 
@@ -57,37 +58,62 @@ abstract final class ScheduleCalendarText {
   static String dayTitle(DateTime day) =>
       '${day.month}월 ${day.day}일 ${_weekdays[day.weekday % 7]}요일';
 
-  /// 요약 문구에서 달을 부르는 말: 지금 달이면 "이번 달", 같은 해의 다른 달이면 "11월", 다른 해면 "2025년 11월"
-  static String monthName(DateTime viewed, DateTime now) {
-    if (sameMonth(viewed, now)) return '이번 달';
-    if (viewed.year == now.year) return '${viewed.month}월';
+  /// 요약 문구에서 달을 부르는 말: 서버의 오늘이 있는 달이면 "이번 달", 같은 해의 다른 달이면 "11월", 다른 해면 "2025년 11월".
+  /// 서버의 오늘을 모르면 달 이름만 쓴다
+  static String monthName(DateTime viewed, DateTime? today) {
+    if (today == null) return '${viewed.month}월';
+    if (sameMonth(viewed, today)) return '이번 달';
+    if (viewed.year == today.year) return '${viewed.month}월';
     return '${viewed.year}년 ${viewed.month}월';
   }
 
-  /// "이번 달 2/4회 참여" (분자와 분모는 서버 값 그대로)
-  static String progress(String name, MonthSummary s) =>
-      '$name ${s.participatedCount}/${s.guaranteedCount}회 참여';
+  /// 기간의 횟수 한 줄 (숫자는 서버 값 그대로). 채우지 못했다고 재촉하지 않는다
+  ///
+  /// - 아직 시작하지 않은 기간: "시작 전 · 보장 4회"
+  /// - 보장이 0회인데 참여가 있음: "1회 참여"
+  /// - 다 채움: "4회를 모두 채웠어요", 더 채움: "4회를 모두 채우고 1회 더 참여했어요"
+  /// - 그 밖: "2/4회 참여"
+  static String count(PeriodSummary s, DateTime? today) {
+    final g = s.guaranteedCount, n = s.participatedCount;
+    if (g <= 0) return '$n회 참여';
+    if (n > g) return '$g회를 모두 채우고 ${n - g}회 더 참여했어요';
+    if (n == g) return '$g회를 모두 채웠어요';
+    if (n == 0 && today != null && s.period.start.isAfter(today)) {
+      return '시작 전 · 보장 $g회';
+    }
+    return '$n/$g회 참여';
+  }
 
-  /// 보장 횟수가 0인데 참여가 있는 달: "이번 달 1회 참여"
-  static String countOnly(String name, MonthSummary s) =>
-      '$name ${s.participatedCount}회 참여';
+  /// 스크린리더가 읽는 기간 한 줄 ("12월, 12월 1일부터 12월 31일까지, 지금 기간, 4회 중 2회 참여")
+  static String spoken(PeriodSummary s, DateTime? today) {
+    final reference = today ?? s.period.start;
+    final text = count(s, today);
+    final plain = '${s.participatedCount}/${s.guaranteedCount}회 참여';
+    return [
+      GuaranteePeriodText.name(s.period, reference),
+      GuaranteePeriodText.spokenRange(s.period, reference),
+      if (isCurrent(s, today)) '지금 기간',
+      text == plain
+          ? '${s.guaranteedCount}회 중 ${s.participatedCount}회 참여'
+          : text.replaceAll(' · ', ', '),
+    ].join(', ');
+  }
 
-  static String complete(String name) => '$name 활동을 모두 채웠어요';
+  /// 서버의 오늘이 든 기간인가
+  static bool isCurrent(PeriodSummary s, DateTime? today) =>
+      today != null && s.period.contains(today);
 
-  /// 보장 횟수가 0일 때(조가 없거나 그 달에 채울 정규 활동이 없음)의 안내.
-  /// 조가 없으면 조가 정해지면 정규 활동이 보인다고 알리고, 조가 있으면(그 달에 정규 활동이 없는 것이다) 조 이야기를 하지 않는다
-  static String noGuarantee(String name, {required bool hasGroup}) => hasGroup
-      ? '$name에는 채울 정규 활동이 없어요.'
-      : '$name에는 채울 정규 활동이 없어요. 조가 정해지면 정규 활동이 보여요.';
-
-  static String noRecords(String name) => '$name에는 참여 기록이 없어요';
+  /// 그 달에 보일 기간이 없을 때(조가 없거나, 방학이거나, 채울 정규 활동이 없음)의 안내.
+  /// 조가 있으면 조 이야기를 하지 않는다
+  static String nothingToFill(String month, {required bool hasGroup}) =>
+      hasGroup ? '$month에는 채울 정규 활동이 없어요.' : '조가 정해지면 채울 활동 횟수가 여기에 보여요.';
 
   /// 채웠는가: 보장 횟수가 있고 참여가 그 이상일 때 (0/0은 채운 것이 아니다)
-  static bool isComplete(MonthSummary s) =>
+  static bool isComplete(PeriodSummary s) =>
       s.guaranteedCount > 0 && s.participatedCount >= s.guaranteedCount;
 
   /// 진행 막대의 채운 비율 (0~1)
-  static double fraction(MonthSummary s) => s.guaranteedCount <= 0
+  static double fraction(PeriodSummary s) => s.guaranteedCount <= 0
       ? 0
       : (s.participatedCount / s.guaranteedCount).clamp(0.0, 1.0);
 
