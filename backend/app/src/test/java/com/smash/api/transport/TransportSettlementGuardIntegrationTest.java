@@ -1,6 +1,7 @@
 package com.smash.api.transport;
 
 import com.smash.api.fcm.FcmService;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.crypto.FieldCrypto;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.*;
@@ -43,7 +44,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({TransportService.class, TaxiSettlementService.class})
+@Import({TransportService.class, TaxiSettlementService.class, PushDispatcher.class})
 class TransportSettlementGuardIntegrationTest {
 
     @Autowired TransportService transportService;

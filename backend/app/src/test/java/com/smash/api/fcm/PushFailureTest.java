@@ -7,6 +7,7 @@ import com.smash.domain.activity.Activity;
 import com.smash.domain.group.DayOfWeek;
 import com.smash.domain.group.Group;
 import com.smash.domain.group.TimeSlot;
+import com.smash.domain.transport.TransportGroup;
 import com.smash.domain.user.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -65,6 +66,21 @@ class PushFailureTest extends PushTestBase {
 
         assertThat(sentTokens()).containsExactly("가부원-tok", "다부원-tok");
         assertFailureLogIsClean("투표 알림 전송 실패");
+    }
+
+    @Test
+    @DisplayName("정산: 한 명이 실패해도 나머지는 받고 정산은 남는다")
+    void settlement() {
+        User payer = member("김결제");
+        Activity activity = activity(group(DayOfWeek.MON, TimeSlot.SLOT_13_15));
+        TransportGroup car = car(activity, payer, first, broken, last);
+
+        settlementService.create(activity.getId(), car.getId(), settlementRequest(26000, true), payer.getId());
+        finishSending();
+
+        assertThat(sentTokens()).containsExactly("가부원-tok", "다부원-tok");
+        assertThat(settlementRepository.count()).isOne();
+        assertFailureLogIsClean("정산 요청 알림 전송 실패");
     }
 
     @Test

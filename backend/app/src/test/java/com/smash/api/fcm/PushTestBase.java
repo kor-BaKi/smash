@@ -69,6 +69,7 @@ abstract class PushTestBase {
 
     final FakeFirebase firebase = new FakeFirebase();
     FcmService fcmService;
+    PushDispatcher dispatcher;
     TaxiSettlementService settlementService;
     PollService pollService;
     ActivityScheduler scheduler;
@@ -83,19 +84,23 @@ abstract class PushTestBase {
     void wire() {
         firebase.start(FirebaseOptions.builder().setCredentials(FakeFirebase.CREDENTIALS));
         fcmService = new FcmService(tokenRepository, userRepository, settingRepository);
+        dispatcher = new PushDispatcher(txManager);
         wireServices();
     }
 
     void wireServices() {
         settlementService = tx(new TaxiSettlementService(settlementRepository, settlementPaymentRepository,
-                transportGroupRepository, transportMemberRepository, activityRepository, userRepository, fcmService));
-        pollService = tx(new PollService(pollRepository, optionRepository, voteRepository, userRepository, fcmService));
+                transportGroupRepository, transportMemberRepository, activityRepository, userRepository, fcmService,
+                dispatcher));
+        pollService = tx(new PollService(pollRepository, optionRepository, voteRepository, userRepository, fcmService,
+                dispatcher));
         scheduler = new ActivityScheduler(scheduleRepository, activityRepository, groupRepository,
                 freePeriodRepository, userRepository, fcmService, participationRepository, null);
     }
 
     /** 맡긴 발송이 모두 끝날 때까지 기다린다 */
     void finishSending() {
+        dispatcher.shutdown();
     }
 
     @SuppressWarnings("unchecked")
@@ -108,6 +113,7 @@ abstract class PushTestBase {
 
     @AfterEach
     void cleanAll() {
+        dispatcher.shutdown();
         FakeFirebase.stop();
         voteRepository.deleteAll();
         optionRepository.deleteAll();

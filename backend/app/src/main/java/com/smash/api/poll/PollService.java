@@ -2,16 +2,14 @@ package com.smash.api.poll;
 
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
+import com.smash.api.fcm.PushDispatcher;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.poll.*;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -22,7 +20,6 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class PollService {
 
     private static final String STATUS_OPEN = "open";
@@ -32,6 +29,7 @@ public class PollService {
     private final PollVoteRepository pollVoteRepository;
     private final UserRepository userRepository;
     private final FcmService fcmService;
+    private final PushDispatcher dispatcher;
 
     // 투표 생성 (임원)
     @Transactional
@@ -59,36 +57,19 @@ public class PollService {
         }
 
         if (request.isSendNotification()) {
-            sendPollCreatedPush(poll.getId(), request.getTitle());
+            sendPollCreatedPush(poll.getId());
         }
 
         return getDetail(userId, poll.getId());
     }
 
-    // 새 투표 알림. 트랜잭션이 커밋된 뒤에 보낸다: 알림을 받은 앱이 바로 투표를 조회했을 때
-    // 아직 커밋 전이라 투표가 안 보이는 일이 없게 하기 위해서다. 롤백되면 알림도 가지 않는다.
-    // 알림 전송이 실패해도 이미 저장된 투표 생성은 성공으로 남긴다.
-    private void sendPollCreatedPush(Long pollId, String title) {
-        Runnable send = () -> {
-            try {
-                fcmService.sendPollNotification(
-                        "새 투표가 열렸어요",
-                        title,
-                        PushData.poll(pollId));
-            } catch (RuntimeException e) {
-                log.error("투표 알림 전송 실패 - pollId: {}", pollId, e);
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    send.run();
-                }
-            });
-        } else {
-            send.run();
-        }
+    // 새 투표 알림. 커밋된 뒤에 요청과 따로 보낸다: 알림을 받은 앱이 바로 투표를 조회했을 때
+    // 아직 커밋 전이라 투표가 안 보이는 일이 없고, 부원 수만큼 걸리는 발송을 임원이 기다리지 않는다.
+    // 롤백되면 알림도 가지 않고, 알림이 실패해도 투표는 저장된 채로 남는다.
+    private void sendPollCreatedPush(Long pollId) {
+        dispatcher.dispatch("새 투표 알림 pollId=" + pollId, () -> pollRepository.findById(pollId)
+                .ifPresent(poll -> fcmService.sendPollNotification(
+                        "새 투표가 열렸어요", poll.getTitle(), PushData.poll(pollId))));
     }
 
     // 마감 시각은 지금보다 이후여야 한다. null이면 수동 종료라서 검증하지 않는다.
