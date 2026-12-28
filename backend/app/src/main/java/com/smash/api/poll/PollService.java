@@ -123,7 +123,8 @@ public class PollService {
                     .collect(Collectors.groupingBy(
                             v -> v.getOption().getId(),
                             Collectors.mapping(v -> PollResponse.Voter.builder()
-                                    .name(v.getUser().getName()).distinctName(names.of(v.getUser())).build(),
+                                    .name(v.getUser().getName()).distinctName(names.of(v.getUser()))
+                                    .me(v.getUser().getId().equals(userId)).build(),
                                     Collectors.toList())
                     ));
         }

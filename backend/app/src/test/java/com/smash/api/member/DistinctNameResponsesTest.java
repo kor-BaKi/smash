@@ -289,6 +289,37 @@ class DistinctNameResponsesTest {
     }
 
     @Test
+    @DisplayName("투표: voterDetails의 isMe는 이름이 같아도 본인에게만 true다. 익명이면 본인 표시도 없다")
+    void pollVoterIsMe() {
+        em.flush();
+        JsonNode mine = json.valueToTree(pollService.getDetail(me.getId(), poll.getId()));
+        JsonNode others = json.valueToTree(pollService.getDetail(twin.getId(), poll.getId()));
+        assertThat(isMe(mine)).containsExactlyInAnyOrder(true, false);
+        assertThat(isMe(others)).containsExactlyElementsOf(isMe(mine).stream().map(b -> !b).toList());
+        assertThat(mine.get("options").get(0).get("voterDetails").get(0).fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("name", "distinctName", "isMe");
+        JsonNode listed = json.valueToTree(pollService.getList(me.getId(), null).stream()
+                .filter(p -> p.getId().equals(poll.getId())).findFirst().orElseThrow());
+        assertThat(isMe(listed)).isEqualTo(isMe(mine));
+
+        Poll secret = save(Poll.builder().title("익명").isAnonymous(true).createdBy(me).build());
+        PollOption o = save(PollOption.builder().poll(secret).content("가").orderIndex(0).build());
+        save(PollVote.builder().poll(secret).option(o).user(me).build());
+        em.flush();
+        assertThat(json.valueToTree(pollService.getDetail(me.getId(), secret.getId())).toString())
+                .contains("\"voters\":[]", "\"voterDetails\":[]").doesNotContain("isMe", "김민수");
+    }
+
+    private static List<Boolean> isMe(JsonNode poll) {
+        List<Boolean> result = new java.util.ArrayList<>();
+        poll.get("options").get(0).get("voterDetails").forEach(v -> {
+            assertThat(v.has("isMe")).isTrue();
+            result.add(v.get("isMe").asBoolean());
+        });
+        return result;
+    }
+
+    @Test
     @DisplayName("쿼리 수: 부원이 20명 늘어도 구분 이름을 위해 늘어나는 조회가 없다")
     void queryCounts() {
         Map<String, Long> before = counts();

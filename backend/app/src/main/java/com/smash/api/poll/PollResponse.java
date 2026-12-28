@@ -56,6 +56,10 @@ public class PollResponse {
     public static class Voter {
         private String name;
         private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
+        private boolean me;          // 요청한 본인인가 (이름이 아니라 사용자 id로 정한다)
+
+        @JsonProperty("isMe")
+        public boolean isMe() { return me; }
     }
 
     public static PollResponse of(Poll poll, List<PollOption> options, // 여러 곳에서 가져온 데이터를 하나의 응답 객체로 조립하는 역할
