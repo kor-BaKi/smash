@@ -1,8 +1,12 @@
+import '../../../core/format/person_name.dart';
+
 class PollOptionResult {
   final int id;
   final String content;
   final int orderIndex;
   final int voteCount;
+
+  /// 투표한 사람들의 화면 이름 (구분 이름이 붙어 있다). 서버가 누구인지 id는 주지 않는다. 익명 투표이면 비어 있다
   final List<String> voters;
 
   PollOptionResult({
@@ -19,8 +23,23 @@ class PollOptionResult {
       content: json['content'],
       orderIndex: json['orderIndex'],
       voteCount: json['voteCount'],
-      voters: List<String>.from(json['voters'] ?? []),
+      voters: _voters(json),
     );
+  }
+
+  /// `voterDetails`(이름과 구분 이름)를 쓰고, 그것을 주지 않는 서버이면 `voters`(이름만)를 쓴다
+  static List<String> _voters(Map<String, dynamic> json) {
+    final details = json['voterDetails'];
+    if (details is List) {
+      return [
+        for (final v in details)
+          personName(
+            ((v as Map)['name'] ?? '') as String,
+            v['distinctName'] as String?,
+          ),
+      ];
+    }
+    return List<String>.from(json['voters'] ?? []);
   }
 }
 

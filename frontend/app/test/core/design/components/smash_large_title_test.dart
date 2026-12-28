@@ -66,15 +66,6 @@ Widget _scrolling({
   },
 );
 
-Widget _collapsing({double contentHeight = 1200}) =>
-    SmashLargeTitlePage.collapsing(
-      title: '일정',
-      child: SingleChildScrollView(
-        key: const ValueKey('scroll'),
-        child: SizedBox(height: contentHeight, width: double.infinity),
-      ),
-    );
-
 Finder get _bar => find.byKey(SmashLargeTitlePage.barKey);
 Finder _smallIn(String title) =>
     find.descendant(of: _bar, matching: find.text(title));
@@ -281,96 +272,6 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('item10'))).top,
         greaterThanOrEqualTo(tester.getRect(_bar).bottom - 0.5),
       );
-    });
-  });
-
-  group('위에서 접는 방식', () {
-    testWidgets('큰 제목, 내용 순서로 놓인다', (tester) async {
-      await _pump(tester, _collapsing());
-      final bar = tester.getRect(_bar);
-      final big = tester.getRect(_bigIn('일정'));
-      final content = tester.getRect(find.byKey(const ValueKey('scroll')));
-      expect(big.top, greaterThanOrEqualTo(bar.bottom));
-      expect(content.top, greaterThanOrEqualTo(big.bottom));
-      expect(_collapsed(tester), isFalse);
-    });
-
-    testWidgets('안쪽이 24를 넘게 내려가면 큰 제목이 접히고 내용이 바 바로 아래에 온다', (tester) async {
-      await _pump(tester, _collapsing());
-      await _jump(tester, 20);
-      expect(_collapsed(tester), isFalse);
-      await _jump(tester, 100);
-      expect(_collapsed(tester), isTrue);
-      expect(_bigIn('일정'), findsNothing);
-      expect(
-        tester.getRect(find.byKey(const ValueKey('scroll'))).top,
-        tester.getRect(_bar).bottom,
-      );
-    });
-
-    testWidgets('조금만 올라와서는 펼쳐지지 않고 맨 위에 닿으면 다시 펼쳐진다', (tester) async {
-      await _pump(tester, _collapsing());
-      await _jump(tester, 200);
-      await _jump(tester, 5);
-      expect(_collapsed(tester), isTrue);
-      await _jump(tester, 0);
-      expect(_collapsed(tester), isFalse);
-      expect(_bigIn('일정'), findsOneWidget);
-    });
-
-    testWidgets('접으면 스크롤이 없어질 만큼 짧은 내용에서는 접지 않는다 (접었다 펴기 반복 없음)', (
-      tester,
-    ) async {
-      // 화면 640 - 위 47 - 바 44 - 큰 제목: 남는 높이보다 조금 긴 내용
-      await _pump(tester, _collapsing(contentHeight: 560));
-      final max = _position(tester).maxScrollExtent;
-      expect(max, greaterThan(24));
-      expect(max, lessThan(24 + 66));
-      await _jump(tester, max);
-      expect(_collapsed(tester), isFalse);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('내용의 가장 바깥이 가로 스크롤이면 옆으로 밀어도 접지 않는다', (tester) async {
-      await _pump(
-        tester,
-        SmashLargeTitlePage.collapsing(
-          title: '일정',
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [for (var i = 0; i < 40; i++) const SizedBox(width: 80)],
-          ),
-        ),
-      );
-      await tester.drag(find.byType(ListView), const Offset(-600, 0));
-      await tester.pumpAndSettle();
-      expect(_position(tester).pixels, greaterThan(24));
-      expect(_collapsed(tester), isFalse);
-    });
-
-    testWidgets('자리가 모자라면(낮은 화면) 큰 제목을 접어 둔다', (tester) async {
-      await _pump(tester, _collapsing(), size: const Size(360, 190));
-      expect(_collapsed(tester), isTrue);
-      expect(_bigIn('일정'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('글자 2.0배에서는 접어 두는 기준 높이도 두 배다', (tester) async {
-      await _pump(
-        tester,
-        _collapsing(),
-        size: const Size(360, 360),
-        scale: 1.0,
-      );
-      expect(_collapsed(tester), isFalse);
-      await _pump(
-        tester,
-        _collapsing(),
-        size: const Size(360, 360),
-        scale: 2.0,
-      );
-      expect(_collapsed(tester), isTrue);
-      expect(tester.takeException(), isNull);
     });
   });
 

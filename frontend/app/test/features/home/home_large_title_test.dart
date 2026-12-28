@@ -26,7 +26,7 @@ import '../../support/guarantee_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 진짜 홈 셸의 네 탭에서 큰 제목이 스크롤에 따라 작은 상단 바 제목으로 바뀐다. 옛 화면(일정, 내 정보)은 위에서 접힌다.
+/// 진짜 홈 셸의 홈, 운영, 내 정보 탭에서 큰 제목이 스크롤에 따라 작은 상단 바 제목으로 바뀐다 (일정 탭은 제목이 없다: schedule_tab_test)
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
@@ -162,25 +162,6 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isTrue);
-  });
-
-  testWidgets('일정(달력): 낮은 화면에서 세로 스크롤을 내리면 제목이 접히고, 올리면 펼쳐진다', (tester) async {
-    await open(tester, HomeTab.schedule);
-    expect(big('일정'), findsOneWidget);
-    final scroll = find.byType(ListView);
-    final position = tester
-        .state<ScrollableState>(
-          find.descendant(of: scroll, matching: find.byType(Scrollable)).first,
-        )
-        .position;
-    expect(position.maxScrollExtent, greaterThan(100), reason: '낮은 화면의 달력');
-    await tester.drag(scroll, const Offset(0, -300));
-    await tester.pumpAndSettle();
-    expect(collapsed(tester), isTrue);
-    await tester.drag(scroll, const Offset(0, 2000));
-    await tester.pumpAndSettle();
-    expect(collapsed(tester), isFalse);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('내 정보: 큰 제목은 하나뿐이고, 내리면 작은 상단 바 제목으로 접힌다', (tester) async {

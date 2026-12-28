@@ -2,6 +2,7 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
 import 'package:app/dev/screens/screen_host.dart';
+import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -58,7 +59,28 @@ Future<GoRouter> pumpScreen(
   return router;
 }
 
-/// 지금 보이는 하단 탭 화면의 제목 (큰 제목 화면의 [SmashLargeTitlePage.title])
-String tabTitle(WidgetTester tester) => tester
-    .widget<SmashLargeTitlePage>(find.byType(SmashLargeTitlePage))
-    .title;
+/// 지금 보이는 하단 탭 화면의 제목 (큰 제목 화면의 [SmashLargeTitlePage.title]).
+/// 일정 탭은 눈에 보이는 제목이 없고 스크린리더가 읽는 제목만 있다
+String tabTitle(WidgetTester tester) {
+  if (find.byType(ScheduleTab).evaluate().isNotEmpty) {
+    expect(find.byType(SmashLargeTitlePage), findsNothing);
+    return scheduleHeading(tester);
+  }
+  return tester
+      .widget<SmashLargeTitlePage>(find.byType(SmashLargeTitlePage))
+      .title;
+}
+
+/// 일정 탭에서 읽히기만 하는 제목
+String scheduleHeading(WidgetTester tester) => tester
+    .widgetList<Semantics>(
+      find.descendant(
+        of: find.byType(ScheduleTab),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == ScheduleTab.title,
+        ),
+      ),
+    )
+    .singleWhere((s) => s.properties.header == true)
+    .properties
+    .label!;

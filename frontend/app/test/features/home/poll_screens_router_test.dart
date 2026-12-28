@@ -8,6 +8,7 @@ import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
+import 'package:app/features/home/page/poll_voters_sheet.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -509,7 +510,11 @@ void main() {
       await tester.tap(find.widgetWithText(SmashButton, '투표자 보기'));
       await tester.pumpAndSettle();
       expect(find.byType(SmashSheetFrame), findsNWidgets(2));
-      expect(text('나'), findsOneWidget, reason: '내가 투표한 선택지로 시작하고 내 이름에 "나"');
+      expect(
+        text(pollMyOptionLabel),
+        findsOneWidget,
+        reason: '내가 투표한 선택지로 시작한다',
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(SmashSheetFrame), findsOneWidget);

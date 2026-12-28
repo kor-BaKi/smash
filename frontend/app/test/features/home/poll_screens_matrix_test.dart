@@ -21,9 +21,9 @@ void main() {
 
   final entries = <(String, ScreenEntry, int)>[
     ('목록', pollListScreenEntry, 9),
-    ('상세', pollDetailScreenEntry, 23),
+    ('상세', pollDetailScreenEntry, 32),
     ('결과', pollResultScreenEntry, 9),
-    ('투표자', pollVotersScreenEntry, 6),
+    ('투표자', pollVotersScreenEntry, 7),
     ('만들기', pollCreateScreenEntry, 10),
   ];
 

@@ -165,25 +165,25 @@ void main() {
       expect(text('아직 투표한 사람이 없어요'), findsOneWidget);
     });
 
-    testWidgets('내 이름에는 "나" 배지가 붙고(내가 투표한 선택지에서만), 다른 사람에게는 없다', (
+    testWidgets('내가 투표한 선택지에서만 그렇다고 알리고, 이름이 나와 같은 줄에도 "나"를 붙이지 않는다', (
       tester,
     ) async {
       await openVoters(tester, poll(voters: names, voted: 0));
-      expect(text('나'), findsOneWidget);
+      expect(text(pollMyOptionLabel), findsOneWidget);
       expect(text('테스트'), findsOneWidget);
+      expect(text('나'), findsNothing, reason: '이름만으로는 나인지 알 수 없다');
       await tester.tap(chip('일요일 1명'));
       await tester.pumpAndSettle();
-      expect(text('나'), findsNothing);
+      expect(text(pollMyOptionLabel), findsNothing);
     });
 
-    testWidgets('내가 투표하지 않았으면 같은 이름이 있어도 "나"는 없다', (tester) async {
+    testWidgets('내가 투표하지 않았으면 아무 표시도 없다', (tester) async {
       await openVoters(tester, poll(voters: names));
+      expect(text(pollMyOptionLabel), findsNothing);
       expect(text('나'), findsNothing);
     });
 
-    testWidgets('스크린리더: 칩은 "선택지 이름 N명, 선택됨"으로, 내 줄은 "이름, 나"로 읽힌다', (
-      tester,
-    ) async {
+    testWidgets('스크린리더: 칩은 "선택지 이름 N명, 선택됨"으로, 투표자는 이름으로 읽힌다', (tester) async {
       final handle = tester.ensureSemantics();
       await openVoters(tester, poll(voters: names, voted: 0));
       final selectedChip = tester.getSemantics(chip('토요일 3명'));
@@ -191,7 +191,7 @@ void main() {
       expect(selectedChip.flagsCollection.isSelected, Tristate.isTrue);
       final other = tester.getSemantics(chip('일요일 1명'));
       expect(other.flagsCollection.isSelected, isNot(Tristate.isTrue));
-      expect(find.bySemanticsLabel('테스트, 나'), findsOneWidget);
+      expect(find.bySemanticsLabel('테스트'), findsOneWidget);
       expect(find.bySemanticsLabel('김하늘'), findsOneWidget);
       expect(find.bySemanticsLabel('토요일에 투표한 사람 3명'), findsOneWidget);
       handle.dispose();

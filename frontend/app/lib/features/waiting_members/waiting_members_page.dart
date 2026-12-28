@@ -303,19 +303,22 @@ class _WaitingMembersPageState extends ConsumerState<WaitingMembersPage>
     );
   }
 
-  Widget _filters(WaitingMembersState state) => Wrap(
-    spacing: SmashSpacing.sm,
-    runSpacing: SmashSpacing.sm,
-    children: [
-      for (final s in WaitingStatus.values)
-        SmashChip(
-          label: '${s.label} ${state.countOf(s)}',
-          icon: WaitingStatusPill.iconOf(s),
-          selected: _filter == s,
-          onPressed: () => setState(() => _filter = s),
-        ),
-    ],
-  );
+  /// 상태 전환 두 칸 (지원서 관리의 상태 전환과 같은 모양). 읽을 때는 "가입 전 3명"이다
+  Widget _filters(WaitingMembersState state) =>
+      SmashSegmentedControl<WaitingStatus>(
+        compact: true,
+        semanticLabel: '가입 대기 상태',
+        selected: _filter,
+        onChanged: (s) => setState(() => _filter = s),
+        segments: [
+          for (final s in WaitingStatus.values)
+            SmashSegment(
+              value: s,
+              label: '${s.label} ${state.countOf(s)}',
+              semanticLabel: '${s.label} ${state.countOf(s)}명',
+            ),
+        ],
+      );
 
   Widget _card(WaitingMember m, bool busy) {
     return Padding(

@@ -23,6 +23,12 @@ void main() {
     WaitingStatus s = WaitingStatus.beforeSignup,
   ]) => WaitingMember(id: id, name: name, studentNo: no, status: s);
 
+  /// 위쪽 상태 전환의 칸
+  Finder segment(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is SmashSegmentedControl),
+    matching: find.text(label),
+  );
+
   List<WaitingMember> items() => [
     m(1, '강하준', '2026102001'),
     m(2, '김서연', '2026102002'),
@@ -100,8 +106,8 @@ void main() {
     testWidgets('요약과 칩 숫자는 전체 수이고, 승인한다는 말이 없다', (tester) async {
       await open(tester, ready(items()));
       expect(find.text('가입을 기다리는 3명'), findsOneWidget);
-      expect(find.widgetWithText(SmashChip, '가입 전 3'), findsOneWidget);
-      expect(find.widgetWithText(SmashChip, '불합격 1'), findsOneWidget);
+      expect(segment('가입 전 3'), findsOneWidget);
+      expect(segment('불합격 1'), findsOneWidget);
       expect(find.textContaining('승인 대기'), findsNothing);
       expect(find.textContaining('임원이 승인할 일은 없어요'), findsOneWidget);
     });
@@ -116,7 +122,7 @@ void main() {
 
     testWidgets('칩으로 불합격 목록을 본다', (tester) async {
       await open(tester, ready(items()));
-      await tester.tap(find.widgetWithText(SmashChip, '불합격 1'));
+      await tester.tap(segment('불합격 1'));
       await tester.pumpAndSettle();
       expect(find.text('임수아'), findsOneWidget);
       expect(find.text('강하준'), findsNothing);
@@ -187,7 +193,7 @@ void main() {
 
     testWidgets('불합격: 불합격 취소와 삭제만 있다', (tester) async {
       await open(tester, ready(items()));
-      await tester.tap(find.widgetWithText(SmashChip, '불합격 1'));
+      await tester.tap(segment('불합격 1'));
       await tester.pumpAndSettle();
       await openMenu(tester, '임수아');
       expect(inSheet(find.text('불합격 취소')), findsOneWidget);
@@ -218,7 +224,7 @@ void main() {
 
     testWidgets('불합격 취소도 확인 시트를 거친다', (tester) async {
       final fake = await open(tester, ready(items()));
-      await tester.tap(find.widgetWithText(SmashChip, '불합격 1'));
+      await tester.tap(segment('불합격 1'));
       await tester.pumpAndSettle();
       await openMenu(tester, '임수아');
       await tester.tap(inSheet(find.text('불합격 취소')));

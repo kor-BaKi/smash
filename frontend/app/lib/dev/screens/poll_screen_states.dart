@@ -15,6 +15,7 @@ import '../../features/home/provider/poll_provider.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 /// 임원 (투표 만들기와 종료가 보인다). 조 배정 여부와 상관없다
@@ -115,6 +116,9 @@ PollInfo _namedPoll({bool anonymous = false}) => galleryPoll(
           const ['이름이 아주 아주 길어서 줄바꿈이 되는 부원', '하늘'],
         ],
 );
+
+PollInfo _anonymousBefore() =>
+    _open(anonymous: true, title: '정기 모임 장소', counts: const [4, 2]);
 
 // ---------------------------------------------------------------- 투표 목록
 
@@ -263,7 +267,12 @@ final pollDetailScreenEntry = ScreenEntry(
         ),
         null,
       ),
-      ('임원 (줄인 투표 종료 단추가 맨 아래)', _open(), _admin()),
+      ('임원 (투표 종료 단추가 맨 아래)', _open(), _admin()),
+      ('임원, 기명, 투표 후 (다시 투표, 투표자 보기, 종료)', _namedPoll(), _admin()),
+      ('임원, 익명, 투표 전', _anonymousBefore(), _admin()),
+      ('임원, 익명, 투표 후 (다시 투표, 종료)', _namedPoll(anonymous: true), _admin()),
+      ('임원, 마감된 투표 (종료 단추 없음)', _expired(id: 1, voted: 0), _admin()),
+      ('부원, 익명, 투표 전', _anonymousBefore(), null),
     ])
       ScreenState(
         label,
@@ -332,6 +341,24 @@ final pollDetailScreenEntry = ScreenEntry(
         ],
       ),
     ),
+    for (final (label, poll, user) in [
+      ('임원, 기명', _namedPoll(), _admin()),
+      ('임원, 익명', _namedPoll(anonymous: true), _admin()),
+      ('부원, 기명', _namedPoll(), _member()),
+      ('부원, 익명', _namedPoll(anonymous: true), _member()),
+    ])
+      ScreenState(
+        '다시 고르는 상태: $label (종료 단추 없음)',
+        overrides: _base(
+          PollState(selectedPoll: poll, polls: [poll]),
+          user: user,
+          extra: [
+            _detailPresetProvider.overrideWithValue(
+              const PollDetailPreset(revoting: true, choiceOptionId: 11),
+            ),
+          ],
+        ),
+      ),
     ScreenState(
       '바꾸기 실패 1: 내 투표를 지우지 못함 (내 투표는 그대로)',
       overrides: _base(
@@ -651,7 +678,7 @@ List<String> _hundred() => [
 final pollVotersScreenEntry = ScreenEntry(
   name: '투표자 시트 (S4 수정)',
   description:
-      '기명 투표의 "투표자 보기" 시트: 선택지 칩(이름과 인원), 선택한 선택지의 투표자 목록(지연 생성), 내 이름의 "나" 표시. 칩 선택, 투표자 100명, 투표자 없는 선택지, 긴 이름, 칩 스크롤, 내가 투표한 선택지로 시작',
+      '기명 투표의 "투표자 보기" 시트: 선택지 칩(이름과 인원), 선택한 선택지의 투표자 목록(지연 생성), 내가 투표한 선택지라는 표시, 구분 이름. 칩 선택, 투표자 100명, 투표자 없는 선택지, 긴 이름, 칩 스크롤, 내가 투표한 선택지로 시작',
   path: '/poll',
   builder: (_) => Theme(data: AppTheme.dark(), child: const _VotersOpener()),
   states: [
@@ -672,7 +699,7 @@ final pollVotersScreenEntry = ScreenEntry(
         null,
       ),
       (
-        '내가 투표한 선택지로 시작 (내 이름에 "나")',
+        '내가 투표한 선택지로 시작 (그 선택지라는 표시)',
         galleryPoll(
           id: 1,
           title: '정기 모임 장소',
@@ -713,6 +740,30 @@ final pollVotersScreenEntry = ScreenEntry(
         11,
       ),
       ('긴 이름', _namedPoll(), null),
+      (
+        '$galleryDistinctLabel: 투표자',
+        PollInfo(
+          id: 1,
+          title: '정기 모임 장소',
+          isAnonymous: false,
+          isClosed: false,
+          isExpired: false,
+          createdAt: '2026-12-01T10:00:00',
+          options: [
+            PollOptionResult.fromJson(const {
+              'id': 10,
+              'content': '학교 앞 체육관',
+              'orderIndex': 0,
+              'voteCount': 1,
+              'voters': [galleryLongName],
+              'voterDetails': [
+                {'name': galleryLongName, 'distinctName': galleryLongDistinct},
+              ],
+            }),
+          ],
+        ),
+        null,
+      ),
       (
         '선택지가 많아 칩이 가로로 스크롤됨 (내 선택지가 끝쪽)',
         galleryPoll(

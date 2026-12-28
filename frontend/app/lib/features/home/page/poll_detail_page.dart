@@ -380,7 +380,8 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           ),
           const SizedBox(height: SmashSpacing.sm),
         ],
-        for (final option in poll.options) ...[
+        for (final (i, option) in poll.options.indexed) ...[
+          if (i > 0) const SizedBox(height: SmashSpacing.sm),
           if (revoting)
             SmashPollOptionRow(
               label: option.content,
@@ -408,17 +409,17 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
               isLoading: _pendingOptionId == option.id,
               onSelect: busy ? null : () => _vote(poll, option.id),
             ),
-          const SizedBox(height: SmashSpacing.sm),
         ],
+        // 아래의 각 묶음은 자기 위의 간격을 스스로 둔다: 없는 묶음 때문에 간격이 겹치거나 사라지지 않게
         if (revoting) ...[
           if (_deleteFailed) ...[
+            const SizedBox(height: SmashSpacing.sm),
             const SmashInlineNotice(
               tone: SmashNoticeTone.danger,
               message: '투표를 바꾸지 못했어요. 내 투표는 그대로예요. 잠시 후 다시 시도해 주세요.',
             ),
-            const SizedBox(height: SmashSpacing.sm),
           ],
-          const SizedBox(height: SmashSpacing.xs),
+          const SizedBox(height: SmashSpacing.sm + SmashSpacing.xs),
           SmashButton(
             label: '투표 바꾸기',
             isLoading: _changing,
@@ -431,7 +432,7 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
             onPressed: busy ? null : _cancelRevote,
           ),
         ] else if (canRevote) ...[
-          const SizedBox(height: SmashSpacing.xs),
+          const SizedBox(height: SmashSpacing.sm + SmashSpacing.xs),
           SmashButton(
             label: '다시 투표',
             icon: Icons.how_to_vote_outlined,
@@ -441,13 +442,13 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           ),
         ],
         // 기명 투표만: 이름은 선택지 줄이 아니라 이 단추가 여는 투표자 시트에서 본다
-        PollVotersEntry(poll: poll),
-        if (isAdmin && phase == PollPhase.open) ...[
-          const SizedBox(height: SmashSpacing.md),
-          const Padding(
-            padding: EdgeInsets.only(bottom: SmashSpacing.xs),
-            child: SmashLabel('임원 기능', style: SmashText.heading),
-          ),
+        if (!poll.isAnonymous) ...[
+          const SizedBox(height: SmashSpacing.sm),
+          PollVotersEntry(poll: poll),
+        ],
+        // 되돌릴 수 없는 일이라 다른 단추와 떨어뜨려 둔다. 투표를 바꾸는 동안에는 보이지 않는다
+        if (isAdmin && phase == PollPhase.open && !revoting && !_changing) ...[
+          const SizedBox(height: SmashSpacing.xl),
           PollCloseButton(onPressed: _confirmClose),
         ],
       ],

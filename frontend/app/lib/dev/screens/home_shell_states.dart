@@ -135,9 +135,15 @@ Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
         context,
       ).read(_adminSectionsProvider),
     ),
-    HomeTab.profile => const SmashLargeTitlePage.collapsing(
+    HomeTab.profile => SmashLargeTitlePage.scrolling(
       title: '내 정보',
-      child: _RoleSwitchPage(),
+      builder: (context, header) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          const Expanded(child: _RoleSwitchPage()),
+        ],
+      ),
     ),
   };
 }

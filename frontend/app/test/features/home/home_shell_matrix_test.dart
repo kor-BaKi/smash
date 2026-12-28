@@ -2,6 +2,8 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/home_shell_states.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
+import 'package:app/features/home/page/schedule_calendar_view.dart';
+import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,42 +65,32 @@ void main() {
               );
 
               // 제목: 탭 화면의 큰 제목 하나. 셸 앱바도, 옛 앱바도 없다 (일정 탭 안쪽이 모두 새 화면이 되었다)
+              // 일정 탭은 눈에 보이는 제목이 없고 읽히는 제목만 있다
+              final schedule = state.label.contains('일정');
               final appBarFinder = find.byType(SmashLargeTitlePage);
-              expect(appBarFinder, findsOneWidget);
+              expect(appBarFinder, schedule ? findsNothing : findsOneWidget);
               expect(tabTitle(tester), shellTitle[state.label]);
               expect(find.byType(SmashAppBar), findsNothing);
               final oldAppBars = find.byType(AppBar).evaluate().length;
               expect(oldAppBars, 0, reason: '옛 앱바가 없다');
-              // 큰 제목(홈은 인사말)은 상단 바 아래에 있고 폭 안에 있다. 일정과 내 정보(접는 방식)는
-              // 키보드가 올라오고 글자가 아주 커서 자리가 모자라면 큰 제목 대신 상단 바에 작은 제목을 보인다
-              final big = state.label.contains('홈 탭')
-                  ? find.textContaining('안녕하세요')
-                  : find.descendant(
-                      of: find.byType(SmashLargeTitle),
-                      matching: find.text(shellTitle[state.label]!),
-                    );
-              final collapsing =
-                  state.label.contains('일정') || state.label.contains('내 정보');
-              if (collapsing && big.evaluate().isEmpty) {
-                expect(keyboard, greaterThan(0), reason: '키보드 없이는 접지 않는다');
-                expect(scale, 2.0, reason: '글자가 아주 클 때만 접는다');
-                final small = find.descendant(
-                  of: find.byKey(SmashLargeTitlePage.barKey),
-                  matching: find.text(shellTitle[state.label]!),
-                );
-                expect(small, findsOneWidget);
+              if (schedule) {
+                // 제목 자리 없이 내용이 상태 표시줄 바로 아래에서 시작한다
                 expect(
-                  tester
-                      .widget<AnimatedOpacity>(
-                        find.ancestor(
-                          of: small,
-                          matching: find.byType(AnimatedOpacity),
-                        ),
-                      )
-                      .opacity,
-                  1,
+                  tester.getRect(find.byKey(ScheduleTab.statusBarKey)).bottom,
+                  ScreenConditions.safeTop,
+                );
+                expect(
+                  tester.getRect(find.byType(ScheduleCalendarView)).top,
+                  ScreenConditions.safeTop,
                 );
               } else {
+                // 큰 제목(홈은 인사말)은 상단 바 아래에 있고 폭 안에 있다
+                final big = state.label.contains('홈 탭')
+                    ? find.textContaining('안녕하세요')
+                    : find.descendant(
+                        of: find.byType(SmashLargeTitle),
+                        matching: find.text(shellTitle[state.label]!),
+                      );
                 final heading = tester.getRect(big.first);
                 expect(
                   heading.top,
@@ -139,7 +131,7 @@ void main() {
               }
 
               // 일정 탭: 달력만 있고 투표 전환이 없다
-              if (state.label.contains('일정')) {
+              if (schedule) {
                 expect(find.byType(SmashCalendar), findsOneWidget);
                 expect(
                   find.byWidgetPredicate((w) => w is SmashSegmentedControl),
