@@ -72,7 +72,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | POST | /admin/groups | ADMIN | 조 일괄 생성 `{groups:[{dayOfWeek,timeSlot}]}` (이미 있는 조합은 건너뜀) |
 | GET | /groups | 인증 | 조 목록 `[{id,dayOfWeek,timeSlot,label,leaderUserId,viceLeaderUserId,memberCount}]` |
-| GET | /groups/roster | 인증(활동 중) | 조 편성표 `[{groupId,dayOfWeek,timeSlot,label,members:[{name,distinctName,position:LEADER|VICE_LEADER|MEMBER,isMe}]}]`. 활동 중이 아니면 403 NOT_ACTIVE |
+| GET | /groups/roster | 인증(활동 중) | 조 편성표 `[{groupId,dayOfWeek,timeSlot,label,leader,viceLeader,members:[{name,distinctName,position:LEADER|VICE_LEADER|MEMBER,isMe}]}]`. leader와 viceLeader는 `{name,distinctName,isMe}`이고 그 조의 조원이 아니어도 나온다(지정하지 않았거나 활동 중이 아니면 null). 활동 중이 아니면 403 NOT_ACTIVE |
 | PATCH / DELETE | /admin/groups/{groupId}/leader | ADMIN | 조장 지정 `{leaderUserId}` / 해제 (조 소속 검증) |
 | PATCH / DELETE | /admin/groups/{groupId}/vice-leader | ADMIN | 부조장 지정 / 해제 |
 | PUT / GET | /admin/activity-schedules | ADMIN | 정규 활동 일정 전체 교체 `{schedules:[{dayOfWeek,timeSlot,isActive}]}` / 조회 |
@@ -142,7 +142,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | POST | /admin/polls | ADMIN | `{title, description, isAnonymous, closedAt?, sendNotification, options:[...]}` |
 | GET | /polls | 인증 | 투표 목록 |
-| GET | /polls/{pollId} | 인증 | 상세 `{options:[{id,content,voteCount,voters,voterDetails:[{name,distinctName}]}], myVotedOptionId, isClosed, isExpired}` (익명이면 voters 숨김) |
+| GET | /polls/{pollId} | 인증 | 상세 `{options:[{id,content,voteCount,voters,voterDetails:[{name,distinctName,isMe}]}], myVotedOptionId, isClosed, isExpired}` (익명이면 voters와 voterDetails 모두 빈 목록) |
 | POST | /polls/{pollId}/vote | 인증 | `{optionId}` 1인 1표. 종료 POLL_CLOSED, 중복 ALREADY_VOTED |
 | DELETE | /polls/{pollId}/vote | 인증 | 투표 취소 (종료된 투표는 불가) |
 | PATCH | /admin/polls/{pollId}/close | ADMIN | 수동 종료 |

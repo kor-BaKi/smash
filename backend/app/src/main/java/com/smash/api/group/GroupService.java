@@ -53,7 +53,7 @@ public class GroupService {
     /**
      * 부원용 조 편성표: 모든 조와 그 조의 활동 중인 부원. 활동 중인 계정만 볼 수 있다.
      * 조와 부원 수와 상관없이 조회 3번(본인, 활동 중인 부원 전체, 조 전체)이다.
-     * 조장과 부조장은 지금 그 조에 속해 있을 때만 나온다 (다른 조로 옮긴 사람이 두 조에 나오지 않게)
+     * leader와 viceLeader는 소속과 상관없이 지정된 사람이다. members에는 지금 그 조에 속한 사람만 나온다
      */
     @Transactional(readOnly = true)
     public List<GroupRosterResponse> getRoster(Long userId) {
@@ -69,12 +69,16 @@ public class GroupService {
                 .filter(u -> u.getGroupId() != null)
                 .collect(Collectors.groupingBy(User::getGroupId));
 
+        Map<Long, User> activeById = active.stream().collect(Collectors.toMap(User::getId, u -> u));
+
         return groupRepository.findAllOrderByDayOfWeek().stream()
                 .map(group -> GroupRosterResponse.builder()
                         .groupId(group.getId())
                         .dayOfWeek(group.getDayOfWeek())
                         .timeSlot(group.getTimeSlot())
                         .label(group.getLabel())
+                        .leader(leader(activeById.get(group.getLeaderUserId()), names, userId))
+                        .viceLeader(leader(activeById.get(group.getViceLeaderUserId()), names, userId))
                         .members(byGroup.getOrDefault(group.getId(), List.of()).stream()
                                 .map(u -> GroupRosterResponse.Member.builder()
                                         .name(u.getName())
@@ -86,6 +90,14 @@ public class GroupService {
                                 .toList())
                         .build())
                 .toList();
+    }
+
+    private static GroupRosterResponse.Leader leader(User user, DistinctNames names, Long myId) {
+        return user == null ? null : GroupRosterResponse.Leader.builder()
+                .name(user.getName())
+                .distinctName(names.of(user))
+                .me(user.getId().equals(myId))
+                .build();
     }
 
     private static GroupRosterResponse.Position position(Group group, Long userId) {
