@@ -107,7 +107,6 @@ class ConfirmOutcome {
   final GroupErrorKind? directKind;
 
   bool get ok => error == null;
-  bool get allSaved => ok && directFailed == 0;
   int get savedCount => autoCount + directSaved;
 }
 
@@ -595,17 +594,6 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       ],
     );
     return null;
-  }
-
-  /// 완료 화면에서 다시 미리보기를 만들 때를 위해 확정 상태를 지운다
-  void discardResult() {
-    state = state.copyWith(
-      clearConfirmed: true,
-      clearPreview: true,
-      previewPhase: LoadPhase.idle,
-      edits: const {},
-      leftover: const [],
-    );
   }
 }
 

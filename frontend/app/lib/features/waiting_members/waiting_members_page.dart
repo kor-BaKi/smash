@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
@@ -445,49 +444,46 @@ class _WaitingMembersPageState extends ConsumerState<WaitingMembersPage>
   Widget build(BuildContext context) {
     final state = ref.watch(waitingMembersProvider);
     _presetOnce(state);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '가입 대기 관리',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _n.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [
-              if (state.phase == WaitingPhase.ready) ...[
-                _summary(state),
-                const SizedBox(height: SmashSpacing.md),
-                if (state.items.isNotEmpty) ...[
-                  _filters(state),
-                  const SizedBox(height: SmashSpacing.sm),
-                ],
-              ],
-              ..._listBody(state),
-              if (state.phase == WaitingPhase.ready) ...[
-                const SizedBox(height: SmashSpacing.md),
-                SmashButton(
-                  label: '한 명 직접 등록',
-                  icon: Icons.person_add_alt_outlined,
-                  variant: SmashButtonVariant.secondary,
-                  isLoading: state.registering,
-                  onPressed: state.registering ? null : () => _openRegister(),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: SmashSpacing.xs),
-                  child: SmashLabel(
-                    '지원서 없이 부원을 들여야 할 때만 쓰세요.',
-                    style: SmashText.caption.copyWith(
-                      color: SmashColors.textSecondary,
-                    ),
-                  ),
-                ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '가입 대기 관리',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _n.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [
+            if (state.phase == WaitingPhase.ready) ...[
+              _summary(state),
+              const SizedBox(height: SmashSpacing.md),
+              if (state.items.isNotEmpty) ...[
+                _filters(state),
+                const SizedBox(height: SmashSpacing.sm),
               ],
             ],
-          ),
+            ..._listBody(state),
+            if (state.phase == WaitingPhase.ready) ...[
+              const SizedBox(height: SmashSpacing.md),
+              SmashButton(
+                label: '한 명 직접 등록',
+                icon: Icons.person_add_alt_outlined,
+                variant: SmashButtonVariant.secondary,
+                isLoading: state.registering,
+                onPressed: state.registering ? null : () => _openRegister(),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: SmashSpacing.xs),
+                child: SmashLabel(
+                  '지원서 없이 부원을 들여야 할 때만 쓰세요.',
+                  style: SmashText.caption.copyWith(
+                    color: SmashColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

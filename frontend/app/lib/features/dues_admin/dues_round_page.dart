@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import 'dues_admin_messages.dart';
 import 'dues_admin_models.dart';
@@ -322,20 +321,17 @@ class _DuesRoundPageState extends ConsumerState<DuesRoundPage> {
         );
       },
     );
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: DuesAdminMessages.detailTitle,
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [body],
-          ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: DuesAdminMessages.detailTitle,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [body],
         ),
       ),
     );

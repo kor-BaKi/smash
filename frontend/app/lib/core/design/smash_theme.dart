@@ -4,10 +4,7 @@ import 'package:flutter/services.dart';
 import 'tokens.dart';
 
 /// SMASH 라이트 테마. 디자인 토큰을 Material 위젯의 기본 모양으로 옮긴다.
-///
-/// 기존 [ThemeData] 기반 앱 테마와 따로 두었다. 화면을 하나씩 옮기는 동안
-/// 화면 루트를 `Theme(data: SmashTheme.light(), child: ...)`로 감싸 쓰고,
-/// 모든 화면을 옮긴 뒤 `app.dart`의 `theme:` 한 줄만 바꿔 전체에 적용한다.
+/// 앱에는 이 테마 하나뿐이고 `app.dart`가 앱 전체에 적용한다 (다크 테마는 없다).
 abstract final class SmashTheme {
   static ThemeData light() {
     final colorScheme = ColorScheme.light(

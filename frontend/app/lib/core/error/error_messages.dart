@@ -75,10 +75,6 @@ class ErrorMessages {
     return _readError(error.response?.data).$1;
   }
 
-  /// 로그인이 만료돼 다시 로그인해야 하는가 (401). 이동은 화면이 정한다
-  static bool isUnauthorized(Object? error) =>
-      error is DioException && error.response?.statusCode == 401;
-
   static String _fromResponse(Response<dynamic>? response) {
     final status = response?.statusCode;
     final (code, message) = _readError(response?.data);

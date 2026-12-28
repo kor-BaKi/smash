@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/model/transport_model.dart';
 import '../../features/home/provider/auth_provider.dart';
@@ -122,14 +120,11 @@ final settlementScreenEntry = ScreenEntry(
   description:
       '활동과 호차 기준의 정산 하나. 내 역할과 정산 유무에 따라 정산 시작하기(등록), 결제자 화면(받을 금액, 탑승자별 확인, 내 계좌, 정산 삭제), 탑승자 화면("OOO님께 N원을 보내 주세요", 토스로 송금하기와 계좌 복사, 내 확인 상태)이 된다. 다른 탑승자의 이름별 납부 여부는 탑승자에게 보이지 않는다',
   path: '/settlement',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => SettlementPage(
-        activityId: _activityId,
-        groupId: _groupId,
-        preset: ref.watch(_presetProvider),
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => SettlementPage(
+      activityId: _activityId,
+      groupId: _groupId,
+      preset: ref.watch(_presetProvider),
     ),
   ),
   states: [

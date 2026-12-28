@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../groups/group_models.dart';
 import '../groups/groups_page.dart';
@@ -409,27 +408,24 @@ class _ScheduleAdminPageState extends ConsumerState<ScheduleAdminPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(scheduleAdminProvider);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => state.phase == SchedulePhase.ready && state.changed,
-        busy: state.saving,
-        busyMessage: ScheduleMessages.saving,
-        message: ScheduleMessages.leaveMessage,
-        stayLabel: ScheduleMessages.leaveStay,
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: ScheduleMessages.title,
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          bottom: _bar(state),
-          body: RefreshIndicator(
-            onRefresh: _n.refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(SmashSpacing.md),
-              children: [_body(state)],
-            ),
+    return SmashLeaveGuard(
+      isDirty: () => state.phase == SchedulePhase.ready && state.changed,
+      busy: state.saving,
+      busyMessage: ScheduleMessages.saving,
+      message: ScheduleMessages.leaveMessage,
+      stayLabel: ScheduleMessages.leaveStay,
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: ScheduleMessages.title,
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        bottom: _bar(state),
+        body: RefreshIndicator(
+          onRefresh: _n.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(SmashSpacing.md),
+            children: [_body(state)],
           ),
         ),
       ),

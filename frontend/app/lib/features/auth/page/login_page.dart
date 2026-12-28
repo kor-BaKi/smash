@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../home/provider/auth_provider.dart';
 import '../auth_messages.dart';
@@ -90,120 +89,117 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     // 키보드가 올라오면 로고를 접어 입력창이 들어갈 자리를 만든다 (Scaffold 안쪽에서는 키보드 높이가 빠져 있어 여기서 판단한다)
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        body: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
-            SmashSpacing.lg,
-            keyboardUp ? SmashSpacing.md : SmashSpacing.xl,
-            SmashSpacing.lg,
-            SmashSpacing.lg,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: AutofillGroup(
-                onDisposeAction: AutofillContextAction.cancel,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!keyboardUp)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
-                        // 로고는 흰색 투명 그림이라 밝은 배경에서는 브랜드 색으로 칠해 쓴다
-                        child: Center(
-                          child: Image.asset(
-                            'assets/icon/logo_transparent.png',
-                            width: 120,
-                            fit: BoxFit.contain,
-                            color: SmashColors.brand,
-                            colorBlendMode: BlendMode.srcIn,
-                            excludeFromSemantics: true,
-                          ),
+    return SmashScaffold(
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(
+          SmashSpacing.lg,
+          keyboardUp ? SmashSpacing.md : SmashSpacing.xl,
+          SmashSpacing.lg,
+          SmashSpacing.lg,
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: AutofillGroup(
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!keyboardUp)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
+                      // 로고는 흰색 투명 그림이라 밝은 배경에서는 브랜드 색으로 칠해 쓴다
+                      child: Center(
+                        child: Image.asset(
+                          'assets/icon/logo_transparent.png',
+                          width: 120,
+                          fit: BoxFit.contain,
+                          color: SmashColors.brand,
+                          colorBlendMode: BlendMode.srcIn,
+                          excludeFromSemantics: true,
                         ),
                       ),
-                    Semantics(
-                      header: true,
-                      child: const SmashLabel(
-                        AuthMessages.loginTitle,
-                        style: SmashText.title,
-                      ),
                     ),
-                    const SizedBox(height: SmashSpacing.xs),
-                    SmashLabel(
-                      AuthMessages.loginSubtitle,
-                      style: SmashText.body.copyWith(
-                        color: SmashColors.textSecondary,
-                      ),
+                  Semantics(
+                    header: true,
+                    child: const SmashLabel(
+                      AuthMessages.loginTitle,
+                      style: SmashText.title,
                     ),
-                    const SizedBox(height: SmashSpacing.xl),
-                    SmashTextField(
-                      label: AuthMessages.studentNoLabel,
-                      controller: _studentNoController,
-                      focusNode: _studentNoFocus,
-                      errorText: _studentNoError,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      onChanged: (_) {
-                        if (_studentNoError != null) {
-                          setState(() => _studentNoError = null);
-                        }
-                      },
+                  ),
+                  const SizedBox(height: SmashSpacing.xs),
+                  SmashLabel(
+                    AuthMessages.loginSubtitle,
+                    style: SmashText.body.copyWith(
+                      color: SmashColors.textSecondary,
                     ),
+                  ),
+                  const SizedBox(height: SmashSpacing.xl),
+                  SmashTextField(
+                    label: AuthMessages.studentNoLabel,
+                    controller: _studentNoController,
+                    focusNode: _studentNoFocus,
+                    errorText: _studentNoError,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.username],
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    onChanged: (_) {
+                      if (_studentNoError != null) {
+                        setState(() => _studentNoError = null);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: SmashSpacing.md),
+                  SmashPasswordField(
+                    label: AuthMessages.passwordLabel,
+                    controller: _passwordController,
+                    focusNode: _passwordFocus,
+                    errorText: _passwordError,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (_passwordError != null) {
+                        setState(() => _passwordError = null);
+                      }
+                    },
+                    onSubmitted: (_) => _login(),
+                  ),
+                  if (errorMessage != null) ...[
                     const SizedBox(height: SmashSpacing.md),
-                    SmashPasswordField(
-                      label: AuthMessages.passwordLabel,
-                      controller: _passwordController,
-                      focusNode: _passwordFocus,
-                      errorText: _passwordError,
-                      textInputAction: TextInputAction.done,
-                      onChanged: (_) {
-                        if (_passwordError != null) {
-                          setState(() => _passwordError = null);
-                        }
-                      },
-                      onSubmitted: (_) => _login(),
-                    ),
-                    if (errorMessage != null) ...[
-                      const SizedBox(height: SmashSpacing.md),
-                      SmashInlineNotice(
-                        message: errorMessage,
-                        tone: SmashNoticeTone.danger,
-                      ),
-                    ],
-                    const SizedBox(height: SmashSpacing.lg),
-                    SmashButton(
-                      label: AuthMessages.loginButton,
-                      isLoading: authState.isLoading,
-                      onPressed: _login,
-                    ),
-                    const SizedBox(height: SmashSpacing.md),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        SmashLabel(
-                          AuthMessages.noAccount,
-                          style: SmashText.body.copyWith(
-                            color: SmashColors.textSecondary,
-                          ),
-                        ),
-                        SmashButton(
-                          label: AuthMessages.signupButton,
-                          variant: SmashButtonVariant.text,
-                          size: SmashButtonSize.medium,
-                          expanded: false,
-                          onPressed: () => context.push('/signup'),
-                        ),
-                      ],
+                    SmashInlineNotice(
+                      message: errorMessage,
+                      tone: SmashNoticeTone.danger,
                     ),
                   ],
-                ),
+                  const SizedBox(height: SmashSpacing.lg),
+                  SmashButton(
+                    label: AuthMessages.loginButton,
+                    isLoading: authState.isLoading,
+                    onPressed: _login,
+                  ),
+                  const SizedBox(height: SmashSpacing.md),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SmashLabel(
+                        AuthMessages.noAccount,
+                        style: SmashText.body.copyWith(
+                          color: SmashColors.textSecondary,
+                        ),
+                      ),
+                      SmashButton(
+                        label: AuthMessages.signupButton,
+                        variant: SmashButtonVariant.text,
+                        size: SmashButtonSize.medium,
+                        expanded: false,
+                        onPressed: () => context.push('/signup'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

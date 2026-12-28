@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/model/activity_detail_model.dart';
 import '../../features/home/model/member_register_model.dart';
@@ -172,7 +171,7 @@ final participationSheetScreenEntry = ScreenEntry(
   description:
       '홈 활동 카드의 "참여 현황 보기"가 여는 바텀시트. 응답 종류(참여, 이월, 타조참, 자유참석, 불참, 임원에게는 미응답)가 인원 수와 함께 칩으로 보이고, 고르면 이름이 나온다. 불참 이름은 부원에게도 보인다. 미응답과 호차 배정 단추는 임원에게만 보인다',
   path: '/participation-sheet',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const _Opener()),
+  builder: (_) => const _Opener(),
   states: [
     ScreenState(
       '임원 기본 (칸 세 개, 함께 이동, 혼자 이동, 이동 방법 미선택, 불참 묶음)',

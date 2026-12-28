@@ -274,7 +274,12 @@ class _ParticipationSheetBodyState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < section.rows.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: SmashColors.line),
+                if (i > 0)
+                  const Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    color: SmashColors.line,
+                  ),
                 _PersonRow(
                   row: section.rows[i],
                   isMe: myId != null && section.rows[i].person.userId == myId,

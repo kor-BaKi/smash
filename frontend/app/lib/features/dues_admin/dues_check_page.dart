@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../dues_member/dues_member_models.dart' show MyDuesLevel;
 import '../home/provider/auth_provider.dart';
@@ -382,27 +381,24 @@ class _DuesCheckPageState extends ConsumerState<DuesCheckPage> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(duesCheckProvider(widget.roundId));
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => false,
-        // 저장이 끝나기 전에 나가면 실패를 알릴 수 없고 조별 현황이 옛 값으로 보인다
-        busy: s.busy.isNotEmpty,
-        busyMessage: DuesAdminMessages.savingLeave,
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: DuesAdminMessages.checkTitle,
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          bottom: s.phase == DuesPhase.ready && s.scope.isNotEmpty
-              ? _remindBar(s)
-              : null,
-          body: RefreshIndicator(
-            onRefresh: _refresh,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: _slivers(s),
-            ),
+    return SmashLeaveGuard(
+      isDirty: () => false,
+      // 저장이 끝나기 전에 나가면 실패를 알릴 수 없고 조별 현황이 옛 값으로 보인다
+      busy: s.busy.isNotEmpty,
+      busyMessage: DuesAdminMessages.savingLeave,
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: DuesAdminMessages.checkTitle,
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        bottom: s.phase == DuesPhase.ready && s.scope.isNotEmpty
+            ? _remindBar(s)
+            : null,
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: _slivers(s),
           ),
         ),
       ),

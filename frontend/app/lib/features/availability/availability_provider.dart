@@ -190,12 +190,6 @@ class AvailabilityFormNotifier extends StateNotifier<AvailabilityFormState> {
     state = state.copyWith(selected: next, clearError: true);
   }
 
-  /// 조가 이미 정해졌음을 알게 되었다 (진입 직후 내 정보를 다시 받아 조 번호가 생겼을 때)
-  void markAssigned() {
-    if (state.assigned) return;
-    state = state.copyWith(assigned: true);
-  }
-
   Future<SubmitOutcome> submit() async {
     if (!state.canSubmit) {
       return const SubmitOutcome.failed(AvailabilityErrorKind.failed);

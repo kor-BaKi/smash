@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/semester_admin/semester_admin_messages.dart';
 import '../../features/semester_admin/semester_admin_models.dart';
 import '../../features/semester_admin/semester_admin_page.dart';
@@ -44,12 +42,8 @@ final semesterAdminScreenEntry = ScreenEntry(
   description:
       '학기의 시작일과 종강일을 "진행 중", "예정", "지난 학기"로 나눠 본다 (오늘은 서버의 오늘). +로 추가하고, 진행 중과 예정 학기를 눌러 수정한다. 지난 학기는 보기만 된다. 종강일은 오늘부터 고르고 시작일은 과거도 된다. 삭제는 확인 시트를 거치고, 등록된 학기가 하나뿐이면 방학에도 투표가 올라온다고 알린다. 오류는 코드별 문구를 토스트와 시트 안에 함께 보인다. 갤러리는 서버에 쓰지 않는다',
   path: '/admin/semesters',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          SemesterAdminPage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => SemesterAdminPage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('불러오는 중', overrides: _o()),

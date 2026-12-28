@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/spacing.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/transport_model.dart';
@@ -328,26 +327,23 @@ class _SettlementPageState extends ConsumerState<SettlementPage>
     final myId = ref.watch(authProvider.select((s) => s.user?.id));
     final barInset = MediaQuery.paddingOf(context).bottom;
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '택시 정산',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _loadAll,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: EdgeInsets.fromLTRB(
-              SmashSpacing.md,
-              SmashSpacing.md,
-              SmashSpacing.md,
-              SmashSpacing.lg + barInset,
-            ),
-            children: [_content(state, groups, myId)],
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '택시 정산',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAll,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.fromLTRB(
+            SmashSpacing.md,
+            SmashSpacing.md,
+            SmashSpacing.md,
+            SmashSpacing.lg + barInset,
           ),
+          children: [_content(state, groups, myId)],
         ),
       ),
     );

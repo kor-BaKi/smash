@@ -68,7 +68,6 @@ class GroupMessages {
   static const allSubmitted = '모든 부원이 가능 요일을 냈어요.';
 
   static const previewFailed = '미리보기를 만들지 못했어요.';
-  static const previewFailedHint = '잠시 뒤 다시 시도해 주세요.';
   static const summaryFailed = '영향을 불러오지 못했어요.';
 
   /// 조장/부조장 지정, 조에서 빼기 같은 쓰기 오류 문구

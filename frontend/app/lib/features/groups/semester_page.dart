@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../members/member_detail_page.dart';
@@ -1043,150 +1042,147 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         (state.preview!.assignments.isNotEmpty ||
             state.direct.isNotEmpty ||
             state.unassignedNow.isNotEmpty);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () =>
-            state.preview != null &&
-            !state.confirmed &&
-            (state.changedCount > 0 || state.direct.isNotEmpty),
-        busy: state.confirming || state.resetting,
-        busyMessage: '처리하는 중이에요. 잠시만 기다려 주세요.',
-        message: '나가면 미리보기가 사라져요.',
-        stayLabel: '계속 보기',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: '새 학기 조 편성',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          floatingBottom: true,
-          bottom: _bottomBar(
-            state,
-            keyboardUp: MediaQuery.viewInsetsOf(context).bottom > 0,
-          ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await Future.wait([
-                ref.read(membersProvider.notifier).refresh(),
-                _n.loadStatus(silent: true),
-              ]);
-            },
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.all(SmashSpacing.md),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      _statusCard(state),
+    return SmashLeaveGuard(
+      isDirty: () =>
+          state.preview != null &&
+          !state.confirmed &&
+          (state.changedCount > 0 || state.direct.isNotEmpty),
+      busy: state.confirming || state.resetting,
+      busyMessage: '처리하는 중이에요. 잠시만 기다려 주세요.',
+      message: '나가면 미리보기가 사라져요.',
+      stayLabel: '계속 보기',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: '새 학기 조 편성',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        floatingBottom: true,
+        bottom: _bottomBar(
+          state,
+          keyboardUp: MediaQuery.viewInsetsOf(context).bottom > 0,
+        ),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              ref.read(membersProvider.notifier).refresh(),
+              _n.loadStatus(silent: true),
+            ]);
+          },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(SmashSpacing.md),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    _statusCard(state),
+                    const SizedBox(height: SmashSpacing.md),
+                    _step1(state),
+                    if (_scheduleHint) ...[
                       const SizedBox(height: SmashSpacing.md),
-                      _step1(state),
-                      if (_scheduleHint) ...[
-                        const SizedBox(height: SmashSpacing.md),
-                        _scheduleHintCard(),
-                      ],
+                      _scheduleHintCard(),
+                    ],
+                    const SizedBox(height: SmashSpacing.md),
+                    _step2(),
+                    const SizedBox(height: SmashSpacing.md),
+                    _step3Header(state, members),
+                    if (state.confirmed && state.leftover.isNotEmpty) ...[
                       const SizedBox(height: SmashSpacing.md),
-                      _step2(),
+                      _leftoverPanel(state),
+                    ],
+                    if (ready) ...[
                       const SizedBox(height: SmashSpacing.md),
-                      _step3Header(state, members),
-                      if (state.confirmed && state.leftover.isNotEmpty) ...[
-                        const SizedBox(height: SmashSpacing.md),
-                        _leftoverPanel(state),
-                      ],
-                      if (ready) ...[
-                        const SizedBox(height: SmashSpacing.md),
-                        if (state.preview!.targetCount == 0)
-                          const SmashPanel(
-                            child: SmashStateMessage(
-                              icon: Icons.person_outline,
-                              title: '자동 배정할 부원이 없어요',
-                              message: '조가 없는 활동 중인 부원이 없거나, 아직 가입하지 않았어요.',
-                              liveRegion: true,
-                            ),
-                          )
-                        else ...[
-                          _previewSummary(state),
-                          if (hasAny) ...[
-                            const SizedBox(height: SmashSpacing.md),
-                            _filterBar(state),
-                            const SizedBox(height: SmashSpacing.md),
-                          ],
+                      if (state.preview!.targetCount == 0)
+                        const SmashPanel(
+                          child: SmashStateMessage(
+                            icon: Icons.person_outline,
+                            title: '자동 배정할 부원이 없어요',
+                            message: '조가 없는 활동 중인 부원이 없거나, 아직 가입하지 않았어요.',
+                            liveRegion: true,
+                          ),
+                        )
+                      else ...[
+                        _previewSummary(state),
+                        if (hasAny) ...[
+                          const SizedBox(height: SmashSpacing.md),
+                          _filterBar(state),
+                          const SizedBox(height: SmashSpacing.md),
                         ],
                       ],
-                    ]),
-                  ),
+                    ],
+                  ]),
                 ),
-                if (hasAny && !anyShown)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SmashSpacing.md,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: SmashPanel(
-                        child: SmashStateMessage(
-                          icon: Icons.search_off,
-                          title: '찾는 부원이 없어요',
-                          message: '검색어나 조 칩을 바꿔 보세요.',
-                          actionLabel: '검색과 필터 지우기',
-                          onAction: () => setState(() {
-                            _search.clear();
-                            _filterGroupId = null;
-                          }),
-                          liveRegion: true,
-                        ),
+              ),
+              if (hasAny && !anyShown)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SmashSpacing.md,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: SmashPanel(
+                      child: SmashStateMessage(
+                        icon: Icons.search_off,
+                        title: '찾는 부원이 없어요',
+                        message: '검색어나 조 칩을 바꿔 보세요.',
+                        actionLabel: '검색과 필터 지우기',
+                        onAction: () => setState(() {
+                          _search.clear();
+                          _filterGroupId = null;
+                        }),
+                        liveRegion: true,
                       ),
                     ),
                   ),
-                if (visible.isNotEmpty)
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SmashSpacing.md,
-                    ),
-                    sliver: SliverList.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (context, i) =>
-                          _assignmentRow(state, visible[i]),
-                    ),
+                ),
+              if (visible.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SmashSpacing.md,
                   ),
-                if (visibleDirect.isNotEmpty)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SmashSpacing.md,
-                      SmashSpacing.sm,
-                      SmashSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _directPanel(state, visibleDirect),
-                    ),
-                  ),
-                if (ready &&
-                    (visibleUnassigned.isNotEmpty ||
-                        (state.unassignedNow.isNotEmpty &&
-                            _search.text.trim().isEmpty)))
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SmashSpacing.md,
-                      SmashSpacing.sm,
-                      SmashSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: _unassignedPanel(state, visibleUnassigned),
-                    ),
-                  ),
-                // 떠 있는 확정 바가 마지막 항목을 가리지 않게 바 높이(여백과 안전 영역 포함)만큼 비운다
-                SliverToBoxAdapter(
-                  child: Builder(
-                    builder: (inner) => SizedBox(
-                      height:
-                          SmashSpacing.xl + MediaQuery.paddingOf(inner).bottom,
-                    ),
+                  sliver: SliverList.builder(
+                    itemCount: visible.length,
+                    itemBuilder: (context, i) =>
+                        _assignmentRow(state, visible[i]),
                   ),
                 ),
-              ],
-            ),
+              if (visibleDirect.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    SmashSpacing.md,
+                    SmashSpacing.sm,
+                    SmashSpacing.md,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: _directPanel(state, visibleDirect),
+                  ),
+                ),
+              if (ready &&
+                  (visibleUnassigned.isNotEmpty ||
+                      (state.unassignedNow.isNotEmpty &&
+                          _search.text.trim().isEmpty)))
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    SmashSpacing.md,
+                    SmashSpacing.sm,
+                    SmashSpacing.md,
+                    0,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: _unassignedPanel(state, visibleUnassigned),
+                  ),
+                ),
+              // 떠 있는 확정 바가 마지막 항목을 가리지 않게 바 높이(여백과 안전 영역 포함)만큼 비운다
+              SliverToBoxAdapter(
+                child: Builder(
+                  builder: (inner) => SizedBox(
+                    height:
+                        SmashSpacing.xl + MediaQuery.paddingOf(inner).bottom,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

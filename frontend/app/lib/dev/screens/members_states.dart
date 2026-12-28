@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
 import '../../features/members/member_detail_page.dart';
@@ -121,11 +119,8 @@ final membersScreenEntry = ScreenEntry(
   description:
       '활동 중인 부원을 이름순으로 보여 준다. 가입 전과 불합격 계정은 서버가 함께 주지만 가입 대기 관리의 몫이라 보이지 않는다. 이름 또는 학번 검색과 필터 칩(전체, 임원, 미배정, 조별)을 함께 쓰고, 줄을 누르면 상세로 간다. 당겨서 새로고침한다',
   path: '/admin/members',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => MembersPage(preset: ref.watch(_listPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => MembersPage(preset: ref.watch(_listPreset)),
   ),
   states: [
     ScreenState('기본 (전체 11명)', overrides: _listOverrides(_ready(_members))),
@@ -322,12 +317,9 @@ final memberDetailScreenEntry = ScreenEntry(
   description:
       '부원 한 명의 헤더 카드(이름, 학번, 권한 알약과 권한 전환 아이콘), 기본 정보(이름, 학번, 학과, 조와 조 바꾸기 아이콘, 전화번호와 전화 걸기 아이콘), 정보 수정, 개인 메모(나에게만 보임), 부원 삭제. 내 계정은 권한 전환 아이콘이 흐리고 삭제를 앱이 막는다. 삭제는 되돌릴 수 없는 익명화라서 확인을 체크해야 단추가 켜진다',
   path: '/admin/members/detail',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          MemberDetailPage(memberId: 4, preset: ref.watch(_detailPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        MemberDetailPage(memberId: 4, preset: ref.watch(_detailPreset)),
   ),
   states: [
     ScreenState(

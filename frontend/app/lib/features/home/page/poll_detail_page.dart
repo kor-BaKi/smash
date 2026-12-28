@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/poll_model.dart';
@@ -53,7 +52,7 @@ class PollDetailPreset {
 /// | 종료 (임원이 종료) | 결과만 보이고 선택은 못 한다. 중립 안내와 자물쇠 아이콘 |
 ///
 /// - 마감과 종료는 서버가 응답 시점에 계산한 값(`isExpired`, `isClosed`)으로만 정한다
-/// - 기명 투표는 선택지 아래에 투표한 사람 이름이 보인다 (예전 상세와 같은 공개 범위: 투표 전에도 보인다). 익명이면 이름이 없다
+/// - 기명 투표는 선택지 아래에 투표한 사람 이름이 보인다 (투표 전에도 보인다). 익명이면 이름이 없다
 /// - 임원에게는 맨 아래에 따로 "투표 종료하기"가 있고, 확인 대화상자를 거친다 (진행 중인 투표에만). 부원에게는 보이지 않는다
 /// - 불러오기 실패는 안내와 "다시 시도"다
 /// - **다시 투표**: 투표했고 투표가 열려 있을 때만(서버 값 기준) 선택지 아래에 "다시 투표"가 있다. 누르면 선택지를 다시 고르는
@@ -268,15 +267,12 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
       body = _content(poll, state, isAdmin, barInset);
     }
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '투표',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: body,
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '투표',
+        onBack: () => Navigator.of(context).maybePop(),
       ),
+      body: body,
     );
   }
 

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import 'member_detail_page.dart';
@@ -382,47 +381,42 @@ class _MembersPageState extends ConsumerState<MembersPage>
   Widget build(BuildContext context) {
     final state = ref.watch(membersProvider);
     final ready = state.phase == MembersPhase.ready;
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '부원 관리',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              if (ready && state.activeMembers.isNotEmpty) ...[
-                if (state.needsDistinctNameCount > 0)
-                  SliverToBoxAdapter(
-                    child: _distinctNameNotice(state, _effective(state)),
-                  ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '부원 관리',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            if (ready && state.activeMembers.isNotEmpty) ...[
+              if (state.needsDistinctNameCount > 0)
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(SmashSpacing.md),
-                    child: SmashTextField(
-                      label: '이름이나 학번으로 검색',
-                      hint: '예: 김서연, 2026',
-                      controller: _search,
-                      prefix: const Icon(Icons.search),
-                      textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
-                    ),
+                  child: _distinctNameNotice(state, _effective(state)),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(SmashSpacing.md),
+                  child: SmashTextField(
+                    label: '이름이나 학번으로 검색',
+                    hint: '예: 김서연, 2026',
+                    controller: _search,
+                    prefix: const Icon(Icons.search),
+                    textInputAction: TextInputAction.search,
+                    onChanged: (_) => setState(() {}),
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: _filterChips(state, _effective(state)),
-                ),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: SmashSpacing.md),
-                ),
-              ],
-              ..._slivers(state),
+              ),
+              SliverToBoxAdapter(child: _filterChips(state, _effective(state))),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: SmashSpacing.md),
+              ),
             ],
-          ),
+            ..._slivers(state),
+          ],
         ),
       ),
     );

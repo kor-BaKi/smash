@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../free_period_admin/free_period_models.dart';
 import 'dues_accounts_page.dart';
@@ -201,42 +200,38 @@ class _DuesAdminPageState extends ConsumerState<DuesAdminPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(duesAdminProvider);
     final missing = ref.watch(duesAccountsProvider).missing ?? 0;
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: DuesAdminMessages.title,
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        bottom: state.phase == DuesPhase.ready
-            ? SmashBottomBar(
-                child: SmashButton(
-                  label: DuesAdminMessages.createLabel,
-                  onPressed: () =>
-                      _push(DuesRoundFormPage(today: state.today!)),
-                ),
-              )
-            : null,
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [
-              if (missing > 0) ...[
-                SmashInlineNotice(
-                  message: DuesAdminMessages.missingAccounts(missing),
-                  tone: SmashNoticeTone.warning,
-                  actionLabel: DuesAdminMessages.openAccounts,
-                  onAction: () => _push(const DuesAccountsPage()),
-                ),
-                const SizedBox(height: SmashSpacing.md),
-              ],
-              ..._rounds(state),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: DuesAdminMessages.title,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      bottom: state.phase == DuesPhase.ready
+          ? SmashBottomBar(
+              child: SmashButton(
+                label: DuesAdminMessages.createLabel,
+                onPressed: () => _push(DuesRoundFormPage(today: state.today!)),
+              ),
+            )
+          : null,
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [
+            if (missing > 0) ...[
+              SmashInlineNotice(
+                message: DuesAdminMessages.missingAccounts(missing),
+                tone: SmashNoticeTone.warning,
+                actionLabel: DuesAdminMessages.openAccounts,
+                onAction: () => _push(const DuesAccountsPage()),
+              ),
               const SizedBox(height: SmashSpacing.md),
-              _accountsRow(),
             ],
-          ),
+            ..._rounds(state),
+            const SizedBox(height: SmashSpacing.md),
+            _accountsRow(),
+          ],
         ),
       ),
     );

@@ -65,7 +65,7 @@ class CarryoverSheetPreset {
 
 /// 이월 시트를 연다. 이월을 확정하면 true, 그 밖에는(닫기, 확정 전에 나감) false를 돌려준다 (닫으면 서버를 부르지 않는다).
 ///
-/// - 순서: 후보를 불러온다 → 하나를 고른다(선택 표시) → "이월하기"를 눌러야 확정한다. 서버 호출은 예전과 같다
+/// - 순서: 후보를 불러온다 → 하나를 고른다(선택 표시) → "이월하기"를 눌러야 확정한다.
 ///   (후보 조회 GET carryover-candidates, 확정 POST participation의 type=CARRYOVER와 대상).
 ///   대상은 활동이 있는 날이면 targetActivityId, 아직 활동이 없는 예정 날짜이면 targetDate로 보낸다
 /// - 조 이름([groupLabel])은 머리에 한 번만 보이고, 후보는 "앞으로 있을 활동"(FUTURE)과 "참여하지 못한 활동"(PAST_ABSENT) 두 묶음이다.

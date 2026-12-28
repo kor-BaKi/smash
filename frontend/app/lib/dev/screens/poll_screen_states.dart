@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/model/poll_model.dart';
 import '../../features/home/page/poll_create_page.dart';
@@ -127,7 +126,7 @@ final pollListScreenEntry = ScreenEntry(
   description:
       '진행 중인 투표(투표하지 않은 것이 위에, "투표해 주세요" 표시)와 마감된 투표(마감과 종료 배지)를 구역으로 나눠 카드로 보인다. 빈 상태, 불러오는 중, 불러오기 실패, 긴 제목, 임원의 "투표 만들기"',
   path: '/polls',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const PollListPage()),
+  builder: (_) => const PollListPage(),
   states: [
     ScreenState(
       '진행 중인 투표만 (투표하지 않은 것이 위)',
@@ -213,12 +212,9 @@ final pollDetailScreenEntry = ScreenEntry(
   description:
       '진행 중(투표 전, 투표 후와 다시 투표 단추), 다시 고르는 상태, 바꾸는 중, 바꾸기 실패(지우지 못함, 지운 뒤 새 투표 실패, 바꾸는 중 마감), 마감, 종료, 기명, 익명, 선택지 많음, 긴 선택지 이름, 처리 중, 불러오기 실패, 임원의 투표 종료 확인',
   path: '/poll',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          PollDetailPage(pollId: 1, preset: ref.watch(_detailPresetProvider)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        PollDetailPage(pollId: 1, preset: ref.watch(_detailPresetProvider)),
   ),
   states: [
     for (final (label, poll, user) in <(String, PollInfo, UserInfo?)>[
@@ -451,7 +447,7 @@ final pollResultScreenEntry = ScreenEntry(
   description:
       '홈 투표 카드의 "결과 보기"가 여는 시트. 기명(투표자 보기 단추), 투표자 없음, 익명(단추 없음), 진행 중, 마감, 종료, 임원의 줄인 투표 종료 단추, 불러오는 중, 불러오기 실패',
   path: '/home',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const _ResultOpener()),
+  builder: (_) => const _ResultOpener(),
   states: [
     for (final (label, poll, user) in <(String, PollInfo, UserInfo?)>[
       ('기명 (투표자 보기 단추)', _namedPoll(), null),
@@ -486,12 +482,9 @@ final pollCreateScreenEntry = ScreenEntry(
   description:
       '임원이 투표를 만드는 화면: 제목, 설명, 선택지(추가와 지우기), 익명 여부, 마감 시각, 알림. 빈 입력, 입력 중, 오류 문구, 선택지 많음, 마감 시각, 서버 실패. 키보드와 글자 크기는 조건 바꾸기로 본다',
   path: '/poll/create',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          PollCreatePage(preset: ref.watch(_createPresetProvider)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        PollCreatePage(preset: ref.watch(_createPresetProvider)),
   ),
   states: [
     ScreenState('빈 입력', overrides: _base(const PollState(), user: _admin())),
@@ -680,7 +673,7 @@ final pollVotersScreenEntry = ScreenEntry(
   description:
       '기명 투표의 "투표자 보기" 시트: 선택지 칩(이름과 인원), 선택한 선택지의 투표자 목록(지연 생성), 내가 투표한 선택지라는 표시, 구분 이름. 칩 선택, 투표자 100명, 투표자 없는 선택지, 긴 이름, 칩 스크롤, 내가 투표한 선택지로 시작',
   path: '/poll',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const _VotersOpener()),
+  builder: (_) => const _VotersOpener(),
   states: [
     for (final (label, poll, initial) in <(String, PollInfo, int?)>[
       (

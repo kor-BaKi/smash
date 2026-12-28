@@ -64,8 +64,6 @@ class SmashPeriodSegment {
 
   /// 기간의 끝일(마감일)이 이 주 안에 있는가 (false이면 다음 주나 다음 달로 이어지는 띠)
   final bool endsHere;
-
-  bool covers(int column) => column >= startColumn && column <= endColumn;
 }
 
 /// 날짜 칸에 찍는 표시의 모양. 색만으로 종류를 구분하지 않도록 종류마다 모양이 다르다

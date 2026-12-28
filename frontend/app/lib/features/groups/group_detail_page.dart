@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
 import '../members/member_detail_page.dart';
@@ -352,57 +351,53 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
     final v = buildGroupsView(state);
     final g = v.summaryOf(widget.groupId);
     _presetOnce(g, v);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: g?.group.label ?? '조',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: () async {
-            await ref.read(membersProvider.notifier).refresh();
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: g == null
-                ? [
-                    SmashPanel(
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: g?.group.label ?? '조',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await ref.read(membersProvider.notifier).refresh();
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: g == null
+              ? [
+                  SmashPanel(
+                    child: SmashStateMessage(
+                      icon: Icons.groups_outlined,
+                      title: state.phase == MembersPhase.loading
+                          ? '불러오고 있어요'
+                          : '조를 찾을 수 없어요',
+                      message: state.phase == MembersPhase.loading
+                          ? null
+                          : '목록으로 돌아가서 새로고침해 주세요.',
+                      liveRegion: true,
+                    ),
+                  ),
+                ]
+              : [
+                  _header(g),
+                  const SizedBox(height: SmashSpacing.md),
+                  _leadersPanel(g, v),
+                  const SizedBox(height: SmashSpacing.md),
+                  SmashSectionHeader(
+                    title: '조원 ${g.count}명',
+                    padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+                  ),
+                  if (g.members.isEmpty)
+                    const SmashPanel(
                       child: SmashStateMessage(
-                        icon: Icons.groups_outlined,
-                        title: state.phase == MembersPhase.loading
-                            ? '불러오고 있어요'
-                            : '조를 찾을 수 없어요',
-                        message: state.phase == MembersPhase.loading
-                            ? null
-                            : '목록으로 돌아가서 새로고침해 주세요.',
-                        liveRegion: true,
+                        icon: Icons.person_outline,
+                        title: '조원이 없어요',
+                        message: '새 학기 조 편성에서 자동으로 나누거나, 부원 상세에서 조를 정할 수 있어요.',
                       ),
-                    ),
-                  ]
-                : [
-                    _header(g),
-                    const SizedBox(height: SmashSpacing.md),
-                    _leadersPanel(g, v),
-                    const SizedBox(height: SmashSpacing.md),
-                    SmashSectionHeader(
-                      title: '조원 ${g.count}명',
-                      padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
-                    ),
-                    if (g.members.isEmpty)
-                      const SmashPanel(
-                        child: SmashStateMessage(
-                          icon: Icons.person_outline,
-                          title: '조원이 없어요',
-                          message:
-                              '새 학기 조 편성에서 자동으로 나누거나, 부원 상세에서 조를 정할 수 있어요.',
-                        ),
-                      )
-                    else
-                      for (final m in g.members) _memberRow(g, m),
-                  ],
-          ),
+                    )
+                  else
+                    for (final m in g.members) _memberRow(g, m),
+                ],
         ),
       ),
     );

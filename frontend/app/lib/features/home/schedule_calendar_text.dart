@@ -146,7 +146,7 @@ abstract final class ScheduleCalendarText {
   }
 
   /// 투표가 달력에 걸치는 기간: 만든 날부터 마감일까지. 마감 시각이 없으면 만든 날 하루이다
-  /// (예전 달력과 같은 규칙. 마감일이 없어서 하루로 만든 기간은 마감일이라고 읽지 않는다)
+  /// (마감일이 없어서 하루로 만든 기간은 마감일이라고 읽지 않는다)
   static SmashCalendarPeriod pollPeriod(PollInfo poll) {
     final start = dateOnly(DateTime.parse(poll.createdAt));
     final closed = poll.closedAt;

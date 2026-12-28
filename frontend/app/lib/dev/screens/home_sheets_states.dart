@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/dues_admin/dues_admin_remote.dart';
 import '../../features/semester_admin/semester_admin_remote.dart';
 import '../../features/dues_member/dues_member_remote.dart';
@@ -188,10 +187,7 @@ final homeSheetsScreenEntry = ScreenEntry(
   description:
       '이월 시트(후보 불러오는 중, 후보 하나, 두 묶음, 한 묶음, 없음, 불러오기 실패, 선택됨, 확정 중, 확정 실패), 이동 방법 시트(선택 전, 선택됨, 요청 중, 실패), 활동 카드 안의 호차 영역(대기, 배정됨, 불러오는 중, 불러오기 실패)',
   path: '/home',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: _Opener(child: const HomePage()),
-  ),
+  builder: (_) => _Opener(child: const HomePage()),
   stubPaths: const ['/login'],
   states: [
     ScreenState(
@@ -339,7 +335,6 @@ final homeSheetsScreenEntry = ScreenEntry(
     ),
     ScreenState(
       '호차: 배정됨 (여러 명, 택시비 정산 버튼)',
-      hint: '"택시비 정산"은 아직 옛 화면으로 이어져요 (S3c에서 새로 만들어요)',
       overrides: _overrides(
         activities: [_responded(travel: 'TOGETHER')],
         groups: [

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../free_period_admin/free_period_models.dart';
 import '../free_period_admin/free_period_page.dart';
@@ -663,57 +662,54 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
   Widget build(BuildContext context) {
     // 저장한 결과가 목록에 남도록 목록의 상태를 붙잡아 둔다
     ref.listen(duesAdminProvider, (_, _) {});
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => _form.dirty,
-        changes: _form,
-        child: ListenableBuilder(
-          listenable: _form,
-          builder: (context, _) {
-            final children = [
-              ..._notices(),
-              if (_form.locked)
-                ..._lockedBody()
-              else
-                ...switch (_step) {
-                  0 => _periodStep(),
-                  1 => _freeStep(),
-                  _ => _amountStep(),
-                },
-            ];
-            return SmashScaffold(
-              appBar: SmashAppBar(
-                title: _form.editing
-                    ? DuesAdminMessages.editTitle
-                    : DuesAdminMessages.createTitle,
-                onBack: () => Navigator.of(context).maybePop(),
-              ),
-              bottom: SmashBottomBar(child: _bottom()),
-              // 단계가 바뀌면 맨 위에서 시작한다
-              body: SingleChildScrollView(
-                key: ValueKey(_step),
-                padding: const EdgeInsets.all(SmashSpacing.md),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (!_form.locked) ...[
-                      SmashStepIndicator(
-                        steps: DuesAdminMessages.steps,
-                        current: _step,
-                      ),
-                      const SizedBox(height: SmashSpacing.lg),
-                    ],
-                    for (var i = 0; i < children.length; i++) ...[
-                      if (i > 0) const SizedBox(height: SmashSpacing.md),
-                      children[i],
-                    ],
+    return SmashLeaveGuard(
+      isDirty: () => _form.dirty,
+      changes: _form,
+      child: ListenableBuilder(
+        listenable: _form,
+        builder: (context, _) {
+          final children = [
+            ..._notices(),
+            if (_form.locked)
+              ..._lockedBody()
+            else
+              ...switch (_step) {
+                0 => _periodStep(),
+                1 => _freeStep(),
+                _ => _amountStep(),
+              },
+          ];
+          return SmashScaffold(
+            appBar: SmashAppBar(
+              title: _form.editing
+                  ? DuesAdminMessages.editTitle
+                  : DuesAdminMessages.createTitle,
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            bottom: SmashBottomBar(child: _bottom()),
+            // 단계가 바뀌면 맨 위에서 시작한다
+            body: SingleChildScrollView(
+              key: ValueKey(_step),
+              padding: const EdgeInsets.all(SmashSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!_form.locked) ...[
+                    SmashStepIndicator(
+                      steps: DuesAdminMessages.steps,
+                      current: _step,
+                    ),
+                    const SizedBox(height: SmashSpacing.lg),
                   ],
-                ),
+                  for (var i = 0; i < children.length; i++) ...[
+                    if (i > 0) const SizedBox(height: SmashSpacing.md),
+                    children[i],
+                  ],
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

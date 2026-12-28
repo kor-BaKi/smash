@@ -1,8 +1,8 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_schedule.dart';
@@ -59,7 +59,7 @@ void main() {
           pollProvider.overrideWith((r) => polls),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,
@@ -386,7 +386,7 @@ void main() {
           pollProvider.overrideWith((r) => FakePollNotifier()),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,

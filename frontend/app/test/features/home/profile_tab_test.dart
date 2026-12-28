@@ -1,9 +1,9 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:io';
 
 import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/features/auth/model/auth_model.dart';
@@ -53,7 +53,7 @@ void main() {
           profileDataSourceProvider.overrideWithValue(FakeProfileDataSource()),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           locale: const Locale('ko', 'KR'),
           home: const HomePage(),
         ),
@@ -258,7 +258,7 @@ void main() {
             builder: (context, r, _) {
               ref = r;
               return MaterialApp.router(
-                theme: AppTheme.dark(),
+                theme: SmashTheme.light(),
                 locale: const Locale('ko', 'KR'),
                 routerConfig: r.watch(routerProvider),
               );

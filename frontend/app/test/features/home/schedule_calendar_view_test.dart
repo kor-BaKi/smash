@@ -21,7 +21,6 @@ import 'package:app/features/home/schedule_calendar_text.dart';
 import 'package:app/features/home/widget/home_tab_scope.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -148,7 +147,7 @@ void main() {
               initial:
                   participation ??
                   ParticipationState(
-                    months: {if (data != null) monthKey(d(2026, 12, 1)): data},
+                    months: {monthKey(d(2026, 12, 1)): ?data},
                     today: today,
                   ),
               monthBuilder: monthBuilder,

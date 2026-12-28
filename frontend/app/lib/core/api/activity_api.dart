@@ -31,7 +31,7 @@ class ActivityApi {
       '/me/activities/$activityId/participation',
       data: {
         'type': type,
-        if (targetActivityId != null) 'targetActivityId': targetActivityId,
+        'targetActivityId': ?targetActivityId,
         'targetDate': ?targetDate,
       },
     );

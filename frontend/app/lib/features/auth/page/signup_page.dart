@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../home/provider/auth_provider.dart';
 import '../auth_messages.dart';
@@ -54,39 +53,36 @@ class _SignupFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: AuthMessages.signupAppBarTitle,
-          onBack: onBack,
-        ),
-        body: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(SmashSpacing.lg),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SmashStepIndicator(steps: _stepNames, current: step),
-                  const SizedBox(height: SmashSpacing.lg),
-                  Semantics(
-                    header: true,
-                    child: SmashLabel(title, style: SmashText.title),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: AuthMessages.signupAppBarTitle,
+        onBack: onBack,
+      ),
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(SmashSpacing.lg),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SmashStepIndicator(steps: _stepNames, current: step),
+                const SizedBox(height: SmashSpacing.lg),
+                Semantics(
+                  header: true,
+                  child: SmashLabel(title, style: SmashText.title),
+                ),
+                const SizedBox(height: SmashSpacing.xs),
+                SmashLabel(
+                  subtitle,
+                  style: SmashText.body.copyWith(
+                    color: SmashColors.textSecondary,
                   ),
-                  const SizedBox(height: SmashSpacing.xs),
-                  SmashLabel(
-                    subtitle,
-                    style: SmashText.body.copyWith(
-                      color: SmashColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: SmashSpacing.xl),
-                  ...children,
-                ],
-              ),
+                ),
+                const SizedBox(height: SmashSpacing.xl),
+                ...children,
+              ],
             ),
           ),
         ),

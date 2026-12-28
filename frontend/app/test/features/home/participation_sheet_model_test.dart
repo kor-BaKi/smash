@@ -145,13 +145,6 @@ void main() {
         '미응답',
       ]);
     });
-
-    test('이동 방법은 함께 이동과 혼자 이동으로 읽고, 없거나 모르면 표시하지 않는다', () {
-      expect(travelLabel('TOGETHER'), '함께 이동');
-      expect(travelLabel('ALONE'), '혼자 이동');
-      expect(travelLabel(null), isNull);
-      expect(travelLabel('SOMETHING'), isNull);
-    });
   });
 
   group('참여 쪽 목록과 칩 숫자', () {

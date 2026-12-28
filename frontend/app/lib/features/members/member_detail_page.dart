@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../../core/format/phone_format.dart';
@@ -763,25 +762,22 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     final state = ref.watch(memberDetailProvider(widget.memberId));
     final self = _n.isSelf;
     _presetOnce(state);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => _note.text.trim().isNotEmpty,
-        changes: _note,
-        busy: state.addingNote,
-        busyMessage: '메모를 저장하는 중이에요. 잠시만 기다려 주세요.',
-        message: '쓰던 메모가 사라져요.',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: '부원 정보',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          body: RefreshIndicator(
-            onRefresh: () async {
-              await _n.refresh();
-            },
-            child: _body(state, self),
-          ),
+    return SmashLeaveGuard(
+      isDirty: () => _note.text.trim().isNotEmpty,
+      changes: _note,
+      busy: state.addingNote,
+      busyMessage: '메모를 저장하는 중이에요. 잠시만 기다려 주세요.',
+      message: '쓰던 메모가 사라져요.',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: '부원 정보',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await _n.refresh();
+          },
+          child: _body(state, self),
         ),
       ),
     );

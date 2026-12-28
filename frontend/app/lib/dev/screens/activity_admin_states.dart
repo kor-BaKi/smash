@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gal/gal.dart';
 
 import '../../core/design/colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/activity_admin/activity_day_page.dart';
 import '../../features/activity_admin/activity_day_provider.dart';
 import '../../features/activity_admin/activity_photos_page.dart';
@@ -138,12 +137,9 @@ final activityDayScreenEntry = ScreenEntry(
   description:
       '임원이 한 날짜의 활동을 보고 취소와 복구, 정규와 자유 전환, 사진, 참여 현황으로 간다. 호차 배정은 운영 탭의 호차 배정 메뉴와 홈의 참여 현황 시트에서 연다. 취소와 전환은 영향을 알리는 확인 시트를 거친다. 처음에는 서버가 정한 오늘이 열린다. 서버의 오늘보다 앞선 날짜의 활동은 참여 현황과 사진만 보이고 바꿀 수 없다',
   path: '/admin/activity-day',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          ActivityDayPage(preset: ref.watch(_dayPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        ActivityDayPage(preset: ref.watch(_dayPreset)),
   ),
   states: [
     ScreenState(
@@ -385,14 +381,11 @@ final activityPhotosScreenEntry = ScreenEntry(
   description:
       '임원 전용 기록. 격자로 보고, 누르면 크게 보며 지울 수 있다. 올리기는 여러 장을 한 번에 보낸다. 지우기는 확인 시트를 거친다',
   path: '/admin/activity-photos',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => ActivityPhotosPage(
-        activityId: 1,
-        activityTitle: '12월 10일 목 1-3시',
-        preset: ref.watch(_photosPreset),
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => ActivityPhotosPage(
+      activityId: 1,
+      activityTitle: '12월 10일 목 1-3시',
+      preset: ref.watch(_photosPreset),
     ),
   ),
   states: [
@@ -449,14 +442,11 @@ final activityPhotoViewerScreenEntry = ScreenEntry(
   description:
       '사진을 크게 보고, 이전/다음으로 넘기고, 기기 갤러리(SMASH 앨범)에 원본을 저장하고, 지우기 전에 확인 시트를 거친다. 저장은 사진을 다 받은 뒤에만 누를 수 있다',
   path: '/admin/activity-photo-viewer',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => ActivityPhotoViewerPage(
-        activityId: 1,
-        initialPhotoId: 2,
-        preset: ref.watch(_photosPreset),
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => ActivityPhotoViewerPage(
+      activityId: 1,
+      initialPhotoId: 2,
+      preset: ref.watch(_photosPreset),
     ),
   ),
   states: [
@@ -653,8 +643,7 @@ final attendanceScreenEntry = ScreenEntry(
   description:
       '임원이 보장 기간을 고르고 조별 충족, 남은 횟수(끝난 기간이면 미달), 타조참 기록을 본다 (읽기 전용). 남은 횟수가 많은 순, 같으면 이름순이고 학번은 보이지 않는다',
   path: '/admin/attendance-status',
-  builder: (_) =>
-      Theme(data: AppTheme.dark(), child: const AttendanceStatusPage()),
+  builder: (_) => const AttendanceStatusPage(),
   states: [
     ScreenState(
       '조별: 진행 중 (미달이라고 하지 않음)',

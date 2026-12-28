@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/schedule_admin/schedule_admin_page.dart';
 import '../../features/schedule_admin/schedule_messages.dart';
 import '../../features/schedule_admin/schedule_provider.dart';
@@ -53,12 +51,8 @@ final scheduleAdminScreenEntry = ScreenEntry(
   description:
       '월~금 × 1-3시/3-5시 칸마다 매일 자정 자동 생성을 켜고 끈다. 칸에 "켜짐/꺼짐" 글자와 표시가 함께 있고, 조가 없는 칸은 "조가 아직 없어요"가 보인다(꺼져 있으면 켤 수 없고, 켜져 있으면 끌 수 있으며 경고). 서버 값과 다르면 하단 저장 바가 켜진다. 끄는 칸이 있으면 저장 전에 확인 시트. 오류는 코드별 문구를 토스트와 화면 안에 함께 보인다. 실기기에서 저장을 누르면 실제 활동 생성에 영향이 있으니 갤러리의 장면으로 확인한다',
   path: '/admin/schedule',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          ScheduleAdminPage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => ScheduleAdminPage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('불러오는 중', overrides: _o()),

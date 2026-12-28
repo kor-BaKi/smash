@@ -11,7 +11,7 @@ import '../../push/push_state.dart';
 import '../widget/home_tab_scope.dart';
 import 'schedule_tab.dart';
 
-/// 홈 하단 탭. 부원은 홈, 일정, 내 정보 3개이고 운영진은 일정 다음에 "운영" 탭이 하나 더 있다 (4개, 내 정보는 항상 마지막).
+/// 홈 하단 탭. 부원은 홈, 일정, 내 정보 3개이고 임원은 일정 다음에 "운영" 탭이 하나 더 있다 (4개, 내 정보는 항상 마지막).
 /// 투표 목록은 홈 머리말의 투표 아이콘과 운영 탭의 "투표 관리"로 닿는다.
 enum HomeTab {
   home('홈', Icons.home_outlined, Icons.home),
@@ -29,7 +29,7 @@ enum HomeTab {
       SmashNavDestination(label: label, icon: icon, selectedIcon: selectedIcon);
 }
 
-/// 역할에 따른 탭 목록: 부원 3개(홈, 일정, 내 정보), 운영진 4개(홈, 일정, 운영, 내 정보)
+/// 역할에 따른 탭 목록: 부원 3개(홈, 일정, 내 정보), 임원 4개(홈, 일정, 운영, 내 정보)
 List<HomeTab> homeTabsFor({required bool isAdmin}) => [
   HomeTab.home,
   HomeTab.schedule,
@@ -41,8 +41,7 @@ List<HomeTab> homeTabsFor({required bool isAdmin}) => [
 typedef HomeTabBuilder =
     Widget Function(BuildContext context, HomeTab tab, UserInfo user);
 
-/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 일정(달력), 운영, 내 정보 모두 새 디자인이다.
-/// 정산은 S3c에서 새로 만든다.
+/// 탭 안쪽 화면. 홈(활동, 투표, 호차), 일정(달력), 운영, 내 정보
 Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
     HomeTab.home => const HomeTabView(),
@@ -59,7 +58,7 @@ Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
 ///   나머지 탭(홈, 운영, 내 정보)은 지금 탭의 내용만 만들고, 갔다 오면 처음부터 다시 불러온다
 /// - 상단 앱바는 없다. 각 탭 화면이 큰 제목을 그리고, 스크롤하면 작은 상단 바로 바뀐다 (홈은 인사말이 큰 제목이다).
 ///   모두 첫 화면이라 뒤로 가기 화살표가 없다
-/// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(운영진 → 회원) 홈으로 돌아간다
+/// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(임원 → 부원) 홈으로 돌아간다
 /// - 키보드가 올라오면 탭 막대를 숨긴다
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({
@@ -142,7 +141,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final tabs = homeTabsFor(isAdmin: user.isAdmin);
-    // 선택한 탭이 목록에서 사라졌으면(운영진 → 회원) 홈으로 돌아간다
+    // 선택한 탭이 목록에서 사라졌으면(임원 → 부원) 홈으로 돌아간다
     if (!tabs.contains(_selected)) _selected = HomeTab.home;
 
     // 제목은 각 탭 화면이 큰 제목으로 그린다 ([SmashLargeTitlePage]): 상태 표시줄 영역도 탭이 맡는다

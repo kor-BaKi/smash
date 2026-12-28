@@ -1,7 +1,7 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:async';
 
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
@@ -73,7 +73,7 @@ void main() {
           pollProvider.overrideWith((r) => polls),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           home: PollDetailPage(pollId: 1, preset: preset),
         ),
       ),

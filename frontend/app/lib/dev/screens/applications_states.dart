@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/applications/application_detail_page.dart';
 import '../../features/applications/application_detail_provider.dart';
 import '../../features/applications/application_models.dart';
@@ -152,12 +150,9 @@ final applicationsScreenEntry = ScreenEntry(
   description:
       '임원이 지원서를 처리 대기, 합격, 불합격으로 나눠 보고, 이름이나 학번으로 찾고, 열어서 처리한다. 처리 대기 수와 전체 합격 입구가 위쪽에 있고, 전체 합격은 확인 시트에서 "N명이 합격하고 M명은 이미 부원이라 건너뛴다"를 알린다. 지원 접수 열기와 마감, 엑셀 내보내기도 여기에 있다',
   path: '/admin/applications',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          ApplicationsPage(preset: ref.watch(_listPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        ApplicationsPage(preset: ref.watch(_listPreset)),
   ),
   states: [
     ScreenState(
@@ -449,13 +444,10 @@ final applicationReviewScreenEntry = ScreenEntry(
   description:
       '지원자 정보, 질문 답변, 임원 메모, 현재 상태에 맞는 처리 단추. 합격, 불합격, 불합격 취소는 영향을 알리는 확인 시트를 거친다. 이미 부원이면 합격이 막히고 이유가 보인다. 메모를 쓰는 중에 나가면 확인을 받는다',
   path: '/admin/application',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => ApplicationReviewPage(
-        applicationId: 1,
-        preset: ref.watch(_reviewPreset),
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => ApplicationReviewPage(
+      applicationId: 1,
+      preset: ref.watch(_reviewPreset),
     ),
   ),
   states: [

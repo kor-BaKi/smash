@@ -5,13 +5,7 @@ import 'api_client.dart';
 class ApplicationApi {
   static final Dio _dio = ApiClient.instance;
 
-  // 현재 폼 조회 (임원)
-  static Future<Map<String, dynamic>> getForm() async {
-    final response = await _dio.get('/admin/application-form');
-    return response.data['data'];
-  }
-
-  // 현재 폼 조회 (임원) + 응답 머리글(서버의 오늘을 알려고 쓴다). 경로는 getForm과 같다
+  // 현재 폼 조회 (임원) + 응답 머리글(서버의 오늘을 알려고 쓴다)
   static Future<Response<dynamic>> getFormResponse() async {
     return _dio.get('/admin/application-form');
   }

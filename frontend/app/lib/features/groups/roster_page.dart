@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../members/member_detail_page.dart';
@@ -163,15 +162,12 @@ class _GroupRosterPageState extends ConsumerState<GroupRosterPage> {
   @override
   Widget build(BuildContext context) {
     final members = ref.watch(membersProvider);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '조 편성표',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: _body(members),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '조 편성표',
+        onBack: () => Navigator.of(context).maybePop(),
       ),
+      body: _body(members),
     );
   }
 }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../home/provider/auth_provider.dart';
@@ -622,34 +621,31 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
     final myId = ref.watch(authProvider.select((s) => s.user?.id));
     _openPresetOnce(state);
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => ref.read(transportAssignProvider).dirty,
-        busy: state.busy,
-        busyMessage: state.saving
-            ? '배정을 저장하는 중이에요. 잠시만 기다려 주세요.'
-            : '호차 배정을 지우는 중이에요. 잠시만 기다려 주세요.',
-        message: '저장하지 않은 배정이 사라져요.',
-        stayLabel: '계속 배정하기',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: '호차 배정',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          bottom: _bottom(state),
-          body: RefreshIndicator(
-            onRefresh: _notifier.refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                SmashSpacing.md,
-                SmashSpacing.md,
-                SmashSpacing.md,
-                SmashSpacing.lg,
-              ),
-              children: _body(state, myId),
+    return SmashLeaveGuard(
+      isDirty: () => ref.read(transportAssignProvider).dirty,
+      busy: state.busy,
+      busyMessage: state.saving
+          ? '배정을 저장하는 중이에요. 잠시만 기다려 주세요.'
+          : '호차 배정을 지우는 중이에요. 잠시만 기다려 주세요.',
+      message: '저장하지 않은 배정이 사라져요.',
+      stayLabel: '계속 배정하기',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: '호차 배정',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        bottom: _bottom(state),
+        body: RefreshIndicator(
+          onRefresh: _notifier.refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(
+              SmashSpacing.md,
+              SmashSpacing.md,
+              SmashSpacing.md,
+              SmashSpacing.lg,
             ),
+            children: _body(state, myId),
           ),
         ),
       ),

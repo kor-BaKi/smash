@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter_file_saver/flutter_file_saver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -458,6 +457,3 @@ final applicationsProvider =
     StateNotifierProvider.autoDispose<ApplicationsNotifier, ApplicationsState>(
       (ref) => ApplicationsNotifier(),
     );
-
-int? applicationStatusCode(Object error) =>
-    error is DioException ? error.response?.statusCode : null;

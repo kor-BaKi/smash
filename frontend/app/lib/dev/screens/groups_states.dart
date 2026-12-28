@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/groups/group_detail_page.dart';
 import '../../features/groups/group_messages.dart';
@@ -102,11 +100,8 @@ final groupsScreenEntry = ScreenEntry(
   description:
       '조 목록: 위에 요약("전체 N명")과 조 카드(조 이름, 인원, 조장, 부조장). 인원은 부원 목록과 같은 숫자이다. 조 만들기는 요일×시간대를 고르는 시트이고 한 번 만든 조는 지울 수 없다. 조를 누르면 조 상세로 간다',
   path: '/admin/groups',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => GroupsPage(preset: ref.watch(_listPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => GroupsPage(preset: ref.watch(_listPreset)),
   ),
   states: [
     ScreenState('기본 (조 4개)', overrides: _overrides(_ready())),
@@ -217,12 +212,9 @@ final groupDetailScreenEntry = ScreenEntry(
   description:
       '조 이름과 인원, 조장과 부조장(지정, 바꾸기, 해제 아이콘), 조원 목록(조에서 빼기 아이콘, 탭하면 부원 상세). 조장과 부조장은 활동 중인 임원만 맡는다. 해제와 조에서 빼기는 확인 시트를 거친다',
   path: '/admin/groups/detail',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          GroupDetailPage(groupId: 1, preset: ref.watch(_detailPreset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        GroupDetailPage(groupId: 1, preset: ref.watch(_detailPreset)),
   ),
   states: [
     ScreenState('기본 (조장과 부조장 있음, 조원 4명)', overrides: _d(_ready())),

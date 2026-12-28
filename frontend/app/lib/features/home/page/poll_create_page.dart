@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../provider/poll_provider.dart';
@@ -48,10 +47,10 @@ const pollInvalidCloseTimeCode = 'INVALID_CLOSE_TIME';
 
 /// 투표 만들기 (임원, 쌓이는 화면).
 ///
-/// 입력 규칙은 예전 화면과 같다: 제목은 비면 안 되고, 선택지는 비어 있지 않은 것이 2개 이상이어야 하며(선택지는 2개부터 지울 수 없다),
+/// 입력 규칙: 제목은 비면 안 되고, 선택지는 비어 있지 않은 것이 2개 이상이어야 하며(선택지는 2개부터 지울 수 없다),
 /// 설명은 선택이다. 마감 시각은 "마감 시간 설정"을 켰을 때 고른 값을 보내고, 끄면 보내지 않는다(임원이 직접 종료).
 /// 서버에 보내는 값(제목, 설명, 기명 여부, 마감 시각, 선택지, 알림 여부)도 그대로다.
-/// 입력이 잘못되면 예전의 스낵바 대신 해당 입력창 아래에 알린다.
+/// 입력이 잘못되면 해당 입력창 아래에 알린다.
 ///
 /// - **마감 시간 설정을 켰는데 시각이 비어 있으면** 등록하지 않고 마감 시각 칸 아래에 "마감 시각을 골라 주세요."를 알리며
 ///   그 칸이 보이도록 스크롤한다 (오류 문구는 스크린리더가 바로 읽는다). 스위치를 끄면 오류가 사라지고 마감 없이 등록된다
@@ -151,7 +150,7 @@ class _PollCreatePageState extends ConsumerState<PollCreatePage> {
     });
   }
 
-  /// 마감 시각을 고를 수 있는 범위: 오늘부터 2030년까지 (예전 화면과 같다. 오늘 안의 시각은 고를 수 있다)
+  /// 마감 시각을 고를 수 있는 범위: 오늘부터 2030년까지 (오늘 안의 시각은 고를 수 있다)
   SmashDateTimeConstraints _deadlineConstraints() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -246,164 +245,159 @@ class _PollCreatePageState extends ConsumerState<PollCreatePage> {
     final submitting = state.isSubmitting;
     final serverError = state.errorMessage;
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => _isDirty,
-        changes: Listenable.merge([
-          _titleController,
-          _descController,
-          ..._optionControllers,
-        ]),
-        busy: submitting,
-        busyMessage: '투표를 등록하는 중이에요. 잠시만 기다려 주세요.',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: '투표 만들기',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              SmashTextField(
-                label: '제목',
-                hint: '투표 제목을 입력해 주세요',
-                controller: _titleController,
-                errorText: _titleError,
-                textInputAction: TextInputAction.next,
-                onChanged: (_) {
-                  if (_titleError != null) setState(() => _titleError = null);
-                },
-              ),
-              const SizedBox(height: SmashSpacing.md),
-              SmashTextField(
-                label: '설명 (선택)',
-                hint: '투표에 대한 설명을 입력해 주세요',
-                controller: _descController,
-                maxLines: 3,
-                minLines: 3,
-                keyboardType: TextInputType.multiline,
-              ),
-              const SizedBox(height: SmashSpacing.lg),
-              const Padding(
-                padding: EdgeInsets.only(bottom: SmashSpacing.sm),
-                child: SmashLabel('선택지', style: SmashText.heading),
-              ),
-              for (var i = 0; i < _optionControllers.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: SmashTextField(
-                          label: '선택지 ${i + 1}',
-                          hint: '선택지를 입력해 주세요',
-                          controller: _optionControllers[i],
-                          textInputAction: TextInputAction.next,
-                          onChanged: (_) {
-                            if (_optionsError != null) {
-                              setState(() => _optionsError = null);
-                            }
-                          },
-                        ),
-                      ),
-                      if (_optionControllers.length > 2)
-                        Padding(
-                          padding: const EdgeInsets.only(left: SmashSpacing.xs),
-                          child: SmashIconButton(
-                            icon: Icons.close,
-                            semanticLabel: '선택지 ${i + 1} 지우기',
-                            onPressed: () => _removeOption(i),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              if (_optionsError != null) ...[
-                SmashInlineNotice(
-                  tone: SmashNoticeTone.danger,
-                  message: _optionsError!,
-                ),
-                const SizedBox(height: SmashSpacing.sm),
-              ],
-              SmashButton(
-                label: '선택지 추가',
-                icon: Icons.add,
-                variant: SmashButtonVariant.secondary,
-                size: SmashButtonSize.medium,
-                onPressed: _addOption,
-              ),
-              const SizedBox(height: SmashSpacing.lg),
-              SmashPanel(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SmashSpacing.md,
-                ),
-                child: Column(
+    return SmashLeaveGuard(
+      isDirty: () => _isDirty,
+      changes: Listenable.merge([
+        _titleController,
+        _descController,
+        ..._optionControllers,
+      ]),
+      busy: submitting,
+      busyMessage: '투표를 등록하는 중이에요. 잠시만 기다려 주세요.',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: '투표 만들기',
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            SmashTextField(
+              label: '제목',
+              hint: '투표 제목을 입력해 주세요',
+              controller: _titleController,
+              errorText: _titleError,
+              textInputAction: TextInputAction.next,
+              onChanged: (_) {
+                if (_titleError != null) setState(() => _titleError = null);
+              },
+            ),
+            const SizedBox(height: SmashSpacing.md),
+            SmashTextField(
+              label: '설명 (선택)',
+              hint: '투표에 대한 설명을 입력해 주세요',
+              controller: _descController,
+              maxLines: 3,
+              minLines: 3,
+              keyboardType: TextInputType.multiline,
+            ),
+            const SizedBox(height: SmashSpacing.lg),
+            const Padding(
+              padding: EdgeInsets.only(bottom: SmashSpacing.sm),
+              child: SmashLabel('선택지', style: SmashText.heading),
+            ),
+            for (var i = 0; i < _optionControllers.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    SmashSwitchRow(
-                      label: '익명 투표',
-                      description: '누가 무엇을 골랐는지 숨겨져요.',
-                      value: _isAnonymous,
-                      onChanged: (v) => setState(() => _isAnonymous = v),
+                    Expanded(
+                      child: SmashTextField(
+                        label: '선택지 ${i + 1}',
+                        hint: '선택지를 입력해 주세요',
+                        controller: _optionControllers[i],
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) {
+                          if (_optionsError != null) {
+                            setState(() => _optionsError = null);
+                          }
+                        },
+                      ),
                     ),
-                    const Divider(height: 1),
-                    SmashSwitchRow(
-                      label: '마감 시간 설정',
-                      description: '끄면 임원이 직접 종료해요.',
-                      value: _hasDeadline,
-                      onChanged: (v) => setState(() {
-                        _hasDeadline = v;
-                        // 끄면 마감 시각 오류는 사라지고 마감 없이 등록된다
-                        if (!v) _closedAtError = null;
-                      }),
-                    ),
-                    if (_hasDeadline) ...[
+                    if (_optionControllers.length > 2)
                       Padding(
-                        key: _closedAtKey,
-                        padding: const EdgeInsets.only(bottom: SmashSpacing.md),
-                        child: SmashDateTimeField(
-                          label: '마감 시각',
-                          value: _closedAt,
-                          errorText: _closedAtError,
-                          constraints: _deadlineConstraints,
-                          pickerTitle: '마감 시각',
-                          onChanged: (choice) => setState(() {
-                            _closedAt = choice.value;
-                            _closedAtError = null;
-                          }),
+                        padding: const EdgeInsets.only(left: SmashSpacing.xs),
+                        child: SmashIconButton(
+                          icon: Icons.close,
+                          semanticLabel: '선택지 ${i + 1} 지우기',
+                          onPressed: () => _removeOption(i),
                         ),
                       ),
-                    ],
-                    const Divider(height: 1),
-                    SmashSwitchRow(
-                      label: '알림 보내기',
-                      description: '전체 부원에게 새 투표 알림을 보내요.',
-                      value: _sendNotification,
-                      onChanged: (v) => setState(() => _sendNotification = v),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: SmashSpacing.lg),
-              // 마감 시각 거절은 마감 시각 칸 아래에 알린다 (칸이 보이지 않으면 일반 안내로 알린다)
-              if (serverError != null &&
-                  !(state.createErrorCode == pollInvalidCloseTimeCode &&
-                      _closeRejectedShown)) ...[
-                const SmashInlineNotice(
-                  tone: SmashNoticeTone.danger,
-                  message: '투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
-                ),
-                const SizedBox(height: SmashSpacing.md),
-              ],
-              SmashButton(
-                label: '등록',
-                isLoading: submitting,
-                onPressed: submitting ? null : _submit,
+            if (_optionsError != null) ...[
+              SmashInlineNotice(
+                tone: SmashNoticeTone.danger,
+                message: _optionsError!,
               ),
+              const SizedBox(height: SmashSpacing.sm),
             ],
-          ),
+            SmashButton(
+              label: '선택지 추가',
+              icon: Icons.add,
+              variant: SmashButtonVariant.secondary,
+              size: SmashButtonSize.medium,
+              onPressed: _addOption,
+            ),
+            const SizedBox(height: SmashSpacing.lg),
+            SmashPanel(
+              padding: const EdgeInsets.symmetric(horizontal: SmashSpacing.md),
+              child: Column(
+                children: [
+                  SmashSwitchRow(
+                    label: '익명 투표',
+                    description: '누가 무엇을 골랐는지 숨겨져요.',
+                    value: _isAnonymous,
+                    onChanged: (v) => setState(() => _isAnonymous = v),
+                  ),
+                  const Divider(height: 1),
+                  SmashSwitchRow(
+                    label: '마감 시간 설정',
+                    description: '끄면 임원이 직접 종료해요.',
+                    value: _hasDeadline,
+                    onChanged: (v) => setState(() {
+                      _hasDeadline = v;
+                      // 끄면 마감 시각 오류는 사라지고 마감 없이 등록된다
+                      if (!v) _closedAtError = null;
+                    }),
+                  ),
+                  if (_hasDeadline) ...[
+                    Padding(
+                      key: _closedAtKey,
+                      padding: const EdgeInsets.only(bottom: SmashSpacing.md),
+                      child: SmashDateTimeField(
+                        label: '마감 시각',
+                        value: _closedAt,
+                        errorText: _closedAtError,
+                        constraints: _deadlineConstraints,
+                        pickerTitle: '마감 시각',
+                        onChanged: (choice) => setState(() {
+                          _closedAt = choice.value;
+                          _closedAtError = null;
+                        }),
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 1),
+                  SmashSwitchRow(
+                    label: '알림 보내기',
+                    description: '전체 부원에게 새 투표 알림을 보내요.',
+                    value: _sendNotification,
+                    onChanged: (v) => setState(() => _sendNotification = v),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: SmashSpacing.lg),
+            // 마감 시각 거절은 마감 시각 칸 아래에 알린다 (칸이 보이지 않으면 일반 안내로 알린다)
+            if (serverError != null &&
+                !(state.createErrorCode == pollInvalidCloseTimeCode &&
+                    _closeRejectedShown)) ...[
+              const SmashInlineNotice(
+                tone: SmashNoticeTone.danger,
+                message: '투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+              ),
+              const SizedBox(height: SmashSpacing.md),
+            ],
+            SmashButton(
+              label: '등록',
+              isLoading: submitting,
+              onPressed: submitting ? null : _submit,
+            ),
+          ],
         ),
       ),
     );

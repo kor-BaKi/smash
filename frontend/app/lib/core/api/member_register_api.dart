@@ -18,21 +18,10 @@ class MemberRegisterApi {
       data: {
         'name': name,
         'studentNo': studentNo,
-        if (department != null) 'department': department,
-        if (phone != null) 'phone': phone,
-        if (joinTerm != null) 'joinTerm': joinTerm,
+        'department': ?department,
+        'phone': ?phone,
+        'joinTerm': ?joinTerm,
       },
-    );
-    return response.data['data'];
-  }
-
-  // 대량 등록
-  static Future<Map<String, dynamic>> registerBulk(
-    List<Map<String, String>> members,
-  ) async {
-    final response = await _dio.post(
-      '/admin/members/bulk',
-      data: {'members': members},
     );
     return response.data['data'];
   }
@@ -112,10 +101,7 @@ class MemberRegisterApi {
   }) async {
     await _dio.patch(
       '/admin/members/$userId/info',
-      data: {
-        if (department != null) 'department': department,
-        if (phone != null) 'phone': phone,
-      },
+      data: {'department': ?department, 'phone': ?phone},
     );
   }
 

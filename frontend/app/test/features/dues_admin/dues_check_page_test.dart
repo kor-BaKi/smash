@@ -1,9 +1,9 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:async';
 import 'dart:ui' show CheckedState;
 
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/storage/dues_filter_storage.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_dues_admin.dart';
 import 'package:app/dev/screens/fake_semester_admin.dart';
@@ -66,7 +66,7 @@ void main() {
             ),
           ),
         ],
-        child: MaterialApp(theme: AppTheme.dark(), home: page),
+        child: MaterialApp(theme: SmashTheme.light(), home: page),
       ),
     );
     await t.pumpAndSettle();

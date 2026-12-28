@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../groups/group_models.dart';
 import '../home/provider/auth_provider.dart';
@@ -327,35 +326,32 @@ class _AvailabilityPageState extends ConsumerState<AvailabilityPage> {
     final assigned = state.assigned || hasGroup;
     final showBar =
         !assigned && state.phase == FormPhase.ready && state.groups.isNotEmpty;
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () =>
-            !assigned && state.phase == FormPhase.ready && state.changed,
-        busy: state.submitting,
-        busyMessage: '제출하는 중이에요. 잠시만 기다려 주세요.',
-        message: AvailabilityMessages.leaveMessage,
-        stayLabel: '계속 고르기',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: AvailabilityMessages.title,
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          bottom: showBar
-              ? SmashBottomBar(
-                  child: SmashButton(
-                    label: state.hasSubmittedBefore
-                        ? AvailabilityMessages.save
-                        : AvailabilityMessages.submit,
-                    isLoading: state.submitting,
-                    onPressed: state.canSubmit ? _submit : null,
-                  ),
-                )
-              : null,
-          body: ListView(
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [_body(state, assigned)],
-          ),
+    return SmashLeaveGuard(
+      isDirty: () =>
+          !assigned && state.phase == FormPhase.ready && state.changed,
+      busy: state.submitting,
+      busyMessage: '제출하는 중이에요. 잠시만 기다려 주세요.',
+      message: AvailabilityMessages.leaveMessage,
+      stayLabel: '계속 고르기',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: AvailabilityMessages.title,
+          onBack: () => Navigator.of(context).maybePop(),
+        ),
+        bottom: showBar
+            ? SmashBottomBar(
+                child: SmashButton(
+                  label: state.hasSubmittedBefore
+                      ? AvailabilityMessages.save
+                      : AvailabilityMessages.submit,
+                  isLoading: state.submitting,
+                  onPressed: state.canSubmit ? _submit : null,
+                ),
+              )
+            : null,
+        body: ListView(
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [_body(state, assigned)],
         ),
       ),
     );

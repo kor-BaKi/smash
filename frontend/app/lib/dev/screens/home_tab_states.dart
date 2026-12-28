@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/availability/availability_remote.dart';
 import '../../features/home/model/activity_model.dart';
@@ -162,14 +160,14 @@ const _slot1 = '수 1-3시';
 const _slot2 = '수 3-5시';
 
 /// 홈 탭 (D4): 머리말, 조 미배정 안내, 오늘 활동 카드들(시간대 순, 모두 보임), 진행 중인 투표(최신 2개와 더 보기).
-/// 서버 없이 가짜 활동과 투표로 뜬다. 이월 시트, 이동 방법 시트, 호차 영역은 "홈 시트와 호차 (S3b-2)" 항목에서 본다. 정산(택시비 정산 화면)은 S3c에서 새로 만든다.
+/// 서버 없이 가짜 활동과 투표로 뜬다. 이월 시트, 이동 방법 시트, 호차 영역은 "홈 시트와 호차 (S3b-2)" 항목에서 본다. 정산은 "택시 정산 (S3c)" 항목에서 본다.
 /// 마감은 서버 값으로만 바뀐다. 취소된 활동은 서버가 오늘 목록에 주지 않으므로 상태가 없다.
 final homeTabScreenEntry = ScreenEntry(
   name: '홈 탭 (D4)',
   description:
       '머리말(날짜, 인사), 조 미배정 안내, 오늘 활동 카드(시간대 순 정렬, 내 조 배지, 응답 종류별 표시, 마감 전과 후), 진행 중인 투표(0, 1, 2개와 더 보기), 임원 홈, 활동 없는 날, 불러오기 중과 실패. 마감은 서버 값으로만 바뀐다',
   path: '/home',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const HomePage()),
+  builder: (_) => const HomePage(),
   stubPaths: const ['/login'],
   states: [
     ScreenState(
@@ -230,7 +228,7 @@ final homeTabScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
-      '응답함: 참여, 호차 배정됨 (임시로 새 모양만 입힌 호차 영역)',
+      '응답함: 참여, 호차 배정됨 (호차 영역)',
       overrides: _overrides(
         galleryMemberWithGroup,
         activities: [

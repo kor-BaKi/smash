@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/attendance_model.dart';
@@ -439,20 +438,17 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
       );
     });
     final st = ref.watch(attendanceViewProvider);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '출석 현황',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _n.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: _content(st),
-          ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '출석 현황',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _n.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: _content(st),
         ),
       ),
     );

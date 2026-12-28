@@ -29,6 +29,8 @@ Future<T?> showSmashSheet<T>({
     enableDrag: enableDrag,
     backgroundColor: Colors.transparent,
     elevation: 0,
+    // 둥근 모서리는 SmashSheetFrame이 자른다. 테마의 clipBehavior까지 쓰면 모서리가 두 번 잘려 가장자리가 어두워진다
+    clipBehavior: Clip.none,
     barrierColor: SmashColors.scrim,
     sheetAnimationStyle: AnimationStyle(
       duration: SmashMotion.slow,

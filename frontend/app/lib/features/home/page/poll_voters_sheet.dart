@@ -119,8 +119,11 @@ class _PollVotersSheetState extends State<_PollVotersSheet> {
             child: ListView.separated(
               key: ValueKey('voters-${option.id}'),
               itemCount: names.length,
-              separatorBuilder: (_, _) =>
-                  const Divider(height: 1, color: SmashColors.line),
+              separatorBuilder: (_, _) => const Divider(
+                height: 1,
+                thickness: 0.5,
+                color: SmashColors.line,
+              ),
               itemBuilder: (context, index) =>
                   _VoterRow(name: names[index], mine: index == myIndex),
             ),

@@ -441,7 +441,7 @@ void main() {
         'assignMember 17 2',
         'assignMember 16 3',
       ]);
-      expect(o.allSaved, isTrue);
+      expect((o.ok, o.directFailed), (true, 0));
       expect(o.autoCount, 5);
       expect(o.directSaved, 2);
       expect(n.state.confirmedCount, 7);
@@ -472,7 +472,7 @@ void main() {
       n.chooseDirect(17, 2);
       remote.assignErrorByUser[16] = response(409, 'MEMBER_NOT_ACTIVE');
       final o = await n.confirm();
-      expect(o.allSaved, isFalse);
+      expect(o.directFailed, greaterThan(0));
       expect(o.directSaved, 1);
       expect(o.directFailed, 1);
       expect(o.directKind, GroupErrorKind.notActive);
@@ -509,7 +509,7 @@ void main() {
       n.chooseDirect(16, 3);
       remote.assignErrorByUser[16] = network();
       final o = await n.confirm();
-      expect(o.allSaved, isTrue);
+      expect((o.ok, o.directFailed), (true, 0));
       expect(n.state.confirmedDirect, 1);
       expect(n.state.leftover.map((u) => u.userId), [17]);
     });

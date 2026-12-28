@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../../core/format/phone_format.dart';
@@ -542,22 +541,19 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
       );
     }
 
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashLeaveGuard(
-        isDirty: () => _memo.text.trim().isNotEmpty,
-        changes: _memo,
-        busy: state.addingMemo,
-        busyMessage: '메모를 저장하는 중이에요. 잠시만 기다려 주세요.',
-        message: '쓰던 메모가 사라져요.',
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: r == null ? '지원서' : '${r.name} 지원서',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          bottom: r == null ? null : _bottomBar(state, r),
-          body: RefreshIndicator(onRefresh: () => _n.refresh(), child: body),
+    return SmashLeaveGuard(
+      isDirty: () => _memo.text.trim().isNotEmpty,
+      changes: _memo,
+      busy: state.addingMemo,
+      busyMessage: '메모를 저장하는 중이에요. 잠시만 기다려 주세요.',
+      message: '쓰던 메모가 사라져요.',
+      child: SmashScaffold(
+        appBar: SmashAppBar(
+          title: r == null ? '지원서' : '${r.name} 지원서',
+          onBack: () => Navigator.of(context).maybePop(),
         ),
+        bottom: r == null ? null : _bottomBar(state, r),
+        body: RefreshIndicator(onRefresh: () => _n.refresh(), child: body),
       ),
     );
   }

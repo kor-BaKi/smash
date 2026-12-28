@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/invite_code_admin/invite_code_messages.dart';
 import '../../features/invite_code_admin/invite_code_page.dart';
 import '../../features/invite_code_admin/invite_code_provider.dart';
@@ -45,12 +43,9 @@ final inviteCodeScreenEntry = ScreenEntry(
   description:
       '모든 가입자가 가입할 때 입력하는 공용 코드 하나를 본다. 코드는 항상 보이고 4글자씩 끊어 보이며, "복사"는 끊김 없는 원래 코드를 복사한다(꺼져 있어도 된다). 상태 칩("사용 중"/"꺼져 있어요")과 스위치로 켜고 끄고(바로 저장, 실패하면 되돌림), "코드 다시 만들기"는 확인 시트를 거친다(이전 코드는 바로 쓸 수 없게 되고 꺼 둔 코드도 켜진다). 오류는 코드별 문구를 토스트와 화면(시트) 안에 함께 보인다. 실기기에서 "다시 만들기"를 누르면 실제 운영 가입코드가 바뀐다. 갤러리의 장면은 서버에 쓰지 않는다',
   path: '/admin/invite-code',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          InviteCodeAdminPage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        InviteCodeAdminPage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('불러오는 중', overrides: _o()),

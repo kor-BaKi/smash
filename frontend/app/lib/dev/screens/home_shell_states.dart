@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/design/tokens.dart';
 import '../../features/dues_admin/dues_admin_remote.dart';
 import '../../features/semester_admin/semester_admin_remote.dart';
 import '../../features/auth/model/auth_model.dart';
@@ -34,57 +34,34 @@ final _adminSectionsProvider = Provider<List<AdminMenuSection>>(
   (ref) => _stubAdminSections,
 );
 
-/// 옛 화면(어두운 화면, 자기 Scaffold와 AppBar)을 흉내 낸 임시 화면.
-/// 홈 셸 안에서 옛 화면이 어떻게 보이는지 확인하려는 것이고, 화면이 새 디자인으로 바뀌면(S3b~S8) 필요 없어진다.
-class _OldStylePage extends StatelessWidget {
-  const _OldStylePage(this.title, {this.withAppBar = true, this.actions});
+/// 서버 없이 보려고 실제 화면 대신 여는 임시 화면
+class _StubPage extends StatelessWidget {
+  const _StubPage(this.title);
 
   final String title;
 
-  /// 옛 투표 화면처럼 자기 앱바(제목, 임원의 + 버튼)를 가진 모양인지. 옛 달력 화면은 앱바가 없고 머리글만 있다
-  final bool withAppBar;
-  final List<Widget>? actions;
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: withAppBar ? AppBar(title: Text(title), actions: actions) : null,
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          if (!withAppBar)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.white,
-                ),
-              ),
+  Widget build(BuildContext context) => SmashScaffold(
+    appBar: SmashAppBar(
+      title: title,
+      onBack: () => Navigator.of(context).maybePop(),
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(SmashSpacing.md),
+      children: [
+        for (var i = 1; i <= 8; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+            child: SmashPanel(
+              child: SmashLabel('$title 카드 $i', style: SmashText.body),
             ),
-          for (var i = 1; i <= 8; i++)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Text(
-                '$title 옛 화면 카드 $i',
-                style: const TextStyle(color: AppColors.white),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
 }
 
-/// 내 정보 탭 안쪽 흉내: 눌러서 역할(운영진/부원)을 바꿔 탭이 4개에서 3개로(또는 반대로) 바뀌는 것을 볼 수 있다
+/// 내 정보 탭 안쪽 흉내: 눌러서 역할(임원/부원)을 바꿔 탭이 4개에서 3개로(또는 반대로) 바뀌는 것을 볼 수 있다
 class _RoleSwitchPage extends ConsumerWidget {
   const _RoleSwitchPage();
 
@@ -93,7 +70,7 @@ class _RoleSwitchPage extends ConsumerWidget {
     final user = ref.watch(authProvider).user;
     final isAdmin = user?.isAdmin ?? false;
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: SmashColors.background,
       body: Center(
         child: ElevatedButton(
           onPressed: () {
@@ -102,7 +79,7 @@ class _RoleSwitchPage extends ConsumerWidget {
               isAdmin ? FakeAuthNotifier.fakeUser : FakeAuthNotifier.fakeAdmin,
             );
           },
-          child: Text(isAdmin ? '부원으로 바꾸기' : '운영진으로 바꾸기'),
+          child: Text(isAdmin ? '부원으로 바꾸기' : '임원으로 바꾸기'),
         ),
       ),
     );
@@ -120,7 +97,7 @@ final List<AdminMenuSection> _stubAdminSections = [
             icon: item.icon,
             label: item.label,
             description: item.description,
-            builder: (_) => _OldStylePage(item.label),
+            builder: (_) => _StubPage(item.label),
           ),
       ],
     ),
@@ -186,16 +163,12 @@ List<Override> _overrides(
 final homeShellScreenEntry = ScreenEntry(
   name: '홈 셸 (S3a-1b)',
   description:
-      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날. 날짜 오른쪽의 투표 아이콘이 투표 목록을 연다), 일정 탭은 실제 달력이다 (기록 없는 달). 내 정보 탭 안쪽만 임시 화면이다',
+      '하단 탭(부원은 홈, 일정, 내 정보 / 임원은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날. 날짜 오른쪽의 투표 아이콘이 투표 목록을 연다), 일정 탭은 실제 달력이다 (기록 없는 달). 내 정보 탭 안쪽만 임시 화면이다',
   path: '/home',
-  // 실제 앱처럼 앱 전체 테마는 옛 어두운 테마다
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => HomePage(
-        initialTab: ref.watch(_initialTabProvider),
-        tabBuilder: _galleryTab,
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => HomePage(
+      initialTab: ref.watch(_initialTabProvider),
+      tabBuilder: _galleryTab,
     ),
   ),
   stubPaths: const ['/login'],
@@ -217,7 +190,7 @@ final homeShellScreenEntry = ScreenEntry(
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(
-      '내 정보 탭 (옛 설정 화면 흉내)',
+      '내 정보 탭 (임시 화면)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.profile),
     ),
     ScreenState(
@@ -241,7 +214,7 @@ AdminMenuSection _section(
         icon: icon,
         label: label,
         description: description,
-        builder: (_) => _OldStylePage(label),
+        builder: (_) => _StubPage(label),
       ),
   ],
 );
@@ -251,15 +224,12 @@ AdminMenuSection _section(
 final adminTabScreenEntry = ScreenEntry(
   name: '운영 탭 (D5)',
   description:
-      '운영진의 운영 탭. 쓰는 때에 따른 3구역(평소 관리 / 부원 모집 / 학기 준비)의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 눌러서 옛 화면(임시 화면)이 열린다',
+      '임원의 운영 탭. 쓰는 때에 따른 3구역(평소 관리 / 부원 모집 / 학기 준비)의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 누르면 임시 화면이 열린다',
   path: '/home',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) => HomePage(
-        initialTab: ref.watch(_initialTabProvider),
-        tabBuilder: _galleryTab,
-      ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) => HomePage(
+      initialTab: ref.watch(_initialTabProvider),
+      tabBuilder: _galleryTab,
     ),
   ),
   stubPaths: const ['/login'],

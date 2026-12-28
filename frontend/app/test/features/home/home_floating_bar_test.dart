@@ -1,6 +1,6 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
@@ -86,7 +86,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           locale: const Locale('ko', 'KR'),
           builder: (context, app) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -110,17 +110,6 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
       await tester.pumpAndSettle();
-    }
-  }
-
-  /// 옛 화면은 이 검사와 상관없는 넘침(옛 달력, 옛 설정의 큰 글자)이 있을 수 있어 오류를 따로 모은다
-  Future<void> ignoringLegacyErrors(Future<void> Function() body) async {
-    final original = FlutterError.onError;
-    FlutterError.onError = (_) {};
-    try {
-      await body();
-    } finally {
-      FlutterError.onError = original;
     }
   }
 

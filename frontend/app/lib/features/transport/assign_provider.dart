@@ -505,10 +505,6 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
     );
   }
 
-  void dismissConflict() {
-    state = state.copyWith(conflict: false, clearConflictMessage: true);
-  }
-
   // ------------------------------------------------------------ 저장과 초기화
 
   /// 서버가 준 한글 문구 (없으면 중앙 문구)

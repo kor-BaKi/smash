@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/poll_model.dart';
@@ -19,15 +18,12 @@ class PollListPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '투표',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: const PollListView(),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '투표',
+        onBack: () => Navigator.of(context).maybePop(),
       ),
+      body: const PollListView(),
     );
   }
 }

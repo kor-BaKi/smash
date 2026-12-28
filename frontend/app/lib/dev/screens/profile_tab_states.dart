@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/smash_theme.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/profile_sheets.dart';
@@ -136,10 +135,7 @@ final profileTabScreenEntry = ScreenEntry(
   description:
       '내 요약 카드(이름, 학번, 임원 배지, 조 상태), 알림 설정 3개, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전. 시트는 서버 없이 열어 둔 모습이다',
   path: '/home',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: _Opener(child: const HomePage(initialTab: HomeTab.profile)),
-  ),
+  builder: (_) => _Opener(child: const HomePage(initialTab: HomeTab.profile)),
   stubPaths: const ['/login'],
   states: [
     ScreenState('부원 (내 조 이름이 보임)', overrides: _overrides(_user())),
@@ -203,7 +199,7 @@ final profileTabScreenEntry = ScreenEntry(
       overrides: _overrides(_user(), open: _OpenDialog.changePasswordRule),
     ),
     ScreenState(
-      '오픈소스 라이선스 화면 (새 라이트 테마)',
+      '오픈소스 라이선스 화면',
       overrides: _overrides(_user(), open: _OpenDialog.licenses),
     ),
     ScreenState(

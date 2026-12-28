@@ -17,7 +17,6 @@ import '../../features/home/provider/calendar_events_provider.dart';
 import '../../features/home/provider/participation_provider.dart';
 import '../../features/home/provider/poll_provider.dart';
 import '../../features/home/provider/transport_provider.dart';
-import '../../core/theme/app_theme.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
 import 'fake_schedule.dart';
@@ -284,10 +283,8 @@ final scheduleCalendarScreenEntry = ScreenEntry(
   description:
       '일정 탭의 달력 쪽. 위에 보장 기간별 이름, 날짜 범위, 참여 횟수(오늘이 든 기간은 크게, 진행 막대 포함), 달력(내가 참여한 날은 채운 원, 이월은 마름모, 타조참은 삼각형, 행사는 네모, 투표는 기간 띠), 범례와 "오늘" 버튼, 고른 날의 목록(내 참여 기록, 투표, 행사)이 있다. 달은 이전, 다음 버튼과 가로로 밀어서 옮긴다. 오늘은 2026년 12월 9일이다',
   path: '/home',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: HomePage(initialTab: HomeTab.schedule, tabBuilder: _scheduleTab),
-  ),
+  builder: (_) =>
+      HomePage(initialTab: HomeTab.schedule, tabBuilder: _scheduleTab),
   stubPaths: const ['/login'],
   states: [
     ScreenState(

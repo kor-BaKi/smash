@@ -1,6 +1,6 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,7 +271,7 @@ void main() {
     await tester.pumpWidget(
       smashHarness(
         Theme(
-          data: AppTheme.dark(),
+          data: SmashTheme.light(),
           child: AdminMenuPage(customSections: stub),
         ),
         width: 360,

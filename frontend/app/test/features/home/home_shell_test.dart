@@ -4,7 +4,6 @@ import 'package:app/features/availability/availability_remote.dart';
 import 'package:app/dev/screens/fake_availability.dart';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
@@ -385,7 +384,7 @@ void main() {
     });
 
     testWidgets('화면 제목은 지금 탭 이름이고 탭을 바꾸면 따라 바뀐다 (셸 앱바는 없다)', (tester) async {
-      // 진짜 탭 화면(옛 달력 등)이 서버를 부르므로 실패하는 가짜 서버로 바꾼다
+      // 진짜 탭 화면(달력 등)이 서버를 부르므로 실패하는 가짜 서버로 바꾼다
       FlutterSecureStorage.setMockInitialValues({});
       final original = ApiClient.instance.httpClientAdapter;
       ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
@@ -458,7 +457,7 @@ void main() {
       expect(find.byType(NeedGroupNotice), findsOneWidget);
     });
 
-    testWidgets('홈 탭의 빈 자리는 밝은 셸 색으로 그려진다 (어두운 옛 바탕이 아니다)', (tester) async {
+    testWidgets('홈 탭의 빈 자리는 밝은 셸 색으로 그려진다', (tester) async {
       const boundary = ValueKey('shell-shot');
       await open(
         tester,
@@ -470,7 +469,6 @@ void main() {
       // 안전 영역(위 44)과 앱바(56) 아래 왼쪽 위 모서리
       final color = pixel(5, 110);
       expect(colorDistance(color, SmashColors.background), lessThan(25));
-      expect(colorDistance(color, AppColors.bg), greaterThan(10000));
     });
 
     testWidgets('조가 배정된 회원도 같은 틀 안에 있다 (운영 탭만 새 디자인)', (tester) async {

@@ -26,21 +26,6 @@ class TaxiSettlementApi {
     return response.data['data'];
   }
 
-  // 정산 조회
-  static Future<Map<String, dynamic>?> getSettlement(
-    int activityId,
-    int groupId,
-  ) async {
-    try {
-      final response = await _dio.get(
-        '/activities/$activityId/transport-groups/$groupId/settlement',
-      );
-      return response.data['data'];
-    } catch (e) {
-      return null;
-    }
-  }
-
   // 납부 확인 토글
   static Future<void> togglePayment(int settlementId, int userId) async {
     await _dio.patch('/settlements/$settlementId/payments/$userId');

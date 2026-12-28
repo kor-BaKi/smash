@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/model/auth_model.dart';
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
-import '../../../core/design/smash_theme.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../dues_member/dues_history_page.dart';
@@ -17,15 +16,14 @@ import 'profile_sheets.dart';
 
 /// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 조 편성표, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전.
 ///
-/// 기능과 서버 호출은 옛 설정 화면과 같다 (모양과 구성만 바꿨다). 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
+/// 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
 /// 탭의 첫 화면이라 뒤로 가기 화살표가 없다.
 ///
 /// - **요약 카드**: 이름, 학번, 역할, 내 조 이름. 없는 값은 줄을 만들지 않는다.
 ///   조 이름은 조 목록(`GET /groups`)에서 내 조 번호로 찾는다. 받는 중이거나 받지 못하면 "조 배정됨"이다
 /// - **당겨서 새로고침**: 내 정보(조 번호)와 조 목록을 다시 받는다. 알림 설정은 받지 못했을 때만 다시 받는다
 /// - **알림 설정**: 켜고 끄면 바로 서버에 저장한다. 저장하지 못하면 알림이 뜨고 스위치가 원래대로 돌아간다
-///   (옛 화면은 실패해도 아무 표시 없이 스위치만 바뀐 채로 남았다)
-/// - **비밀번호 변경, 로그아웃, 탈퇴**: 옛 화면과 같은 순서의 확인 절차를 거친다. 로그아웃은 확인 대화상자가 있고,
+/// - **비밀번호 변경, 로그아웃, 탈퇴**: 확인 절차를 거친다. 로그아웃은 확인 대화상자가 있고,
 ///   탈퇴는 비밀번호를 다시 확인하며 맨 아래 별도 구역에 있다
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -171,17 +169,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   /// Flutter의 라이선스 화면을 연다 (등록된 글꼴 SUITE, Pretendard의 라이선스 전문도 여기에 보인다).
-  /// 기본 `showLicensePage`는 앱 바탕 테마(어두운 옛 테마)로 열려서, 새 라이트 테마로 감싸 직접 연다.
+  /// 앱 이름과 버전을 넣어 라이선스 화면을 연다.
   /// 라이선스 화면은 화면 위에 쌓이므로 닫으면 내 정보 탭이 그대로 남는다
   void _openLicenses() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Theme(
-          data: SmashTheme.light(),
-          child: LicensePage(
-            applicationName: 'SMASH',
-            applicationVersion: _version.isEmpty ? null : _version,
-          ),
+        builder: (_) => LicensePage(
+          applicationName: 'SMASH',
+          applicationVersion: _version.isEmpty ? null : _version,
         ),
       ),
     );

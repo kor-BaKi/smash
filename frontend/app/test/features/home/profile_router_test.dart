@@ -188,7 +188,7 @@ void main() {
     expect(
       Theme.of(tester.element(find.byType(LicensePage))).brightness,
       Brightness.light,
-      reason: '앱 바탕은 어두운 옛 테마여도 새 라이트 테마로 열린다',
+      reason: '라이트 테마로 열린다',
     );
 
     // 시스템 뒤로 가기 한 번 (닫히는 움직임이 끝나도록 프레임을 두 번 넘긴다)

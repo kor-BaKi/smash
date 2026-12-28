@@ -1,7 +1,7 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:async';
 
 import 'package:app/core/design/components/components.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/storage/dues_filter_storage.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_dues_admin.dart';
@@ -78,7 +78,7 @@ void main() {
         ],
         child: MaterialApp(
           navigatorKey: nav,
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           home: const DuesAdminPage(),
         ),
       ),

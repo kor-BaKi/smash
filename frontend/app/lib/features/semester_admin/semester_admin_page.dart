@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../free_period_admin/free_period_models.dart'
     show periodDateText, periodSpokenDate;
@@ -424,28 +423,25 @@ class _SemesterAdminPageState extends ConsumerState<SemesterAdminPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(semesterAdminProvider);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: SemesterAdminMessages.title,
-          onBack: () => Navigator.of(context).maybePop(),
-          actions: [
-            if (state.phase == SemesterAdminPhase.ready)
-              SmashIconButton(
-                icon: Icons.add,
-                semanticLabel: SemesterAdminMessages.addLabel,
-                onPressed: _add,
-              ),
-          ],
-        ),
-        body: RefreshIndicator(
-          onRefresh: _n.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [_body(state)],
-          ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: SemesterAdminMessages.title,
+        onBack: () => Navigator.of(context).maybePop(),
+        actions: [
+          if (state.phase == SemesterAdminPhase.ready)
+            SmashIconButton(
+              icon: Icons.add,
+              semanticLabel: SemesterAdminMessages.addLabel,
+              onPressed: _add,
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _n.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [_body(state)],
         ),
       ),
     );

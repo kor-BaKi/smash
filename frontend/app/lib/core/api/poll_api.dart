@@ -51,9 +51,9 @@ class PollApi {
       '/admin/polls',
       data: {
         'title': title,
-        if (description != null) 'description': description,
+        'description': ?description,
         'isAnonymous': isAnonymous,
-        if (closedAt != null) 'closedAt': closedAt,
+        'closedAt': ?closedAt,
         'options': options,
         'sendNotification': sendNotification,
       },

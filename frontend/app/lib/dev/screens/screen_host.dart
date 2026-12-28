@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design/smash_theme.dart';
 import 'screen_conditions.dart';
 import 'screen_entry.dart';
 
@@ -81,6 +82,8 @@ class _ScreenHostState extends State<ScreenHost> {
       overrides: widget.state.overrides,
       child: MaterialApp.router(
         routerConfig: _router,
+        theme: SmashTheme.light(),
+        themeMode: ThemeMode.light,
         debugShowCheckedModeBanner: false,
         locale: const Locale('ko', 'KR'),
         supportedLocales: const [Locale('ko', 'KR')],

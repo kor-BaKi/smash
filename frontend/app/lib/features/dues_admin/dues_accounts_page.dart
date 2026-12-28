@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/format/bank_names.dart';
 import '../home/provider/auth_provider.dart';
@@ -195,20 +194,17 @@ class _DuesAccountsPageState extends ConsumerState<DuesAccountsPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(duesAccountsProvider);
     final myGroupId = ref.watch(authProvider.select((s) => s.user?.groupId));
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: DuesAdminMessages.accountsTitle,
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: ref.read(duesAccountsProvider.notifier).refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: _body(state, myGroupId),
-          ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: DuesAdminMessages.accountsTitle,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: ref.read(duesAccountsProvider.notifier).refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: _body(state, myGroupId),
         ),
       ),
     );

@@ -45,8 +45,9 @@ class ApiClient {
           return handler.next(options);
         },
         onError: (error, handler) async {
-          if (error.response?.statusCode != 401)
+          if (error.response?.statusCode != 401) {
             return handler.next(error);
+          }
 
           if (_isAuthRequest(error.requestOptions.path)) {
             return handler.next(error);

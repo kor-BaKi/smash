@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import 'member_roster_provider.dart';
@@ -116,19 +115,16 @@ class _MemberRosterPageState extends ConsumerState<MemberRosterPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(memberRosterProvider);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: MemberRosterPage.title,
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          // 표의 세로 목록은 가로 스크롤 안에 있다: 깊이가 아니라 방향으로 고른다
-          notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
-          child: _body(state),
-        ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: MemberRosterPage.title,
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        // 표의 세로 목록은 가로 스크롤 안에 있다: 깊이가 아니라 방향으로 고른다
+        notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+        child: _body(state),
       ),
     );
   }

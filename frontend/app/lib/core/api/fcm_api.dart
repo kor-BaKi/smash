@@ -15,9 +15,6 @@ class FcmApi {
 
   // FCM 토큰 삭제 (로그아웃 시, 이 기기 토큰만)
   static Future<void> deleteToken([String? token]) async {
-    await _dio.delete(
-      '/fcm/token',
-      queryParameters: {if (token != null) 'token': token},
-    );
+    await _dio.delete('/fcm/token', queryParameters: {'token': ?token});
   }
 }

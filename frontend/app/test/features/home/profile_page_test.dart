@@ -14,7 +14,6 @@ import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
 import 'package:app/features/members/member_models.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -744,7 +743,7 @@ void main() {
     testWidgets('앱 정보 구역에 "오픈소스 라이선스" 줄이 있다 (설정 줄과 같은 모양, 이동 표시는 아이콘)', (
       tester,
     ) async {
-      await open(tester, appTheme: AppTheme.dark());
+      await open(tester, appTheme: SmashTheme.light());
       expect(
         find.descendant(
           of: find.byType(SmashSectionHeader),
@@ -763,7 +762,7 @@ void main() {
 
     testWidgets('스크린리더는 "오픈소스 라이선스" 버튼으로 읽는다 (아이콘은 읽지 않는다)', (tester) async {
       final handle = tester.ensureSemantics();
-      await open(tester, appTheme: AppTheme.dark());
+      await open(tester, appTheme: SmashTheme.light());
       expect(
         tester.getSemantics(text('오픈소스 라이선스')),
         isSemantics(label: '오픈소스 라이선스', isButton: true, hasTapAction: true),
@@ -774,13 +773,12 @@ void main() {
     // 라이선스 목록을 읽는 테스트는 한 번에 한다 (Flutter의 라이선스 화면은 목록을 읽은 뒤 같은 테스트 안의 다음 화면 읽기가
     // 이어지는 방식이라, 읽는 테스트를 여러 개로 나누면 앞 테스트의 읽기가 뒤 테스트에 남는다)
     testWidgets(
-      '누르면 라이선스 화면이 새 라이트 테마로 열리고, SUITE와 Pretendard 항목과 원문이 보이며, 뒤로 가면 내 정보가 그대로이다',
+      '누르면 라이선스 화면이 라이트 테마로 열리고, SUITE와 Pretendard 항목과 원문이 보이며, 뒤로 가면 내 정보가 그대로이다',
       (tester) async {
-        await open(tester, appTheme: AppTheme.dark());
+        await open(tester, appTheme: SmashTheme.light());
         expect(data.loadCalls, 1);
         await openLicenses(tester);
 
-        // 앱 바탕 테마는 어두운 옛 테마인데 라이선스 화면은 새 라이트 테마로 열린다
         expect(find.byType(LicensePage), findsOneWidget);
         final theme = Theme.of(tester.element(find.byType(LicensePage)));
         expect(theme.brightness, Brightness.light);

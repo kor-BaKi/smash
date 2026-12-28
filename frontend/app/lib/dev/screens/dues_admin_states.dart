@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/dues_admin/dues_accounts_page.dart';
 import '../../features/dues_admin/dues_admin_messages.dart';
@@ -51,10 +50,8 @@ List<Override> _o({
   if (scene != null) _scene.overrideWithValue(scene),
 ];
 
-Widget _build(BuildContext _) => Theme(
-  data: AppTheme.dark(),
-  child: Consumer(builder: (context, ref, _) => ref.watch(_scene)),
-);
+Widget _build(BuildContext _) =>
+    Consumer(builder: (context, ref, _) => ref.watch(_scene));
 
 DateTime _d(int y, int m, int d) => DateTime(y, m, d);
 

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/activity_photo_model.dart';
@@ -226,79 +225,76 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
     }
 
     final ready = state.phase == PhotosPhase.ready;
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '활동 사진',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        bottom: ready
-            ? SmashBottomBar(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (state.uploading)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: SmashLabel(
-                            '사진 ${state.uploadingCount}장을 올리는 중이에요. 잠시만 기다려 주세요.',
-                            style: SmashText.caption.copyWith(
-                              color: SmashColors.brandDeep,
-                              fontWeight: FontWeight.w600,
-                            ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '활동 사진',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      bottom: ready
+          ? SmashBottomBar(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (state.uploading)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: SmashSpacing.sm),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: SmashLabel(
+                          '사진 ${state.uploadingCount}장을 올리는 중이에요. 잠시만 기다려 주세요.',
+                          style: SmashText.caption.copyWith(
+                            color: SmashColors.brandDeep,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    SmashButton(
-                      label: '사진 올리기',
-                      icon: Icons.add_photo_alternate_outlined,
-                      isLoading: state.uploading,
-                      onPressed: state.busy ? null : _upload,
                     ),
-                  ],
-                ),
-              )
-            : null,
-        body: RefreshIndicator(
-          onRefresh: () => _notifier.load(silent: true),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [
-              SmashLabel(widget.activityTitle, style: SmashText.heading),
-              const SizedBox(height: SmashSpacing.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(
-                      Icons.lock_outline,
-                      size: 16,
-                      color: SmashColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: SmashSpacing.xs),
-                  Expanded(
-                    child: SmashLabel(
-                      '사진은 임원만 볼 수 있어요. 부원에게는 보이지 않아요.',
-                      style: SmashText.caption.copyWith(
-                        color: SmashColors.textSecondary,
-                      ),
-                    ),
+                  SmashButton(
+                    label: '사진 올리기',
+                    icon: Icons.add_photo_alternate_outlined,
+                    isLoading: state.uploading,
+                    onPressed: state.busy ? null : _upload,
                   ),
                 ],
               ),
-              const SizedBox(height: SmashSpacing.md),
-              if (ready && state.photos.isNotEmpty)
-                SmashSectionHeader(title: '사진 ${state.photos.length}장'),
-              content,
-            ],
-          ),
+            )
+          : null,
+      body: RefreshIndicator(
+        onRefresh: () => _notifier.load(silent: true),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [
+            SmashLabel(widget.activityTitle, style: SmashText.heading),
+            const SizedBox(height: SmashSpacing.xs),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 16,
+                    color: SmashColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: SmashSpacing.xs),
+                Expanded(
+                  child: SmashLabel(
+                    '사진은 임원만 볼 수 있어요. 부원에게는 보이지 않아요.',
+                    style: SmashText.caption.copyWith(
+                      color: SmashColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: SmashSpacing.md),
+            if (ready && state.photos.isNotEmpty)
+              SmashSectionHeader(title: '사진 ${state.photos.length}장'),
+            content,
+          ],
         ),
       ),
     );
@@ -418,15 +414,12 @@ class _ActivityPhotoViewerPageState
     final state = ref.watch(activityPhotosProvider(widget.activityId));
     final photos = state.photos;
     if (photos.isEmpty) {
-      return Theme(
-        data: SmashTheme.light(),
-        child: SmashScaffold(
-          appBar: SmashAppBar(
-            title: '사진',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          body: const SizedBox.shrink(),
+      return SmashScaffold(
+        appBar: SmashAppBar(
+          title: '사진',
+          onBack: () => Navigator.of(context).maybePop(),
         ),
+        body: const SizedBox.shrink(),
       );
     }
     final index = _indexOf(photos);
@@ -447,138 +440,135 @@ class _ActivityPhotoViewerPageState
         if (mounted) showActivityConfirmSheet(context, deletePhotoConfirm());
       });
     }
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '사진 ${index + 1} / ${photos.length}',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        // 글자가 크면 단추가 많아 화면을 다 덮으므로 높이를 줄이고 넘치면 안에서 스크롤한다 (안내 막대가 보일 자리를 남긴다)
-        bottom: SmashBottomBar(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.4,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SmashLabel(
-                    '${photo.uploaderName}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
-                    style: SmashText.caption.copyWith(
-                      color: SmashColors.textSecondary,
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '사진 ${index + 1} / ${photos.length}',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      // 글자가 크면 단추가 많아 화면을 다 덮으므로 높이를 줄이고 넘치면 안에서 스크롤한다 (안내 막대가 보일 자리를 남긴다)
+      bottom: SmashBottomBar(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SmashLabel(
+                  '${photo.uploaderName}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
+                  style: SmashText.caption.copyWith(
+                    color: SmashColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: SmashSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SmashButton(
+                        label: '이전',
+                        icon: Icons.chevron_left,
+                        variant: SmashButtonVariant.secondary,
+                        size: SmashButtonSize.medium,
+                        onPressed: index > 0
+                            ? () => setState(
+                                () => _currentId = photos[index - 1].id,
+                              )
+                            : null,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: SmashSpacing.sm),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SmashButton(
-                          label: '이전',
-                          icon: Icons.chevron_left,
-                          variant: SmashButtonVariant.secondary,
-                          size: SmashButtonSize.medium,
-                          onPressed: index > 0
-                              ? () => setState(
-                                  () => _currentId = photos[index - 1].id,
-                                )
-                              : null,
-                        ),
+                    const SizedBox(width: SmashSpacing.sm),
+                    Expanded(
+                      child: SmashButton(
+                        label: '다음',
+                        icon: Icons.chevron_right,
+                        variant: SmashButtonVariant.secondary,
+                        size: SmashButtonSize.medium,
+                        onPressed: index < photos.length - 1
+                            ? () => setState(
+                                () => _currentId = photos[index + 1].id,
+                              )
+                            : null,
                       ),
-                      const SizedBox(width: SmashSpacing.sm),
-                      Expanded(
-                        child: SmashButton(
-                          label: '다음',
-                          icon: Icons.chevron_right,
-                          variant: SmashButtonVariant.secondary,
-                          size: SmashButtonSize.medium,
-                          onPressed: index < photos.length - 1
-                              ? () => setState(
-                                  () => _currentId = photos[index + 1].id,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: SmashSpacing.sm),
-                  SmashButton(
-                    label: '사진 저장',
-                    icon: Icons.download_outlined,
-                    variant: SmashButtonVariant.secondary,
-                    size: SmashButtonSize.medium,
-                    isLoading: _saving,
-                    onPressed: (ready && !_saving && !deleting)
-                        ? () => _save(photo)
-                        : null,
-                  ),
-                  if (!ready)
-                    Padding(
-                      padding: const EdgeInsets.only(top: SmashSpacing.xs),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: SmashLabel(
-                          loadFailed
-                              ? '사진을 불러오지 못해서 저장할 수 없어요.'
-                              : '사진을 불러오는 중이라 아직 저장할 수 없어요.',
-                          style: SmashText.caption.copyWith(
-                            color: SmashColors.textSecondary,
-                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: SmashSpacing.sm),
+                SmashButton(
+                  label: '사진 저장',
+                  icon: Icons.download_outlined,
+                  variant: SmashButtonVariant.secondary,
+                  size: SmashButtonSize.medium,
+                  isLoading: _saving,
+                  onPressed: (ready && !_saving && !deleting)
+                      ? () => _save(photo)
+                      : null,
+                ),
+                if (!ready)
+                  Padding(
+                    padding: const EdgeInsets.only(top: SmashSpacing.xs),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: SmashLabel(
+                        loadFailed
+                            ? '사진을 불러오지 못해서 저장할 수 없어요.'
+                            : '사진을 불러오는 중이라 아직 저장할 수 없어요.',
+                        style: SmashText.caption.copyWith(
+                          color: SmashColors.textSecondary,
                         ),
                       ),
                     ),
-                  const SizedBox(height: SmashSpacing.sm),
-                  SmashButton(
-                    label: '이 사진 지우기',
-                    icon: Icons.delete_outline,
-                    variant: SmashButtonVariant.danger,
-                    size: SmashButtonSize.medium,
-                    isLoading: deleting,
-                    onPressed: deleting ? null : () => _delete(photo),
                   ),
-                ],
-              ),
+                const SizedBox(height: SmashSpacing.sm),
+                SmashButton(
+                  label: '이 사진 지우기',
+                  icon: Icons.delete_outline,
+                  variant: SmashButtonVariant.danger,
+                  size: SmashButtonSize.medium,
+                  isLoading: deleting,
+                  onPressed: deleting ? null : () => _delete(photo),
+                ),
+              ],
             ),
           ),
         ),
-        body: Center(
-          child: InteractiveViewer(
-            child: Semantics(
-              image: true,
-              label: '활동 사진 ${photos.length}장 중 ${index + 1}번째',
-              child: FutureBuilder<Uint8List>(
-                key: ValueKey(photo.id),
-                future: future,
-                builder: (context, snap) {
-                  if (snap.hasData) {
-                    return Image.memory(
-                      snap.data!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stack) => const Padding(
-                        padding: EdgeInsets.all(SmashSpacing.lg),
-                        child: SmashStateMessage(
-                          icon: Icons.broken_image_outlined,
-                          title: '사진을 표시하지 못했어요',
-                        ),
-                      ),
-                    );
-                  }
-                  if (snap.hasError) {
-                    return const Padding(
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          child: Semantics(
+            image: true,
+            label: '활동 사진 ${photos.length}장 중 ${index + 1}번째',
+            child: FutureBuilder<Uint8List>(
+              key: ValueKey(photo.id),
+              future: future,
+              builder: (context, snap) {
+                if (snap.hasData) {
+                  return Image.memory(
+                    snap.data!,
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stack) => const Padding(
                       padding: EdgeInsets.all(SmashSpacing.lg),
                       child: SmashStateMessage(
                         icon: Icons.broken_image_outlined,
-                        title: '사진을 불러오지 못했어요',
+                        title: '사진을 표시하지 못했어요',
                       ),
-                    );
-                  }
-                  return const SmashSkeletonPulse(
-                    child: SmashSkeleton(height: 240),
+                    ),
                   );
-                },
-              ),
+                }
+                if (snap.hasError) {
+                  return const Padding(
+                    padding: EdgeInsets.all(SmashSpacing.lg),
+                    child: SmashStateMessage(
+                      icon: Icons.broken_image_outlined,
+                      title: '사진을 불러오지 못했어요',
+                    ),
+                  );
+                }
+                return const SmashSkeletonPulse(
+                  child: SmashSkeleton(height: 240),
+                );
+              },
             ),
           ),
         ),

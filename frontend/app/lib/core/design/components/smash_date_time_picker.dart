@@ -41,18 +41,6 @@ class SmashDateTimeConstraints {
     this.presets = const [],
   });
 
-  /// [DeadlineRules]에서 만든다: 첫 선택 날짜, 고를 수 있는 시각 판정, 처음 값(5분 올림), 프리셋 칩
-  factory SmashDateTimeConstraints.fromDeadlineRules(
-    DeadlineRules rules, {
-    required DateTime lastDate,
-  }) => SmashDateTimeConstraints(
-    firstDate: rules.firstSelectableDate,
-    lastDate: lastDate,
-    isSelectable: rules.isSelectable,
-    initialValue: rules.initialValue,
-    presets: rules.presets(),
-  );
-
   /// 고를 수 있는 날짜의 범위 (양 끝 포함)
   final DateTime firstDate;
   final DateTime lastDate;
@@ -74,7 +62,7 @@ class SmashDateTimeConstraints {
 ///   닫기 버튼과 뒤로 가기로 닫는다
 /// - 날짜를 바꿨을 때 고른 시간이 그날 고를 수 없는 시각이 되면 고를 수 있는 가까운 시각으로 맞추고 그 사실을 알린다
 /// - 값을 직접 바꾸면 프리셋 칩 선택이 풀린다 (칩과 시각이 정확히 같을 때만 칩이 선택돼 보인다)
-/// - 제출 직전 재검증은 호출하는 화면이 [DeadlineRules.revalidate]로 한다 (시트를 연 동안 시간이 흐르므로)
+/// - 제출 직전 재검증은 호출하는 화면이 한다 (시트를 연 동안 시간이 흐르므로)
 Future<SmashDateTimeChoice?> showSmashDateTimePicker({
   required BuildContext context,
   required SmashDateTimeConstraints constraints,

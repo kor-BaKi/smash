@@ -1,8 +1,8 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'dart:io';
 
 import 'package:app/app.dart';
 import 'package:app/core/api/api_client.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/activity_admin/activity_day_page.dart';
@@ -217,7 +217,7 @@ void main() {
             builder: (context, r, _) {
               ref = r;
               return MaterialApp.router(
-                theme: AppTheme.dark(),
+                theme: SmashTheme.light(),
                 locale: const Locale('ko', 'KR'),
                 routerConfig: r.watch(routerProvider),
               );
@@ -365,7 +365,7 @@ void main() {
         ProviderScope(
           overrides: [authProvider.overrideWith((r) => fake)],
           child: MaterialApp(
-            theme: AppTheme.dark(),
+            theme: SmashTheme.light(),
             locale: const Locale('ko', 'KR'),
             home: const HomePage(),
           ),

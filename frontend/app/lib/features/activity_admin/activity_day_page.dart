@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/activity_admin_model.dart';
@@ -522,24 +521,21 @@ class _ActivityDayPageState extends ConsumerState<ActivityDayPage>
   Widget build(BuildContext context) {
     final state = ref.watch(activityDayProvider);
     _openPresetOnce(state);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '날짜별 활동 관리',
-          onBack: () => Navigator.of(context).maybePop(),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _notifier.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [
-              _dateHeader(state),
-              const SizedBox(height: SmashSpacing.md),
-              ..._body(state),
-            ],
-          ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '날짜별 활동 관리',
+        onBack: () => Navigator.of(context).maybePop(),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _notifier.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [
+            _dateHeader(state),
+            const SizedBox(height: SmashSpacing.md),
+            ..._body(state),
+          ],
         ),
       ),
     );

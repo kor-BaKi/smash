@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
 import '../../features/transport/assign_model.dart';
@@ -149,12 +147,9 @@ final transportAssignScreenEntry = ScreenEntry(
   description:
       '임원이 활동 하나의 호차를 정한다. 넣을 호차를 고르고 사람을 눌러 넣고 빼는 탭 방식이다. 후보는 함께 이동으로 응답한 사람만이고, 호차당 최대 4명, 한 사람 한 호차, 빈 호차 없음을 앱이 막는다. 저장은 항상 전체를 보내며, 저장 전에 요약 확인을 거친다',
   path: '/admin/transport-assign',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          TransportAssignPage(preset: ref.watch(_presetProvider)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        TransportAssignPage(preset: ref.watch(_presetProvider)),
   ),
   states: [
     // ---------------------------------------------------- 배정하기

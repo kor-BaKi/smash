@@ -788,35 +788,6 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       },
     );
-
-    test('오류 문구: 404, 409, 오프라인을 구분하고 개인정보와 예외 글자를 담지 않는다', () {
-      DioException e(int status) => DioException(
-        requestOptions: RequestOptions(path: '/x'),
-        response: Response(
-          requestOptions: RequestOptions(path: '/x'),
-          statusCode: status,
-          data: {
-            'error': {'code': 'X', 'message': '홍길동 2026101001'},
-          },
-        ),
-        type: DioExceptionType.badResponse,
-      );
-      expect(applicationErrorMessage(e(404)), contains('찾을 수 없어요'));
-      expect(applicationErrorMessage(e(409)), contains('이미 부원'));
-      expect(
-        applicationErrorMessage(
-          DioException(
-            requestOptions: RequestOptions(path: '/x'),
-            type: DioExceptionType.connectionError,
-          ),
-        ),
-        contains('인터넷'),
-      );
-      expect(
-        applicationErrorMessage(StateError('2026101001')),
-        isNot(contains('2026101001')),
-      );
-    });
   });
 
   savePeriodTests();

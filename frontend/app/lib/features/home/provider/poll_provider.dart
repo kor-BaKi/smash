@@ -6,10 +6,10 @@ import '../../../core/api/poll_api.dart';
 import '../model/poll_model.dart';
 
 class PollState {
-  /// 투표 목록 전체 (옛 투표 목록 화면과 달력이 쓴다. 마감된 투표도 들어 있다)
+  /// 투표 목록 전체 (투표 목록 화면과 달력이 쓴다. 마감된 투표도 들어 있다)
   final List<PollInfo> polls;
 
-  /// 홈의 "진행 중인 투표" 구역이 쓰는 열린 투표 (`GET /polls?status=open`). 옛 화면의 목록([polls])과 섞이지 않게 따로 둔다
+  /// 홈의 "진행 중인 투표" 구역이 쓰는 열린 투표 (`GET /polls?status=open`). 전체 목록([polls])과 섞이지 않게 따로 둔다
   final List<PollInfo> openPolls;
 
   /// 열린 투표를 한 번이라도 받았는가 (첫 불러오기와 "열린 투표가 없음"을 구분한다)

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/design/colors.dart';
-import '../../../core/design/smash_theme.dart';
 import 'schedule_calendar_view.dart';
 
 /// 일정 탭의 안쪽: 제목 없이 달력 화면(맨 위는 횟수 카드)이 위쪽 안전 영역 바로 아래에서 시작한다.
@@ -42,12 +41,9 @@ class ScheduleTab extends StatelessWidget {
               child: MediaQuery.removePadding(
                 context: context,
                 removeTop: true,
-                child: Theme(
-                  data: SmashTheme.light(),
-                  // 이 탭은 가려진 동안에도 살아 있다: 지금 보이는 탭의 목록과 기본 스크롤 컨트롤러를 같이 쓰지 않는다
-                  child: PrimaryScrollController.none(
-                    child: Builder(builder: calendarBuilder),
-                  ),
+                child: // 이 탭은 가려진 동안에도 살아 있다: 지금 보이는 탭의 목록과 기본 스크롤 컨트롤러를 같이 쓰지 않는다
+                PrimaryScrollController.none(
+                  child: Builder(builder: calendarBuilder),
                 ),
               ),
             ),

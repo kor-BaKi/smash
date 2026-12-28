@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/application_api.dart';
 import '../../core/error/error_messages.dart';
 import 'application_models.dart';
-import 'application_widgets.dart' show anonymizedAcceptMessage;
 import 'applications_provider.dart';
 
 enum DetailPhase { loading, ready, failed, gone }
@@ -254,16 +253,3 @@ final applicationDetailProvider = StateNotifierProvider.autoDispose
         },
       );
     });
-
-/// 합격, 불합격, 메모 등의 실패 문구 (서버 문구는 ErrorMessages가 거른다. 개인정보를 담지 않는다)
-String applicationErrorMessage(Object? error) {
-  final status = error is DioException ? error.response?.statusCode : null;
-  if (status == 404) return '지원서를 찾을 수 없어요. 목록을 새로고침해 주세요.';
-  if (status == 409) {
-    if (ErrorMessages.codeOf(error) == 'APPLICATION_ANONYMIZED') {
-      return anonymizedAcceptMessage;
-    }
-    return '이미 부원이라 합격시킬 수 없어요.';
-  }
-  return ErrorMessages.of(error);
-}

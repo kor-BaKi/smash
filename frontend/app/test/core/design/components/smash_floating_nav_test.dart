@@ -4,7 +4,6 @@ import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/shadows.dart';
 import 'package:app/core/design/smash_theme.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,7 +204,7 @@ void main() {
   });
 
   group('라벨 대비: 막대 뒤에 무엇이 와도 4.5:1', () {
-    // 막대 뒤에 올 수 있는 것: 가장 밝은 흰색부터 검정, 진한 남보라 머리, 옛 화면의 어두운 바탕까지
+    // 막대 뒤에 올 수 있는 것: 가장 밝은 흰색부터 검정, 진한 남보라 머리까지
     final backgrounds = <String, Color>{
       '흰색(가장 밝음)': const Color(0xFFFFFFFF),
       '화면 바탕': SmashColors.background,
@@ -213,7 +212,6 @@ void main() {
       '남보라(주색)': SmashColors.brand,
       '청록(투표색)': SmashColors.poll,
       '오류 빨강': SmashColors.danger,
-      '옛 화면의 어두운 바탕': AppColors.bg,
       '검정(가장 어두움)': const Color(0xFF000000),
     };
 

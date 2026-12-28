@@ -5,7 +5,7 @@ import '../model/calendar_event_model.dart';
 import '../model/participation_model.dart';
 import 'auth_provider.dart';
 
-/// 달력의 행사 (임원이 올린 일정). 달마다 결과를 캐시한다. 서버 호출은 예전 달력과 같다
+/// 달력의 행사 (임원이 올린 일정). 달마다 결과를 캐시한다.
 /// (`GET /calendar`, `POST /admin/calendar`, `DELETE /admin/calendar/{id}`).
 class CalendarEventsState {
   const CalendarEventsState({

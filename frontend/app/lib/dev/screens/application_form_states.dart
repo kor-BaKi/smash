@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/application_form/application_form_manage_page.dart';
 import '../../features/application_form/form_models.dart';
 import '../../features/application_form/form_sheets.dart';
@@ -106,12 +104,9 @@ final applicationFormScreenEntry = ScreenEntry(
   description:
       '지원자가 쓰는 지원서의 질문과 기간을 정하고 새 학기 양식을 만든다. 위에서부터 지금 양식 요약(접수 중인지 마감인지, 질문 수, 받은 지원서 수, 지원 기간), 지원 화면 주소(복사와 QR), 질문 목록(위로, 아래로, 지우기), 새 양식 만들기. 접수 열기와 마감은 지원서 관리 화면에 있다. 서버에 질문을 고치는 기능이 없어서 바꾸려면 지우고 다시 추가한다',
   path: '/admin/application-form',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          ApplicationFormManagePage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        ApplicationFormManagePage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('접수 중 (질문 3개)', overrides: _overrides(_ready(_form()))),

@@ -5,7 +5,7 @@ import '../../../core/api/group_api.dart';
 import '../../../core/api/notification_setting_api.dart';
 import '../../members/member_models.dart';
 
-/// 알림 설정 세 가지 (서버가 모르는 값은 켜짐으로 본다. 옛 설정 화면과 같다)
+/// 알림 설정 세 가지 (서버가 모르는 값은 켜짐으로 본다)
 class NotificationSettings {
   const NotificationSettings({
     this.poll = true,
@@ -43,7 +43,7 @@ abstract class ProfileDataSource {
   /// 알림 설정을 읽는다. 실패하면 예외를 던진다
   Future<NotificationSettings> loadNotificationSettings();
 
-  /// 알림 설정 세 가지를 모두 보낸다 (옛 설정 화면과 같다). 실패하면 예외를 던진다
+  /// 알림 설정 세 가지를 모두 보낸다. 실패하면 예외를 던진다
   Future<void> saveNotificationSettings(NotificationSettings settings);
 
   /// 앱 버전 (기기에서 읽는다. 서버 호출 아님)

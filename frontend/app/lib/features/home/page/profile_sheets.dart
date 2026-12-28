@@ -10,7 +10,7 @@ import '../../auth/password_rule.dart';
 import '../provider/auth_provider.dart';
 
 /// 비밀번호 변경 입력 (현재, 새, 새 확인). 확인을 누르면 [ChangePasswordInput]을 돌려주고 닫힌다.
-/// 취소하거나 바깥을 눌러 닫으면 null이다 (옛 설정 화면과 같다: 닫힌 뒤에 화면이 서버에 요청한다).
+/// 취소하거나 바깥을 눌러 닫으면 null이다 (닫힌 뒤에 화면이 서버에 요청한다).
 class ChangePasswordInput {
   const ChangePasswordInput({
     required this.current,
@@ -170,7 +170,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
 /// 탈퇴 시트: 비밀번호를 다시 확인한다. 성공하면 true, 취소하면 false를 돌려준다. 입력이 있어서 비밀번호 변경처럼 시트다.
 ///
-/// 옛 설정 화면과 같다: 바깥을 눌러도, 끌어도 닫히지 않고, 비밀번호가 비었으면 앱이 막고("비밀번호를 입력해 주세요."),
+/// 바깥을 눌러도, 끌어도 닫히지 않고, 비밀번호가 비었으면 앱이 막고("비밀번호를 입력해 주세요."),
 /// 요청하는 동안은 버튼이 눌러지지 않고 진행 표시가 보이며, 실패하면 서버(앱)가 돌려준 문구를 입력창 아래에 보인다.
 /// 성공했을 때 이 기기의 로그인 정보를 정리하는 일(`clearSessionAfterWithdrawal`)은 화면이 대화상자가 닫힌 뒤에 한다.
 ///

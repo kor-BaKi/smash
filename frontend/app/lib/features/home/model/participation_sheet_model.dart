@@ -64,13 +64,6 @@ List<ResponseRow> noResponseRows(List<ParticipantInfo> people) => [
   for (final p in people) ResponseRow(p, ResponseKind.noResponse),
 ];
 
-/// 서버의 이동 방법 값 → 화면의 말 (모르거나 없으면 null: 표시하지 않는다)
-String? travelLabel(String? travelType) => switch (travelType) {
-  'TOGETHER' => '함께 이동',
-  'ALONE' => '혼자 이동',
-  _ => null,
-};
-
 /// 활동 중인 조 부원의 상태 값 (서버 `Status.ACTIVE`)
 const String activeMemberStatus = 'ACTIVE';
 

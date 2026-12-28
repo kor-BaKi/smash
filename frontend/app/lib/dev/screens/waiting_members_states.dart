@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/home/provider/auth_provider.dart';
 import '../../features/waiting_members/waiting_member_models.dart';
@@ -89,12 +87,9 @@ final waitingMembersScreenEntry = ScreenEntry(
   description:
       '아직 가입하지 않은 합격자와 직접 등록한 사람을 보고 처리한다. 임원이 승인하는 단계는 없고, 이 사람들이 가입코드와 학번으로 가입하면 자동으로 부원이 된다. 줄마다 불합격 처리(가입이 막힘), 불합격 취소, 삭제(되돌릴 수 없음)를 확인 시트를 거쳐 한다. 한 명 직접 등록은 보조 단추이다',
   path: '/admin/waiting-members',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          WaitingMembersPage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        WaitingMembersPage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('가입 전 기본 (6명)', overrides: _overrides(_ready(_items))),

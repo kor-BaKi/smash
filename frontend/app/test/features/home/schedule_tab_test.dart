@@ -1,7 +1,7 @@
+import 'package:app/core/design/smash_theme.dart';
 import 'package:app/core/api/api_client.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/colors.dart';
-import 'package:app/core/theme/app_theme.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_schedule.dart';
 import 'package:app/features/auth/model/auth_model.dart';
@@ -71,7 +71,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: AppTheme.dark(),
+          theme: SmashTheme.light(),
           locale: const Locale('ko', 'KR'),
           home: const HomePage(initialTab: HomeTab.schedule),
         ),

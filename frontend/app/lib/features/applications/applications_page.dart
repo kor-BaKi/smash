@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
@@ -531,54 +530,51 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
   Widget build(BuildContext context) {
     final state = ref.watch(applicationsProvider);
     _presetOnce(state);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '지원서 관리',
-          onBack: () => Navigator.of(context).maybePop(),
-          actions: [
-            SmashIconButton(
-              icon: Icons.download_outlined,
-              semanticLabel: state.exporting ? '엑셀로 내보내기, 처리 중' : '엑셀로 내보내기',
-              onPressed: state.exporting ? null : _export,
-            ),
-          ],
-        ),
-        body: RefreshIndicator(
-          onRefresh: _n.refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: [
-              if (state.phase == ListPhase.ready) ...[
-                _formRow(state),
-                const SizedBox(height: SmashSpacing.md),
-                _summary(state),
-                const SizedBox(height: SmashSpacing.md),
-                SmashTextField(
-                  label: '이름이나 학번으로 검색',
-                  controller: _search,
-                  prefix: const Icon(Icons.search),
-                  textInputAction: TextInputAction.search,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: SmashSpacing.sm),
-                _filters(state),
-                const SizedBox(height: SmashSpacing.sm),
-              ],
-              ..._listBody(state),
-              if (state.phase == ListPhase.ready) ...[
-                const SizedBox(height: SmashSpacing.md),
-                SmashButton(
-                  label: '가입 대기 관리',
-                  icon: Icons.person_add_alt_outlined,
-                  variant: SmashButtonVariant.secondary,
-                  onPressed: _openWaitingMembers,
-                ),
-              ],
-            ],
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '지원서 관리',
+        onBack: () => Navigator.of(context).maybePop(),
+        actions: [
+          SmashIconButton(
+            icon: Icons.download_outlined,
+            semanticLabel: state.exporting ? '엑셀로 내보내기, 처리 중' : '엑셀로 내보내기',
+            onPressed: state.exporting ? null : _export,
           ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _n.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: [
+            if (state.phase == ListPhase.ready) ...[
+              _formRow(state),
+              const SizedBox(height: SmashSpacing.md),
+              _summary(state),
+              const SizedBox(height: SmashSpacing.md),
+              SmashTextField(
+                label: '이름이나 학번으로 검색',
+                controller: _search,
+                prefix: const Icon(Icons.search),
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: SmashSpacing.sm),
+              _filters(state),
+              const SizedBox(height: SmashSpacing.sm),
+            ],
+            ..._listBody(state),
+            if (state.phase == ListPhase.ready) ...[
+              const SizedBox(height: SmashSpacing.md),
+              SmashButton(
+                label: '가입 대기 관리',
+                icon: Icons.person_add_alt_outlined,
+                variant: SmashButtonVariant.secondary,
+                onPressed: _openWaitingMembers,
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'core/theme/app_theme.dart';
+import 'core/design/smash_theme.dart';
 import 'features/home/page/poll_detail_page.dart';
 import 'features/push/push_controller.dart';
 import 'features/settlement/settlement_page.dart';
@@ -99,7 +99,9 @@ class SmashApp extends ConsumerWidget {
 
     return MaterialApp.router(
       title: 'SMASH',
-      theme: AppTheme.dark(),
+      // 라이트 테마 하나만 쓴다: 기기가 다크 모드여도 밝은 화면이다
+      theme: SmashTheme.light(),
+      themeMode: ThemeMode.light,
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: const [

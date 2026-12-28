@@ -1,7 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/free_period_admin/free_period_messages.dart';
 import '../../features/free_period_admin/free_period_models.dart';
 import '../../features/free_period_admin/free_period_page.dart';
@@ -40,12 +38,9 @@ final freePeriodScreenEntry = ScreenEntry(
   description:
       '자유활동으로 만들 날짜 범위를 "진행 중", "예정", "지난 기간"으로 나눠 본다 (오늘은 서버의 오늘). +로 추가하고, 진행 중과 예정 기간을 눌러 수정하고, 지난 기간은 읽기 전용 시트에서 지울 수만 있다. 삭제는 시트에서 확인한다. 시트 안에서 종료일이 시작일보다 앞, 지난 날짜, 겹침을 미리 알린다. 오류는 코드별 문구를 토스트와 시트 안에 함께 보인다. 갤러리는 서버에 쓰지 않는다',
   path: '/admin/free-period',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: Consumer(
-      builder: (context, ref, _) =>
-          FreePeriodAdminPage(preset: ref.watch(_preset)),
-    ),
+  builder: (_) => Consumer(
+    builder: (context, ref, _) =>
+        FreePeriodAdminPage(preset: ref.watch(_preset)),
   ),
   states: [
     ScreenState('불러오는 중', overrides: _o()),

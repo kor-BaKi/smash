@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
-import '../../core/design/smash_theme.dart';
 import '../../core/design/tokens.dart';
 import '../../core/error/error_messages.dart';
 import '../members/members_provider.dart';
@@ -269,37 +268,34 @@ class _GroupsPageState extends ConsumerState<GroupsPage>
   Widget build(BuildContext context) {
     final state = ref.watch(membersProvider);
     _presetOnce(state);
-    return Theme(
-      data: SmashTheme.light(),
-      child: SmashScaffold(
-        appBar: SmashAppBar(
-          title: '조 관리',
-          onBack: () => Navigator.of(context).maybePop(),
-          actions: [
-            if (state.phase == MembersPhase.ready)
-              Tooltip(
-                message: '조 편성표 보기',
-                child: SmashIconButton(
-                  icon: Icons.table_chart_outlined,
-                  semanticLabel: '조 편성표 보기',
-                  onPressed: _openRoster,
-                ),
+    return SmashScaffold(
+      appBar: SmashAppBar(
+        title: '조 관리',
+        onBack: () => Navigator.of(context).maybePop(),
+        actions: [
+          if (state.phase == MembersPhase.ready)
+            Tooltip(
+              message: '조 편성표 보기',
+              child: SmashIconButton(
+                icon: Icons.table_chart_outlined,
+                semanticLabel: '조 편성표 보기',
+                onPressed: _openRoster,
               ),
-            if (state.phase == MembersPhase.ready)
-              SmashIconButton(
-                icon: Icons.add,
-                semanticLabel: '조 만들기',
-                onPressed: _create,
-              ),
-          ],
-        ),
-        body: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(SmashSpacing.md),
-            children: _body(state),
-          ),
+            ),
+          if (state.phase == MembersPhase.ready)
+            SmashIconButton(
+              icon: Icons.add,
+              semanticLabel: '조 만들기',
+              onPressed: _create,
+            ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(SmashSpacing.md),
+          children: _body(state),
         ),
       ),
     );

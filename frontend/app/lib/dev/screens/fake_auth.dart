@@ -128,7 +128,7 @@ class FakeAuthNotifier extends AuthNotifier {
   /// 로그인 성공
   void succeed() => state = AuthState(user: fakeUser);
 
-  /// 운영진(ADMIN) 계정
+  /// 임원(ADMIN) 계정
   static final fakeAdmin = UserInfo(
     id: 2,
     name: '임원',

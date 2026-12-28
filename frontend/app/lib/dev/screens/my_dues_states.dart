@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/smash_theme.dart';
 import '../../core/design/spacing.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/dues_member/dues_history_page.dart';
 import '../../features/dues_member/dues_member_messages.dart';
 import '../../features/dues_member/dues_member_models.dart';
@@ -88,7 +87,7 @@ final myDuesCardScreenEntry = ScreenEntry(
   description:
       '홈의 "회비" 구역: 이번 회차의 금액, 기한(서버의 오늘 기준 D-day, 지나면 강조), 기간, 금액 풀이(금액이 맞을 때만), 내 조 계좌, 토스로 송금하기, 계좌번호 복사, 송금했어요(확인 시트). 계좌가 없으면 안내만, 은행 이름을 토스 값으로 못 바꾸면 토스 단추만 숨긴다. 갤러리는 서버에 쓰지 않고, 계좌는 가짜 값이다',
   path: '/home',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const _DuesSectionHost()),
+  builder: (_) => const _DuesSectionHost(),
   stubPaths: const ['/login'],
   states: [
     ScreenState(
@@ -204,7 +203,7 @@ final myDuesHistoryScreenEntry = ScreenEntry(
   description:
       '내 정보의 "회비 내역": 내가 대상인 회차를 최신순으로(서버가 최대 24개) 이름, 기간, 금액, 상태(확인됨, 확인 전, 미납)로 본다. 당겨서 새로고침, 비어 있음, 불러오는 중, 불러오기 실패(다시 시도)',
   path: '/my-dues-history',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const DuesHistoryPage()),
+  builder: (_) => const DuesHistoryPage(),
   states: [
     ScreenState(
       '여러 개 (미납, 확인 전, 확인됨)',

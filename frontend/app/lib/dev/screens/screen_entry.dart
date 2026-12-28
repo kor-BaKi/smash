@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 /// 화면 상태 갤러리에 올라가는 화면 한 개.
 ///
-/// 새 화면(S단계)을 옮길 때는 이 클래스로 항목을 하나 만들고 `screen_registry.dart`에 한 줄을 더한다.
+/// 화면을 더할 때는 이 클래스로 항목을 하나 만들고 `screen_registry.dart`에 한 줄을 더한다.
 /// 상태는 프로바이더를 가짜로 바꿔(overrides) 만든다. 갤러리는 인증, 서버, Firebase 없이 화면만 띄운다.
 class ScreenEntry {
   const ScreenEntry({

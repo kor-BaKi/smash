@@ -83,7 +83,7 @@ void main() {
         '부원 일정 탭: 달력',
         '임원 홈 탭 (탭 4개)',
         '임원 운영 탭 (14개 항목)',
-        '내 정보 탭 (옛 설정 화면 흉내)',
+        '내 정보 탭 (임시 화면)',
       ]);
       expect(labels.last, startsWith('직접 눌러 보기'));
       expect(screenGalleryEntries, contains(homeShellScreenEntry));

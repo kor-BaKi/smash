@@ -1,8 +1,6 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/groups/groups_provider.dart';
 import '../../features/groups/member_roster_page.dart';
@@ -143,10 +141,7 @@ final rosterManagedScreenEntry = ScreenEntry(
   description:
       '열 = 조, 위에서 아래로 조장, 부조장, 조원(가나다순). 머리글(조 이름과 총원)은 세로로 스크롤해도 고정되고 가로 스크롤은 머리글과 본문이 함께 움직인다. 조원 이름을 누르면 부원 상세로 간다. 조가 없는 활동 중 부원이 있으면 맨 오른쪽에 "조 없음" 열이 생긴다. 쓰기는 없다',
   path: '/admin/groups/roster',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: const GroupRosterPage(source: RosterSource.managed),
-  ),
+  builder: (_) => const GroupRosterPage(source: RosterSource.managed),
   states: [
     ScreenState('조 10개, 조원 4명씩, 조 없음 열', overrides: _o(_ready())),
     ScreenState(
@@ -316,10 +311,7 @@ final rosterPreviewScreenEntry = ScreenEntry(
   description:
       '새 학기 조 편성 미리보기의 "표로 보기". 이미 조가 있는 부원은 그대로, 배정 예정인 부원은 연한 배경(스크린리더는 "배정 예정"이라고 읽음)이다. 조 바꾸기와 직접 정한 부원이 바로 반영되고, 가능 요일을 안 낸 부원은 "조 없음" 열에 있다. 읽기 전용이라 이름을 눌러도 이동하지 않는다. 아직 저장되지 않은 표이다',
   path: '/admin/semester/roster',
-  builder: (_) => Theme(
-    data: AppTheme.dark(),
-    child: const GroupRosterPage(source: RosterSource.preview),
-  ),
+  builder: (_) => const GroupRosterPage(source: RosterSource.preview),
   states: [
     ScreenState(
       '미리보기 표 (배정 5명 예정, 배정 못 함 2명)',
@@ -444,7 +436,7 @@ final rosterMemberScreenEntry = ScreenEntry(
   description:
       '내 정보의 "조 편성표". 임원용과 같은 표이고 읽기 전용이라 이름을 눌러도 아무 일이 없다. 내 조가 처음부터 보이고 머리글에 "내 조", 내 이름 아래에 "나"가 있다. 조가 없는 부원도 본다',
   path: '/home/roster',
-  builder: (_) => Theme(data: AppTheme.dark(), child: const MemberRosterPage()),
+  builder: (_) => const MemberRosterPage(),
   states: [
     ScreenState('내 조가 맨 앞', overrides: _memberData(mine: 0)),
     ScreenState('내 조가 가운데 (그 조가 보이게 열림)', overrides: _memberData(mine: 5)),

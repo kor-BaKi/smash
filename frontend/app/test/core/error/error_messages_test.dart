@@ -137,12 +137,6 @@ void main() {
       expect(ErrorMessages.of(bad(400, body: {'error': {'code': 1, 'message': 2}})), ErrorMessages.generic);
       expect(ErrorMessages.of(bad(400, body: {'success': false})), ErrorMessages.generic);
     });
-
-    test('isUnauthorized: 401만 true', () {
-      expect(ErrorMessages.isUnauthorized(bad(401)), isTrue);
-      expect(ErrorMessages.isUnauthorized(bad(403)), isFalse);
-      expect(ErrorMessages.isUnauthorized(StateError('x')), isFalse);
-    });
   });
 
   group('예외 객체의 글자는 절대 보이지 않는다', () {
