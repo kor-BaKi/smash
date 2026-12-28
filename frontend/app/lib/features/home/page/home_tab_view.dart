@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
+import '../../../core/design/no_char_break.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/error/error_messages.dart';
@@ -24,12 +25,13 @@ import '../../transport/assign_page.dart';
 import 'carryover_sheet.dart';
 import 'home_need_group_notice.dart';
 import 'home_transport_group.dart';
+import 'poll_list_page.dart';
 import 'participation_sheet.dart';
 import 'travel_sheet.dart';
 
 /// 홈 탭 내용 (D4): 머리말, (조가 없으면) 조 미배정 안내, 오늘 활동 카드들, 진행 중인 투표.
 ///
-/// - 머리말은 날짜와 인사다 (예전의 이름 첫 글자 상자는 없앴다: 아무 동작이 없었고 내 정보 탭과 겹친다)
+/// - 머리말은 날짜와 인사다. 날짜 줄 오른쪽 끝의 투표 아이콘은 투표 목록(진행 중, 마감)을 연다
 /// - 조가 없으면 맨 위에 안내 카드가 붙는다 (활동은 그대로 이어서 보인다)
 /// - 오늘 활동은 **시간대 순으로 정렬해서 모두 보인다** (`sortTodayActivities`: 서버는 정렬 없이 준다). 접거나 줄이지 않고,
 ///   내 조 활동을 위로 올리지 않는다. 내 조 활동은 "내 조" 배지로 구분한다
@@ -223,21 +225,38 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
 
     // 홈은 인사말이 큰 제목이다. 스크롤해서 올라가면 위에 작은 "홈" 막대가 나타난다
     final greeting = Padding(
-      padding: SmashLargeTitle.padding,
+      padding: SmashLargeTitle.padding.copyWith(top: 0, right: 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SmashLabel(
-            homeDateLabel(widget.clock()),
-            style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
-          ),
-          const SizedBox(height: SmashSpacing.xs),
-          Semantics(
-            header: true,
-            child: SmashLabel(
-              '안녕하세요, ${user?.name ?? ''} 님',
-              style: SmashText.display,
+          // 단추(48)의 아이콘이 다른 내용의 오른쪽 끝(16)에 맞게 단추 자체는 4만 띄운다
+          Padding(
+            padding: const EdgeInsets.only(right: SmashSpacing.xs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SmashLabel(
+                    homeDateLabel(widget.clock()),
+                    style: SmashText.caption.copyWith(
+                      color: SmashColors.textSecondary,
+                    ),
+                  ),
+                ),
+                // 날짜와 한 덩어리로 합쳐 읽히지 않고 단추 하나로 읽히게 한다
+                Semantics(
+                  container: true,
+                  child: SmashIconButton(
+                    icon: Icons.how_to_vote_outlined,
+                    semanticLabel: '투표 전체 보기',
+                    onPressed: () => openPollListFromHome(context, ref),
+                  ),
+                ),
+              ],
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: SmashSpacing.md),
+            child: _Greeting(name: user?.name ?? ''),
           ),
         ],
       ),
@@ -306,6 +325,49 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       title: '홈',
       header: greeting,
       builder: (context, header) => list(header),
+    );
+  }
+}
+
+/// 인사말. 글자를 키웠을 때 "안녕하세요,"나 이름이 한 줄보다 길어 글자 단위로 끊기면, 가장 긴 낱말이 한 줄에 들어갈 만큼만
+/// 확대를 줄인다. 원래 크기(1.0배)보다 작아지지는 않는다 (이름이 아주 길면 줄바꿈으로 끝까지 보인다)
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name});
+
+  final String name;
+
+  static const TextStyle _style = SmashText.display;
+
+  double _fitted(BuildContext context, String text, double maxWidth) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = scaler.scale(_style.fontSize!) / _style.fontSize!;
+    if (scale <= 1) return scale;
+    final painter = TextPainter(
+      text: TextSpan(text: noCharBreak(text), style: _style),
+      textDirection: Directionality.of(context),
+      textScaler: TextScaler.linear(scale),
+    )..layout();
+    final word = painter.minIntrinsicWidth;
+    painter.dispose();
+    if (word <= maxWidth) return scale;
+    final fitted = scale * maxWidth / word * 0.995;
+    return fitted < 1 ? 1 : fitted;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = '안녕하세요, $name 님';
+    return Semantics(
+      header: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) => SmashLabel(
+          text,
+          style: _style,
+          textScaler: TextScaler.linear(
+            _fitted(context, text, constraints.maxWidth),
+          ),
+        ),
+      ),
     );
   }
 }

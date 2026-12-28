@@ -160,9 +160,7 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
                 label: '더 보기',
                 semanticLabel: '투표 더 보기, 진행 중인 투표가 $more개 더 있어요',
                 variant: SmashButtonVariant.secondary,
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const PollListPage()),
-                ),
+                onPressed: () => openPollListFromHome(context, ref),
               ),
             ),
           ),

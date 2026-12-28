@@ -31,6 +31,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import '../../support/text_lines.dart';
 import 'package:app/dev/screens/fake_my_dues.dart';
 import 'package:app/features/dues_member/dues_member_remote.dart';
 
@@ -174,6 +175,42 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    for (final width in [320.0, 360.0, 390.0]) {
+      testWidgets('인사말은 폭 $width, 글자 2.0배에서 낱말 중간에서 끊기지 않는다', (tester) async {
+        await open(tester, width: width, scale: 2.0);
+        final greeting = text('안녕하세요, 테스트 님');
+        expect(midWordBreaks(tester, greeting), 0);
+        final scaler = tester.widget<Text>(greeting).textScaler!;
+        expect(scaler.scale(10), greaterThan(18), reason: '꼭 필요한 만큼만 줄인다');
+        expect(scaler.scale(10), lessThanOrEqualTo(20));
+      });
+    }
+
+    testWidgets('인사말은 글자 1.0배에서 크기를 바꾸지 않는다', (tester) async {
+      await open(tester, width: 320);
+      final scaler = tester.widget<Text>(text('안녕하세요, 테스트 님')).textScaler!;
+      expect(scaler.scale(10), 10);
+    });
+
+    testWidgets('한 낱말이 줄보다 훨씬 길어도 글자를 원래 크기(1.0배)보다 작게 하지 않는다', (tester) async {
+      final name = '긴이름' * 12;
+      await open(
+        tester,
+        user: UserInfo(
+          id: 9,
+          name: name,
+          role: 'MEMBER',
+          studentNo: '9',
+          groupId: 1,
+        ),
+        width: 320,
+        scale: 2.0,
+      );
+      final scaler = tester.widget<Text>(text('안녕하세요, $name 님')).textScaler!;
+      expect(scaler.scale(10), 10);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('이름이 아주 길어도 폭 320, 글자 2.0배에서 넘치지 않는다', (tester) async {
       await open(

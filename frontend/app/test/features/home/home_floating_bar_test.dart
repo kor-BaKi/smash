@@ -7,7 +7,6 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/home_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
@@ -56,7 +55,6 @@ void main() {
     required (String, Size, double, double) device,
     double scale = 1.0,
     bool admin = false,
-    ScheduleView view = ScheduleView.calendar,
   }) async {
     tester.view.physicalSize = device.$2;
     tester.view.devicePixelRatio = 1.0;
@@ -98,12 +96,7 @@ void main() {
             ),
             child: app!,
           ),
-          home: HomePage(
-            initialTab: tab,
-            tabBuilder: (context, t, user) => t == HomeTab.schedule
-                ? ScheduleTab(initialView: view)
-                : buildHomeTab(context, t, user),
-          ),
+          home: HomePage(initialTab: tab),
         ),
       ),
     );

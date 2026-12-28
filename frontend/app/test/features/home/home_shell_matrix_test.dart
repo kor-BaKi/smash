@@ -2,29 +2,28 @@ import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/home_shell_states.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/features/home/page/admin_menu_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/screen_pump.dart';
+import '../../support/text_lines.dart';
 
-/// 홈 셸 상태 6가지를 기기 폭 320/360/390 × 글자 1.0/1.3/2.0 × 키보드(없음/올라옴) 행렬로 검증한다.
+/// 홈 셸 상태 5가지를 기기 폭 320/360/390 × 글자 1.0/1.3/2.0 × 키보드(없음/올라옴) 행렬로 검증한다.
 ///
 /// 칸마다: 오류(오버플로) 없음, 탭 막대는 키보드가 없을 때만 보이고 라벨이 한 줄이며 폭 안에 있고 내용과 겹치지 않음,
 /// 화면 제목(큰 제목)이 폭 안에 있고 제목 영역에 뒤로 가기나 프로필 버튼 같은 버튼이 없음, 옛 화면 흉내의 자기 앱바는 많아야 하나(투표),
-/// 운영 탭은 13개 항목이 모두 스크롤로 닿음, 일정 탭은 "달력 | 투표" 전환이 폭 안에 있음, 내 정보 탭은 옛 설정 흉내가 보이고 뒤로 가기가 없음.
+/// 운영 탭은 14개 항목이 모두 스크롤로 닿음, 일정 탭은 달력만 있음, 홈 탭은 투표 아이콘과 인사말, 내 정보 탭은 옛 설정 흉내가 보이고 뒤로 가기가 없음.
 void main() {
   setUpAll(loadPretendard);
 
-  final states = homeShellScreenEntry.states.take(6).toList();
-  test('행렬이 검증하는 상태 6가지가 계획한 것이다', () {
+  final states = homeShellScreenEntry.states.take(5).toList();
+  test('행렬이 검증하는 상태 5가지가 계획한 것이다', () {
     expect(states.map((s) => s.label), [
       '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)',
       '부원 일정 탭: 달력',
-      '부원 일정 탭: 투표',
       '임원 홈 탭 (탭 4개)',
-      '임원 운영 탭 (13개 항목)',
+      '임원 운영 탭 (14개 항목)',
       '내 정보 탭 (옛 설정 화면 흉내)',
     ]);
   });
@@ -32,18 +31,16 @@ void main() {
   const expectedTabs = {
     '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': ['홈', '일정', '내 정보'],
     '부원 일정 탭: 달력': ['홈', '일정', '내 정보'],
-    '부원 일정 탭: 투표': ['홈', '일정', '내 정보'],
     '임원 홈 탭 (탭 4개)': ['홈', '일정', '운영', '내 정보'],
-    '임원 운영 탭 (13개 항목)': ['홈', '일정', '운영', '내 정보'],
+    '임원 운영 탭 (14개 항목)': ['홈', '일정', '운영', '내 정보'],
     '내 정보 탭 (옛 설정 화면 흉내)': ['홈', '일정', '운영', '내 정보'],
   };
 
   const shellTitle = {
     '부원 홈 탭 (탭 3개, 조 미배정 안내, 활동 없음)': '홈',
     '부원 일정 탭: 달력': '일정',
-    '부원 일정 탭: 투표': '일정',
     '임원 홈 탭 (탭 4개)': '홈',
-    '임원 운영 탭 (13개 항목)': '운영',
+    '임원 운영 탭 (14개 항목)': '운영',
     '내 정보 탭 (옛 설정 화면 흉내)': '내 정보',
   };
 
@@ -141,15 +138,37 @@ void main() {
                 expect(find.text('부원으로 바꾸기'), findsOneWidget);
               }
 
-              // 일정 탭: "달력 | 투표" 전환이 폭 안에 있다
+              // 일정 탭: 달력만 있고 투표 전환이 없다
               if (state.label.contains('일정')) {
-                final toggle = tester.getRect(
-                  find.byType(SmashSegmentedControl<ScheduleView>),
+                expect(find.byType(SmashCalendar), findsOneWidget);
+                expect(
+                  find.byWidgetPredicate((w) => w is SmashSegmentedControl),
+                  findsNothing,
                 );
-                expect(toggle.left, greaterThanOrEqualTo(-0.5));
-                expect(toggle.right, lessThanOrEqualTo(width + 0.5));
-                expect(find.text('달력'), findsWidgets);
-                expect(find.text('투표'), findsWidgets);
+              }
+
+              // 홈 탭: 날짜 줄 오른쪽 끝에 투표 아이콘 단추가 있고 누르는 영역은 44 이상이다.
+              // 인사말은 낱말 중간에서 끊기지 않는다
+              if (state.label.contains('홈 탭')) {
+                final icon = find.byIcon(Icons.how_to_vote_outlined);
+                final button = tester.getRect(
+                  find.ancestor(
+                    of: icon,
+                    matching: find.byType(SmashIconButton),
+                  ),
+                );
+                expect(button.width, greaterThanOrEqualTo(44));
+                expect(button.height, greaterThanOrEqualTo(44));
+                expect(button.right, lessThanOrEqualTo(width + 0.5));
+                expect(tester.getRect(icon).right, closeTo(width - 16, 0.5));
+                final date = tester.getRect(find.textContaining('요일').first);
+                expect(date.right, lessThanOrEqualTo(button.left + 0.5));
+                expect(date.center.dy, closeTo(button.center.dy, 0.5));
+                expect(
+                  midWordBreaks(tester, find.textContaining('안녕하세요')),
+                  0,
+                  reason: '인사말이 글자 단위로 끊긴다',
+                );
               }
 
               final tabs = expectedTabs[state.label]!;
@@ -226,7 +245,7 @@ void main() {
                     .expand((s) => s.items)
                     .map((i) => i.label)
                     .toList();
-                expect(labels.length, 13);
+                expect(labels.length, 14);
                 for (final label in labels) {
                   // 목록이 화면보다 길어서 아직 만들어지지 않은 줄은 스크롤해서 만든 뒤 찾는다 (위에서 아래 순서로 본다)
                   await tester.scrollUntilVisible(
@@ -272,7 +291,7 @@ void main() {
               }
 
               // 글자가 폭을 넘지 않는다 (옛 화면 흉내의 글자는 옛 디자인이라 제외하고, 새 디자인 글자만)
-              for (final element in find.byType(SmashLabel).evaluate()) {
+              for (final element in find.byType(RichText).evaluate()) {
                 final box = element.renderObject;
                 if (box is! RenderParagraph) continue;
                 final left = box.localToGlobal(Offset.zero).dx;

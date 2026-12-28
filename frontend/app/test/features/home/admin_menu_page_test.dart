@@ -8,14 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/pump.dart';
 import '../../support/screen_pump.dart';
 
-/// 운영 탭 화면: 쓰는 때에 따른 3구역(자주 쓰는 것 / 모집과 가입 / 학기마다 한 번), 항목 13개, 누르면 화면이 위에 쌓인다.
-/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다). 새 화면 "호차 배정"(S8-1), "새 학기 조 편성"(S10-2), "학기 일정"(S12-1)이 더해졌다.
+/// 운영 탭 화면: 쓰는 때에 따른 3구역(평소 관리 / 부원 모집 / 학기 준비), 항목 14개, 누르면 화면이 위에 쌓인다.
+/// 예전 왼쪽 위 메뉴(Drawer)의 10개 기능이 하나도 빠지지 않고 이름도 같다 ("정규활동 일정"만 "정규활동 요일"로 바꿨다). 새 화면 "호차 배정"(S8-1), "새 학기 조 편성"(S10-2), "학기 일정"(S12-1), "투표 관리"(S15-A)가 더해졌다.
 void main() {
   setUpAll(loadPretendard);
 
-  /// 3구역: 구역 이름 → 항목 이름 (쓰는 빈도와 때 순서다. 자주 쓰는 것은 회비와 출석부터, 학기마다 한 번은 하는 순서대로)
+  /// 3구역: 구역 이름 → 항목 이름 (쓰는 빈도와 때 순서다. 평소 관리는 회비와 출석부터, 학기 준비는 하는 순서대로)
   const expectedSections = {
-    '자주 쓰는 것': [
+    '평소 관리': [
       '회비 관리',
       '출석 현황',
       '날짜별 활동 관리',
@@ -23,9 +23,10 @@ void main() {
       '자유활동 기간 설정',
       '부원 관리',
       '조 관리',
+      '투표 관리',
     ],
-    '모집과 가입': ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
-    '학기마다 한 번': ['학기 일정', '정규활동 요일', '새 학기 조 편성'],
+    '부원 모집': ['지원서 관리', '지원서 양식 관리', '가입코드 관리'],
+    '학기 준비': ['학기 일정', '정규활동 요일', '새 학기 조 편성'],
   };
 
   /// 예전 Drawer의 항목 10개 (home_page.dart의 _AdminDrawer): 이름이 바뀐 것은 이름 바꿈 표로 따로 적는다
@@ -44,7 +45,7 @@ void main() {
   const renamed = {'정규활동 일정': '정규활동 요일', '조 편성 관리': '조 관리'};
 
   /// 예전 Drawer에 없던 새 항목
-  const added = ['호차 배정', '새 학기 조 편성', '학기 일정'];
+  const added = ['호차 배정', '새 학기 조 편성', '학기 일정', '투표 관리'];
 
   /// 항목마다 확정한 설명 (각 화면의 실제 기능을 코드에서 확인해서 적었다. 근거는 admin_menu_page.dart의 항목별 주석).
   /// 타일은 칸이 좁아서 D5에서 한 줄에 가깝게 짧게 다시 썼다
@@ -62,9 +63,10 @@ void main() {
     '자유활동 기간 설정': '자유활동 기간을 추가하고 고치고 지워요',
     '학기 일정': '학기 시작일과 종강일을 정해요. 이 기간에만 활동 투표가 올라와요',
     '회비 관리': '회비 회차와 조 계좌를 관리해요',
+    '투표 관리': '투표를 만들고 결과를 봐요',
   };
 
-  test('3구역의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (항목 13개)', () {
+  test('3구역의 이름, 순서, 항목 이름과 순서가 확정한 대로다 (항목 14개)', () {
     expect(
       adminMenuSections.map((s) => s.title).toList(),
       expectedSections.keys.toList(),
@@ -76,7 +78,7 @@ void main() {
         reason: section.title,
       );
     }
-    expect(adminMenuSections.expand((s) => s.items).length, 13);
+    expect(adminMenuSections.expand((s) => s.items).length, 14);
   });
 
   test('예전 Drawer의 기능 10개가 하나도 빠지지 않았다 (이름이 바뀐 것은 정규활동 요일과 조 관리)', () {
@@ -106,7 +108,7 @@ void main() {
         reason: '${item.label}: 해요체로 끝난다',
       );
     }
-    expect(descriptions.length, 13);
+    expect(descriptions.length, 14);
   });
 
   test('항목마다 아이콘이 있고 서로 다르며 하단 막대의 아이콘과도 겹치지 않는다 (구역 순서대로)', () {
@@ -122,6 +124,7 @@ void main() {
       Icons.sports_tennis_outlined, // 자유활동 기간 설정
       Icons.manage_accounts_outlined, // 부원 관리
       Icons.groups_outlined, // 조 관리
+      Icons.how_to_vote_outlined, // 투표 관리
       Icons.assignment_outlined, // 지원서 관리
       Icons.edit_note_outlined, // 지원서 양식 관리
       Icons.key_outlined, // 가입코드 관리
@@ -129,7 +132,7 @@ void main() {
       Icons.date_range_outlined, // 정규활동 요일
       Icons.restart_alt, // 새 학기 조 편성
     ]);
-    expect(icons.toSet().length, 13, reason: '기능마다 다른 아이콘');
+    expect(icons.toSet().length, 14, reason: '기능마다 다른 아이콘');
     // 하단 막대(홈, 일정, 운영, 내 정보)와 홈의 응답 아이콘과 겹치지 않는다
     final taken = <IconData>{
       Icons.home,
@@ -281,7 +284,7 @@ void main() {
     expect(Theme.of(inner).colorScheme.primary, SmashColors.brand);
   });
 
-  testWidgets('항목 13개가 모두 스크롤로 닿는다', (tester) async {
+  testWidgets('항목 14개가 모두 스크롤로 닿는다', (tester) async {
     await show(tester);
     for (final label in expectedSections.values.expand((l) => l)) {
       await tester.ensureVisible(find.text(label));
@@ -302,19 +305,20 @@ void main() {
     Rect rectOf(WidgetTester tester, String label) =>
         tester.getRect(find.byKey(ValueKey(label)));
 
-    testWidgets('폭 360, 글자 1.0: 항목이 홀수인 구역(7개)은 마지막 하나가 가로 타일이다', (
-      tester,
-    ) async {
-      await show(tester, width: 360);
-      await tester.ensureVisible(find.byKey(const ValueKey('조 관리')));
-      await tester.pump();
-      expect(layouts(tester, ['조 관리']), [SmashMenuTileLayout.wide]);
-      expect(rectOf(tester, '조 관리').width, closeTo(360 - 32, 0.5));
-      expect(layouts(tester, ['자유활동 기간 설정', '부원 관리']), [
-        SmashMenuTileLayout.compact,
-        SmashMenuTileLayout.compact,
-      ]);
-    });
+    testWidgets(
+      '폭 360, 글자 1.0: 항목이 홀수인 구역(3개)은 마지막 하나가 가로 타일이고, 짝수인 구역(8개)은 모두 2열이다',
+      (tester) async {
+        await show(tester, width: 360);
+        await tester.ensureVisible(find.byKey(const ValueKey('가입코드 관리')));
+        await tester.pump();
+        expect(layouts(tester, ['가입코드 관리']), [SmashMenuTileLayout.wide]);
+        expect(rectOf(tester, '가입코드 관리').width, closeTo(360 - 32, 0.5));
+        expect(layouts(tester, ['조 관리', '투표 관리']), [
+          SmashMenuTileLayout.compact,
+          SmashMenuTileLayout.compact,
+        ]);
+      },
+    );
 
     testWidgets('폭 360, 글자 1.0: 짝이 되는 타일은 같은 높이의 2열 타일이다', (tester) async {
       await show(tester, width: 360);
@@ -426,16 +430,16 @@ void main() {
       tester,
     ) async {
       await show(tester, width: 360);
-      await tester.ensureVisible(find.byKey(const ValueKey('조 관리')));
+      await tester.ensureVisible(find.byKey(const ValueKey('투표 관리')));
       await tester.pump();
-      final lastOfFirst = rectOf(tester, '조 관리').bottom;
-      final nextTitle = tester.getTopLeft(find.text('모집과 가입')).dy;
+      final lastOfFirst = rectOf(tester, '투표 관리').bottom;
+      final nextTitle = tester.getTopLeft(find.text('부원 모집')).dy;
       expect(nextTitle - lastOfFirst, greaterThanOrEqualTo(24));
     });
   });
 
   group('타일 누르기', () {
-    testWidgets('13개 항목을 모두 누르면 각자 기존 화면(builder)이 위에 쌓이고 뒤로 가면 돌아온다', (
+    testWidgets('14개 항목을 모두 누르면 각자 기존 화면(builder)이 위에 쌓이고 뒤로 가면 돌아온다', (
       tester,
     ) async {
       final all = adminMenuSections.expand((s) => s.items).toList();
@@ -459,7 +463,7 @@ void main() {
           ),
       ];
       await show(tester, sections: sections);
-      expect(all.length, 13);
+      expect(all.length, 14);
       for (final item in all) {
         await tester.ensureVisible(find.byKey(ValueKey(item.label)));
         await tester.pump();
@@ -498,6 +502,7 @@ void main() {
         '자유활동 기간 설정': 'FreePeriodAdminPage',
         '학기 일정': 'SemesterAdminPage',
         '회비 관리': 'DuesAdminPage',
+        '투표 관리': 'PollListPage',
       };
       await show(tester);
       final context = tester.element(find.byType(AdminMenuPage));

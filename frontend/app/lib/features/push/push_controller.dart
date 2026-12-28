@@ -112,7 +112,10 @@ class PushController {
     router.go('/home');
     switch (target) {
       case PollPushTarget(:final pollId):
-        router.push('/home/poll/$pollId');
+        await router.push('/home/poll/$pollId');
+        // 상세에서 돌아왔다: 아래에 그대로 있던 홈의 "진행 중인 투표"를 서버 값으로 맞춘다
+        if (_disposed || !_ref.read(authProvider).isLoggedIn) return;
+        _ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
       case SettlementPushTarget(:final activityId, :final transportGroupId):
         router.push('/home/settlement/$activityId/$transportGroupId');
       case HomePushTarget():

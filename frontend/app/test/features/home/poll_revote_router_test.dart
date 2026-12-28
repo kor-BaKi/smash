@@ -7,7 +7,6 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
@@ -23,7 +22,7 @@ import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`와 진짜 PollNotifier, 상태를 가진 가짜 서버로 본 "다시 투표":
-/// 일정 탭의 투표에서 상세로 가서 바꾸고, 호출 순서(DELETE 다음 POST)와 실패별 화면, 홈과 목록 반영을 확인한다.
+/// 투표 목록에서 상세로 가서 바꾸고, 호출 순서(DELETE 다음 POST)와 실패별 화면, 홈과 목록 반영을 확인한다.
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
@@ -157,14 +156,7 @@ void main() {
   }
 
   Future<void> goDetail(WidgetTester tester) async {
-    await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SmashSegmentedControl<ScheduleView>),
-        matching: find.text('투표'),
-      ),
-    );
+    await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(PollListCard));
     await tester.pumpAndSettle();
@@ -240,7 +232,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(text('결과 보기'), findsOneWidget, reason: '여전히 투표한 상태');
     await tester.ensureVisible(text('결과 보기'));

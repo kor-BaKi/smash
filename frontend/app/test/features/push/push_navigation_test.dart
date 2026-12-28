@@ -13,7 +13,6 @@ import 'package:app/features/home/page/home_tab_view.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/poll_widgets.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
@@ -239,6 +238,17 @@ void main() {
       expect(text(PushMessages.pollNotFound), findsOneWidget);
     });
 
+    testWidgets('상세를 보고 돌아오면 홈의 투표를 다시 받는다', (tester) async {
+      serverPolls = {1: false, 3: false};
+      await start(tester);
+      await tapAndSettle(tester, FakePushSource.poll(1));
+      serverPolls = {3: false};
+      await back(tester);
+      expect(find.byType(HomeTabView), findsOneWidget);
+      expect(text('투표 1'), findsNothing, reason: '보는 동안 마감된 투표');
+      expect(text('투표 3'), findsOneWidget);
+    });
+
     testWidgets('같은 알림을 연달아 눌러도 상세는 하나만 쌓인다', (tester) async {
       await start(tester);
       source.tapOpened(FakePushSource.poll(1));
@@ -266,13 +276,7 @@ void main() {
 
     testWidgets('투표 만들기 화면을 쓰던 중에 눌러도 열려 있던 화면은 닫히고 상세로 간다', (tester) async {
       await start(tester, user: galleryAdminWithGroup);
-      await goTab(tester, '일정');
-      await tester.tap(
-        find.descendant(
-          of: find.byType(SmashSegmentedControl<ScheduleView>),
-          matching: find.text('투표'),
-        ),
-      );
+      await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(SmashButton, '투표 만들기'));
       await tester.pumpAndSettle();

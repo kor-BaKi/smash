@@ -13,7 +13,7 @@ import 'poll_create_page.dart';
 import 'poll_detail_page.dart';
 import 'poll_widgets.dart';
 
-/// 투표 목록 화면 (홈의 "더 보기"가 여는 쌓이는 화면). 내용은 [PollListView]이고 일정 탭의 "투표" 쪽과 같다.
+/// 투표 목록 화면. 홈 머리말의 투표 아이콘, 홈의 "더 보기", 운영 탭의 "투표 관리"가 연다. 내용은 [PollListView]이다.
 class PollListPage extends StatelessWidget {
   const PollListPage({super.key});
 
@@ -30,6 +30,16 @@ class PollListPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 홈에서 투표 목록을 열고, 돌아오면 홈의 "진행 중인 투표"를 서버 값으로 조용히 맞춘다
+/// (목록이나 상세에 있는 동안 마감됐거나 새로 열린 투표가 있을 수 있다)
+Future<void> openPollListFromHome(BuildContext context, WidgetRef ref) async {
+  await Navigator.of(
+    context,
+  ).push(MaterialPageRoute<void>(builder: (_) => const PollListPage()));
+  if (!context.mounted) return;
+  ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
 }
 
 /// 투표 목록의 내용: 진행 중인 투표와 마감된 투표를 구역으로 나눠 카드로 보인다.

@@ -10,7 +10,6 @@ import 'package:app/features/auth/page/login_page.dart';
 import 'package:app/features/home/page/home_tab_view.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
@@ -26,7 +25,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
-/// 실제 `routerProvider`에서 본 입력 중 보호: 일정 탭의 투표 목록에서 투표 만들기를 열어 쓰다가 나가는 흐름,
+/// 실제 `routerProvider`에서 본 입력 중 보호: 홈의 투표 목록에서 투표 만들기를 열어 쓰다가 나가는 흐름,
 /// 등록하면 확인 없이 목록으로 돌아옴, 로그인이 풀리는 경우(세션 만료)의 입력.
 void main() {
   setUpAll(() async {
@@ -98,14 +97,7 @@ void main() {
   }
 
   Future<void> openCreate(WidgetTester tester) async {
-    await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SmashSegmentedControl<ScheduleView>),
-        matching: find.text('투표'),
-      ),
-    );
+    await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SmashButton, '투표 만들기'));
     await tester.pumpAndSettle();

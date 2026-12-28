@@ -66,23 +66,14 @@ Widget _scrolling({
   },
 );
 
-Widget _collapsing({
-  double contentHeight = 1200,
-  Object? token,
-  Widget? pinned = const SizedBox(key: ValueKey('pinned'), height: 40),
-}) => SmashLargeTitlePage.collapsing(
-  title: '일정',
-  resetToken: token,
-  pinned: pinned,
-  // 앱처럼 보기가 바뀌면 안쪽 내용도 새로 만든다
-  child: KeyedSubtree(
-    key: ValueKey(token),
-    child: SingleChildScrollView(
-      key: const ValueKey('scroll'),
-      child: SizedBox(height: contentHeight, width: double.infinity),
-    ),
-  ),
-);
+Widget _collapsing({double contentHeight = 1200}) =>
+    SmashLargeTitlePage.collapsing(
+      title: '일정',
+      child: SingleChildScrollView(
+        key: const ValueKey('scroll'),
+        child: SizedBox(height: contentHeight, width: double.infinity),
+      ),
+    );
 
 Finder get _bar => find.byKey(SmashLargeTitlePage.barKey);
 Finder _smallIn(String title) =>
@@ -294,19 +285,17 @@ void main() {
   });
 
   group('위에서 접는 방식', () {
-    testWidgets('큰 제목, 고정 영역, 내용 순서로 놓인다', (tester) async {
+    testWidgets('큰 제목, 내용 순서로 놓인다', (tester) async {
       await _pump(tester, _collapsing());
       final bar = tester.getRect(_bar);
       final big = tester.getRect(_bigIn('일정'));
-      final pinned = tester.getRect(find.byKey(const ValueKey('pinned')));
       final content = tester.getRect(find.byKey(const ValueKey('scroll')));
       expect(big.top, greaterThanOrEqualTo(bar.bottom));
-      expect(pinned.top, greaterThanOrEqualTo(big.bottom));
-      expect(content.top, pinned.bottom);
+      expect(content.top, greaterThanOrEqualTo(big.bottom));
       expect(_collapsed(tester), isFalse);
     });
 
-    testWidgets('안쪽이 24를 넘게 내려가면 큰 제목이 접히고 고정 영역은 바 아래에 남는다', (tester) async {
+    testWidgets('안쪽이 24를 넘게 내려가면 큰 제목이 접히고 내용이 바 바로 아래에 온다', (tester) async {
       await _pump(tester, _collapsing());
       await _jump(tester, 20);
       expect(_collapsed(tester), isFalse);
@@ -314,7 +303,7 @@ void main() {
       expect(_collapsed(tester), isTrue);
       expect(_bigIn('일정'), findsNothing);
       expect(
-        tester.getRect(find.byKey(const ValueKey('pinned'))).top,
+        tester.getRect(find.byKey(const ValueKey('scroll'))).top,
         tester.getRect(_bar).bottom,
       );
     });
@@ -332,8 +321,8 @@ void main() {
     testWidgets('접으면 스크롤이 없어질 만큼 짧은 내용에서는 접지 않는다 (접었다 펴기 반복 없음)', (
       tester,
     ) async {
-      // 화면 640 - 위 47 - 바 44 - 큰 제목 - 고정 40: 남는 높이보다 조금 긴 내용
-      await _pump(tester, _collapsing(contentHeight: 520));
+      // 화면 640 - 위 47 - 바 44 - 큰 제목: 남는 높이보다 조금 긴 내용
+      await _pump(tester, _collapsing(contentHeight: 560));
       final max = _position(tester).maxScrollExtent;
       expect(max, greaterThan(24));
       expect(max, lessThan(24 + 66));
@@ -356,20 +345,6 @@ void main() {
       await tester.drag(find.byType(ListView), const Offset(-600, 0));
       await tester.pumpAndSettle();
       expect(_position(tester).pixels, greaterThan(24));
-      expect(_collapsed(tester), isFalse);
-    });
-
-    testWidgets('보기가 바뀌면(resetToken) 다시 펼친다', (tester) async {
-      await _pump(tester, _collapsing(token: 'a'));
-      await _jump(tester, 200);
-      expect(_collapsed(tester), isTrue);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: SmashTheme.light(),
-          home: Scaffold(body: _collapsing(token: 'b', pinned: null)),
-        ),
-      );
-      await tester.pumpAndSettle();
       expect(_collapsed(tester), isFalse);
     });
 

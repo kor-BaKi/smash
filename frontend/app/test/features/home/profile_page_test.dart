@@ -13,6 +13,7 @@ import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
+import 'package:app/features/members/member_models.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -83,8 +84,8 @@ void main() {
       find.byWidgetPredicate((w) => w is SmashBadge && w.label == label);
 
   group('요약 카드', () {
-    testWidgets('이름, 학번, 조 배정됨 (조 이름은 모를 때)', (tester) async {
-      await open(tester);
+    testWidgets('이름, 학번, 조 배정됨 (조 이름을 받지 못했을 때)', (tester) async {
+      await open(tester, source: FakeProfileDataSource(groupsError: true));
       expect(text('김하늘'), findsOneWidget);
       expect(text('학번 20240001'), findsOneWidget);
       expect(badge('조 배정됨'), findsOneWidget);
@@ -108,7 +109,8 @@ void main() {
       );
     });
 
-    testWidgets('오늘 내 조 활동이 있으면 조 이름이 보인다 (이미 앱이 불러온 값만 쓴다)', (tester) async {
+    testWidgets('내 조 번호로 조 목록에서 이름을 찾는다 (오늘 활동과 상관없다)', (tester) async {
+      // 앱이 받아 둔 오늘 활동에는 다른 이름의 "내 조" 활동이 있다: 쓰지 않는다
       await open(
         tester,
         extra: [
@@ -119,8 +121,56 @@ void main() {
           ),
         ],
       );
-      expect(badge('수 1-3시 조'), findsOneWidget);
+      expect(badge('금 1-3시'), findsOneWidget, reason: '목록의 첫 조가 아니라 내 조');
       expect(badge('조 배정됨'), findsNothing);
+      expect(find.textContaining('수 1-3시'), findsNothing);
+      expect(find.textContaining('월 3-5시'), findsNothing);
+    });
+
+    testWidgets('받는 중이거나, 목록에 내 조가 없거나, 이름이 비었으면 "조 배정됨"이다', (tester) async {
+      for (final source in [
+        FakeProfileDataSource(groupsNeverLoad: true),
+        FakeProfileDataSource(
+          groups: const [MemberGroup(id: 9, label: '월 3-5시')],
+        ),
+        FakeProfileDataSource(groups: const [MemberGroup(id: 1, label: '')]),
+      ]) {
+        await open(tester, source: source);
+        expect(badge('조 배정됨'), findsOneWidget);
+        expect(text('알림 설정'), findsOneWidget, reason: '화면은 그대로다');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('조가 없으면 조 목록을 부르지 않는다', (tester) async {
+      await open(tester, who: user(groupId: null));
+      expect(data.groupCalls, 0);
+      expect(badge('조 미배정'), findsOneWidget);
+    });
+
+    testWidgets('조가 바뀐 뒤 당겨서 새로고침하면 새 이름이 나온다', (tester) async {
+      await open(tester);
+      expect(badge('금 1-3시'), findsOneWidget);
+      auth.nextUser = user(groupId: 7);
+      data.groups = const [
+        MemberGroup(id: 1, label: '금 1-3시'),
+        MemberGroup(id: 7, label: '목 3-5시'),
+      ];
+      await tester.fling(find.byType(ListView), const Offset(0, 900), 2000);
+      await tester.pumpAndSettle();
+      expect(badge('목 3-5시'), findsOneWidget);
+      expect(badge('금 1-3시'), findsNothing);
+      expect(data.groupCalls, 2);
+    });
+
+    testWidgets('새로고침 때 조 목록을 받지 못하면 보이던 이름을 그대로 둔다', (tester) async {
+      await open(tester);
+      data.groupsError = true;
+      await tester.fling(find.byType(ListView), const Offset(0, 900), 2000);
+      await tester.pumpAndSettle();
+      expect(data.groupCalls, 2);
+      expect(badge('금 1-3시'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('값이 없으면 줄을 만들지 않는다: 학번이 비면 학번 줄이 없고, 앱 버전을 못 읽으면 버전 줄이 없다', (

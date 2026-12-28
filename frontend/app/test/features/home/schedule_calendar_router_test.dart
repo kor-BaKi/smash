@@ -7,8 +7,8 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/home_tab_view.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
+import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:app/features/home/page/schedule_calendar_view.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
@@ -290,9 +290,7 @@ void main() {
     expect(text('2/4회 참여'), findsOneWidget);
   });
 
-  testWidgets('탭을 오간 뒤에도 일정 탭의 달, 달력|투표 전환이 그대로이고 서버 값으로 다시 맞춘다', (
-    tester,
-  ) async {
+  testWidgets('탭을 오간 뒤에도 일정 탭의 달이 그대로이고 서버 값으로 다시 맞춘다', (tester) async {
     await start(tester);
     await goSchedule(tester);
     await tester.tap(find.byIcon(Icons.chevron_right));
@@ -344,25 +342,25 @@ void main() {
     expect(scrollable().position.pixels, offset);
   });
 
-  testWidgets('달력과 투표를 오가도 달력의 달이 그대로이다', (tester) async {
+  testWidgets('홈의 투표 목록에 갔다 와도 일정 탭의 달이 그대로이고, 일정 탭에는 투표 전환이 없다', (
+    tester,
+  ) async {
     await start(tester);
     await goSchedule(tester);
+    expect(text('투표 만들기'), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is SmashSegmentedControl),
+      findsNothing,
+    );
     await tester.tap(find.byIcon(Icons.chevron_right));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SmashSegmentedControl<ScheduleView>),
-        matching: find.text('투표'),
-      ),
-    );
+    await goHome(tester);
+    await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SmashSegmentedControl<ScheduleView>),
-        matching: find.text('달력'),
-      ),
-    );
+    expect(find.byType(PollListPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await goSchedule(tester);
     expect(monthTitle('2027년 1월'), findsOneWidget);
   });
 

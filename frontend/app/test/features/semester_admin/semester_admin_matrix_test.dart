@@ -109,13 +109,6 @@ Future<void> main() async {
                       .evaluate()
                       .isNotEmpty;
                   if (inAppBar) continue;
-                  // 홈 머리말의 인사말은 이번에 바꾸지 않았다 (폭 320, 글자 2.0배에서 글자 단위로 끊긴다: 보고서의 "알려진 것"). 이 검사에서는 뺀다
-                  if (box.text
-                      .toPlainText()
-                      .replaceAll('\u2060', '')
-                      .contains('안녕하세요,')) {
-                    continue;
-                  }
                   expect(
                     box.getMinIntrinsicWidth(double.infinity),
                     lessThanOrEqualTo(box.size.width + 0.5),

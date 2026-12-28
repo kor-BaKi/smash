@@ -7,7 +7,6 @@ import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/fake_schedule.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/home/page/home_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/model/participation_model.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -165,9 +164,7 @@ void main() {
     expect(collapsed(tester), isTrue);
   });
 
-  testWidgets('일정(달력): 낮은 화면에서 세로 스크롤을 내리면 제목이 접히고 전환은 남으며, 올리면 펼쳐진다', (
-    tester,
-  ) async {
+  testWidgets('일정(달력): 낮은 화면에서 세로 스크롤을 내리면 제목이 접히고, 올리면 펼쳐진다', (tester) async {
     await open(tester, HomeTab.schedule);
     expect(big('일정'), findsOneWidget);
     final scroll = find.byType(ListView);
@@ -180,23 +177,10 @@ void main() {
     await tester.drag(scroll, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isTrue);
-    expect(find.byType(SmashSegmentedControl<ScheduleView>), findsOneWidget);
     await tester.drag(scroll, const Offset(0, 2000));
     await tester.pumpAndSettle();
     expect(collapsed(tester), isFalse);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('일정: 접힌 채 투표로 바꾸면 제목이 다시 펼쳐진다', (tester) async {
-    await open(tester, HomeTab.schedule);
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
-    await tester.pumpAndSettle();
-    expect(collapsed(tester), isTrue);
-    await tester.tap(find.bySemanticsLabel(RegExp('^투표')).first);
-    await tester.pumpAndSettle();
-    expect(collapsed(tester), isFalse);
-    expect(big('일정'), findsOneWidget);
-    expect(find.byType(AppBar), findsNothing, reason: '투표는 새 화면이라 옛 앱바가 없다');
   });
 
   testWidgets('내 정보: 큰 제목은 하나뿐이고, 내리면 작은 상단 바 제목으로 접힌다', (tester) async {

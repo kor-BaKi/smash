@@ -9,7 +9,7 @@ import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../dues_member/dues_history_page.dart';
 import '../../dues_member/dues_member_messages.dart';
-import '../provider/activity_provider.dart';
+import '../../members/member_models.dart';
 import '../provider/auth_provider.dart';
 import '../provider/profile_data_source.dart';
 import 'profile_sheets.dart';
@@ -19,8 +19,9 @@ import 'profile_sheets.dart';
 /// 기능과 서버 호출은 옛 설정 화면과 같다 (모양과 구성만 바꿨다). 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
 /// 탭의 첫 화면이라 뒤로 가기 화살표가 없다.
 ///
-/// - **요약 카드**: 앱이 이미 가진 값(이름, 학번, 역할, 조 배정 여부)만 보인다. 없는 값은 줄을 만들지 않는다.
-///   조 이름은 오늘 활동 목록에 내 조 활동이 있을 때만 알 수 있어서 그때만 보이고, 아니면 "조 배정됨"이다
+/// - **요약 카드**: 이름, 학번, 역할, 내 조 이름. 없는 값은 줄을 만들지 않는다.
+///   조 이름은 조 목록(`GET /groups`)에서 내 조 번호로 찾는다. 받는 중이거나 받지 못하면 "조 배정됨"이다
+/// - **당겨서 새로고침**: 내 정보(조 번호)와 조 목록을 다시 받는다. 알림 설정은 받지 못했을 때만 다시 받는다
 /// - **알림 설정**: 켜고 끄면 바로 서버에 저장한다. 저장하지 못하면 알림이 뜨고 스위치가 원래대로 돌아간다
 ///   (옛 화면은 실패해도 아무 표시 없이 스위치만 바뀐 채로 남았다)
 /// - **비밀번호 변경, 로그아웃, 탈퇴**: 옛 화면과 같은 순서의 확인 절차를 거친다. 로그아웃은 확인 대화상자가 있고,
@@ -37,6 +38,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool _loadingSettings = true;
   bool _loadFailed = false;
   String _version = '';
+  List<MemberGroup> _groups = const [];
+  int _groupsSeq = 0;
 
   @override
   void initState() {
@@ -45,7 +48,32 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       if (!mounted) return;
       _loadVersion();
       _loadSettings();
+      _loadGroups();
     });
+  }
+
+  /// 조 목록을 받는다 (조가 없는 사람은 부르지 않는다). 받지 못하면 보이던 것을 그대로 둔다
+  Future<void> _loadGroups() async {
+    if (ref.read(authProvider).user?.groupId == null) return;
+    final seq = ++_groupsSeq;
+    try {
+      final groups = await ref.read(profileDataSourceProvider).loadGroups();
+      if (mounted && seq == _groupsSeq) setState(() => _groups = groups);
+    } catch (_) {
+      // 이름을 모르면 "조 배정됨"으로 보인다
+    }
+  }
+
+  Future<void> _refresh() async {
+    await ref.read(authProvider.notifier).refreshUser();
+    if (!mounted) return;
+    await Future.wait([_loadGroups(), if (_loadFailed) _loadSettings()]);
+  }
+
+  /// 내 조 이름. 모르면 null
+  String? _groupLabel(int? groupId) {
+    final label = _groups.where((g) => g.id == groupId).firstOrNull?.label;
+    return label == null || label.isEmpty ? null : label;
   }
 
   Future<void> _loadVersion() async {
@@ -271,12 +299,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider.select((s) => s.user));
-    // 내 조 이름은 오늘 활동 목록에 내 조 활동이 있을 때만 알 수 있다 (새 서버 호출을 만들지 않는다)
-    final myGroupLabel = ref.watch(
-      activityProvider.select(
-        (s) => s.activities.where((a) => a.isMyGroup).firstOrNull?.groupLabel,
-      ),
-    );
     // 떠 있는 탭 막대가 마지막 내용을 가리지 않게 막대 높이를 더한다
     final barInset = MediaQuery.paddingOf(context).bottom;
     const side = EdgeInsets.fromLTRB(
@@ -288,115 +310,122 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
     return SmashLargeTitlePage.scrolling(
       title: '내 정보',
-      builder: (context, header) => ListView(
-        padding: EdgeInsets.only(bottom: barInset),
-        children: [
-          header,
-          const SizedBox(height: SmashSpacing.sm),
-          if (user != null)
+      builder: (context, header) => RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: barInset),
+          children: [
+            header,
+            const SizedBox(height: SmashSpacing.sm),
+            if (user != null)
+              Padding(
+                padding: side,
+                child: _SummaryCard(
+                  user: user,
+                  groupLabel: _groupLabel(user.groupId),
+                ),
+              ),
+            const SmashSectionHeader(title: '알림 설정'),
+            Padding(padding: side, child: _notificationCard()),
+            const SmashSectionHeader(title: '회비'),
             Padding(
               padding: side,
-              child: _SummaryCard(user: user, groupLabel: myGroupLabel),
+              child: _card([
+                _navRow(
+                  icon: Icons.receipt_long_outlined,
+                  title: DuesMemberMessages.historyTitle,
+                  onTap: _openDuesHistory,
+                  divider: false,
+                ),
+              ]),
             ),
-          const SmashSectionHeader(title: '알림 설정'),
-          Padding(padding: side, child: _notificationCard()),
-          const SmashSectionHeader(title: '회비'),
-          Padding(
-            padding: side,
-            child: _card([
-              _navRow(
-                icon: Icons.receipt_long_outlined,
-                title: DuesMemberMessages.historyTitle,
-                onTap: _openDuesHistory,
-                divider: false,
-              ),
-            ]),
-          ),
-          const SmashSectionHeader(title: '계정'),
-          Padding(
-            padding: side,
-            child: _card([
-              _navRow(
-                icon: Icons.lock_outline,
-                title: '비밀번호 변경',
-                onTap: _changePassword,
-              ),
-              _navRow(
-                icon: Icons.logout,
-                title: '로그아웃',
-                onTap: _logout,
-                divider: false,
-              ),
-            ]),
-          ),
-          const SmashSectionHeader(title: '앱 정보'),
-          Padding(
-            padding: side,
-            child: _card([
-              _navRow(
-                icon: Icons.description_outlined,
-                title: '오픈소스 라이선스',
-                onTap: _openLicenses,
-                divider: false,
-              ),
-            ]),
-          ),
-          const SmashSectionHeader(title: '탈퇴'),
-          Padding(
-            padding: side,
-            child: SmashPanel(
-              onTap: _withdraw,
-              child: Row(
-                children: [
-                  const ExcludeSemantics(
-                    child: Icon(
-                      Icons.person_remove_outlined,
-                      size: 24,
-                      color: SmashColors.danger,
-                    ),
-                  ),
-                  const SizedBox(width: SmashSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SmashLabel(
-                          '탈퇴하기',
-                          style: SmashText.bodyStrong.copyWith(
-                            color: SmashColors.danger,
-                          ),
-                        ),
-                        const SmashLabel(
-                          '계정과 알림 설정이 삭제돼요',
-                          style: SmashText.caption,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const ExcludeSemantics(
-                    child: Icon(
-                      Icons.chevron_right,
-                      color: SmashColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_version.isNotEmpty)
+            const SmashSectionHeader(title: '계정'),
             Padding(
-              padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
-              child: Center(
-                child: SmashLabel('버전 $_version', style: SmashText.caption),
+              padding: side,
+              child: _card([
+                _navRow(
+                  icon: Icons.lock_outline,
+                  title: '비밀번호 변경',
+                  onTap: _changePassword,
+                ),
+                _navRow(
+                  icon: Icons.logout,
+                  title: '로그아웃',
+                  onTap: _logout,
+                  divider: false,
+                ),
+              ]),
+            ),
+            const SmashSectionHeader(title: '앱 정보'),
+            Padding(
+              padding: side,
+              child: _card([
+                _navRow(
+                  icon: Icons.description_outlined,
+                  title: '오픈소스 라이선스',
+                  onTap: _openLicenses,
+                  divider: false,
+                ),
+              ]),
+            ),
+            const SmashSectionHeader(title: '탈퇴'),
+            Padding(
+              padding: side,
+              child: SmashPanel(
+                onTap: _withdraw,
+                child: Row(
+                  children: [
+                    const ExcludeSemantics(
+                      child: Icon(
+                        Icons.person_remove_outlined,
+                        size: 24,
+                        color: SmashColors.danger,
+                      ),
+                    ),
+                    const SizedBox(width: SmashSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SmashLabel(
+                            '탈퇴하기',
+                            style: SmashText.bodyStrong.copyWith(
+                              color: SmashColors.danger,
+                            ),
+                          ),
+                          const SmashLabel(
+                            '계정과 알림 설정이 삭제돼요',
+                            style: SmashText.caption,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const ExcludeSemantics(
+                      child: Icon(
+                        Icons.chevron_right,
+                        color: SmashColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-        ],
+            if (_version.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
+                child: Center(
+                  child: SmashLabel('버전 $_version', style: SmashText.caption),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 내 요약 카드: 이름, 학번, 역할(임원일 때만), 조 배정 상태. 앱이 가진 값만 쓰고 없는 값은 줄을 만들지 않는다
+/// 내 요약 카드: 이름, 학번, 역할(임원일 때만), 내 조. 없는 값은 줄을 만들지 않는다
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({required this.user, required this.groupLabel});
 
@@ -441,7 +470,7 @@ class _SummaryCard extends StatelessWidget {
                       ),
                     if (hasGroup)
                       SmashBadge(
-                        label: groupLabel == null ? '조 배정됨' : '$groupLabel 조',
+                        label: groupLabel ?? '조 배정됨',
                         tone: SmashBadgeTone.neutral,
                         showIcon: false,
                       )

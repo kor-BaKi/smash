@@ -29,11 +29,6 @@ import 'screen_entry.dart';
 /// 갤러리에서 처음 선택할 탭 (상태마다 다르게 덮어쓴다)
 final _initialTabProvider = Provider<HomeTab>((ref) => HomeTab.home);
 
-/// 일정 탭에서 처음 보일 것 (달력 또는 투표)
-final _initialViewProvider = Provider<ScheduleView>(
-  (ref) => ScheduleView.calendar,
-);
-
 /// 운영 탭에 보일 묶음 (상태마다 다르게 덮어쓴다). 기본은 실제 운영 메뉴와 같은 묶음이다
 final _adminSectionsProvider = Provider<List<AdminMenuSection>>(
   (ref) => _stubAdminSections,
@@ -134,11 +129,7 @@ final List<AdminMenuSection> _stubAdminSections = [
 Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
     HomeTab.home => const HomeTabView(),
-    HomeTab.schedule => ScheduleTab(
-      initialView: ProviderScope.containerOf(
-        context,
-      ).read(_initialViewProvider),
-    ),
+    HomeTab.schedule => const ScheduleTab(),
     HomeTab.admin => AdminMenuPage(
       customSections: ProviderScope.containerOf(
         context,
@@ -154,7 +145,6 @@ Widget _galleryTab(BuildContext context, HomeTab tab, UserInfo user) {
 List<Override> _overrides(
   UserInfo user,
   HomeTab tab, {
-  ScheduleView view = ScheduleView.calendar,
   List<AdminMenuSection>? adminSections,
 }) => [
   authProvider.overrideWith(
@@ -168,7 +158,6 @@ List<Override> _overrides(
   // 조가 없는 부원의 안내 카드가 가능 요일을 받는다: 서버 없이 "안 냄"으로 뜨도록 가짜로 바꾼다
   availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
   _initialTabProvider.overrideWithValue(tab),
-  _initialViewProvider.overrideWithValue(view),
   if (adminSections != null)
     _adminSectionsProvider.overrideWithValue(adminSections),
   // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 활동, 투표, 호차를 가짜로 바꾼다 (오늘 활동 없음)
@@ -191,7 +180,7 @@ List<Override> _overrides(
 final homeShellScreenEntry = ScreenEntry(
   name: '홈 셸 (S3a-1b)',
   description:
-      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날), 일정 탭은 달력 | 투표 전환이고 일정 탭 안쪽(달력, 투표)도 실제 화면이다 (달력은 기록 없는 달). 내 정보 탭 안쪽만 임시 화면이다',
+      '하단 탭(부원은 홈, 일정, 내 정보 / 운영진은 홈, 일정, 운영, 내 정보). 탭마다 큰 제목이 있고 올리면 작은 상단 바가 된다. 홈 탭은 실제 홈 화면(활동 없는 날. 날짜 오른쪽의 투표 아이콘이 투표 목록을 연다), 일정 탭은 실제 달력이다 (기록 없는 달). 내 정보 탭 안쪽만 임시 화면이다',
   path: '/home',
   // 실제 앱처럼 앱 전체 테마는 옛 어두운 테마다
   builder: (_) => Theme(
@@ -214,19 +203,11 @@ final homeShellScreenEntry = ScreenEntry(
       overrides: _overrides(FakeAuthNotifier.fakeUser, HomeTab.schedule),
     ),
     ScreenState(
-      '부원 일정 탭: 투표',
-      overrides: _overrides(
-        FakeAuthNotifier.fakeUser,
-        HomeTab.schedule,
-        view: ScheduleView.polls,
-      ),
-    ),
-    ScreenState(
       '임원 홈 탭 (탭 4개)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.home),
     ),
     ScreenState(
-      '임원 운영 탭 (13개 항목)',
+      '임원 운영 탭 (14개 항목)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(
@@ -236,7 +217,7 @@ final homeShellScreenEntry = ScreenEntry(
     ScreenState(
       '직접 눌러 보기 (내 정보 탭에서 역할 바꾸기)',
       hint:
-          '운영 탭을 선택한 채로 내 정보 탭을 눌러 "부원으로 바꾸기"를 누르면 탭이 4개에서 3개로 바뀌고 내 정보 탭이 그대로 선택되어 있는지, 일정 탭에서 달력 | 투표를 눌러 보세요',
+          '운영 탭을 선택한 채로 내 정보 탭을 눌러 "부원으로 바꾸기"를 누르면 탭이 4개에서 3개로 바뀌고 내 정보 탭이 그대로 선택되어 있는지 보세요',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
   ],
@@ -264,7 +245,7 @@ AdminMenuSection _section(
 final adminTabScreenEntry = ScreenEntry(
   name: '운영 탭 (D5)',
   description:
-      '운영진의 운영 탭. 쓰는 때에 따른 3구역(자주 쓰는 것 / 모집과 가입 / 학기마다 한 번)의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 눌러서 옛 화면(임시 화면)이 열린다',
+      '운영진의 운영 탭. 쓰는 때에 따른 3구역(평소 관리 / 부원 모집 / 학기 준비)의 구역 제목과 타일(아이콘, 이름, 한 줄 설명). 2열 격자에서 남는 타일은 가로 타일이고, 글자가 크거나 폭이 좁으면 1열이다. 눌러서 옛 화면(임시 화면)이 열린다',
   path: '/home',
   builder: (_) => Theme(
     data: AppTheme.dark(),
@@ -278,7 +259,7 @@ final adminTabScreenEntry = ScreenEntry(
   stubPaths: const ['/login'],
   states: [
     ScreenState(
-      '기본 (구역 3개, 항목 13개)',
+      '기본 (구역 3개, 항목 14개)',
       overrides: _overrides(FakeAuthNotifier.fakeAdmin, HomeTab.admin),
     ),
     ScreenState(

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/api/group_api.dart';
 import '../../../core/api/notification_setting_api.dart';
+import '../../members/member_models.dart';
 
 /// 알림 설정 세 가지 (서버가 모르는 값은 켜짐으로 본다. 옛 설정 화면과 같다)
 class NotificationSettings {
@@ -46,9 +48,12 @@ abstract class ProfileDataSource {
 
   /// 앱 버전 (기기에서 읽는다. 서버 호출 아님)
   Future<String> loadAppVersion();
+
+  /// 만들어진 조 (`GET /groups`): 내 조 번호로 조 이름을 찾는다. 실패하면 예외를 던진다
+  Future<List<MemberGroup>> loadGroups();
 }
 
-/// 실제 구현: `GET /notification/setting`, `PUT /notification/setting`, 기기의 앱 정보
+/// 실제 구현: `GET /notification/setting`, `PUT /notification/setting`, `GET /groups`, 기기의 앱 정보
 class ApiProfileDataSource implements ProfileDataSource {
   const ApiProfileDataSource();
 
@@ -74,6 +79,12 @@ class ApiProfileDataSource implements ProfileDataSource {
   @override
   Future<String> loadAppVersion() async =>
       (await PackageInfo.fromPlatform()).version;
+
+  @override
+  Future<List<MemberGroup>> loadGroups() async => [
+    for (final j in await GroupApi.getGroups())
+      if (j is Map<String, dynamic>) ?MemberGroup.tryFromJson(j),
+  ];
 }
 
 final profileDataSourceProvider = Provider<ProfileDataSource>(

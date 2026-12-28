@@ -14,7 +14,6 @@ import '../../features/home/provider/transport_provider.dart';
 import 'fake_activity.dart';
 import 'fake_auth.dart';
 import 'fake_profile.dart';
-import 'home_tab_states.dart';
 import 'screen_entry.dart';
 
 /// 화면이 뜨자마자 열 시트 (갤러리 상태가 시트 모습을 보이려는 것이다)
@@ -115,7 +114,6 @@ List<Override> _overrides(
   UserInfo user, {
   FakeProfileDataSource? profile,
   _OpenDialog open = _OpenDialog.none,
-  List<Override> extra = const [],
 }) => [
   authProvider.overrideWith(
     (ref) => FakeAuthNotifier(initial: AuthState(user: user)),
@@ -129,7 +127,6 @@ List<Override> _overrides(
   transportByActivityProvider.overrideWith(
     (ref, id) => FakeTransportNotifier(),
   ),
-  ...extra,
 ];
 
 /// 내 정보 탭 (S6): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전. 서버 없이 가짜 데이터로 뜬다.
@@ -145,21 +142,19 @@ final profileTabScreenEntry = ScreenEntry(
   ),
   stubPaths: const ['/login'],
   states: [
+    ScreenState('부원 (내 조 이름이 보임)', overrides: _overrides(_user())),
     ScreenState(
-      '부원 (조 있음, 조 이름은 오늘 활동이 있을 때만)',
-      overrides: _overrides(_user()),
-    ),
-    ScreenState(
-      '부원 (조 있음, 오늘 내 조 활동이 있어 조 이름이 보임)',
+      '부원 (조 이름을 받는 중: 조 배정됨)',
       overrides: _overrides(
         _user(),
-        extra: [
-          activityProvider.overrideWith(
-            (ref) => FakeActivityNotifier(
-              activities: [galleryActivity(group: '수 1-3시')],
-            ),
-          ),
-        ],
+        profile: FakeProfileDataSource(groupsNeverLoad: true),
+      ),
+    ),
+    ScreenState(
+      '부원 (조 이름을 받지 못함: 조 배정됨)',
+      overrides: _overrides(
+        _user(),
+        profile: FakeProfileDataSource(groupsError: true),
       ),
     ),
     ScreenState('부원 (조 미배정)', overrides: _overrides(_user(groupId: null))),

@@ -12,7 +12,7 @@ import '../widget/home_tab_scope.dart';
 import 'schedule_tab.dart';
 
 /// 홈 하단 탭. 부원은 홈, 일정, 내 정보 3개이고 운영진은 일정 다음에 "운영" 탭이 하나 더 있다 (4개, 내 정보는 항상 마지막).
-/// 투표는 일정 탭 안의 "달력 | 투표" 전환으로 닿는다.
+/// 투표 목록은 홈 머리말의 투표 아이콘과 운영 탭의 "투표 관리"로 닿는다.
 enum HomeTab {
   home('홈', Icons.home_outlined, Icons.home),
   schedule('일정', Icons.calendar_month_outlined, Icons.calendar_month),
@@ -41,7 +41,7 @@ List<HomeTab> homeTabsFor({required bool isAdmin}) => [
 typedef HomeTabBuilder =
     Widget Function(BuildContext context, HomeTab tab, UserInfo user);
 
-/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 일정(달력, 투표), 운영, 내 정보 모두 새 디자인이다.
+/// 탭 안쪽 화면. 홈(이월 시트, 이동 방법 시트, 호차 영역까지), 일정(달력), 운영, 내 정보 모두 새 디자인이다.
 /// 정산은 S3c에서 새로 만든다.
 Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
   return switch (tab) {
@@ -54,7 +54,7 @@ Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
 
 /// 로그인한 뒤의 첫 화면: 하단 탭이 있는 앱 셸.
 ///
-/// - **일정 탭만 상태를 유지한다**: 한 번 열린 뒤에는 다른 탭으로 가도 살려 두어서 보고 있던 달, 고른 날, 달력|투표 전환, 스크롤
+/// - **일정 탭만 상태를 유지한다**: 한 번 열린 뒤에는 다른 탭으로 가도 살려 두어서 보고 있던 달, 고른 날, 스크롤
 ///   위치가 그대로이다 (보이지 않는 동안은 그리지도 읽히지도 않는다). 다시 보이면 서버 값으로 조용히 맞춘다 ([HomeTabScope]).
 ///   나머지 탭(홈, 운영, 내 정보)은 지금 탭의 내용만 만들고, 갔다 오면 처음부터 다시 불러온다
 /// - 상단 앱바는 없다. 각 탭 화면이 큰 제목을 그리고, 스크롤하면 작은 상단 바로 바뀐다 (홈은 인사말이 큰 제목이다).

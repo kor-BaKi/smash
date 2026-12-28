@@ -16,6 +16,7 @@ import '../../activity_admin/activity_day_page.dart';
 import '../../applications/applications_page.dart';
 import '../../activity_admin/attendance_page.dart';
 import '../../transport/assign_page.dart';
+import 'poll_list_page.dart';
 
 /// 운영 메뉴의 항목 하나. 누르면 [builder]가 만드는 (아직 옛 디자인인) 화면이 위에 쌓인다.
 class AdminMenuItem {
@@ -41,17 +42,17 @@ class AdminMenuSection {
   final List<AdminMenuItem> items;
 }
 
-/// 운영 메뉴: 쓰는 때에 따라 3구역, 항목 13개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, 새 화면 "호차 배정", "새 학기 조 편성", "학기 일정"이 더해졌다).
+/// 운영 메뉴: 쓰는 때에 따라 3구역, 항목 14개 (예전 왼쪽 위 메뉴의 기능 10개가 하나도 빠지지 않고, "호차 배정", "새 학기 조 편성", "학기 일정", "투표 관리"가 더해졌다).
 ///
-/// - **자주 쓰는 것**: 매주 또는 수시로 여는 것 (회비 확인, 출석, 그날 활동, 호차, 자유활동 기간, 부원과 조)
-/// - **모집과 가입**: 모집 철에 여는 것 (지원서, 지원서 양식, 가입코드)
-/// - **학기마다 한 번**: 학기가 바뀔 때 한 번 하는 것 (학기 일정, 정규활동 요일, 새 학기 조 편성). 위에서 아래가 하는 순서다
+/// - **평소 관리**: 매주 또는 수시로 여는 것 (회비 확인, 출석, 그날 활동, 호차, 자유활동 기간, 부원과 조, 투표)
+/// - **부원 모집**: 모집 철에 여는 것 (지원서, 지원서 양식, 가입코드)
+/// - **학기 준비**: 학기가 바뀔 때 한 번 하는 것 (학기 일정, 정규활동 요일, 새 학기 조 편성). 위에서 아래가 하는 순서다
 ///
 /// 항목 이름은 연결된 화면의 이름을 따르되 "정규활동 일정"만 "정규활동 요일"로 바꿨다(화면 안의 제목은 운영 화면을 옮기는 S8에서 함께 바꾼다).
 /// 설명은 각 화면이 실제로 하는 일을 코드에서 확인해서 적었다 (`admin_menu_page_test`의 설명 목록과 화면 기능 근거 주석 참고).
 final List<AdminMenuSection> adminMenuSections = [
   AdminMenuSection(
-    title: '자주 쓰는 것',
+    title: '평소 관리',
     items: [
       AdminMenuItem(
         icon: Icons.wallet_outlined,
@@ -102,15 +103,22 @@ final List<AdminMenuSection> adminMenuSections = [
         description: '조를 만들고 조장과 조원을 관리해요',
         builder: (_) => const GroupsPage(),
       ),
+      AdminMenuItem(
+        icon: Icons.how_to_vote_outlined,
+        label: '투표 관리',
+        // poll_list_page: 진행 중/마감된 투표 목록, 임원의 투표 만들기, 투표 상세의 투표 종료
+        description: '투표를 만들고 결과를 봐요',
+        builder: (_) => const PollListPage(),
+      ),
     ],
   ),
   AdminMenuSection(
-    title: '모집과 가입',
+    title: '부원 모집',
     items: [
       AdminMenuItem(
         icon: Icons.assignment_outlined,
         label: '지원서 관리',
-        // applications_page(새 화면): 처리 대기 / 합격 / 불합격 칩, 이름 또는 학번 검색, 전체 합격(확인 시트), 엑셀 내보내기, 지원 접수 열기와 마감
+        // applications_page(새 화면): 처리 대기 / 합격 / 불합격 전환, 이름 또는 학번 검색, 전체 합격(확인 시트), 엑셀 내보내기, 지원 접수 열기와 마감
         description: '지원서를 보고 합격을 정해요',
         builder: (_) => const ApplicationsPage(),
       ),
@@ -131,7 +139,7 @@ final List<AdminMenuSection> adminMenuSections = [
     ],
   ),
   AdminMenuSection(
-    title: '학기마다 한 번',
+    title: '학기 준비',
     items: [
       AdminMenuItem(
         icon: Icons.school_outlined,
@@ -158,7 +166,7 @@ final List<AdminMenuSection> adminMenuSections = [
   ),
 ];
 
-/// 운영진의 "운영" 탭 화면. 운영 항목 13개를 쓰는 때에 따른 3구역의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
+/// 운영진의 "운영" 탭 화면. 운영 항목 14개를 쓰는 때에 따른 3구역의 타일로 보여 준다 (큰 제목 "운영"은 내용과 함께 스크롤되고, 올라가면 작은 상단 바로 바뀐다).
 ///
 /// - 묶음마다 구역 제목과 그 아래 타일들이다. 구조(묶음, 기능, 순서, 이동 경로)는 [adminMenuSections]가 정한다
 /// - **배치**: 폭이 충분하고 글자가 크지 않으면 2열 격자다. 한 묶음의 마지막 줄에 타일이 하나만 남으면 그 타일은

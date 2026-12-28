@@ -54,16 +54,12 @@ class SmashLargeTitlePage extends StatefulWidget {
     required this.title,
     required Widget Function(BuildContext context, Widget header) this.builder,
     this.header,
-  }) : child = null,
-       pinned = null,
-       resetToken = null;
+  }) : child = null;
 
   const SmashLargeTitlePage.collapsing({
     super.key,
     required this.title,
     required Widget this.child,
-    this.pinned,
-    this.resetToken,
   }) : builder = null,
        header = null;
 
@@ -76,12 +72,6 @@ class SmashLargeTitlePage extends StatefulWidget {
   final Widget Function(BuildContext context, Widget header)? builder;
   final Widget? child;
 
-  /// 제목 아래에 항상 남는 영역 (보기 전환 등)
-  final Widget? pinned;
-
-  /// 값이 바뀌면(보기 전환 등) 제목을 다시 크게 편다
-  final Object? resetToken;
-
   /// 상단 바의 높이 (위 안전 영역 제외). iOS 기본 내비게이션 막대와 같은 44
   static const double barHeight = 44;
 
@@ -89,7 +79,7 @@ class SmashLargeTitlePage extends StatefulWidget {
   static const double collapseDistance = 24;
 
   /// 접는 방식에서 큰 제목을 펼쳐 둘 최소 높이 (글자 배율을 곱한다). 키보드가 올라온 작은 화면처럼 이보다 낮으면
-  /// 큰 제목을 접어 둔다 (제목과 전환만으로 화면이 차서 내용 자리가 없어지는 것을 막는다)
+  /// 큰 제목을 접어 둔다 (제목만으로 화면이 차서 내용 자리가 없어지는 것을 막는다)
   static const double minExpandedHeight = 200;
 
   /// 작은 제목의 글자 확대 상한 (막대 높이가 정해져 있다)
@@ -108,12 +98,6 @@ class _SmashLargeTitlePageState extends State<SmashLargeTitlePage> {
   double _headerHeight = 0;
 
   bool get _scrolling => widget.builder != null;
-
-  @override
-  void didUpdateWidget(SmashLargeTitlePage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.resetToken != widget.resetToken) _collapsed = false;
-  }
 
   bool _onMetrics(ScrollMetrics metrics, int depth) {
     if (depth != 0 || metrics.axis != Axis.vertical) return false;
@@ -202,7 +186,6 @@ class _SmashLargeTitlePageState extends State<SmashLargeTitlePage> {
                 ? const SizedBox(width: double.infinity)
                 : Align(alignment: Alignment.centerLeft, child: _header()),
           ),
-        ?widget.pinned,
         Expanded(
           child: MediaQuery.removePadding(
             context: context,

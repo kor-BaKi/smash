@@ -5,10 +5,10 @@ import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/features/home/page/admin_menu_page.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
-import 'package:app/features/home/page/schedule_tab.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/profile_data_source.dart';
@@ -25,7 +25,7 @@ import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`(app.dart)와 진짜 `PollNotifier`, 상태를 가진 가짜 서버로 본 투표 화면들의 연결:
-/// 일정 탭의 투표 쪽, 홈의 "더 보기"와 "결과 보기", 투표와 만들기 뒤의 목록과 홈, 임원과 부원의 차이.
+/// 홈의 투표 아이콘, 운영 탭의 투표 관리, 홈의 "더 보기"와 "결과 보기", 투표와 만들기 뒤의 목록과 홈, 임원과 부원의 차이.
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
@@ -189,14 +189,7 @@ void main() {
   }
 
   Future<void> goPolls(WidgetTester tester) async {
-    await tester.tap(find.bySemanticsLabel(RegExp('^일정, ')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(SmashSegmentedControl<ScheduleView>),
-        matching: find.text('투표'),
-      ),
-    );
+    await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
     await tester.pumpAndSettle();
   }
 
@@ -207,9 +200,7 @@ void main() {
         '${r.path.split('/api/v1').last}${r.queryParameters.isEmpty ? '' : '?${r.uri.query}'}',
   ];
 
-  testWidgets('일정 탭의 "투표" 쪽: 새 투표 목록이 열리고 전체 목록(GET /polls)을 받는다', (
-    tester,
-  ) async {
+  testWidgets('홈의 투표 아이콘: 투표 목록이 열리고 전체 목록(GET /polls)을 받는다', (tester) async {
     store = [poll(1), poll(2, expired: true)];
     await start(tester);
     await goPolls(tester);
@@ -220,7 +211,7 @@ void main() {
     expect(find.byType(AppBar), findsNothing, reason: '옛 앱바가 없다');
   });
 
-  testWidgets('일정(투표) 끝까지 밀면 마지막 카드가 하단 막대 위에 있다', (tester) async {
+  testWidgets('목록을 끝까지 밀면 마지막 카드가 화면 안에 있다', (tester) async {
     store = [
       for (var i = 1; i <= 12; i++)
         poll(
@@ -235,8 +226,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     final last = find.byType(PollListCard).last;
-    final bar = tester.getRect(find.byKey(SmashBottomNav.barKey)).top;
-    expect(tester.getRect(last).bottom, lessThanOrEqualTo(bar));
+    expect(tester.getRect(last).bottom, lessThanOrEqualTo(1600));
   });
 
   testWidgets('목록에서 카드 → 상세 → 투표 → 뒤로: 목록의 카드가 "투표했어요"로 바뀐다', (tester) async {
@@ -259,6 +249,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(text('투표했어요'), findsOneWidget);
     expect(text('투표해 주세요'), findsNothing);
+  });
+
+  testWidgets('홈 아이콘 → 목록 → 상세 → 투표 → 홈: 홈 카드도 투표한 모습이고 서버 값으로 다시 받는다', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    store = [poll(1, title: '회식 장소')];
+    await start(tester);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('투표 전체 보기')),
+      isSemantics(isButton: true, label: '투표 전체 보기', hasTapAction: true),
+    );
+    await goPolls(tester);
+    expect(find.byType(PollListPage), findsOneWidget);
+    await tester.tap(find.byType(PollListCard));
+    await tester.pumpAndSettle();
+    await tester.tap(text('토요일'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // 목록을 보는 동안 다른 임원이 새 투표를 열었다: 홈으로 돌아오면 보여야 한다
+    store.insert(
+      0,
+      poll(2, title: '새로 열린 투표', createdAt: '2026-12-08T10:00:00'),
+    );
+    http.requests.clear();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsNothing);
+    expect(find.byType(HomePollCard), findsNWidgets(2));
+    expect(text('새로 열린 투표'), findsOneWidget);
+    expect(text('다시 투표'), findsOneWidget, reason: '투표한 카드');
+    expect(gets(), ['/polls?status=open']);
+    handle.dispose();
+  });
+
+  testWidgets('홈의 "더 보기"로 갔다 와도 홈의 투표를 다시 받는다', (tester) async {
+    store = [
+      for (var i = 1; i <= 3; i++) poll(i, createdAt: '2026-12-0${i}T10:00:00'),
+    ];
+    await start(tester);
+    await tester.ensureVisible(text('더 보기'));
+    await tester.tap(text('더 보기'));
+    await tester.pumpAndSettle();
+    store = [poll(3, createdAt: '2026-12-03T10:00:00')];
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePollCard), findsOneWidget);
+  });
+
+  testWidgets('운영 → 투표 관리 → 투표 만들기: 만든 투표가 목록과 홈에 보인다', (tester) async {
+    store = [];
+    await start(tester, admin: true);
+    await tester.tap(find.bySemanticsLabel(RegExp('^운영, ')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(text('투표 관리'));
+    await tester.tap(text('투표 관리'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsOneWidget);
+    await tester.tap(find.widgetWithText(SmashButton, '투표 만들기'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '운영에서 만든 투표');
+    await tester.enterText(fields.at(2), '가');
+    await tester.enterText(fields.at(3), '나');
+    await tester.ensureVisible(find.widgetWithText(SmashButton, '등록'));
+    await tester.tap(find.widgetWithText(SmashButton, '등록'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsOneWidget);
+    expect(text('운영에서 만든 투표'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMenuPage), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
+    await tester.pumpAndSettle();
+    expect(text('운영에서 만든 투표'), findsOneWidget);
   });
 
   testWidgets('홈의 "더 보기"는 새 투표 목록(쌓이는 화면)으로 가고 뒤로 가면 홈이다', (tester) async {
@@ -296,7 +362,7 @@ void main() {
     expect(gets(), ['/polls/1']);
   });
 
-  testWidgets('홈 카드에서 투표하면 일정 탭의 투표 목록에 "투표했어요"로 반영되고, 다시 투표하면 원래대로 돌아온다', (
+  testWidgets('홈 카드에서 투표하면 투표 목록에 "투표했어요"로 반영되고, 다시 투표하면 원래대로 돌아온다', (
     tester,
   ) async {
     store = [poll(1)];
@@ -307,8 +373,9 @@ void main() {
     await goPolls(tester);
     expect(text('투표했어요'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsNothing);
     await tester.ensureVisible(text('다시 투표'));
     await tester.tap(text('다시 투표'));
     await tester.pumpAndSettle();
@@ -339,8 +406,9 @@ void main() {
     expect(find.byType(PollCreatePage), findsNothing);
     expect(text('새 투표 제목'), findsOneWidget, reason: '목록에 새 투표');
 
-    await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsNothing);
     expect(text('새 투표 제목'), findsOneWidget, reason: '홈에도 새 투표');
   });
 
@@ -369,8 +437,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(text('마감된 투표'), findsOneWidget, reason: '목록에서 마감된 구역으로 간다');
-    await tester.tap(find.bySemanticsLabel(RegExp('^홈, ')));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.byType(PollListPage), findsNothing);
     expect(
       find.byType(HomePollCard),
       findsNothing,
