@@ -1,6 +1,6 @@
 # 05. API 명세서
 
-> 최종 갱신: 2026-11. 코드(Controller) 기준 **102개 엔드포인트**.
+> 최종 갱신: 2026-11. 코드(Controller) 기준 **105개 엔드포인트**.
 > 운영 환경에서는 Swagger를 비활성화하므로(404) 이 문서가 API의 기준 문서다.
 
 Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authorization: Bearer {accessToken}` | 권한: ROLE_ADMIN / ROLE_MEMBER
@@ -56,6 +56,8 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | GET | /admin/members/pending | 가입 대기(PENDING) 목록 |
 | GET | /admin/members/{userId} | 부원 상세(소속조, 임원 메모 포함) |
 | PATCH | /admin/members/{userId}/info | `{department, phone}` 수정 |
+| PUT | /admin/members/{userId}/distinct-name | 구분 이름 정하기 `{distinctName}` 1~10자. 같은 이름의 활동 중 부원과 같으면 409 DUPLICATE_DISTINCT_NAME |
+| DELETE | /admin/members/{userId}/distinct-name | 구분 이름 지우기 |
 | PATCH | /admin/members/{userId}/role | 임원 지정/해제 (마지막 임원 보호) |
 | PATCH | /admin/members/{userId}/reject | 가입 거절(REJECTED) |
 | PATCH | /admin/members/{userId}/restore | 거절 복구 |
@@ -70,6 +72,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | POST | /admin/groups | ADMIN | 조 일괄 생성 `{groups:[{dayOfWeek,timeSlot}]}` (이미 있는 조합은 건너뜀) |
 | GET | /groups | 인증 | 조 목록 `[{id,dayOfWeek,timeSlot,label,leaderUserId,viceLeaderUserId,memberCount}]` |
+| GET | /groups/roster | 인증(활동 중) | 조 편성표 `[{groupId,dayOfWeek,timeSlot,label,members:[{name,distinctName,position:LEADER|VICE_LEADER|MEMBER,isMe}]}]`. 활동 중이 아니면 403 NOT_ACTIVE |
 | PATCH / DELETE | /admin/groups/{groupId}/leader | ADMIN | 조장 지정 `{leaderUserId}` / 해제 (조 소속 검증) |
 | PATCH / DELETE | /admin/groups/{groupId}/vice-leader | ADMIN | 부조장 지정 / 해제 |
 | PUT / GET | /admin/activity-schedules | ADMIN | 정규 활동 일정 전체 교체 `{schedules:[{dayOfWeek,timeSlot,isActive}]}` / 조회 |
@@ -99,9 +102,9 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | Method | Path | 권한 | 설명 |
 |---|---|---|---|
 | GET | /me/activities/today | 인증 | `scope=MY(기본)/ALL`. `[{activityId,activityDate,groupId,groupLabel,activityType,isMyGroup,availableButtons,myParticipation,voteClosed}]` |
-| POST | /me/activities/{activityId}/participation | 인증 | `{type, targetActivityId?}` type=ATTEND/OTHER_GROUP/FREE_ATTEND/ABSENT/CARRYOVER. 마감 후 VOTE_CLOSED, 허용되지 않는 유형·이월 대상은 400 오류(INVALID_CARRYOVER_TARGET 등) |
+| POST | /me/activities/{activityId}/participation | 인증 | `{type, targetActivityId?, targetDate?}` 이월 대상은 활동 id나 날짜(yyyy-MM-dd)로 보낸다(예정 날짜는 날짜로만, 둘 다 보내면 같은 날). type=ATTEND/OTHER_GROUP/FREE_ATTEND/ABSENT/CARRYOVER. 마감 후 VOTE_CLOSED, 허용되지 않는 유형·이월 대상은 400 오류(INVALID_CARRYOVER_TARGET 등) |
 | DELETE | /me/activities/{activityId}/participation | 인증 | 응답 취소(이월이면 기록 삭제로 자격 복구) |
-| GET | /me/activities/{activityId}/carryover-candidates | 인증 | `[{targetActivityId,date,status:FUTURE|PAST_ABSENT}]` |
+| GET | /me/activities/{activityId}/carryover-candidates | 인증 | `[{targetActivityId,date,status:FUTURE|PAST_ABSENT}]`. `?includePlanned=true`면 아직 활동이 없는 예정 날짜도 준다(targetActivityId는 null, status는 FUTURE) |
 | PATCH | /me/activities/{activityId}/travel-type | 인증 | `{travelType: TOGETHER|ALONE}` 이동 방식 |
 | GET | /me/activity-calendar | 인증 | `?year=&month=` 내 조의 월간 활동(실제+예정 투영) |
 | GET | /activities/{activityId} | 인증 | 집계 `summary` + 참여자 명단 `participants` |
@@ -139,7 +142,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | POST | /admin/polls | ADMIN | `{title, description, isAnonymous, closedAt?, sendNotification, options:[...]}` |
 | GET | /polls | 인증 | 투표 목록 |
-| GET | /polls/{pollId} | 인증 | 상세 `{options:[{id,content,voteCount,voters}], myVotedOptionId, isClosed, isExpired}` (익명이면 voters 숨김) |
+| GET | /polls/{pollId} | 인증 | 상세 `{options:[{id,content,voteCount,voters,voterDetails:[{name,distinctName}]}], myVotedOptionId, isClosed, isExpired}` (익명이면 voters 숨김) |
 | POST | /polls/{pollId}/vote | 인증 | `{optionId}` 1인 1표. 종료 POLL_CLOSED, 중복 ALREADY_VOTED |
 | DELETE | /polls/{pollId}/vote | 인증 | 투표 취소 (종료된 투표는 불가) |
 | PATCH | /admin/polls/{pollId}/close | ADMIN | 수동 종료 |
@@ -148,11 +151,11 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 | Method | Path | 권한 | 설명 |
 |---|---|---|---|
-| POST | /admin/activities/{activityId}/transport-groups | ADMIN | 호차 편성 `{groups:[{memberIds:[...]}]}` |
-| GET | /activities/{activityId}/transport-groups | 인증 | 호차별 탑승자 `[{groupId,groupNumber,members:[{userId,name,travelType}]}]` |
+| POST | /admin/activities/{activityId}/transport-groups | ADMIN | 호차 편성 `{groups:[{memberIds:[...]}]}`. 오늘 활동이면 호차 번호가 바뀐 부원에게만 알림 |
+| GET | /activities/{activityId}/transport-groups | 인증 | 호차별 탑승자 `[{groupId,groupNumber,members:[{userId,name,distinctName,travelType}]}]` |
 | DELETE | /admin/activities/{activityId}/transport-groups | ADMIN | 호차 편성 삭제 |
 | POST | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | `{totalAmount, accountBank, accountNumber, sendNotification}` 정산 생성. 호차당 1건 |
-| GET | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | 정산 조회 `{payerName, payerUserId, totalAmount, amountPerPerson, accountBank, accountNumber, payments:[{userId,userName,isPaid,paidAt}]}` |
+| GET | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | 정산 조회 `{payerName, payerDistinctName, payerUserId, totalAmount, amountPerPerson, accountBank, accountNumber, payments:[{userId,userName,distinctName,isPaid,paidAt}]}` |
 | PATCH | /settlements/{settlementId}/payments/{userId} | 결제자 | 납부 확인/해제 |
 | DELETE | /settlements/{settlementId} | 결제자 | 정산 삭제 |
 
@@ -214,10 +217,11 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 ## 개발 시 주의
 1. **confirm**: `UPDATE users SET group_id=? WHERE id=? AND group_id IS NULL`, 영향 행 수로 skip 판정, 단일 `@Transactional`
-2. **이월**: CARRYOVER는 제출 시점에 후보를 재계산해 검증하고, DB 유니크 제약 `(user_id, carryover_target_activity_id)`로 이중 방어
+2. **이월**: CARRYOVER는 제출 시점에 후보를 재계산해 검증하고, DB 유니크 제약 `(user_id, carryover_target_activity_id)`와 `(user_id, carryover_target_date)`로 이중 방어
 3. **voteClosed**: 제출 API에서 서버 시각으로 재검증(13:30/15:30). 시차는 VOTE_CLOSED로 안내
 4. **Refresh**: 사용자당 1개 저장, 회전 시 갱신, 로그아웃 시 삭제 (단일 기기 가정)
 5. **로그인 제한**: 인메모리 방식이라 서버 증설 시 Redis 등으로 이전 필요
 6. **enum**: 노출 ATTEND ↔ DB REGULAR, DTO 변환 계층에서 매핑
 7. **JVM 타임존**: Asia/Seoul 고정(날짜 경계 로직이 서버 시각에 의존)
 8. **boolean JSON 키**: `isCancelled`, `isProjected`처럼 `is` 접두사를 유지(Jackson 기본 동작과 달라 `@JsonProperty` 명시)
+9. **구분 이름**: 이름을 주는 응답의 `distinctName`은 활동 중인 부원 중 같은 이름이 둘 이상이고 구분 이름이 정해졌을 때만 값이 있다. 임원의 부원 목록과 상세에는 `savedDistinctName`, `hasSameName`이 따로 있다
