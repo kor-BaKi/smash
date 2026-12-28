@@ -64,7 +64,7 @@ class CarryoverConcurrencyTest extends GuaranteeTestBase {
         tx = new TransactionTemplate(txManager);
     }
 
-    /** 첫 요청(날짜로 이월)이 커밋하기 전에 둘째 요청을 시작한다. 둘째는 후보 검증은 통과하고 저장에서만 막힌다 */
+    /** 첫 요청(날짜로 이월)이 커밋하기 전에 둘째 요청을 시작한다. 둘째는 첫 요청이 끝나기를 기다렸다가 거절된다 */
     private void secondIsRejected(Supplier<String> secondTarget) {
         CompletableFuture<Void> second = tx.execute(status -> {
             service.participate(me.getId(), wednesday.getId(), request("\"targetDate\":\"" + monday + "\""));
@@ -72,7 +72,7 @@ class CarryoverConcurrencyTest extends GuaranteeTestBase {
                 String target = secondTarget.get();
                 tx.executeWithoutResult(s -> service.participate(me.getId(), tuesday.getId(), request(target)));
             });
-            sleep(400); // 둘째 요청이 검증을 지나 유니크 제약에서 기다리게 한다
+            sleep(400); // 둘째 요청이 부원 잠금에서 기다리게 한다
             assertThat(f).isNotDone();
             return f;
         });
@@ -92,6 +92,74 @@ class CarryoverConcurrencyTest extends GuaranteeTestBase {
     @DisplayName("날짜로 쓰는 사이에 그날 활동이 만들어져 다른 요청이 활동 id로 써도 하나만 저장된다")
     void dateAndId() {
         secondIsRejected(() -> "\"targetActivityId\":" + regular(mon13, monday).getId());
+    }
+
+    private void setCancelled(Activity a, boolean value) {
+        try {
+            service.updateActivity(a.getId(), new ObjectMapper().readValue("{\"isCancelled\":" + value + "}", ActivityUpdateRequest.class));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private boolean fulfilledOnceOn(LocalDate date) {
+        return participationRepository.findUsedCarryoverDates(me.getId(), date, date).size()
+                + participationRepository.findRegularDates(java.util.List.of(me.getId()), java.util.List.of(date)).size() == 1;
+    }
+
+    /** later가 커밋하기 전에 수요일 활동을 복구한다. 복구는 기다렸다가 나중 선택을 보고 이월을 되살리지 않는다 */
+    private void restoreWaitsFor(Runnable later) {
+        tx.executeWithoutResult(s -> service.participate(me.getId(), wednesday.getId(), request("\"targetDate\":\"" + monday + "\"")));
+        tx.executeWithoutResult(s -> setCancelled(wednesday, true));
+        CompletableFuture<Void> restore = tx.execute(status -> {
+            later.run();
+            CompletableFuture<Void> f = CompletableFuture.runAsync(() -> tx.executeWithoutResult(s -> setCancelled(wednesday, false)));
+            sleep(400);
+            assertThat(f).isNotDone();
+            return f;
+        });
+        restore.join();
+        assertThat(fulfilledOnceOn(monday)).isTrue();
+        assertThat(participationRepository.existsByActivityAndUser(wednesday, me)).isFalse();
+    }
+
+    @Test
+    @DisplayName("다른 이월에 다시 쓰는 중에 활동을 복구해도 한 날짜는 한 번만 쓰이고 나중 선택이 남는다")
+    void restoreDuringCarryover() {
+        restoreWaitsFor(() -> service.participate(me.getId(), tuesday.getId(), request("\"targetDate\":\"" + monday + "\"")));
+    }
+
+    @Test
+    @DisplayName("그날 정규 참여를 하는 중에 활동을 복구해도 한 날짜는 한 번만 쓰이고 나중 선택이 남는다")
+    void restoreDuringRegular() {
+        Activity mon = regular(mon13, monday);
+        restoreWaitsFor(() -> service.participate(me.getId(), mon.getId(), regularRequest()));
+    }
+
+    @Test
+    @DisplayName("활동을 복구하는 중에 같은 날짜를 다시 쓰려 하면 기다렸다가 거절된다")
+    void carryoverDuringRestore() {
+        tx.executeWithoutResult(s -> service.participate(me.getId(), wednesday.getId(), request("\"targetDate\":\"" + monday + "\"")));
+        tx.executeWithoutResult(s -> setCancelled(wednesday, true));
+        CompletableFuture<Void> later = tx.execute(status -> {
+            setCancelled(wednesday, false);
+            CompletableFuture<Void> f = CompletableFuture.runAsync(() -> tx.executeWithoutResult(s ->
+                    service.participate(me.getId(), tuesday.getId(), request("\"targetDate\":\"" + monday + "\""))));
+            sleep(400);
+            assertThat(f).isNotDone();
+            return f;
+        });
+        assertThatThrownBy(later::join).cause().isInstanceOf(BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_CARRYOVER_TARGET");
+        assertThat(fulfilledOnceOn(monday)).isTrue();
+    }
+
+    private static ParticipationRequest regularRequest() {
+        try {
+            return new ObjectMapper().readValue("{\"type\":\"REGULAR\"}", ParticipationRequest.class);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static ParticipationRequest request(String target) {

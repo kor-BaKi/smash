@@ -27,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -58,7 +59,8 @@ public class ActivityService {
 
         // participation을 한 번에 조회
         List<Participation> myParticipations = participationRepository
-                .findByActivityIdInAndUserId(activityIds, userId);
+                .findByActivityIdInAndUserId(activityIds, userId).stream()
+                .filter(p -> !p.isNotRevived()).toList();
 
         // activityId → participation 맵으로 변환
         Map<Long, Participation> participationMap = myParticipations.stream()
@@ -107,7 +109,7 @@ public class ActivityService {
     // D-2. 참여 응답 (이월 포함 통합)
     @Transactional
     public void participate(Long userId, Long activityId, ParticipationRequest request) {
-        User user = getUser(userId);
+        User user = getUserForUpdate(userId);
         Activity activity = getActivity(activityId);
 
         // 투표 마감 확인
@@ -157,6 +159,9 @@ public class ActivityService {
                 carryoverTarget = getActivity(candidate.getTargetActivityId());
             }
             carryoverDate = candidate.getDate();
+            // 취소된 활동의 이월이 이 날짜를 쥐고 있으면 내려놓게 한다 (유니크 제약에 막히지 않게)
+            releaseAndFlush(participationRepository.findCarryoversHolding(List.of(userId), List.of(carryoverDate))
+                    .stream().filter(p -> p.getActivity().isCancelled()).toList());
         }
 
         // upsert: 있으면 수정, 없으면 생성
@@ -248,7 +253,7 @@ public class ActivityService {
     // D-4. 응답 취소
     @Transactional
     public void cancelParticipation(Long userId, Long activityId) {
-        User user = getUser(userId);
+        User user = getUserForUpdate(userId);
         Activity activity = getActivity(activityId);
 
         if (activity.isVoteClosed()) {
@@ -257,6 +262,7 @@ public class ActivityService {
 
         Participation participation = participationRepository
                 .findByActivityAndUser(activity, user)
+                .filter(p -> !p.isNotRevived())
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "응답 기록이 없습니다."
                 ));
@@ -269,7 +275,7 @@ public class ActivityService {
     public ActivityDetailResponse getActivityDetail(Long userId, Long activityId) {
         Activity activity = getActivity(activityId);
 
-        List<Participation> participations = participationRepository.findByActivity(activity);
+        List<Participation> participations = responsesOf(activity);
         DistinctNames names = DistinctNames.load(userRepository);
 
         // 유형별로 분류
@@ -326,8 +332,7 @@ public class ActivityService {
 
         return activities.stream()
                 .map(activity -> {
-                    List<Participation> participations =
-                            participationRepository.findByActivity(activity);
+                    List<Participation> participations = responsesOf(activity);
                     return ActivitySummaryResponse.builder()
                             .activityId(activity.getId())
                             .activityDate(activity.getActivityDate())
@@ -354,8 +359,15 @@ public class ActivityService {
     // D-7. 활동 수동 제어 (임원)
     @Transactional
     public void updateActivity(Long activityId, ActivityUpdateRequest request) {
+        boolean restoring = Boolean.FALSE.equals(request.getIsCancelled());
+        if (restoring) {
+            userRepository.findAllForUpdate(); // 이월과 정규 참여가 끼어들지 못하게 한다. 첫 조회여야 한다
+        }
         Activity activity = getActivity(activityId);
 
+        if (restoring && activity.isCancelled()) {
+            settleCarryovers(activity);
+        }
         if (request.getIsCancelled() != null) {
             activity.cancel(request.getIsCancelled());
         }
@@ -364,14 +376,79 @@ public class ActivityService {
         }
     }
 
+    /** 부원 한 명의 하루. 한 날짜는 이월 한 번이나 정규 참여 한 번에만 쓸 수 있다 */
+    private record UserDay(Long userId, LocalDate date) {
+    }
+
+    /**
+     * 취소한 활동을 복구하기 직전에 날짜의 주인을 정한다.
+     * - 이 활동에 한 이월: 그 날짜를 다른 이월이나 정규 참여에 썼으면 내려놓은 채로 두고, 아니면 되살린다.
+     * - 이 활동에 한 정규 참여: 취소된 사이에 같은 날짜를 쓰는 이월이 되살아났으면 그 이월을 내려놓게 한다.
+     */
+    private void settleCarryovers(Activity activity) {
+        List<Participation> responses = participationRepository.findByActivity(activity);
+        List<Participation> carryovers = responses.stream().filter(p -> p.claimedCarryoverDate() != null).toList();
+        Set<UserDay> attended = responses.stream().filter(p -> p.getType() == ParticipationType.REGULAR)
+                .map(p -> new UserDay(p.getUser().getId(), activity.getActivityDate())).collect(Collectors.toSet());
+
+        Set<UserDay> days = new HashSet<>(attended);
+        carryovers.forEach(p -> days.add(new UserDay(p.getUser().getId(), p.claimedCarryoverDate())));
+        if (days.isEmpty()) {
+            return;
+        }
+        Set<Long> userIds = days.stream().map(UserDay::userId).collect(Collectors.toSet());
+        Set<LocalDate> dates = days.stream().map(UserDay::date).collect(Collectors.toSet());
+
+        Set<UserDay> taken = new HashSet<>();
+        for (Object[] row : participationRepository.findRegularDates(userIds, dates)) {
+            taken.add(new UserDay((Long) row[0], (LocalDate) row[1]));
+        }
+        List<Participation> toRelease = new ArrayList<>();
+        for (Participation p : participationRepository.findCarryoversHolding(userIds, dates)) {
+            UserDay day = new UserDay(p.getUser().getId(), p.usedCarryoverDate());
+            if (p.getActivity().getId().equals(activity.getId()) || !days.contains(day)) {
+                continue;
+            }
+            if (p.getActivity().isCancelled() || attended.contains(day)) {
+                toRelease.add(p);
+            } else {
+                taken.add(day);
+            }
+        }
+        for (Participation p : carryovers) {
+            if (taken.contains(new UserDay(p.getUser().getId(), p.claimedCarryoverDate()))) {
+                toRelease.add(p);
+            }
+        }
+        releaseAndFlush(toRelease);
+        carryovers.stream()
+                .filter(p -> !taken.contains(new UserDay(p.getUser().getId(), p.claimedCarryoverDate())))
+                .forEach(Participation::reclaimCarryover);
+    }
+
+    /** 내려놓은 것을 먼저 DB에 써야 같은 날짜를 새로 쓸 때 유니크 제약에 막히지 않는다 */
+    private void releaseAndFlush(List<Participation> carryovers) {
+        if (carryovers.isEmpty()) {
+            return;
+        }
+        carryovers.forEach(Participation::releaseCarryover);
+        participationRepository.flush();
+    }
+
+    /** 활동의 응답. 복구된 활동에서 되살아나지 않은 이월은 뺀다 */
+    private List<Participation> responsesOf(Activity activity) {
+        return participationRepository.findByActivity(activity).stream().filter(p -> !p.isNotRevived()).toList();
+    }
+
     // 이동 방법 (따로 or 같이)
     @Transactional
     public void updateTravelType(Long userId, Long activityId, TravelTypeRequest request) {
-        User user = getUser(userId);
+        User user = getUserForUpdate(userId);
         Activity activity = getActivity(activityId);
 
         Participation participation = participationRepository
                 .findByActivityAndUser(activity, user)
+                .filter(p -> !p.isNotRevived())
                 .orElseThrow(() -> new BusinessException(
                         "NOT_PARTICIPATED", "참여 응답을 먼저 해주세요."
                 ));
@@ -404,7 +481,7 @@ public class ActivityService {
     @Transactional
     public List<ParticipantResponse> getParticipants(Long activityId) {
         Activity activity = getActivity(activityId);
-        List<Participation> participations = participationRepository.findByActivity(activity);
+        List<Participation> participations = responsesOf(activity);
         DistinctNames names = DistinctNames.load(userRepository);
 
         return participations.stream()
@@ -420,6 +497,14 @@ public class ActivityService {
     // 공통 헬퍼
     private User getUser(Long userId) {
         return userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."
+                ));
+    }
+
+    // 응답을 바꾸는 요청의 첫 조회. 같은 부원의 요청과 활동 복구가 차례로 처리된다
+    private User getUserForUpdate(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."
                 ));

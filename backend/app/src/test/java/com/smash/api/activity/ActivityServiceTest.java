@@ -70,6 +70,7 @@ class ActivityServiceTest {
         user = mock(User.class);
         given(user.getGroupId()).willReturn(GROUP_ID);
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(user));
 
         current = activity(CURRENT_ID, LocalDate.of(2026, 10, 14), OTHER_GROUP_ID);
         future = activity(FUTURE_ID, LocalDate.of(2026, 10, 21));
