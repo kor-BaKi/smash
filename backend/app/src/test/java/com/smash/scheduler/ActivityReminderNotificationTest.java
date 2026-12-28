@@ -145,4 +145,17 @@ class ActivityReminderNotificationTest {
         verify(fcmService).sendActivityNotificationToUser(
                 3L, TITLE, "수 3-5시 활동 참여 여부를 선택해주세요.", PushData.activity(ACTIVITY_ID));
     }
+
+    @Test
+    @DisplayName("취소된 활동에는 보내지 않는다")
+    void reminder_skipsCancelledActivity() {
+        Activity activity = givenActivity(TimeSlot.SLOT_15_17, false);
+        given(activity.isCancelled()).willReturn(true);
+        User notYet = givenMember(1L, activity, false);
+        given(userRepository.findByGroupId(GROUP_ID)).willReturn(List.of(notYet));
+
+        activityScheduler.sendActivityReminderNotification(TODAY, LocalTime.of(14, 0));
+
+        verify(fcmService, never()).sendActivityNotificationToUser(anyLong(), anyString(), anyString(), anyMap());
+    }
 }

@@ -68,4 +68,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL ORDER BY u.id")
     List<User> findAllActiveForUpdate();
+
+    // 한 부원의 이월과 정규 참여를 바꿀 때: 같은 부원의 요청과 활동 복구를 차례로 처리한다. 트랜잭션의 첫 조회로 불러야 한다
+    // (잠금을 기다린 뒤의 조회가 앞 요청이 저장한 내용을 보게)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.id = :id")
+    Optional<User> findByIdForUpdate(@Param("id") Long id);
+
+    // 취소한 활동을 복구할 때: 모든 부원의 응답을 잠시 멈추고 한꺼번에 되살린다. 트랜잭션의 첫 조회로 불러야 한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u ORDER BY u.id")
+    List<User> findAllForUpdate();
 }

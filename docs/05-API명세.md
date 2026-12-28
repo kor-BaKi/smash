@@ -109,7 +109,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | GET | /me/activity-calendar | 인증 | `?year=&month=` 내 조의 월간 활동(실제+예정 투영) |
 | GET | /activities/{activityId} | 인증 | 집계 `summary` + 참여자 명단 `participants` |
 | GET | /admin/activities | ADMIN | `?date=` 날짜별 전체 조 활동 (미지정=오늘) |
-| PATCH | /admin/activities/{activityId} | ADMIN | `{isCancelled?, activityType?}` |
+| PATCH | /admin/activities/{activityId} | ADMIN | `{isCancelled?, activityType?}`. 취소하면 그 활동에 한 이월은 날짜를 쓰지 않은 것이 된다. 복구하면 그 날짜를 다른 이월이나 정규 참여에 쓰지 않은 부원의 이월만 되살아난다 |
 | GET | /admin/activities/{activityId}/participants | ADMIN | 참여자 상세 |
 
 **활동 캘린더 응답**
@@ -134,7 +134,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | GET | /admin/attendance/shortfall | `?year=&month=` 전체 조 미달자 |
 | GET | /admin/attendance/other-group | `?year=&month=` 타조 참여 집계 |
 
-충족 = REGULAR + CARRYOVER, 보장 = 해당 월 본인 조의 REGULAR·미취소 활동 수. OTHER_GROUP/FREE_ATTEND/ABSENT는 제외.
+충족 = REGULAR + CARRYOVER, 보장 = 해당 월 본인 조의 REGULAR·미취소 활동 수. OTHER_GROUP/FREE_ATTEND/ABSENT와 취소된 활동의 응답은 제외.
 
 ## G. 일반 투표 (Poll)
 
@@ -217,7 +217,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 ## 개발 시 주의
 1. **confirm**: `UPDATE users SET group_id=? WHERE id=? AND group_id IS NULL`, 영향 행 수로 skip 판정, 단일 `@Transactional`
-2. **이월**: CARRYOVER는 제출 시점에 후보를 재계산해 검증하고, DB 유니크 제약 `(user_id, carryover_target_activity_id)`와 `(user_id, carryover_target_date)`로 이중 방어
+2. **이월**: CARRYOVER는 제출 시점에 후보를 재계산해 검증하고, DB 유니크 제약 `(user_id, carryover_target_activity_id)`와 `(user_id, carryover_target_date)`로 이중 방어. 취소된 활동의 이월은 날짜를 쓴 것으로 보지 않는다. 복구할 때 되살아나지 않은 이월은 모든 응답에서 응답이 없는 것과 같다
 3. **voteClosed**: 제출 API에서 서버 시각으로 재검증(13:30/15:30). 시차는 VOTE_CLOSED로 안내
 4. **Refresh**: 사용자당 1개 저장, 회전 시 갱신, 로그아웃 시 삭제 (단일 기기 가정)
 5. **로그인 제한**: 인메모리 방식이라 서버 증설 시 Redis 등으로 이전 필요

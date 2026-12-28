@@ -63,7 +63,7 @@ public class ActivityScheduler {
         List<Activity> todayActivities = activityRepository.findByActivityDate(today);
 
         for (Activity activity : todayActivities) {
-            if (activity.isVoteClosed()) continue;
+            if (activity.isCancelled() || activity.isVoteClosed()) continue;
 
             // 활동 시작 시간 확인
             TimeSlot timeSlot = activity.getGroup().getTimeSlot();
