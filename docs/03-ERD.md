@@ -23,7 +23,7 @@
 - users ↔ club_groups : 가능 요일 N:M (member_availability)
 - club_groups → activity : 1:N
 - activity → participation : 1:N / users → participation : 1:N
-- participation → activity : 이월 대상 자기참조 (`carryover_target_activity_id`). 쓴 날짜는 `carryover_target_date`이고 부원마다 유니크(예정 날짜를 썼으면 활동 id는 NULL)
+- participation → activity : 이월 대상 자기참조 (`carryover_target_activity_id`). 쓴 날짜는 `carryover_target_date`이고 부원마다 유니크(예정 날짜를 썼으면 활동 id는 NULL). 활동이 취소된 뒤 그 날짜를 다시 쓰면 원래 값은 `carryover_released_date`, `carryover_released_activity_id`로 옮겨 둔다
 - activity → activity_photo : 1:N (업로더 users)
 - activity → transport_group : 1:N → transport_member(users) N
 - transport_group → taxi_settlement : 호차별 정산 1건 → taxi_settlement_payment(탑승자별 납부 여부)
