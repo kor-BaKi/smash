@@ -1,5 +1,9 @@
 package com.smash.api.activity;
 
+import com.smash.domain.user.DistinctNames;
+import com.smash.api.guarantee.GuaranteeCounter;
+import com.smash.domain.group.GroupRepository;
+import java.util.Set;
 import com.smash.api.guarantee.GuaranteePeriod;
 import com.smash.api.guarantee.GuaranteePeriodService;
 import com.smash.common.exception.BusinessException;
@@ -36,6 +40,8 @@ public class ActivityService {
     private final UserRepository userRepository;
     private final ActivityScheduler activityScheduler;
     private final GuaranteePeriodService periodService;
+    private final GroupRepository groupRepository;
+    private final GuaranteeCounter guaranteeCounter;
 
     // D-1. 오늘 내 활동 조회
     @Transactional
@@ -68,7 +74,7 @@ public class ActivityService {
             boolean isMyGroup = user.getGroupId() != null &&
                     user.getGroupId().equals(activity.getGroup().getId());
 
-            List<String> buttons = resolvedButtons(user, activity, isMyGroup);
+            List<String> buttons = resolvedButtons(userId, activity, isMyGroup);
             boolean voteClosed = activity.isVoteClosed();
 
             Participation myParticipation = participationMap.get(activity.getId());
@@ -87,6 +93,7 @@ public class ActivityService {
                             .type(myParticipation.getType().name())
                             .targetActivityId(myParticipation.getCarryoverTarget() == null
                                               ? null : myParticipation.getCarryoverTarget().getId())
+                            .targetDate(myParticipation.usedCarryoverDate())
                             .travelType(myParticipation.getTravelType() == null
                                         ? null : myParticipation.getTravelType().name())
                             .build())
@@ -118,28 +125,38 @@ public class ActivityService {
         // 서버가 내려준 버튼 목록에 없는 응답 거부
         boolean isMyGroup = user.getGroupId() != null && user.getGroupId().equals(activity.getGroup().getId());
         String requestedButton = request.getType() == ParticipationType.REGULAR ? "ATTEND" : request.getType().name();
-        if (!resolvedButtons(user, activity, isMyGroup).contains(requestedButton)) {
+        if (!resolvedButtons(userId, activity, isMyGroup).contains(requestedButton)) {
             throw new BusinessException(
                     "INVALID_REQUEST", "선택할 수 없는 응답입니다."
             );
         }
 
-        // CARRYOVER 추가 검증
+        // CARRYOVER 추가 검증. 이월에 쓸 날은 활동 id(옛 앱)나 날짜(새 앱)로 받고, 어느 쪽이든 후보를 다시 구해 확인한다
         Activity carryoverTarget = null;
+        LocalDate carryoverDate = null;
         if (request.getType() == ParticipationType.CARRYOVER) {
-            if (request.getTargetActivityId() == null) {
+            Long targetId = request.getTargetActivityId();
+            LocalDate targetDate = request.getTargetDate();
+            if (targetId == null && targetDate == null) {
                 throw new BusinessException("INVALID_INPUT", "이월 대상 활동을 선택해주세요.");
             }
-            carryoverTarget = getActivity(request.getTargetActivityId());
-
-            // 후보 재검증
-            boolean isValidTarget = getCarryoverCandidates(userId, activityId)
-                    .stream()
-                    .anyMatch(c -> c.getTargetActivityId().equals(request.getTargetActivityId()));
-
-            if (!isValidTarget) {
-                throw new BusinessException("INVALID_CARRYOVER_TARGET", "이월 대상으로 선택할 수 없는 날짜입니다.");
+            if (targetId != null) {
+                carryoverTarget = getActivity(targetId);
             }
+
+            CarryoverCandidateResponse candidate = getCarryoverCandidates(userId, activityId, targetDate != null)
+                    .stream()
+                    .filter(c -> targetId == null || targetId.equals(c.getTargetActivityId()))
+                    .filter(c -> targetDate == null || targetDate.equals(c.getDate()))
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(
+                            "INVALID_CARRYOVER_TARGET", "이월 대상으로 선택할 수 없는 날짜입니다."));
+
+            // 날짜로 골랐어도 그 날의 활동이 이미 있으면 함께 저장한다. 예정 날짜면 활동 없이 날짜만 남는다
+            if (carryoverTarget == null && candidate.getTargetActivityId() != null) {
+                carryoverTarget = getActivity(candidate.getTargetActivityId());
+            }
+            carryoverDate = candidate.getDate();
         }
 
         // upsert: 있으면 수정, 없으면 생성
@@ -149,23 +166,31 @@ public class ActivityService {
         try {
             if (participation == null) {
                 participationRepository.saveAndFlush(Participation.builder()
-                        .activity(activity).user(user).type(request.getType()).carryoverTarget(carryoverTarget).build());
+                        .activity(activity).user(user).type(request.getType())
+                        .carryoverTarget(carryoverTarget).carryoverTargetDate(carryoverDate).build());
             } else {
-                participation.updateType(request.getType(), carryoverTarget);
+                participation.updateType(request.getType(), carryoverTarget, carryoverDate);
                 participationRepository.saveAndFlush(participation);
             }
         } catch (DataIntegrityViolationException e) {
             // 동시 요청으로 위 검증을 둘 다 통과해도 DB 유니크 제약이 마지막 방어선
-            if (carryoverTarget != null) {
+            if (carryoverDate != null) {
                 throw new BusinessException("INVALID_CARRYOVER_TARGET", "이미 이월에 사용한 날짜입니다.");
             }
             throw e;
         }
     }
 
-    // D-3. 이월 후보 조회
+    // D-3. 이월 후보 조회 (옛 앱: 활동 행이 있는 날만)
     @Transactional(readOnly = true)
     public List<CarryoverCandidateResponse> getCarryoverCandidates(Long userId, Long activityId) {
+        return getCarryoverCandidates(userId, activityId, false);
+    }
+
+    // includePlanned: 아직 활동 행이 없는 예정 날짜도 함께 준다. 예정 날짜는 targetActivityId가 null이라 옛 앱은 읽지 못한다
+    @Transactional(readOnly = true)
+    public List<CarryoverCandidateResponse> getCarryoverCandidates(
+            Long userId, Long activityId, boolean includePlanned) {
         User user = getUser(userId);
         Activity activity = getActivity(activityId);
         LocalDate today = activity.getActivityDate();
@@ -179,6 +204,9 @@ public class ActivityService {
         List<Activity> myGroupActivities = activityRepository
                 .findActivitiesByGroupAndMonth(user.getGroupId(), start, end);
 
+        // 이미 이월에 쓴 날짜 (활동 id로 쓴 것과 날짜로 쓴 것 모두)
+        Set<LocalDate> usedDates = Set.copyOf(participationRepository.findUsedCarryoverDates(userId, start, end));
+
         List<CarryoverCandidateResponse> candidates = new ArrayList<>();
 
         for (Activity act : myGroupActivities) {
@@ -187,8 +215,8 @@ public class ActivityService {
             // 자유활동 날은 이월 후보가 아니다 (정규활동을 채우는 이월이므로. 응답 검증에도 같은 메서드를 쓰므로 선택도 막힌다)
             if (act.getActivityType() == ActivityType.FREE) continue;
 
-            // 이미 자격 빠진 날 제외 (hasCarryoverOut)
-            if (participationRepository.existsByUserAndCarryoverTarget(user, act)) continue;
+            // 이미 자격 빠진 날 제외
+            if (usedDates.contains(act.getActivityDate())) continue;
 
             if (act.getActivityDate().isAfter(today)) {
                 // 미래 -> FUTURE
@@ -206,6 +234,13 @@ public class ActivityService {
             }
         }
 
+        if (includePlanned && user.getGroupId() != null) {
+            groupRepository.findById(user.getGroupId()).ifPresent(group ->
+                    guaranteeCounter.projectedDates(group, period).stream()
+                            .filter(date -> date.isAfter(today) && !usedDates.contains(date))
+                            .forEach(date -> candidates.add(CarryoverCandidateResponse.builder()
+                                    .targetActivityId(null).date(date).status("FUTURE").build())));
+        }
 
         return candidates;
     }
@@ -235,6 +270,7 @@ public class ActivityService {
         Activity activity = getActivity(activityId);
 
         List<Participation> participations = participationRepository.findByActivity(activity);
+        DistinctNames names = DistinctNames.load(userRepository);
 
         // 유형별로 분류
         List<ActivityDetailResponse.UserInfo> regular = new ArrayList<>();
@@ -247,6 +283,7 @@ public class ActivityService {
             ActivityDetailResponse.UserInfo info = ActivityDetailResponse.UserInfo.builder()
                     .userId(p.getUser().getId())
                     .name(p.getUser().getName())
+                    .distinctName(names.of(p.getUser()))
                     .travelType(p.getTravelType() == null ? null : p.getTravelType().name())
                     .build();
 
@@ -345,15 +382,16 @@ public class ActivityService {
 
 
     // 버튼 분기 판정
-    private List<String> resolvedButtons(User user, Activity activity, boolean isMyGroup) {
+    private List<String> resolvedButtons(Long userId, Activity activity, boolean isMyGroup) {
         if (activity.getActivityType() == ActivityType.FREE) { // 자유 활동
             return List.of("FREE_ATTEND", "ABSENT"); // 버튼은 참여, 불참 밖에 없음
         }
 
         if (isMyGroup) {  // 본인 조 정규 활동일 때
-            // 자격이 빠진 날인지 확인 (hasCarryoverOut)
-            boolean carryoverOut = participationRepository
-                    .existsByUserAndCarryoverTarget(user, activity);
+            // 이월에 이미 쓴 날인지 확인 (자격이 빠진 날)
+            LocalDate date = activity.getActivityDate();
+            boolean carryoverOut = !participationRepository
+                    .findUsedCarryoverDates(userId, date, date).isEmpty();
             if (carryoverOut) { // 이월 여부 판단
                 return  List.of("CARRYOVER", "OTHER_GROUP"); // 이월할건지 타조참으로 할건지
             }
@@ -367,12 +405,13 @@ public class ActivityService {
     public List<ParticipantResponse> getParticipants(Long activityId) {
         Activity activity = getActivity(activityId);
         List<Participation> participations = participationRepository.findByActivity(activity);
+        DistinctNames names = DistinctNames.load(userRepository);
 
         return participations.stream()
                 .filter(p -> p.getType() != ParticipationType.ABSENT)
                 .sorted(Comparator.comparing(p ->
                         p.getTravelType() == TravelType.ALONE ? 1 : 0)) // Alone은 맨 아래 정렬
-                .map(ParticipantResponse::of)
+                .map(p -> ParticipantResponse.of(p, names))
                 .toList();
     }
 

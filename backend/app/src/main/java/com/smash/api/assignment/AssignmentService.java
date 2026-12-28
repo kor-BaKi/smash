@@ -1,5 +1,6 @@
 package com.smash.api.assignment;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.availability.MemberAvailability;
 import com.smash.domain.availability.MemberAvailabilityRepository;
@@ -116,6 +117,7 @@ public class AssignmentService {
         List<User> targets = userRepository.findUnassignedMembers();
         Set<Long> submittedIds = availabilityRepository.findSubmittedUserIds();
 
+        DistinctNames names = DistinctNames.load(userRepository);
         List<AvailabilityStatusResponse.NotSubmittedItem> notSubmitted = targets.stream()
                 .filter(u -> !submittedIds.contains(u.getId()))
                 .sorted(Comparator
@@ -124,6 +126,7 @@ public class AssignmentService {
                 .map(u -> AvailabilityStatusResponse.NotSubmittedItem.builder()
                         .userId(u.getId())
                         .name(u.getName())
+                        .distinctName(names.of(u))
                         .build())
                 .toList();
 
@@ -173,6 +176,7 @@ public class AssignmentService {
                 .toList();
 
         // 5. 그리디 배정
+        DistinctNames names = DistinctNames.load(userRepository);
         List<AssignmentPreviewResponse.AssignmentItem> assignments = new ArrayList<>();
         List<AssignmentPreviewResponse.UnassignedItem> unassigned = new ArrayList<>();
 
@@ -183,7 +187,7 @@ public class AssignmentService {
             if (availableGroupIds.isEmpty()) {
                 unassigned.add(AssignmentPreviewResponse.UnassignedItem.builder()
                         .userId(member.getId())
-                        .name(member.getName()).reason("NO_AVAILABILITY").build());
+                        .name(member.getName()).distinctName(names.of(member)).reason("NO_AVAILABILITY").build());
                 continue;
             }
 
@@ -198,7 +202,7 @@ public class AssignmentService {
 
             assignments.add(AssignmentPreviewResponse.AssignmentItem.builder()
                     .userId(member.getId())
-                    .name(member.getName())
+                    .name(member.getName()).distinctName(names.of(member))
                     .assignedGroupId(targetGroupId)
                     .availableGroupIds(availableGroupIds)
                     .build());
@@ -348,11 +352,13 @@ public class AssignmentService {
     // 미배정자 목록
     @Transactional
     public List<AssignmentPreviewResponse.UnassignedItem> getUnassignedMembers() {
+        DistinctNames names = DistinctNames.load(userRepository);
         return userRepository.findUnassignedMembers()
                 .stream()
                 .map(user -> AssignmentPreviewResponse.UnassignedItem.builder()
                         .userId(user.getId())
                         .name(user.getName())
+                        .distinctName(names.of(user))
                         .reason("NO_AVAILABILITY")
                         .build())
                 .toList();

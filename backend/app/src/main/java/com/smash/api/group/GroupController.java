@@ -1,5 +1,6 @@
 package com.smash.api.group;
 
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.smash.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,12 @@ public class GroupController {
     @GetMapping("/api/v1/groups")
     public ResponseEntity<ApiResponse<List<GroupResponse>>> getGroups() {
         return ResponseEntity.ok(ApiResponse.success(groupService.getGroups()));
+    }
+
+    // 부원용 조 편성표 (활동 중인 부원만)
+    @GetMapping("/api/v1/groups/roster")
+    public ResponseEntity<ApiResponse<List<GroupRosterResponse>>> getRoster(@AuthenticationPrincipal Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(groupService.getRoster(userId)));
     }
 
     @PatchMapping("/api/v1/admin/groups/{groupId}/leader")

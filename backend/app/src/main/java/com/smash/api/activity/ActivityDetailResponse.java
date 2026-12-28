@@ -54,6 +54,7 @@ public class ActivityDetailResponse {
     public static class UserInfo {
         private Long userId;
         private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
         private String travelType;
     }
 }

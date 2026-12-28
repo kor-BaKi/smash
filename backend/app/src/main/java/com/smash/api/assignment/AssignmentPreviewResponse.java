@@ -21,6 +21,7 @@ public class AssignmentPreviewResponse {
     public static class AssignmentItem {
         private Long userId;
         private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
         private Long assignedGroupId; // 배정된 조 (ex. 월 1-3)
         private List<Long> availableGroupIds; // 가능한 조 목록 (ex. 월 1-3, 수 3-5, 금 3-5)
     }
@@ -30,6 +31,7 @@ public class AssignmentPreviewResponse {
     public static class UnassignedItem {
         private Long userId;
         private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
         private String reason;
     }
 

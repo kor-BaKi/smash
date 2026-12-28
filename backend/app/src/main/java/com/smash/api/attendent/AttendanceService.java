@@ -1,5 +1,6 @@
 package com.smash.api.attendent;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.guarantee.GuaranteeCounter;
 import com.smash.api.guarantee.GuaranteePeriod;
 import com.smash.api.guarantee.GuaranteePeriodService;
@@ -56,6 +57,7 @@ public class AttendanceService {
         List<User> members = userRepository.findActiveMembersByGroupId(groupId);
 
         Map<Long, Integer> fulfilledByUser = fulfilledBetween(members, start, end);
+        DistinctNames names = DistinctNames.load(userRepository);
         List<AttendanceResponse.MemberAttendance> memberAttendances = new ArrayList<>();
 
         for (User member : members) {
@@ -64,7 +66,7 @@ public class AttendanceService {
 
             memberAttendances.add(AttendanceResponse.MemberAttendance.builder()
                     .userId(member.getId())
-                    .name(member.getName())
+                    .name(member.getName()).distinctName(names.of(member))
                     .fulfilled(fulfilled)
                     .guaranteed(guaranteedCount)
                     .shortfall(shortfall)
@@ -94,6 +96,7 @@ public class AttendanceService {
         Map<Long, List<User>> membersByGroup = allMembers.stream().collect(Collectors.groupingBy(User::getGroupId));
         Map<Long, Integer> guaranteedByGroup = regularActivitiesBetween(allGroups, start, end);
         Map<Long, Integer> fulfilledByUser = fulfilledBetween(allMembers, start, end);
+        DistinctNames names = DistinctNames.load(userRepository);
         List<ShortfallResponse> result = new ArrayList<>();
 
         for (Group group : allGroups) {
@@ -106,7 +109,7 @@ public class AttendanceService {
                 if (shortfall > 0) {
                     result.add(ShortfallResponse.builder()
                             .userId(member.getId())
-                            .name(member.getName())
+                            .name(member.getName()).distinctName(names.of(member))
                             .groupLabel(group.getLabel())
                             .fulfilled(fulfilled)
                             .guaranteed(guaranteedCount)
@@ -127,6 +130,7 @@ public class AttendanceService {
         LocalDate end = yearMonth.atEndOfMonth();
 
         List<User> allMembers = userRepository.findAllActiveMembers();
+        DistinctNames names = DistinctNames.load(userRepository);
         List<OtherGroupResponse> result = new ArrayList<>();
 
         for (User member : allMembers) {
@@ -143,7 +147,7 @@ public class AttendanceService {
                         .toList();
                 result.add(OtherGroupResponse.builder()
                         .userId(member.getId())
-                        .name(member.getName())
+                        .name(member.getName()).distinctName(names.of(member))
                         .count(otherGroupList.size())
                         .activities(activities)
                         .build());
@@ -171,12 +175,13 @@ public class AttendanceService {
         int guaranteed = guaranteeCounter.guaranteed(List.of(group), List.of(period)).of(groupId, period);
         var fulfilled = guaranteeCounter.fulfilled(members.stream().map(User::getId).toList(), List.of(period));
 
+        DistinctNames names = DistinctNames.load(userRepository);
         List<AttendanceResponse.MemberAttendance> result = new ArrayList<>();
         for (User member : members) {
             int done = fulfilled.of(member.getId(), period);
             int remaining = Math.max(0, guaranteed - done);
             result.add(AttendanceResponse.MemberAttendance.builder()
-                    .userId(member.getId()).name(member.getName())
+                    .userId(member.getId()).name(member.getName()).distinctName(names.of(member))
                     .fulfilled(done).guaranteed(guaranteed)
                     .shortfall(remaining).isShortfall(remaining > 0)
                     .remaining(remaining).isFinalShortfall(ended && remaining > 0)
@@ -205,6 +210,7 @@ public class AttendanceService {
         var guaranteed = guaranteeCounter.guaranteed(groups, List.of(period));
         var fulfilled = guaranteeCounter.fulfilled(members.stream().map(User::getId).toList(), List.of(period));
 
+        DistinctNames names = DistinctNames.load(userRepository);
         List<ShortfallResponse> result = new ArrayList<>();
         for (Group group : groups) {
             int total = guaranteed.of(group.getId(), period);
@@ -213,7 +219,7 @@ public class AttendanceService {
                 int remaining = Math.max(0, total - done);
                 if (remaining > 0) {
                     result.add(ShortfallResponse.builder()
-                            .userId(member.getId()).name(member.getName()).groupLabel(group.getLabel())
+                            .userId(member.getId()).name(member.getName()).distinctName(names.of(member)).groupLabel(group.getLabel())
                             .fulfilled(done).guaranteed(total).shortfall(remaining)
                             .period(view).remaining(remaining).isFinalShortfall(ended)
                             .build());
@@ -235,12 +241,13 @@ public class AttendanceService {
             byUser.computeIfAbsent(p.getUser().getId(), k -> new ArrayList<>()).add(p);
         }
 
+        DistinctNames names = DistinctNames.load(userRepository);
         List<OtherGroupResponse> result = new ArrayList<>();
         for (User member : userRepository.findAllActiveMembers()) {
             List<Participation> list = byUser.getOrDefault(member.getId(), List.of());
             if (!list.isEmpty()) {
                 result.add(OtherGroupResponse.builder()
-                        .userId(member.getId()).name(member.getName()).count(list.size())
+                        .userId(member.getId()).name(member.getName()).distinctName(names.of(member)).count(list.size())
                         .activities(list.stream().map(p -> OtherGroupResponse.ActivityInfo.builder()
                                 .activityId(p.getActivity().getId())
                                 .date(p.getActivity().getActivityDate())

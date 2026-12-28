@@ -24,5 +24,6 @@ public class AvailabilityStatusResponse {
     public static class NotSubmittedItem {
         private Long userId;
         private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
     }
 }

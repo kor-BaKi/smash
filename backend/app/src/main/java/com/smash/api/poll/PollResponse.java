@@ -48,11 +48,19 @@ public class PollResponse {
         private int orderIndex;
         private int voteCount;
         private List<String> voters; // 익면이면 빈 리스트
+        private List<Voter> voterDetails; // voters와 같은 사람, 같은 순서. 구분 이름을 함께 준다 (익명이면 빈 리스트)
+    }
+
+    @Getter
+    @Builder
+    public static class Voter {
+        private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
     }
 
     public static PollResponse of(Poll poll, List<PollOption> options, // 여러 곳에서 가져온 데이터를 하나의 응답 객체로 조립하는 역할
                                   Map<Long, Long> voteCounts,
-                                  Map<Long, List<String>> voterNames,
+                                  Map<Long, List<Voter>> voters,
                                   Long myVotedOptionId) {
         /*
         Poll             → 투표 제목, 마감 시각, 익명 여부 등 기본 정보
@@ -60,7 +68,7 @@ public class PollResponse {
         Map<Long, Long> voteCounts   → 옵션별 투표 수
                                { 옵션id: 투표수 }
                                예: { 1L: 5, 2L: 3, 3L: 7 }
-        Map<Long, List<String>> voterNames → 옵션별 투표자 이름 목록 (기명일 때)
+        Map<Long, List<Voter>> voters → 옵션별 투표자 목록 (기명일 때)
                                       예: { 1L: ["김동현", "이서연"], 2L: ["박지훈"] }
         Long myVotedOptionId → 내가 선택한 옵션 id (미투표면 null)
          */
@@ -99,7 +107,8 @@ public class PollResponse {
                                     옵션 2번: voteCounts.getOrDefault(2L, 0L) → 3
                                     옵션 3번: voteCounts.getOrDefault(3L, 0L) → 0 (없으니 기본값)
                                  */
-                                .voters(voterNames.getOrDefault(o.getId(), List.of()))
+                                .voters(voters.getOrDefault(o.getId(), List.of()).stream().map(Voter::getName).toList())
+                                .voterDetails(voters.getOrDefault(o.getId(), List.of()))
                                 .build())
                         .toList())
                 .build();
@@ -116,7 +125,7 @@ public class PollResponse {
             options.stream()으로 각 옵션을 순회하면서
               - 옵션 기본 정보 (id, content, orderIndex)
               - 이 옵션의 투표 수 (voteCounts에서 조회)
-              - 이 옵션의 투표자 이름 (voterNames에서 조회)
+              - 이 옵션의 투표자 이름 (voters에서 조회)
             를 합쳐서 OptionResult를 만들고
               ↓
             최종 PollResponse 완성

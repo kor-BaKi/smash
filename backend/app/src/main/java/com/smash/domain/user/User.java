@@ -24,6 +24,10 @@ public class User {
     @Column(nullable = false)
     private String name;
 
+    // 구분 이름 (1~10자, 없으면 null). 이름이 같은 활동 중 부원을 구분하려고 임원이 정한다. 로그에 남기지 않는다
+    @Column(length = 10)
+    private String distinctName;
+
     private String password;
 
     private String department;
@@ -94,6 +98,10 @@ public class User {
         this.role = role;
     }
 
+    public void changeDistinctName(String distinctName) {
+        this.distinctName = distinctName;
+    }
+
     public void updateInfo(String department, String phone) {
         if (department != null) this.department = department;
         if (phone != null) this.phone = phone;
@@ -103,6 +111,7 @@ public class User {
     public void withdraw() {
         this.studentNo = "withdrawn-" + this.id; // 학번은 유니크라서 id로 치환
         this.name = "탈퇴한 회원";
+        this.distinctName = null;
         this.password = null;
         this.department = null;
         this.phone = null;

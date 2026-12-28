@@ -1,5 +1,6 @@
 package com.smash.api.admin;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.auth.MemberRegisterRequest;
 import com.smash.api.auth.MemberRegisterResponse;
 import com.smash.api.auth.WithdrawalService;
@@ -152,11 +153,15 @@ public class AdminMemberService {
     // 전체 유저 목록 조회 (탈퇴자 제외)
     @Transactional(readOnly = true)
     public List<MemberRegisterResponse> getAllMembers() {
+        DistinctNames names = DistinctNames.load(userRepository);
         return userRepository.findAllMembers()
                 .stream()
                 .map(user -> MemberRegisterResponse.builder()
                         .id(user.getId())
                         .name(user.getName())
+                        .distinctName(names.of(user))
+                        .savedDistinctName(user.getDistinctName())
+                        .hasSameName(names.hasSameName(user))
                         .studentNo(user.getStudentNo())
                         .status(user.getStatus().name())
                         .role(user.getRole().name())
@@ -168,11 +173,15 @@ public class AdminMemberService {
     // 특정 조 소속 부원 목록
     @Transactional(readOnly = true)
     public List<MemberRegisterResponse> getGroupMembers(Long groupId) {
+        DistinctNames names = DistinctNames.load(userRepository);
         return userRepository.findByGroupId(groupId)
                 .stream()
                 .map(user -> MemberRegisterResponse.builder()
                         .id(user.getId())
                         .name(user.getName())
+                        .distinctName(names.of(user))
+                        .savedDistinctName(user.getDistinctName())
+                        .hasSameName(names.hasSameName(user))
                         .studentNo(user.getStudentNo())
                         .status(user.getStatus().name())
                         .role(user.getRole().name())
@@ -233,7 +242,7 @@ public class AdminMemberService {
         List<MemberNote> notes =
                 memberNoteRepository.findByMemberAndAdminOrderByCreatedAtAsc(
                         member, admin);
-        return MemberDetailResponse.of(member, group, notes);
+        return MemberDetailResponse.of(member, group, notes, DistinctNames.load(userRepository));
     }
 
     // 권한 변경
@@ -294,5 +303,41 @@ public class AdminMemberService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
         user.updateInfo(request.getDepartment(), request.getPhone());
+    }
+
+    // 구분 이름 정하기, 고치기. 같은 이름이 없어도 미리 정할 수 있다 (보여 주는 것은 같은 이름이 있을 때만).
+    // 활동 중인 부원을 먼저 잠가서, 같은 이름의 두 사람에게 동시에 같은 값을 정하는 요청도 하나만 성공한다
+    @Transactional
+    public void setDistinctName(Long userId, String value) {
+        String distinctName = value == null ? "" : value.strip();
+        if (distinctName.isEmpty() || distinctName.codePointCount(0, distinctName.length()) > 10
+                || distinctName.chars().anyMatch(Character::isISOControl)) {
+            throw new BusinessException("INVALID_INPUT", "구분 이름은 1~10자로 입력해 주세요.");
+        }
+        List<User> active = userRepository.findAllActiveForUpdate();
+        User user = active.stream().filter(u -> u.getId().equals(userId)).findFirst().orElse(null);
+        if (user == null) {
+            requireMember(userId);
+            throw new BusinessException("MEMBER_NOT_ACTIVE", "활동 중인 부원에게만 구분 이름을 정할 수 있습니다.");
+        }
+        boolean taken = active.stream().anyMatch(u -> !u.getId().equals(userId)
+                && u.getName().equals(user.getName()) && distinctName.equals(u.getDistinctName()));
+        if (taken) {
+            throw new BusinessException(
+                    "DUPLICATE_DISTINCT_NAME", "이름이 같은 다른 부원이 이미 쓰고 있는 구분 이름입니다.");
+        }
+        user.changeDistinctName(distinctName);
+    }
+
+    // 구분 이름 지우기 (이미 없으면 아무것도 하지 않고 성공한다)
+    @Transactional
+    public void clearDistinctName(Long userId) {
+        requireMember(userId).changeDistinctName(null);
+    }
+
+    private User requireMember(Long userId) {
+        return userRepository.findById(userId)
+                .filter(u -> u.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
     }
 }

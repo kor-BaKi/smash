@@ -1,5 +1,6 @@
 package com.smash.api.dues;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.dues.DuesPayment;
 import com.smash.domain.dues.DuesPaymentRepository;
@@ -25,8 +26,9 @@ public class DuesService {
     @Transactional
     public List<DuesResponse> getAll() {
         List<User> members = userRepository.findAllActiveMembersByName();
+        DistinctNames names = DistinctNames.among(members);
         return members.stream()
-                .map(user -> DuesResponse.of(user, duesPaymentRepository.existsByUser(user)))
+                .map(user -> DuesResponse.of(user, duesPaymentRepository.existsByUser(user), names))
                 .toList();
     }
 

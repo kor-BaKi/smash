@@ -25,7 +25,7 @@ class CarryoverPeriodTest extends GuaranteeTestBase {
     @BeforeEach
     void setUp() {
         service = new ActivityService(activityRepository, participationRepository, userRepository,
-                Mockito.mock(ActivityScheduler.class), periodService);
+                Mockito.mock(ActivityScheduler.class), periodService, groupRepository, counter);
         me = user("가", mon13);
         today(d(11, 1));
     }

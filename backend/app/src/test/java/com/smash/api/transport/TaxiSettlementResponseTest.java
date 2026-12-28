@@ -183,7 +183,7 @@ class TaxiSettlementResponseTest {
 
         assertThat(root.fieldNames()).toIterable().containsExactlyInAnyOrder(
                 "id", "payerName", "payerUserId", "totalAmount", "amountPerPerson",
-                "accountBank", "accountNumber", "payments");
+                "accountBank", "accountNumber", "payments", "payerDistinctName");
         assertThat(root.get("payerUserId").asLong()).isEqualTo(PAYER_ID);
         assertThat(root.get("payerName").asText()).isEqualTo("김결제");
         assertThat(root.get("totalAmount").asInt()).isEqualTo(13000);
@@ -191,7 +191,7 @@ class TaxiSettlementResponseTest {
 
         JsonNode payment = root.get("payments").get(0);
         assertThat(payment.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("userId", "userName", "isPaid", "paidAt");
+                .containsExactlyInAnyOrder("userId", "userName", "isPaid", "paidAt", "distinctName");
         assertThat(payment.get("isPaid").asBoolean()).isFalse();
     }
 }

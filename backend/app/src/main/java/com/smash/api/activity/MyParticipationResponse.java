@@ -33,7 +33,7 @@ public class MyParticipationResponse {
         private String timeSlot;       // SLOT_13_15 | SLOT_15_17
         private String timeSlotLabel;  // 예: "1-3시"
         private String type;           // REGULAR | CARRYOVER | OTHER_GROUP | FREE_ATTEND | ABSENT
-        private Long carryoverTargetActivityId; // 이월일 때만, 아니면 null
+        private Long carryoverTargetActivityId; // 이월일 때만. 예정 날짜를 썼으면 null
         private LocalDate carryoverTargetDate;  // 이월일 때만, 아니면 null
         private boolean free;          // 자유활동 여부 (활동의 종류가 FREE)
 

@@ -38,9 +38,11 @@ public class ActivityController {
     @GetMapping("/api/v1/me/activities/{activityId}/carryover-candidates")
     public ResponseEntity<ApiResponse<List<CarryoverCandidateResponse>>> getCarryoverCandidates(
             @AuthenticationPrincipal Long userId,
-            @PathVariable Long activityId
+            @PathVariable Long activityId,
+            @RequestParam(defaultValue = "false") boolean includePlanned // 새 앱만 보낸다: 아직 활동이 없는 예정 날짜도 받기
     ) {
-        return ResponseEntity.ok(ApiResponse.success(activityService.getCarryoverCandidates(userId, activityId)));
+        return ResponseEntity.ok(ApiResponse.success(
+                activityService.getCarryoverCandidates(userId, activityId, includePlanned)));
     }
 
     // D-4. 응답 취소

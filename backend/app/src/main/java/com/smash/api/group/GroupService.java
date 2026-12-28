@@ -1,5 +1,9 @@
 package com.smash.api.group;
 
+import com.smash.domain.user.DistinctNames;
+import java.util.Comparator;
+import java.util.Map;
+import java.util.stream.Collectors;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.availability.MemberAvailabilityRepository;
 import com.smash.domain.group.Group;
@@ -44,6 +48,52 @@ public class GroupService {
                     return GroupResponse.of(group, memberCount);
                 })
                 .toList();
+    }
+
+    /**
+     * 부원용 조 편성표: 모든 조와 그 조의 활동 중인 부원. 활동 중인 계정만 볼 수 있다.
+     * 조와 부원 수와 상관없이 조회 3번(본인, 활동 중인 부원 전체, 조 전체)이다.
+     * 조장과 부조장은 지금 그 조에 속해 있을 때만 나온다 (다른 조로 옮긴 사람이 두 조에 나오지 않게)
+     */
+    @Transactional(readOnly = true)
+    public List<GroupRosterResponse> getRoster(Long userId) {
+        User me = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."));
+        if (me.getStatus() != Status.ACTIVE || me.getDeletedAt() != null) {
+            throw new BusinessException("NOT_ACTIVE", "가입이 완료되지 않은 계정입니다.");
+        }
+
+        List<User> active = userRepository.findAllActiveMembersByName(); // 이름순, 같으면 id순
+        DistinctNames names = DistinctNames.among(active);
+        Map<Long, List<User>> byGroup = active.stream()
+                .filter(u -> u.getGroupId() != null)
+                .collect(Collectors.groupingBy(User::getGroupId));
+
+        return groupRepository.findAllOrderByDayOfWeek().stream()
+                .map(group -> GroupRosterResponse.builder()
+                        .groupId(group.getId())
+                        .dayOfWeek(group.getDayOfWeek())
+                        .timeSlot(group.getTimeSlot())
+                        .label(group.getLabel())
+                        .members(byGroup.getOrDefault(group.getId(), List.of()).stream()
+                                .map(u -> GroupRosterResponse.Member.builder()
+                                        .name(u.getName())
+                                        .distinctName(names.of(u))
+                                        .position(position(group, u.getId()))
+                                        .me(u.getId().equals(userId))
+                                        .build())
+                                .sorted(Comparator.comparing(GroupRosterResponse.Member::getPosition)) // 안정 정렬: 이름순 유지
+                                .toList())
+                        .build())
+                .toList();
+    }
+
+    private static GroupRosterResponse.Position position(Group group, Long userId) {
+        if (userId.equals(group.getLeaderUserId())) {
+            return GroupRosterResponse.Position.LEADER;
+        }
+        return userId.equals(group.getViceLeaderUserId())
+                ? GroupRosterResponse.Position.VICE_LEADER : GroupRosterResponse.Position.MEMBER;
     }
 
     // 조장/부조장은 활동 중인(ACTIVE) 임원만 맡을 수 있다. 없거나 삭제된 계정은 404, 활동 중이 아니면 409 MEMBER_NOT_ACTIVE,

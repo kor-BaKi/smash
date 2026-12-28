@@ -128,4 +128,21 @@ class ActivityReminderNotificationTest {
         verify(fcmService, never()).sendActivityNotificationToUser(
                 anyLong(), anyString(), anyString(), anyMap());
     }
+
+    @Test
+    @DisplayName("오늘 날짜를 이미 이월에 쓴 조원에게는 보내지 않는다")
+    void reminder_usedCarryoverDate_notSent() {
+        Activity activity = givenActivity(TimeSlot.SLOT_15_17, false);
+        User used = givenMember(1L, activity, false);
+        User notYet = givenMember(3L, activity, false);
+        given(userRepository.findByGroupId(GROUP_ID)).willReturn(List.of(used, notYet));
+        given(participationRepository.findUserIdsWhoUsedCarryoverDate(TODAY)).willReturn(List.of(1L));
+
+        activityScheduler.sendActivityReminderNotification(TODAY, LocalTime.of(14, 0));
+
+        verify(fcmService, never()).sendActivityNotificationToUser(
+                org.mockito.ArgumentMatchers.eq(1L), anyString(), anyString(), anyMap());
+        verify(fcmService).sendActivityNotificationToUser(
+                3L, TITLE, "수 3-5시 활동 참여 여부를 선택해주세요.", PushData.activity(ACTIVITY_ID));
+    }
 }

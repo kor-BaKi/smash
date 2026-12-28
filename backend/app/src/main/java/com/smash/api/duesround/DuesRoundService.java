@@ -1,5 +1,6 @@
 package com.smash.api.duesround;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.activity.ActivityDayCalculator;
 import com.smash.api.activity.ActivityDayPlanner;
 import com.smash.common.exception.BusinessException;
@@ -322,9 +323,10 @@ public class DuesRoundService {
                     .build());
         }
 
+        DistinctNames names = DistinctNames.load(userRepository);
         List<MemberStatus> members = targets.members().stream()
                 .map(t -> MemberStatus.builder()
-                        .userId(t.user().getId()).name(t.user().getName()).studentNo(t.user().getStudentNo())
+                        .userId(t.user().getId()).name(t.user().getName()).distinctName(names.of(t.user())).studentNo(t.user().getStudentNo())
                         .groupId(t.group().getId()).level(t.level()).revertedAt(t.revertedAt()).build())
                 .toList();
 

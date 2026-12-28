@@ -19,10 +19,11 @@
 ## 관계 요약
 - users → club_groups : 소속 (users.group_id, 배정 전 NULL) — 단순 Long 컬럼
 - club_groups → users : 조장 `leader_user_id`, 부조장 `vice_leader_user_id` (조장 여부는 User가 아니라 Group이 가진다)
+- users.distinct_name : 동명이인 구분 이름 (NULL 가능, 10자)
 - users ↔ club_groups : 가능 요일 N:M (member_availability)
 - club_groups → activity : 1:N
 - activity → participation : 1:N / users → participation : 1:N
-- participation → activity : 이월 대상 자기참조 (`carryover_target_activity_id`)
+- participation → activity : 이월 대상 자기참조 (`carryover_target_activity_id`). 쓴 날짜는 `carryover_target_date`이고 부원마다 유니크(예정 날짜를 썼으면 활동 id는 NULL)
 - activity → activity_photo : 1:N (업로더 users)
 - activity → transport_group : 1:N → transport_member(users) N
 - transport_group → taxi_settlement : 호차별 정산 1건 → taxi_settlement_payment(탑승자별 납부 여부)
