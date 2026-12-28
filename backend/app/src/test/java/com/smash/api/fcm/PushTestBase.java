@@ -104,7 +104,7 @@ abstract class PushTestBase {
     }
 
     @SuppressWarnings("unchecked")
-    private <T> T tx(T target) {
+    <T> T tx(T target) {
         ProxyFactory factory = new ProxyFactory(target);
         factory.setProxyTargetClass(true);
         factory.addAdvice(new TransactionInterceptor(txManager, new AnnotationTransactionAttributeSource()));

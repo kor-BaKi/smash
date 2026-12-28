@@ -1,5 +1,7 @@
 package com.smash.api.transport;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityRepository;
@@ -25,6 +27,7 @@ public class TransportService {
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
     private final TaxiSettlementRepository taxiSettlementRepository;
+    private final TransportPushService pushService;
 
     /** 정산이 등록된 호차가 있어 재배정과 초기화를 막을 때의 응답 (409) */
     static final String SETTLEMENT_EXISTS_CODE = "SETTLEMENT_EXISTS";
@@ -45,6 +48,8 @@ public class TransportService {
                 transportGroupRepository.findByActivityIdForUpdate(activityId);
         rejectIfSettlementExists(existing);
         Activity activity = getActivity(activityId);
+
+        Map<Long, Integer> before = pushService.riderNumbers(activityId); // 지우기 전의 배정 (알림 비교용)
 
         // 기존 배정 초기화
         for (TransportGroup group : existing) {    // 2. 각 그룹의 탑승자(자식)를 먼저 삭제
@@ -82,7 +87,21 @@ public class TransportService {
                     );
                 }
         }
+        pushService.notifyChanged(activity, before, riderNumbers(request));
         return getGroups(activityId);
+    }
+
+    /** 새 배정의 부원별 호차 번호 (요청 순서대로 1호차부터) */
+    private static Map<Long, Integer> riderNumbers(TransportGroupRequest request) {
+        Map<Long, Integer> result = new LinkedHashMap<>();
+        int number = 1;
+        for (TransportGroupRequest.Group group : request.getGroups()) {
+            for (Long memberId : group.getMemberIds()) {
+                result.putIfAbsent(memberId, number);
+            }
+            number++;
+        }
+        return result;
     }
 
     // 택시 그룹 조회

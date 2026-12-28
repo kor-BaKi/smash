@@ -44,7 +44,8 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({TransportService.class, TaxiSettlementService.class, PushDispatcher.class})
+@Import({TransportService.class, TransportPushService.class, TaxiSettlementService.class, PushDispatcher.class,
+        com.smash.config.ClockConfig.class})
 class TransportSettlementGuardIntegrationTest {
 
     @Autowired TransportService transportService;
@@ -224,7 +225,8 @@ class TransportSettlementGuardIntegrationTest {
         TaxiSettlementRepository blind = org.mockito.Mockito.mock(TaxiSettlementRepository.class);
         when(blind.findByTransportGroupIn(any())).thenReturn(List.of());
         TransportService unguarded = new TransportService(
-                groupRepository, memberRepository, activityRepository, userRepository, blind);
+                groupRepository, memberRepository, activityRepository, userRepository, blind,
+                org.mockito.Mockito.mock(TransportPushService.class));
         // 프록시가 아닌 객체라 직접 트랜잭션으로 감싸 @Transactional과 같은 조건을 만든다
         Throwable thrown = catchThrowable(() -> tx.executeWithoutResult(s -> unguarded.reset(activity.getId())));
 

@@ -32,6 +32,7 @@ class TransportServiceTest {
     @Mock ActivityRepository activityRepository;
     @Mock UserRepository userRepository;
     @Mock TaxiSettlementRepository taxiSettlementRepository;
+    @Mock TransportPushService pushService;
 
     @InjectMocks TransportService transportService;
 
