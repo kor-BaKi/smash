@@ -9,7 +9,7 @@ import java.time.LocalDate;
 @Builder
 public class CarryoverCandidateResponse { // 이월 버튼을 눌렀을 때 달력에 보여줄 날짜 목록을 담는 DTO
 
-    private Long targetActivityId; // 이월 대상 Activity의 id
+    private Long targetActivityId; // 이월 대상 Activity의 id. 예정 날짜(includePlanned=true일 때만 나온다)는 null
     private LocalDate date; // 화면에 표시할 날짜
     private String status; // 이 날짜가 미래인지 과거인지 구분
 

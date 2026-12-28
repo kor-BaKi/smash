@@ -17,16 +17,25 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
     // 없으면 -> 새로 Participaiton 생성
     Optional<Participation> findByActivityAndUser(Activity activity, User user);
 
-    // 이월 기록에서 target이 특정 활동인 것 (hasCarryoverOut 헬퍼)
-    // 이 활동을 carryoverTarget으로 가리키는 내 이월 기록이 있는가?
+    // 이 부원이 이월에 쓴 날짜들 (자격이 빠진 날). 활동 id로 쓴 것과 날짜로 쓴 것을 모두 본다
     /*
-        6/9에서 6/12로 이월했다면
-        → Participation { activity=6/9, carryoverTarget=6/12, type=CARRYOVER }
-        6/12를 열었을 때
-        → existsByUserAndCarryoverTarget(user, 6/12활동) = true
-        → "이 날 자격이 빠진 날이다" → 버튼 [CARRYOVER, OTHER_GROUP]
+        6/9 활동에서 6/12를 이월했다면 (6/12 활동이 아직 만들어지지 않았어도)
+        → Participation { activity=6/9, carryoverTargetDate=6/12, type=CARRYOVER }
+        6/12가 되면 내 조 활동의 버튼은 [CARRYOVER, OTHER_GROUP]이고, 6/12는 이월 후보에 다시 나오지 않는다
     */
-    boolean existsByUserAndCarryoverTarget(User user, Activity target);
+    @Query("SELECT COALESCE(p.carryoverTargetDate, t.activityDate) FROM Participation p " +
+            "LEFT JOIN p.carryoverTarget t " +
+            "WHERE p.user.id = :userId AND p.type = 'CARRYOVER' " +
+            "AND COALESCE(p.carryoverTargetDate, t.activityDate) BETWEEN :start AND :end")
+    List<LocalDate> findUsedCarryoverDates(
+            @Param("userId") Long userId,
+            @Param("start") LocalDate start,
+            @Param("end") LocalDate end);
+
+    // 그 날짜를 이미 이월에 쓴 부원들 (활동 마감 임박 알림에서 뺀다)
+    @Query("SELECT p.user.id FROM Participation p LEFT JOIN p.carryoverTarget t " +
+            "WHERE p.type = 'CARRYOVER' AND COALESCE(p.carryoverTargetDate, t.activityDate) = :date")
+    List<Long> findUserIdsWhoUsedCarryoverDate(@Param("date") LocalDate date);
 
     // 특정 활동에 REGULAR 참여했는지 (hasRegularAttend 헬퍼)
     // 이 활동에 특정 타입으로 참여했는가?

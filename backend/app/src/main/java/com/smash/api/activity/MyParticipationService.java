@@ -123,7 +123,7 @@ public class MyParticipationService {
                 .timeSlotLabel(g.getTimeSlot().getLabel())
                 .type(p.getType().name())
                 .carryoverTargetActivityId(target == null ? null : target.getId())
-                .carryoverTargetDate(target == null ? null : target.getActivityDate())
+                .carryoverTargetDate(p.usedCarryoverDate())
                 .free(a.getActivityType() == ActivityType.FREE)
                 .build();
     }

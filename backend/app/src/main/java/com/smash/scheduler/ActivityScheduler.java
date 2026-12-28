@@ -1,5 +1,6 @@
 package com.smash.scheduler;
 
+import java.util.Set;
 import com.smash.api.activity.ActiveSlots;
 import com.smash.api.activity.ActivityDayCalculator;
 import com.smash.api.fcm.FcmService;
@@ -71,8 +72,11 @@ public class ActivityScheduler {
             if (startHour != targetTime.getHour()) continue;
 
             List<User> members = userRepository.findByGroupId(activity.getGroup().getId());
+            // 이 날짜를 이미 이월에 쓴 부원은 정규 참여를 할 수 없으므로 보내지 않는다
+            Set<Long> usedToday = Set.copyOf(participationRepository.findUserIdsWhoUsedCarryoverDate(today));
 
             for (User user : members) {
+                if (usedToday.contains(user.getId())) continue;
                 // 한 명이 실패해도 나머지에게는 계속 보낸다
                 try {
                     boolean hasParticipated = participationRepository

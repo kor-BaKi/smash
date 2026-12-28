@@ -45,7 +45,8 @@ class CarryoverCandidatesCharacterizationTest {
     @BeforeEach
     void setUp() {
         service = new ActivityService(activityRepository, participationRepository, userRepository,
-                Mockito.mock(ActivityScheduler.class), periodService);
+                Mockito.mock(ActivityScheduler.class), periodService, groupRepository,
+                Mockito.mock(com.smash.api.guarantee.GuaranteeCounter.class));
         mon = groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.MON).timeSlot(TimeSlot.SLOT_13_15).build());
         User u = User.builder().studentNo("20260001").name("가").password("x").department("학과").phone("010")
                 .role(Role.MEMBER).status(Status.ACTIVE).build();

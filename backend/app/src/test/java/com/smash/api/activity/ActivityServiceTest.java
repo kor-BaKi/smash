@@ -128,8 +128,8 @@ class ActivityServiceTest {
     @Test
     @DisplayName("이월: 이미 이월 대상으로 사용한 날짜는 INVALID_CARRYOVER_TARGET (중복 방지)")
     void carryover_alreadyUsedTarget_rejected() {
-        given(participationRepository.existsByUserAndCarryoverTarget(user, future))
-                .willReturn(true);
+        given(participationRepository.findUsedCarryoverDates(eq(USER_ID), any(), any()))
+                .willReturn(List.of(LocalDate.of(2026, 10, 21)));
         ParticipationRequest req = request(ParticipationType.CARRYOVER, FUTURE_ID);
 
         Throwable thrown = catchThrowable(
@@ -283,7 +283,8 @@ class ActivityServiceTest {
         Activity usedFuture = activity(107L, LocalDate.of(2026, 10, 28));
         given(participationRepository.existsByUserAndActivityAndType(
                 user, attendedPast, ParticipationType.REGULAR)).willReturn(true);
-        given(participationRepository.existsByUserAndCarryoverTarget(user, usedFuture)).willReturn(true);
+        given(participationRepository.findUsedCarryoverDates(eq(USER_ID), any(), any()))
+                .willReturn(List.of(LocalDate.of(2026, 10, 28)));
         given(activityRepository.findActivitiesByGroupAndMonth(eq(GROUP_ID), any(), any()))
                 .willReturn(List.of(current, future, attendedPast, usedFuture));
 

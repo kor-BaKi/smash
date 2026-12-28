@@ -39,6 +39,7 @@ public class ActivityResponse {
         private Long participationId;
         private String type;
         private Long targetActivityId;
+        private LocalDate targetDate; // 이월에 쓴 날짜 (이월이 아니면 null). 예정 날짜를 썼으면 targetActivityId는 null이다
         private String travelType;
     }
 

@@ -69,32 +69,20 @@ public class GuaranteeCounter {
         }
         LocalDate min = periods.stream().map(GuaranteePeriod::startDate).min(Comparator.naturalOrder()).orElseThrow();
         LocalDate max = periods.stream().map(GuaranteePeriod::endDate).max(Comparator.naturalOrder()).orElseThrow();
-        LocalDate today = periodService.today();
-
-        ActiveSlots activeSlots = ActiveSlots.of(scheduleRepository.findAll());
-        List<FreePeriod> freePeriods = freePeriodRepository.findOverlapping(min, max);
-        Predicate<LocalDate> semesterRule = semesterService.activityDayRule();
-
-        List<Long> groupIds = groups.stream().map(Group::getId).toList();
-        Map<Long, Map<LocalDate, ActivityRow>> rows = new HashMap<>();
-        for (ActivityRow row : activityRepository.findRowsByGroupIdsBetween(groupIds, min, max)) {
-            rows.computeIfAbsent(row.groupId(), k -> new HashMap<>()).put(row.activityDate(), row);
-        }
+        Rules rules = loadRules(groups, min, max);
 
         for (GuaranteePeriod period : periods) {
-            // 다섯 요일 모두 활성으로 두고 날짜를 나눈다 (행이 이미 있는 비활성 요일 날짜도 봐야 해서). 예측만 켜진 요일과 시간대로 제한한다
-            ActivityDayCalculator.Result plan = ActivityDayCalculator.calculate(
-                    period.startDate(), period.endDate(), EnumSet.allOf(DayOfWeek.class), freePeriods, semesterRule);
+            ActivityDayCalculator.Result plan = rules.plan(period);
             for (Group group : groups) {
                 ActivityDayCalculator.DayPlan day = plan.of(group.getDayOfWeek());
-                Map<LocalDate, ActivityRow> groupRows = rows.getOrDefault(group.getId(), Map.of());
+                Map<LocalDate, ActivityRow> groupRows = rules.rowsOf(group);
                 int count = 0;
                 if (day != null) {
                     for (LocalDate date : day.dates()) { // 학기 안이고 자유활동 기간이 아닌 날
                         ActivityRow row = groupRows.get(date);
                         if (row != null) {
                             count += countable(row) ? 1 : 0;
-                        } else if (date.isAfter(today) && activeSlots.hasActivity(group, date)) {
+                        } else if (rules.projected(group, date)) {
                             count++;
                         }
                     }
@@ -109,6 +97,51 @@ public class GuaranteeCounter {
             }
         }
         return new Guaranteed(result);
+    }
+
+    /**
+     * 기간 안에서 그 조의 활동이 앞으로 열릴 날 (아직 활동 행이 없는 날만, 날짜 순).
+     * 보장 횟수가 예측으로 세는 날과 정확히 같다. 이월에 미래 날짜를 쓸 때의 후보다.
+     */
+    @Transactional(readOnly = true)
+    public List<LocalDate> projectedDates(Group group, GuaranteePeriod period) {
+        Rules rules = loadRules(List.of(group), period.startDate(), period.endDate());
+        ActivityDayCalculator.DayPlan day = rules.plan(period).of(group.getDayOfWeek());
+        return day == null ? List.of() : day.dates().stream()
+                .filter(date -> !rules.rowsOf(group).containsKey(date) && rules.projected(group, date))
+                .sorted().toList();
+    }
+
+    private Rules loadRules(Collection<Group> groups, LocalDate min, LocalDate max) {
+        ActiveSlots activeSlots = ActiveSlots.of(scheduleRepository.findAll());
+        List<FreePeriod> freePeriods = freePeriodRepository.findOverlapping(min, max);
+        Predicate<LocalDate> semesterRule = semesterService.activityDayRule();
+        Map<Long, Map<LocalDate, ActivityRow>> rows = new HashMap<>();
+        for (ActivityRow row : activityRepository.findRowsByGroupIdsBetween(
+                groups.stream().map(Group::getId).toList(), min, max)) {
+            rows.computeIfAbsent(row.groupId(), k -> new HashMap<>()).put(row.activityDate(), row);
+        }
+        return new Rules(periodService.today(), activeSlots, freePeriods, semesterRule, rows);
+    }
+
+    /** 활동 날을 정하는 데 필요한 것을 한 번에 읽어 둔 것 */
+    private record Rules(LocalDate today, ActiveSlots activeSlots, List<FreePeriod> freePeriods,
+                         Predicate<LocalDate> semesterRule, Map<Long, Map<LocalDate, ActivityRow>> rows) {
+
+        // 다섯 요일 모두 활성으로 두고 날짜를 나눈다 (행이 이미 있는 비활성 요일 날짜도 봐야 해서). 예측만 켜진 요일과 시간대로 제한한다
+        ActivityDayCalculator.Result plan(GuaranteePeriod period) {
+            return ActivityDayCalculator.calculate(
+                    period.startDate(), period.endDate(), EnumSet.allOf(DayOfWeek.class), freePeriods, semesterRule);
+        }
+
+        Map<LocalDate, ActivityRow> rowsOf(Group group) {
+            return rows.getOrDefault(group.getId(), Map.of());
+        }
+
+        /** 활동 행이 없는 날이 앞으로 활동이 열릴 날인가 (학기와 자유활동 기간은 plan이 이미 나눴다) */
+        boolean projected(Group group, LocalDate date) {
+            return date.isAfter(today) && activeSlots.hasActivity(group, date);
+        }
     }
 
     private static boolean countable(ActivityRow row) {
