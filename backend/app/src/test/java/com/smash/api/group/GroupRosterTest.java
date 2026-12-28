@@ -105,6 +105,58 @@ class GroupRosterTest {
                 .satisfies(m -> assertThat(m.getPosition()).isEqualTo(Position.MEMBER));
     }
 
+    private JsonNode json(int index) {
+        return new ObjectMapper().valueToTree(roster(index));
+    }
+
+    @Test
+    @DisplayName("조장과 부조장은 다른 조에 속하거나 조가 없어도 나온다. members와 position은 그대로다")
+    void leadersOutsideGroup() {
+        fri.assignLeader(user("조장", mon, Status.ACTIVE).getId());
+        fri.assignViceLeader(user("부조장", null, Status.ACTIVE).getId());
+
+        JsonNode friday = json(1);
+        assertThat(friday.path("leader").path("name").asText()).isEqualTo("조장");
+        assertThat(friday.path("viceLeader").path("name").asText()).isEqualTo("부조장");
+        assertThat(roster(1).getMembers()).extracting(Member::getName).containsExactly("나");
+        assertThat(roster(0).getMembers()).singleElement()
+                .satisfies(m -> assertThat(m.getPosition()).isEqualTo(Position.MEMBER));
+    }
+
+    @Test
+    @DisplayName("조원인 조장은 leader와 members에 모두 나온다. 본인 여부는 이름이 아니라 id로 정한다")
+    void leaderInsideGroup() {
+        me.changeDistinctName("큰");
+        User sameName = user("나", mon, Status.ACTIVE);
+        sameName.changeDistinctName("작은");
+        fri.assignLeader(me.getId());
+        fri.assignViceLeader(sameName.getId());
+
+        JsonNode friday = json(1);
+        assertThat(friday.path("leader").path("isMe").asBoolean()).isTrue();
+        assertThat(friday.path("leader").path("distinctName").asText()).isEqualTo("큰");
+        assertThat(friday.path("viceLeader").path("isMe").asBoolean(true)).isFalse();
+        assertThat(friday.path("viceLeader").path("distinctName").asText()).isEqualTo("작은");
+        assertThat(roster(1).getMembers()).singleElement()
+                .satisfies(m -> assertThat(m.getPosition()).isEqualTo(Position.LEADER));
+    }
+
+    @Test
+    @DisplayName("지정하지 않았거나 활동 중이 아닌 조장과 부조장은 null이다 (필드는 있다)")
+    void noLeader() {
+        fri.assignLeader(user("대기", fri, Status.PENDING).getId());
+        User deleted = user("삭제", fri, Status.ACTIVE);
+        fri.assignViceLeader(deleted.getId());
+        em.flush();
+        em.createQuery("UPDATE User u SET u.deletedAt = CURRENT_TIMESTAMP WHERE u.id = :id")
+                .setParameter("id", deleted.getId()).executeUpdate();
+        for (int i = 0; i < 2; i++) {
+            JsonNode group = json(i);
+            assertThat(group.has("leader") && group.get("leader").isNull()).isTrue();
+            assertThat(group.has("viceLeader") && group.get("viceLeader").isNull()).isTrue();
+        }
+    }
+
     @Test
     @DisplayName("구분 이름은 활동 중인 부원끼리 이름이 겹칠 때만 나온다 (다른 조여도)")
     void distinctName() {
@@ -117,12 +169,19 @@ class GroupRosterTest {
     @Test
     @DisplayName("JSON에는 정해진 필드만 있다: 학번, 전화번호, 학과, 사용자 id가 없다")
     void noPrivateFields() {
+        User outsider = user("바깥", mon, Status.ACTIVE);
+        fri.assignLeader(outsider.getId());
+        fri.assignViceLeader(me.getId());
         JsonNode group = new ObjectMapper().valueToTree(roster(1));
         assertThat(group.fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("groupId", "dayOfWeek", "timeSlot", "label", "members");
+                .containsExactlyInAnyOrder("groupId", "dayOfWeek", "timeSlot", "label", "leader", "viceLeader", "members");
         assertThat(group.get("members").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("name", "distinctName", "position", "isMe");
-        assertThat(group.toString()).doesNotContain(me.getStudentNo(), "010-9999-8888", "비밀학과");
+        for (String position : List.of("leader", "viceLeader")) {
+            assertThat(group.get(position).fieldNames()).toIterable()
+                    .containsExactlyInAnyOrder("name", "distinctName", "isMe");
+        }
+        assertThat(group.toString()).doesNotContain(outsider.getStudentNo(), me.getStudentNo(), "010-9999-8888", "비밀학과");
     }
 
     @Test
@@ -148,6 +207,8 @@ class GroupRosterTest {
             for (int i = 0; i < 10; i++) {
                 user("부원" + i, g, Status.ACTIVE);
             }
+            g.assignLeader(user("조장", mon, Status.ACTIVE).getId());
+            g.assignViceLeader(user("부조장", null, Status.ACTIVE).getId());
         }
         assertThat(queries()).isEqualTo(3);
     }
