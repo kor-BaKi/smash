@@ -17,6 +17,20 @@ ActivityParticipant p(
 );
 
 void main() {
+  test('참여자 응답의 구분 이름이 배정 화면의 이름까지 이어진다', () {
+    final pool = AssignPool.fromParticipants([
+      ActivityParticipant.fromJson(const {
+        'userId': 4,
+        'name': '김민준',
+        'distinctName': '키 큰',
+        'studentNo': '20260104',
+        'participationType': 'REGULAR',
+        'travelType': 'TOGETHER',
+      }),
+    ]);
+    expect(pool.candidates.single.shownName, '김민준 (키 큰)');
+  });
+
   group('후보 만들기', () {
     test('함께 이동(TOGETHER)만 후보이고, 고르지 않은 사람과 혼자 이동하는 사람은 따로 나뉜다', () {
       final pool = AssignPool.fromParticipants([

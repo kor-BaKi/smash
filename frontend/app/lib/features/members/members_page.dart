@@ -30,6 +30,7 @@ class MembersPreset {
 ///   모르는 상태의 계정은 활동 중인지 알 수 없어 넣지 않고, 몇 명이 빠졌는지 알린다
 /// - 검색(이름 또는 학번 부분 일치)은 입력하는 즉시, 필터 칩(전체, 임원, 미배정, 조별)과 함께 적용된다
 /// - 이름순(가나다, 영문은 대소문자 구분 없이, 같으면 학번순)으로 앱이 직접 정렬한다. 필터 칩은 전체, 임원, 조별(요일 월→일, 시간순), 미배정(맨 끝) 순서이다. 부원이 수백 명이어도 보이는 줄만 그리고(`SliverList.builder`), 조 이름은 맵으로 한 번에 찾는다
+/// - 이름이 같은데 구분 이름이 없는 부원이 있으면 맨 위에 알리고, 누르면 그 부원들만 보인다
 /// - 열 때, 앱으로 돌아올 때, 당겨서 새로고침할 때 서버 값을 받는다
 class MembersPage extends ConsumerStatefulWidget {
   const MembersPage({super.key, this.preset});
@@ -106,6 +107,11 @@ class _MembersPageState extends ConsumerState<MembersPage>
         !state.groupLabels.containsKey(_filter.groupId)) {
       return const MemberFilter.all();
     }
+    // 구분 이름을 모두 정했으면 더 볼 부원이 없다
+    if (_filter.kind == MemberFilterKind.sameName &&
+        state.needsDistinctNameCount == 0) {
+      return const MemberFilter.all();
+    }
     return _filter;
   }
 
@@ -137,7 +143,37 @@ class _MembersPageState extends ConsumerState<MembersPage>
             label: '미배정',
             icon: Icons.warning_amber_outlined,
           ),
+          if (current.kind == MemberFilterKind.sameName)
+            const SmashChipOption(
+              value: MemberFilter.sameName(),
+              label: '구분 이름 필요',
+              icon: Icons.badge_outlined,
+            ),
         ],
+      );
+
+  /// 이름이 같은데 구분 이름이 없는 부원이 있을 때의 안내. 누르면 그 부원들만 보인다
+  Widget _distinctNameNotice(MembersState state, MemberFilter current) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          SmashSpacing.md,
+          SmashSpacing.md,
+          SmashSpacing.md,
+          0,
+        ),
+        child: SmashInlineNotice(
+          tone: SmashNoticeTone.warning,
+          message: MemberMessages.needDistinctNames(
+            state.needsDistinctNameCount,
+          ),
+          actionLabel: current.kind == MemberFilterKind.sameName
+              ? null
+              : '이 부원들만 보기',
+          onAction: () => setState(() {
+            _search.clear();
+            _filter = const MemberFilter.sameName();
+          }),
+        ),
       );
 
   Widget _summary(MembersState state, int shown, bool narrowed) {
@@ -172,7 +208,7 @@ class _MembersPageState extends ConsumerState<MembersPage>
               child: Semantics(
                 container: true,
                 label:
-                    '${m.name}${m.isAdmin ? ', 임원' : ''}, 학번 ${m.studentNo}, $groupText',
+                    '${m.shownName}${m.isAdmin ? ', 임원' : ''}, 학번 ${m.studentNo}, $groupText',
                 child: ExcludeSemantics(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,7 +218,7 @@ class _MembersPageState extends ConsumerState<MembersPage>
                         spacing: SmashSpacing.sm,
                         runSpacing: SmashSpacing.xs,
                         children: [
-                          SmashLabel(m.name, style: SmashText.bodyStrong),
+                          SmashLabel(m.shownName, style: SmashText.bodyStrong),
                           if (m.isAdmin) const MemberAdminPill(),
                         ],
                       ),
@@ -360,6 +396,10 @@ class _MembersPageState extends ConsumerState<MembersPage>
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               if (ready && state.activeMembers.isNotEmpty) ...[
+                if (state.needsDistinctNameCount > 0)
+                  SliverToBoxAdapter(
+                    child: _distinctNameNotice(state, _effective(state)),
+                  ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.all(SmashSpacing.md),

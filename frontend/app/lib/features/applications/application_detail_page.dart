@@ -347,13 +347,13 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
                     child: Semantics(
                       container: true,
                       label:
-                          '${m.adminName}, ${m.createdAt.replaceFirst('T', ' ')}, ${m.content}',
+                          '${m.writerName}, ${m.createdAt.replaceFirst('T', ' ')}, ${m.content}',
                       child: ExcludeSemantics(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             SmashLabel(
-                              '${m.adminName} · ${m.createdAt.replaceFirst('T', ' ')}',
+                              '${m.writerName} · ${m.createdAt.replaceFirst('T', ' ')}',
                               style: SmashText.tabular(
                                 SmashText.caption.copyWith(
                                   color: SmashColors.textSecondary,
@@ -369,7 +369,7 @@ class _ApplicationReviewPageState extends ConsumerState<ApplicationReviewPage>
                   ),
                   SmashIconButton(
                     icon: Icons.delete_outline,
-                    semanticLabel: '${m.adminName}님이 쓴 메모 지우기',
+                    semanticLabel: '${m.writerName}님이 쓴 메모 지우기',
                     onPressed: state.deletingMemoIds.contains(m.id)
                         ? null
                         : () => _deleteMemo(m),

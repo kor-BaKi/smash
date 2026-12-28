@@ -1,5 +1,6 @@
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/activity_admin_states.dart';
+import 'package:app/dev/screens/fake_names.dart';
 import 'package:app/dev/screens/home_sheets_states.dart';
 import 'package:app/dev/screens/schedule_calendar_states.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
@@ -28,7 +29,7 @@ Future<void> main() async {
   ];
 
   test('검사할 상태가 모두 있고 이름이 겹치지 않는다', () {
-    expect(cases.length, 8 + 13 + 18);
+    expect(cases.length, 8 + 15 + 21);
     expect(cases.map((c) => c.$2.label).toSet().length, cases.length);
   });
 
@@ -83,6 +84,11 @@ Future<void> main() async {
                   .evaluate()
                   .isNotEmpty;
               if (inCalendar) continue;
+              // 한 줄보다 긴 이름은 글자 단위로 줄바꿈된다: 줄임표 없이 끝까지 보이는지만 본다
+              if (state.label.startsWith(galleryDistinctLabel)) {
+                expect(box.didExceedMaxLines, isFalse, reason: text);
+                continue;
+              }
               expect(
                 box.getMinIntrinsicWidth(double.infinity),
                 lessThanOrEqualTo(box.size.width + 0.5),

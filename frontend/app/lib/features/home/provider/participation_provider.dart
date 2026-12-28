@@ -67,7 +67,8 @@ class ParticipationNotifier extends StateNotifier<ParticipationState> {
     );
   }
 
-  /// [month]의 기록을 한 번 요청한다 (`from`=그 달 1일, `to`=그 달 말일).
+  /// [month]의 기록을 한 번 요청한다 (`from`=**앞 달** 1일, `to`=그 달 말일. 서버가 받는 최대 62일 안이다).
+  /// 앞 달부터 받는 것은 앞 달 활동에 이 달의 날짜를 미리 이월했는지 알기 위해서이다 (요청 수는 그대로 하나다)
   ///
   /// - 이미 받아 둔 달은 [refresh]가 아니면 다시 요청하지 않는다 (캐시를 그대로 쓴다)
   /// - 같은 달을 받는 중이면 [refresh]가 아니면 다시 요청하지 않는다
@@ -88,7 +89,7 @@ class ParticipationNotifier extends StateNotifier<ParticipationState> {
       );
     }
     try {
-      final first = DateTime(month.year, month.month, 1);
+      final first = DateTime(month.year, month.month - 1, 1);
       final last = DateTime(month.year, month.month + 1, 0);
       final data = await ParticipationApi.getMine(
         serverDate(first),

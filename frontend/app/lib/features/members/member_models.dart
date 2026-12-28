@@ -1,3 +1,5 @@
+import '../../core/format/person_name.dart';
+
 /// 부원 관리 목록의 한 사람 (`GET /admin/members`의 항목).
 ///
 /// 서버는 가입 전(PENDING)과 불합격(REJECTED) 계정도 함께 준다. 그 사람들은 가입 대기 관리의 몫이라
@@ -6,6 +8,8 @@ class MemberSummary {
   const MemberSummary({
     required this.id,
     required this.name,
+    this.distinctName,
+    this.hasSameName = false,
     required this.studentNo,
     required this.status,
     required this.isAdmin,
@@ -14,6 +18,17 @@ class MemberSummary {
 
   final int id;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  /// 활동 중인 부원 중 이름이 같은 사람이 있는가 (서버가 센다)
+  final bool hasSameName;
+
+  String get shownName => personName(name, distinctName);
+
+  /// 이름이 같은 사람이 있는데 구분 이름을 정하지 않았다
+  bool get needsDistinctName => hasSameName && (distinctName ?? '').isEmpty;
   final String studentNo;
 
   /// 서버가 준 상태 글자 그대로 (ACTIVE, PENDING, REJECTED, 그 밖의 모르는 값)
@@ -32,6 +47,8 @@ class MemberSummary {
     return MemberSummary(
       id: id,
       name: (json['name'] ?? '') as String,
+      distinctName: json['distinctName'] as String?,
+      hasSameName: json['hasSameName'] == true,
       studentNo: (json['studentNo'] ?? '') as String,
       status: (json['status'] ?? '') as String,
       isAdmin: json['role'] == 'ADMIN',
@@ -126,15 +143,16 @@ int compareMembers(MemberSummary a, MemberSummary b) {
   return a.id.compareTo(b.id);
 }
 
-enum MemberFilterKind { all, admin, unassigned, group }
+enum MemberFilterKind { all, admin, unassigned, group, sameName }
 
-/// 목록의 필터 칩 하나: 전체, 임원, 미배정, 조 하나
+/// 목록의 필터 칩 하나: 전체, 임원, 미배정, 조 하나, 구분 이름을 정해야 하는 부원
 class MemberFilter {
   const MemberFilter._(this.kind, this.groupId);
 
   const MemberFilter.all() : this._(MemberFilterKind.all, null);
   const MemberFilter.admin() : this._(MemberFilterKind.admin, null);
   const MemberFilter.unassigned() : this._(MemberFilterKind.unassigned, null);
+  const MemberFilter.sameName() : this._(MemberFilterKind.sameName, null);
   const MemberFilter.group(int groupId)
     : this._(MemberFilterKind.group, groupId);
 
@@ -146,6 +164,7 @@ class MemberFilter {
     MemberFilterKind.admin => m.isAdmin,
     MemberFilterKind.unassigned => m.groupId == null,
     MemberFilterKind.group => m.groupId == groupId,
+    MemberFilterKind.sameName => m.needsDistinctName,
   };
 
   @override
@@ -167,7 +186,7 @@ List<MemberSummary> filterMembers(
     for (final m in members)
       if (m.isActive &&
           filter.matches(m) &&
-          (q.isEmpty || m.name.contains(q) || m.studentNo.contains(q)))
+          (q.isEmpty || m.shownName.contains(q) || m.studentNo.contains(q)))
         m,
   ]..sort(compareMembers);
 }
@@ -205,6 +224,9 @@ class MemberDetail {
   const MemberDetail({
     required this.id,
     required this.name,
+    this.distinctName,
+    this.savedDistinctName,
+    this.hasSameName = false,
     required this.studentNo,
     required this.isAdmin,
     required this.status,
@@ -217,6 +239,20 @@ class MemberDetail {
 
   final int id;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  /// 임원이 정해 둔 구분 이름. 지금 이름이 같은 부원이 없으면 [distinctName]은 null이어도 이것은 남아 있다
+  final String? savedDistinctName;
+
+  /// 활동 중인 부원 중 이름이 같은 사람이 있는가 (서버가 센다)
+  final bool hasSameName;
+
+  String get shownName => personName(name, distinctName);
+
+  /// 구분 이름을 정하거나 고칠 수 있는 부원인가: 이름이 같은 사람이 있거나, 이미 정한 구분 이름이 있다
+  bool get canEditDistinctName => hasSameName || savedDistinctName != null;
   final String studentNo;
   final bool isAdmin;
   final String status;
@@ -242,6 +278,9 @@ class MemberDetail {
     return MemberDetail(
       id: id,
       name: (json['name'] ?? '') as String,
+      distinctName: _blankToNull(json['distinctName'] as String?),
+      savedDistinctName: _blankToNull(json['savedDistinctName'] as String?),
+      hasSameName: json['hasSameName'] == true,
       studentNo: (json['studentNo'] ?? '') as String,
       isAdmin: json['role'] == 'ADMIN',
       status: (json['status'] ?? '') as String,

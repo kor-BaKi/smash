@@ -22,7 +22,8 @@ Future<int?> showUnsubmittedSheet(
         children: [
           for (final m in members)
             SmashListRow(
-              title: m.name,
+              title: m.shownName,
+              fullTitle: true,
               trailing: const Icon(
                 Icons.chevron_right,
                 color: SmashColors.textSecondary,

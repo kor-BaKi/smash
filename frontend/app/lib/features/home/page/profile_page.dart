@@ -9,12 +9,13 @@ import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../dues_member/dues_history_page.dart';
 import '../../dues_member/dues_member_messages.dart';
+import '../../groups/member_roster_page.dart';
 import '../../members/member_models.dart';
 import '../provider/auth_provider.dart';
 import '../provider/profile_data_source.dart';
 import 'profile_sheets.dart';
 
-/// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전.
+/// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 조 편성표, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전.
 ///
 /// 기능과 서버 호출은 옛 설정 화면과 같다 (모양과 구성만 바꿨다). 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
 /// 탭의 첫 화면이라 뒤로 가기 화살표가 없다.
@@ -157,6 +158,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  void _openRoster() {
+    Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const MemberRosterPage()));
+  }
+
   void _openDuesHistory() {
     Navigator.of(
       context,
@@ -287,7 +294,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           _divider(),
           _switchRow(
             '활동 알림',
-            '오늘 활동 마감 임박 시',
+            '오늘 활동 마감이 가까울 때와 내 호차가 정해지거나 바뀔 때',
             _settings.activity,
             (v) => _changeSetting(_settings.copyWith(activity: v), _settings),
           ),
@@ -326,6 +333,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   groupLabel: _groupLabel(user.groupId),
                 ),
               ),
+            Padding(
+              padding: side,
+              child: _card([
+                _navRow(
+                  icon: Icons.table_chart_outlined,
+                  title: MemberRosterPage.title,
+                  onTap: _openRoster,
+                  divider: false,
+                ),
+              ]),
+            ),
             const SmashSectionHeader(title: '알림 설정'),
             Padding(padding: side, child: _notificationCard()),
             const SmashSectionHeader(title: '회비'),

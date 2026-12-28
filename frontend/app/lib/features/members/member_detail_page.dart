@@ -53,9 +53,11 @@ class MemberDetailPreset {
     this.infoPhone,
     this.infoSubmitOnOpen = false,
     this.deleteChecked = false,
+    this.distinctName,
+    this.distinctNameSubmitOnOpen = false,
   });
 
-  /// 열자마자 시트를 연다: 'info', 'group', 'roleToAdmin', 'roleToMember', 'noteDelete', 'delete'
+  /// 열자마자 시트를 연다: 'info', 'distinctName', 'group', 'roleToAdmin', 'roleToMember', 'noteDelete', 'delete'
   final String? openSheet;
   final String? noteText;
   final String? snack;
@@ -64,6 +66,8 @@ class MemberDetailPreset {
   final String? infoPhone;
   final bool infoSubmitOnOpen;
   final bool deleteChecked;
+  final String? distinctName;
+  final bool distinctNameSubmitOnOpen;
 }
 
 /// 부원 상세: 헤더 카드(이름, 학번, 권한 알약과 권한 전환 아이콘), 기본 정보(이름, 학번, 학과, 조, 전화번호), 개인 메모, 부원 삭제.
@@ -184,11 +188,33 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     }
   }
 
+  Future<void> _editDistinctName(MemberDetail d) async {
+    final result = await showDistinctNameSheet(
+      context,
+      name: d.name,
+      current: d.savedDistinctName,
+      onSubmit: _n.setDistinctName,
+      lastError: () => _lastError,
+      prefill: widget.preset?.distinctName,
+      submitOnOpen: widget.preset?.distinctNameSubmitOnOpen ?? false,
+    );
+    if (!mounted || result == null) return;
+    if (result == MemberActionResult.gone) {
+      _error(MemberMessages.gone);
+      return;
+    }
+    final saved = ref
+        .read(memberDetailProvider(widget.memberId))
+        .detail
+        ?.savedDistinctName;
+    _toast(saved == null ? '구분 이름을 지웠어요.' : '구분 이름을 저장했어요.');
+  }
+
   Future<void> _changeGroup(MemberDetail d) async {
     final groups = ref.read(membersProvider).groups;
     final groupId = await showMemberGroupSheet(
       context,
-      name: d.name,
+      name: d.shownName,
       groups: groups,
       currentGroupId: d.groupId,
     );
@@ -203,7 +229,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     }
     _report(
       result,
-      '${d.name}님의 조를 ${label ?? '선택한 조'}로 바꿨어요.',
+      '${d.shownName}님의 조를 ${label ?? '선택한 조'}로 바꿨어요.',
       '조를 바꾸지 못했어요.',
     );
   }
@@ -212,12 +238,12 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     final toAdmin = !d.isAdmin;
     final ok = await showActivityConfirmSheet(
       context,
-      roleChangeConfirm(d.name, toAdmin: toAdmin),
+      roleChangeConfirm(d.shownName, toAdmin: toAdmin),
     );
     if (!ok || !mounted) return;
     _report(
       await _n.setAdmin(toAdmin),
-      toAdmin ? '${d.name}님을 임원으로 지정했어요.' : '${d.name}님을 부원으로 바꿨어요.',
+      toAdmin ? '${d.shownName}님을 임원으로 지정했어요.' : '${d.shownName}님을 부원으로 바꿨어요.',
       '권한을 바꾸지 못했어요.',
     );
   }
@@ -245,7 +271,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
   Future<void> _delete(MemberDetail d) async {
     final ok = await showMemberDeleteSheet(
       context,
-      name: d.name,
+      name: d.shownName,
       initialChecked: widget.preset?.deleteChecked ?? false,
     );
     if (!ok || !mounted) return;
@@ -255,7 +281,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
       case MemberDeleteResult.done:
         Navigator.of(
           context,
-        ).pop(MemberDetailExit(MemberDetailExitKind.deleted, d.name));
+        ).pop(MemberDetailExit(MemberDetailExitKind.deleted, d.shownName));
       case MemberDeleteResult.notRemoved:
         _error(MemberMessages.deleteNotRemoved);
       case MemberDeleteResult.lastAdmin:
@@ -286,20 +312,25 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
       switch (p!.openSheet) {
         case 'info':
           await _editInfo(d);
+        case 'distinctName':
+          await _editDistinctName(d);
         case 'group':
           await _changeGroup(d);
         case 'roleToAdmin':
         case 'roleToMember':
           await showActivityConfirmSheet(
             context,
-            roleChangeConfirm(d.name, toAdmin: p.openSheet == 'roleToAdmin'),
+            roleChangeConfirm(
+              d.shownName,
+              toAdmin: p.openSheet == 'roleToAdmin',
+            ),
           );
         case 'noteDelete':
           await showActivityConfirmSheet(context, deleteNoteConfirm());
         case 'delete':
           await showMemberDeleteSheet(
             context,
-            name: d.name,
+            name: d.shownName,
             initialChecked: p.deleteChecked,
           );
       }
@@ -340,7 +371,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
                   children: [
                     Semantics(
                       header: true,
-                      child: SmashLabel(d.name, style: SmashText.heading),
+                      child: SmashLabel(d.shownName, style: SmashText.heading),
                     ),
                     MemberRolePill(isAdmin: d.isAdmin),
                   ],
@@ -420,7 +451,39 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
     );
   }
 
-  /// 기본 정보: 이름, 학번, 학과, 조, 전화번호 순서. 조 줄의 끝에는 "조 바꾸기", 전화번호 줄의 끝에는 "전화 걸기" 아이콘이 있다
+  /// "구분 이름" 줄: 이름이 같은 부원이 있거나 이미 정한 구분 이름이 있을 때만 있다. 정하지 않았으면 그렇게 보인다
+  Widget _distinctNameRow(MemberDetailState state, MemberDetail d) {
+    final saved = d.savedDistinctName;
+    final hidden = saved != null && !d.hasSameName;
+    return _infoRow(
+      label: '구분 이름',
+      value: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _textValue(saved, MemberMessages.distinctNameUnset),
+          if (hidden)
+            SmashLabel(
+              MemberMessages.distinctNameHidden,
+              style: SmashText.caption.copyWith(
+                color: SmashColors.textSecondary,
+              ),
+            ),
+        ],
+      ),
+      semantics: [
+        '구분 이름',
+        saved ?? MemberMessages.distinctNameUnset,
+        if (hidden) MemberMessages.distinctNameHidden,
+      ].join(', '),
+      trailing: SmashIconButton(
+        icon: Icons.edit_outlined,
+        semanticLabel: saved == null ? '구분 이름 정하기' : '구분 이름 고치기',
+        onPressed: state.busy ? null : () => _editDistinctName(d),
+      ),
+    );
+  }
+
+  /// 기본 정보: 이름, 구분 이름(필요할 때만), 학번, 학과, 조, 전화번호 순서. 조 줄의 끝에는 "조 바꾸기", 전화번호 줄의 끝에는 "전화 걸기" 아이콘이 있다
   Widget _infoPanel(MemberDetailState state, MemberDetail d) {
     final phone = d.phoneOrNull;
     final groupText = d.groupId == null ? '미배정' : (d.groupLabel ?? '조 정보 없음');
@@ -438,6 +501,7 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
             value: _textValue(d.name, ''),
             semantics: '이름, ${d.name}',
           ),
+          if (d.canEditDistinctName) _distinctNameRow(state, d),
           _infoRow(
             label: '학번',
             value: _textValue(d.studentNo, '', tabular: true),
@@ -665,7 +729,10 @@ class _MemberDetailPageState extends ConsumerState<MemberDetailPage>
                 message: '목록으로 돌아가서 다시 확인해 주세요.',
                 actionLabel: '목록으로',
                 onAction: () => Navigator.of(context).pop(
-                  MemberDetailExit(MemberDetailExitKind.gone, d?.name ?? ''),
+                  MemberDetailExit(
+                    MemberDetailExitKind.gone,
+                    d?.shownName ?? '',
+                  ),
                 ),
                 liveRegion: true,
               ),

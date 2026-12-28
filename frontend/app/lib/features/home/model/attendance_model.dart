@@ -1,3 +1,4 @@
+import '../../../core/format/person_name.dart';
 import 'guarantee_period.dart';
 
 /// 남은 횟수: 서버가 센 값(`remaining`). 앱이 다시 계산하지 않는다
@@ -9,6 +10,11 @@ bool _final(Map<String, dynamic> json) => json['isFinalShortfall'] == true;
 class MemberAttendance {
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final int fulfilled;
   final int guaranteed;
   final int remaining;
@@ -17,6 +23,7 @@ class MemberAttendance {
   MemberAttendance({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.fulfilled,
     required this.guaranteed,
     required this.remaining,
@@ -27,6 +34,7 @@ class MemberAttendance {
     return MemberAttendance(
       userId: json['userId'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       fulfilled: json['fulfilled'],
       guaranteed: json['guaranteed'],
       remaining: _remaining(json),
@@ -70,6 +78,11 @@ int _byRemaining(int aLeft, String aName, int bLeft, String bName) =>
 class ShortfallMember {
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final String groupLabel;
   final int fulfilled;
   final int guaranteed;
@@ -80,6 +93,7 @@ class ShortfallMember {
   ShortfallMember({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.groupLabel,
     required this.fulfilled,
     required this.guaranteed,
@@ -92,6 +106,7 @@ class ShortfallMember {
     return ShortfallMember(
       userId: json['userId'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       groupLabel: json['groupLabel'],
       fulfilled: json['fulfilled'],
       guaranteed: json['guaranteed'],
@@ -110,6 +125,11 @@ class ShortfallMember {
 class OtherGroupMember {
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final int count;
   final List<OtherGroupActivity> activities;
   final GuaranteePeriod? period;
@@ -117,6 +137,7 @@ class OtherGroupMember {
   OtherGroupMember({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.count,
     required this.activities,
     this.period,
@@ -126,6 +147,7 @@ class OtherGroupMember {
     return OtherGroupMember(
       userId: json['userId'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       count: json['count'],
       activities: (json['activities'] as List)
           .map((a) => OtherGroupActivity.fromJson(a))

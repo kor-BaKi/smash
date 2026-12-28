@@ -95,9 +95,11 @@ void main() {
   /// 달마다 다른 답을 주는 가짜 서버
   Future<ResponseBody> server(RequestOptions o) async {
     if (o.path.endsWith('/me/participations')) {
-      final from = o.queryParameters['from'] as String;
-      final y = int.parse(from.substring(0, 4));
-      final m = int.parse(from.substring(5, 7));
+      // 앞 달 1일부터 보는 달 말일까지 받는다: 보는 달은 to의 달이다
+      final to = o.queryParameters['to'] as String;
+      final y = int.parse(to.substring(0, 4));
+      final m = int.parse(to.substring(5, 7));
+      final from = '${to.substring(0, 8)}01';
       final isDec = y == 2026 && m == 12;
       return ok({
         'from': from,
@@ -210,11 +212,13 @@ void main() {
   Finder monthTitle(String t) =>
       find.descendant(of: find.byType(SmashCalendar), matching: text(t));
 
-  testWidgets('일정 탭에 들어가면 이번 달 1일~말일로 한 번 요청하고 요약과 표시가 보인다', (tester) async {
+  testWidgets('일정 탭에 들어가면 앞 달 1일~이번 달 말일로 한 번 요청하고 요약과 표시가 보인다', (
+    tester,
+  ) async {
     await start(tester);
     expect(participationGets(), isEmpty, reason: '홈에서는 달력 기록을 받지 않는다');
     await goSchedule(tester);
-    expect(participationGets(), ['2026-12-01~2026-12-31']);
+    expect(participationGets(), ['2026-11-01~2026-12-31']);
     final r = http.requests.firstWhere(
       (r) => r.path.endsWith('/me/participations'),
     );
@@ -261,8 +265,8 @@ void main() {
     await tester.tap(find.byIcon(Icons.chevron_right));
     await tester.pumpAndSettle();
     expect(participationGets(), [
-      '2026-12-01~2026-12-31',
-      '2027-01-01~2027-01-31',
+      '2026-11-01~2026-12-31',
+      '2026-12-01~2027-01-31',
     ]);
     expect(text('1/5회 참여'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_left));
@@ -317,7 +321,7 @@ void main() {
       greaterThan(before),
       reason: '다시 보이면 서버 값으로 다시 받는다',
     );
-    expect(participationGets().last, '2027-01-01~2027-01-31');
+    expect(participationGets().last, '2026-12-01~2027-01-31');
   });
 
   testWidgets('탭을 오가도 달력 목록의 스크롤 위치가 유지된다', (tester) async {

@@ -94,11 +94,12 @@ void main() {
       final labels = scheduleCalendarScreenEntry.states
           .map((s) => s.label)
           .toList();
-      expect(labels.length, 21);
+      expect(labels.length, 22);
       for (final needle in [
         '평범한 달',
         '날짜 선택: 참여가 있는 날',
         '날짜 선택: 이월한 날',
+        '날짜 선택: 미리 이월에 쓴 날',
         '날짜 선택: 투표와 행사가 있는 날',
         '날짜 선택: 아무것도 없는 날',
         '요약 완료',
@@ -124,9 +125,9 @@ void main() {
       expect(scheduleCalendarScreenEntry.stubPaths, ['/login']);
     });
 
-    test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 40가지, 이름 중복 없음)', () {
+    test('홈 탭(S3b-1)은 갤러리에 올라 있고 서버 없이 뜨는 가짜 활동을 쓴다 (상태 41가지, 이름 중복 없음)', () {
       expect(screenGalleryEntries, contains(homeTabScreenEntry));
-      expect(homeTabScreenEntry.states.length, 40);
+      expect(homeTabScreenEntry.states.length, 41);
       expect(homeTabScreenEntry.path, '/home');
       expect(homeTabScreenEntry.stubPaths, ['/login']);
     });

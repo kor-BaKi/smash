@@ -108,8 +108,8 @@ GroupsView buildGroupsView(MembersState state) {
         GroupSummary(
           group: g,
           members: byGroup[g.id] ?? const [],
-          leaderName: byId[g.leaderUserId]?.name,
-          viceLeaderName: byId[g.viceLeaderUserId]?.name,
+          leaderName: byId[g.leaderUserId]?.shownName,
+          viceLeaderName: byId[g.viceLeaderUserId]?.shownName,
         ),
     ],
     activeCount: active.length,

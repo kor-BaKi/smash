@@ -78,6 +78,12 @@ void main() {
 
   testWidgets('로그아웃을 확인하면 하단 탭이 사라지고 로그인 화면으로 간다', (tester) async {
     await start(tester);
+    await tester.scrollUntilVisible(
+      find.text('로그아웃'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SmashButton, '로그아웃'));
@@ -90,6 +96,12 @@ void main() {
 
   testWidgets('로그아웃 확인에서 취소하면 내 정보에 그대로 있다', (tester) async {
     await start(tester);
+    await tester.scrollUntilVisible(
+      find.text('로그아웃'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('로그아웃'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(SmashButton, '취소'));
@@ -160,6 +172,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('오픈소스 라이선스'));
+    await tester.pumpAndSettle();
     final offsetBefore = tester
         .state<ScrollableState>(find.byType(Scrollable).first)
         .position

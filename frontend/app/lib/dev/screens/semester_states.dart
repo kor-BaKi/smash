@@ -15,6 +15,7 @@ import 'fake_auth.dart';
 import 'fake_members.dart';
 import 'fake_semester.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -555,5 +556,89 @@ final semesterScreenEntry = ScreenEntry(
         preset: const SemesterPreset(snack: GroupMessages.notActiveAssign),
       ),
     ),
+    ScreenState(
+      '$galleryDistinctLabel: 가능 요일 미제출 시트',
+      overrides: _o(
+        initial: const SemesterState(
+          statusPhase: LoadPhase.ready,
+          status: AvailabilityStatus(
+            targetCount: 7,
+            submittedCount: 6,
+            notSubmittedCount: 1,
+            notSubmitted: [
+              NotSubmittedMember(
+                userId: 16,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+              ),
+            ],
+          ),
+        ),
+        preset: const SemesterPreset(openUnsubmitted: true),
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 미리보기의 배정',
+      overrides: _o(
+        initial: const SemesterState(
+          previewPhase: LoadPhase.ready,
+          preview: AssignmentPreview(
+            previewToken: 'token-3',
+            basedOnMemberIds: [15],
+            assignments: [
+              PreviewAssignment(
+                userId: 15,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+                assignedGroupId: 3,
+                availableGroupIds: [1, 3],
+              ),
+            ],
+            unassigned: [],
+            distribution: [
+              PreviewDistribution(groupId: 1, label: '월 1-3시', count: 3),
+              PreviewDistribution(groupId: 2, label: '화 3-5시', count: 1),
+              PreviewDistribution(groupId: 3, label: '수 1-3시', count: 1),
+            ],
+          ),
+        ),
+      ),
+    ),
+    for (final direct in [false, true])
+      ScreenState(
+        '$galleryDistinctLabel: ${direct ? '직접 정한 부원' : '배정하지 못한 부원'}',
+        overrides: _o(
+          initial: SemesterState(
+            previewPhase: LoadPhase.ready,
+            preview: const AssignmentPreview(
+              previewToken: 'token-4',
+              basedOnMemberIds: [16],
+              assignments: [],
+              unassigned: [
+                PreviewUnassigned(
+                  userId: 16,
+                  name: galleryLongName,
+                  distinctName: galleryLongDistinct,
+                  reason: 'NO_AVAILABILITY',
+                ),
+              ],
+              distribution: [
+                PreviewDistribution(groupId: 1, label: '월 1-3시', count: 3),
+                PreviewDistribution(groupId: 2, label: '화 3-5시', count: 1),
+                PreviewDistribution(groupId: 3, label: '수 1-3시', count: 0),
+              ],
+            ),
+            direct: [
+              if (direct)
+                const DirectAssignment(
+                  userId: 16,
+                  name: galleryLongName,
+                  distinctName: galleryLongDistinct,
+                  groupId: 3,
+                ),
+            ],
+          ),
+        ),
+      ),
   ],
 );

@@ -1,14 +1,22 @@
+import '../../core/format/person_name.dart';
+
 /// 정산 응답(`GET`, `POST`의 data)의 납부 한 줄: 결제자를 뺀 탑승자 한 명
 class SettlementPayment {
   const SettlementPayment({
     required this.userId,
     required this.userName,
+    this.distinctName,
     required this.isPaid,
     this.paidAt,
   });
 
   final int userId;
   final String userName;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(userName, distinctName);
 
   /// 결제자가 "확인했어요"를 눌렀는가 (탑승자가 스스로 표시하는 기능은 서버에 없다)
   final bool isPaid;
@@ -20,6 +28,7 @@ class SettlementPayment {
       SettlementPayment(
         userId: json['userId'] as int,
         userName: (json['userName'] ?? '') as String,
+        distinctName: json['distinctName'] as String?,
         isPaid: (json['isPaid'] ?? false) as bool,
         paidAt: json['paidAt'] as String?,
       );
@@ -31,6 +40,7 @@ class SettlementPayment {
   }) => SettlementPayment(
     userId: userId,
     userName: userName,
+    distinctName: distinctName,
     isPaid: isPaid ?? this.isPaid,
     paidAt: clearPaidAt ? null : (paidAt ?? this.paidAt),
   );
@@ -41,6 +51,7 @@ class SettlementInfo {
   const SettlementInfo({
     required this.id,
     required this.payerName,
+    this.payerDistinctName,
     required this.payerUserId,
     required this.totalAmount,
     required this.amountPerPerson,
@@ -51,6 +62,11 @@ class SettlementInfo {
 
   final int id;
   final String payerName;
+
+  /// 결제자의 구분 이름 (없으면 null)
+  final String? payerDistinctName;
+
+  String get shownPayerName => personName(payerName, payerDistinctName);
   final int payerUserId;
   final int totalAmount;
 
@@ -65,6 +81,7 @@ class SettlementInfo {
   factory SettlementInfo.fromJson(Map<String, dynamic> json) => SettlementInfo(
     id: json['id'] as int,
     payerName: (json['payerName'] ?? '') as String,
+    payerDistinctName: json['payerDistinctName'] as String?,
     payerUserId: json['payerUserId'] as int,
     totalAmount: json['totalAmount'] as int,
     amountPerPerson: json['amountPerPerson'] as int,
@@ -102,6 +119,7 @@ class SettlementInfo {
   SettlementInfo withPayments(List<SettlementPayment> next) => SettlementInfo(
     id: id,
     payerName: payerName,
+    payerDistinctName: payerDistinctName,
     payerUserId: payerUserId,
     totalAmount: totalAmount,
     amountPerPerson: amountPerPerson,

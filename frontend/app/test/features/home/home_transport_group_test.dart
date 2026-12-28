@@ -201,6 +201,26 @@ void main() {
       );
     });
 
+    testWidgets('이름이 나와 같은 다른 부원의 이름표는 내 색이 아니다 (id로 본다)', (tester) async {
+      await open(
+        tester,
+        notifier: FakeTransportNotifier([
+          TransportGroupInfo(
+            groupId: 1,
+            groupNumber: 2,
+            members: [
+              TransportMemberInfo(userId: 1, name: '테스트'),
+              TransportMemberInfo(userId: 5, name: '테스트'),
+            ],
+          ),
+        ]),
+      );
+      final tones = tester
+          .widgetList<SmashBadge>(find.widgetWithText(SmashBadge, '테스트'))
+          .map((b) => b.tone);
+      expect(tones, [SmashBadgeTone.info, SmashBadgeTone.neutral]);
+    });
+
     testWidgets('구성원 1명', (tester) async {
       await open(
         tester,

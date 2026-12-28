@@ -8,6 +8,7 @@ import '../../../core/design/radius.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../model/activity_model.dart';
+import '../page/carryover_sheet.dart' show carryoverDateLabel;
 
 /// 홈의 활동 카드 한 장 (오늘 활동 하나).
 ///
@@ -17,7 +18,7 @@ import '../model/activity_model.dart';
 /// | 상태 | 보이는 것 |
 /// |---|---|
 /// | 응답 전, 마감 전 | 서버가 준 응답 버튼(참여, 불참, 이월, 타조참) |
-/// | 응답함, 마감 전 | "참여로 응답했어요" 등(응답 종류마다 아이콘과 문구가 다르다) + 다시 선택. 응답 종류에 따라 이동 방법 줄 |
+/// | 응답함, 마감 전 | "참여로 응답했어요" 등(응답 종류마다 아이콘과 문구가 다르다) + 다시 선택. 응답 종류에 따라 이동 방법 줄. 이월이면 어느 날을 이월했는지 |
 /// | 마감, 응답함 | 응답 결과만 (다시 선택 없음) |
 /// | 마감, 응답 안 함 | "응답 시간이 지났어요" |
 ///
@@ -170,6 +171,7 @@ class HomeActivityCard extends StatelessWidget {
           if (response != null)
             _ResponseSummary(
               type: response.type,
+              targetDate: response.targetDate,
               canChange: !closed,
               busy: busy,
               onCancel: onCancel,
@@ -264,12 +266,16 @@ class _Buttons extends StatelessWidget {
 class _ResponseSummary extends StatelessWidget {
   const _ResponseSummary({
     required this.type,
+    required this.targetDate,
     required this.canChange,
     required this.busy,
     required this.onCancel,
   });
 
   final String type;
+
+  /// 이월이면 대신하는 날짜 (yyyy-MM-dd)
+  final String? targetDate;
   final bool canChange;
   final bool busy;
   final VoidCallback onCancel;
@@ -310,9 +316,19 @@ class _ResponseSummary extends StatelessWidget {
                 ),
                 const SizedBox(width: SmashSpacing.sm),
                 Expanded(
-                  child: SmashLabel(
-                    HomeActivityCard.responseSentence(type),
-                    style: SmashText.bodyStrong.copyWith(color: foreground),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SmashLabel(
+                        HomeActivityCard.responseSentence(type),
+                        style: SmashText.bodyStrong.copyWith(color: foreground),
+                      ),
+                      if (type == 'CARRYOVER' && targetDate != null)
+                        SmashLabel(
+                          '${carryoverDateLabel(targetDate!)} 활동을 이월했어요',
+                          style: SmashText.caption.copyWith(color: foreground),
+                        ),
+                    ],
                   ),
                 ),
               ],

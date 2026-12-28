@@ -16,6 +16,7 @@ import 'fake_activity.dart';
 import 'fake_auth.dart';
 import 'fake_settlement.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 /// 갤러리의 활동과 호차: 2호차, 탑승자 4명 (테스트, 김하늘, 박바다, 이구름)
@@ -361,10 +362,75 @@ final settlementScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
+      '$galleryDistinctLabel: 정산 시작하기의 탑승자',
+      overrides: _overrides(
+        state: _none,
+        people: 2,
+        groups: [
+          TransportGroupInfo(
+            groupId: _groupId,
+            groupNumber: 2,
+            members: [
+              TransportMemberInfo(userId: 1, name: '테스트'),
+              TransportMemberInfo(
+                userId: 3,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 결제자 화면의 탑승자',
+      overrides: _overrides(
+        state: SettlementState(phase: SettlementPhase.ready, info: _longRider),
+        people: 2,
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 탑승자 화면의 결제자',
+      overrides: _overrides(
+        state: SettlementState(phase: SettlementPhase.ready, info: _longPayer),
+        people: 2,
+      ),
+    ),
+    ScreenState(
       '직접 눌러 보기 (가짜 서버: 등록, 확인, 삭제)',
       hint:
           '정산 시작하기에서 값을 넣고 등록하면 결제자 화면이 되고, 탑승자의 "확인했어요"와 "정산 삭제"를 눌러 볼 수 있어요',
       overrides: _overrides(state: _none),
     ),
   ],
+);
+
+const _longRider = SettlementInfo(
+  id: 7,
+  payerName: '테스트',
+  payerUserId: 1,
+  totalAmount: 6000,
+  amountPerPerson: 3000,
+  accountBank: '국민은행',
+  accountNumber: '123456-01-234567',
+  payments: [
+    SettlementPayment(
+      userId: 3,
+      userName: galleryLongName,
+      distinctName: galleryLongDistinct,
+      isPaid: false,
+    ),
+  ],
+);
+
+const _longPayer = SettlementInfo(
+  id: 8,
+  payerName: galleryLongName,
+  payerDistinctName: galleryLongDistinct,
+  payerUserId: 3,
+  totalAmount: 6000,
+  amountPerPerson: 3000,
+  accountBank: '국민은행',
+  accountNumber: '123456-01-234567',
+  payments: [SettlementPayment(userId: 1, userName: '테스트', isPaid: false)],
 );

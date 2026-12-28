@@ -11,10 +11,14 @@ class GroupApi {
     return response.data['data'];
   }
 
+  // 부원용 조 편성표 (조마다 조원의 이름과 직책. 활동 중인 부원이면 볼 수 있다)
+  static Future<List<dynamic>> getRoster() async {
+    final response = await _dio.get('/groups/roster');
+    return response.data['data'];
+  }
+
   // 조 생성 (요일+시간대 조합 여러 개)
-  static Future<void> createGroups(
-    List<Map<String, String>> groups,
-  ) async {
+  static Future<void> createGroups(List<Map<String, String>> groups) async {
     await _dio.post('/admin/groups', data: {'groups': groups});
   }
 

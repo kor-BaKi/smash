@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/groups/groups_provider.dart';
+import '../../features/groups/member_roster_page.dart';
+import '../../features/groups/member_roster_provider.dart';
+import '../../features/groups/roster_models.dart';
 import '../../features/groups/roster_page.dart';
 import '../../features/groups/semester_provider.dart';
 import '../../features/home/provider/auth_provider.dart';
@@ -15,6 +18,7 @@ import 'fake_groups.dart';
 import 'fake_members.dart';
 import 'fake_semester.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -175,6 +179,25 @@ final rosterManagedScreenEntry = ScreenEntry(
         ),
       ),
     ),
+    ScreenState(
+      '$galleryDistinctLabel: 조 관리의 표',
+      overrides: _o(
+        _ready(
+          groups: _tenGroups.take(3).toList(),
+          members: const [
+            MemberSummary(
+              id: 2,
+              name: galleryLongName,
+              distinctName: galleryLongDistinct,
+              studentNo: '2025000001',
+              status: 'ACTIVE',
+              isAdmin: true,
+              groupId: 1,
+            ),
+          ],
+        ),
+      ),
+    ),
   ],
 );
 
@@ -315,6 +338,131 @@ final rosterPreviewScreenEntry = ScreenEntry(
         _previewMembers(),
         semester: _preview(
           direct: const [DirectAssignment(userId: 16, name: '이도윤', groupId: 3)],
+        ),
+      ),
+    ),
+  ],
+);
+
+Map<String, Object?> _rosterMember(
+  String name, {
+  String? distinct,
+  String position = 'MEMBER',
+  bool me = false,
+}) => {
+  'name': name,
+  'distinctName': distinct,
+  'position': position,
+  'isMe': me,
+};
+
+/// 서버(`GET /groups/roster`)가 주는 모양의 가짜 표. [mine]은 내가 든 조의 순서(0부터), null이면 조가 없다
+List<Map<String, Object?>> sampleMemberRoster({
+  int groups = 10,
+  int perGroup = 4,
+  int? mine,
+  bool meLeader = false,
+}) => [
+  for (var g = 0; g < groups; g++)
+    {
+      'groupId': _tenGroups[g].id,
+      'dayOfWeek': _tenGroups[g].dayOfWeek,
+      'timeSlot': _tenGroups[g].timeSlot,
+      'label': _tenGroups[g].label,
+      'members': [
+        if (g == mine && meLeader)
+          _rosterMember('테스트', position: 'LEADER', me: true)
+        else if (g.isEven)
+          _rosterMember('임원 ${g + 1}', position: 'LEADER'),
+        if (g == 0) _rosterMember('임원 나', position: 'VICE_LEADER'),
+        for (var i = 0; i < perGroup; i++)
+          _rosterMember(_names[(g + i) % _names.length]),
+        if (g == 1) _rosterMember('김민준', distinct: '키 큰'),
+        if (g == 2) _rosterMember('김민준', distinct: '가나다라마바사아자차'),
+        if (g == mine && !meLeader) _rosterMember('테스트', me: true),
+      ],
+    },
+];
+
+List<Override> _memberOverrides(MemberRosterState state) => [
+  authProvider.overrideWith(
+    (ref) => FakeAuthNotifier(initial: AuthState(user: galleryMemberWithGroup)),
+  ),
+  memberRosterProvider.overrideWith((ref) => FakeMemberRosterNotifier(state)),
+];
+
+List<Override> _memberData({
+  int groups = 10,
+  int perGroup = 4,
+  int? mine,
+  bool meLeader = false,
+}) => _memberOverrides(
+  MemberRosterState(
+    data: buildMemberRoster(
+      sampleMemberRoster(
+        groups: groups,
+        perGroup: perGroup,
+        mine: mine,
+        meLeader: meLeader,
+      ),
+    ),
+  ),
+);
+
+/// 불러오기는 횟수만 세고 상태를 바꾸지 않는다
+class FakeMemberRosterNotifier extends MemberRosterNotifier {
+  FakeMemberRosterNotifier(MemberRosterState initial) {
+    state = initial;
+  }
+
+  int loads = 0;
+  int refreshes = 0;
+
+  @override
+  Future<void> load() async => loads++;
+
+  @override
+  Future<bool> refresh() async {
+    refreshes++;
+    return true;
+  }
+}
+
+final rosterMemberScreenEntry = ScreenEntry(
+  name: '조 편성표: 부원용 (S15-B)',
+  description:
+      '내 정보의 "조 편성표". 임원용과 같은 표이고 읽기 전용이라 이름을 눌러도 아무 일이 없다. 내 조가 처음부터 보이고 머리글에 "내 조", 내 이름 아래에 "나"가 있다. 조가 없는 부원도 본다',
+  path: '/home/roster',
+  builder: (_) => Theme(data: AppTheme.dark(), child: const MemberRosterPage()),
+  states: [
+    ScreenState('내 조가 맨 앞', overrides: _memberData(mine: 0)),
+    ScreenState('내 조가 가운데 (그 조가 보이게 열림)', overrides: _memberData(mine: 5)),
+    ScreenState(
+      '내 조가 맨 뒤, 내가 조장',
+      overrides: _memberData(mine: 9, meLeader: true),
+    ),
+    ScreenState('조가 없는 부원', overrides: _memberData()),
+    ScreenState(
+      '조 1개, 조원 1명',
+      overrides: _memberData(groups: 1, perGroup: 0, mine: 0),
+    ),
+    ScreenState(
+      '조원이 많은 표 (조마다 12명)',
+      overrides: _memberData(perGroup: 12, mine: 4),
+    ),
+    ScreenState('조가 하나도 없음', overrides: _memberData(groups: 0)),
+    ScreenState(
+      '불러오는 중',
+      overrides: _memberOverrides(const MemberRosterState()),
+    ),
+    ScreenState(
+      '불러오기 실패',
+      overrides: _memberOverrides(
+        MemberRosterState(
+          error: DioException(
+            requestOptions: RequestOptions(path: '/x'),
+            type: DioExceptionType.connectionError,
+          ),
         ),
       ),
     ),

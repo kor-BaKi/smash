@@ -180,7 +180,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     final state = ref.read(semesterProvider);
     final picked = await showGroupPickSheet(
       context,
-      title: '${a.name}님의 조 바꾸기',
+      title: '${a.shownName}님의 조 바꾸기',
       options: _previewOptions(a),
       currentGroupId: state.currentGroupOf(a),
     );
@@ -203,7 +203,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         : {for (final d in state.distribution) d.groupId: d.count};
     final picked = await showGroupPickSheet(
       context,
-      title: '${u.name}님의 조 정하기',
+      title: '${u.shownName}님의 조 정하기',
       options: [
         for (final g in view.groups)
           GroupPickOption(
@@ -231,7 +231,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
     final error = await _n.manualAssign(u.userId, picked);
     if (!mounted) return;
     if (error == null) {
-      _toast('${u.name}님의 조를 정했어요.');
+      _toast('${u.shownName}님의 조를 정했어요.');
     } else {
       _toast(GroupMessages.forManualAssign(error), tone: SmashSnackTone.error);
     }
@@ -280,6 +280,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                         PreviewUnassigned(
                           userId: d.userId,
                           name: d.name,
+                          distinctName: d.distinctName,
                           reason: 'NO_AVAILABILITY',
                         ),
                     ])
@@ -724,14 +725,6 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
   }
 
   Widget _filterBar(SemesterState state) {
-    Widget chip(String label, int? id) => Padding(
-      padding: const EdgeInsets.only(right: SmashSpacing.sm),
-      child: SmashChip(
-        label: label,
-        selected: _filterGroupId == id,
-        onPressed: () => setState(() => _filterGroupId = id),
-      ),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -745,14 +738,15 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         ),
         if (state.preview!.assignments.isNotEmpty) ...[
           const SizedBox(height: SmashSpacing.sm),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                chip('전체', null),
-                for (final d in state.distribution) chip(d.label, d.groupId),
-              ],
-            ),
+          SmashChipRow<int?>(
+            semanticLabel: '조 골라 보기',
+            selected: _filterGroupId,
+            onChanged: (id) => setState(() => _filterGroupId = id),
+            options: [
+              const SmashChipOption(value: null, label: '전체'),
+              for (final d in state.distribution)
+                SmashChipOption(value: d.groupId, label: d.label),
+            ],
           ),
         ],
       ],
@@ -768,7 +762,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
   List<PreviewAssignment> _visible(SemesterState state) {
     final list = [
       for (final a in state.preview!.assignments)
-        if (_matches(a.name) &&
+        if (_matches(a.shownName) &&
             (_filterGroupId == null ||
                 state.currentGroupOf(a) == _filterGroupId))
           a,
@@ -778,12 +772,12 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
 
   List<DirectAssignment> _visibleDirect(SemesterState state) => [
     for (final d in state.direct)
-      if (_matches(d.name)) d,
+      if (_matches(d.shownName)) d,
   ];
 
   List<PreviewUnassigned> _visibleUnassigned(SemesterState state) => [
     for (final u in state.unassignedNow)
-      if (_matches(u.name)) u,
+      if (_matches(u.shownName)) u,
   ];
 
   Widget _assignmentRow(SemesterState state, PreviewAssignment a) {
@@ -806,12 +800,12 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             Expanded(
               child: Semantics(
                 container: true,
-                label: '${a.name}, $groupLabel${changed ? ', 바꿈' : ''}',
+                label: '${a.shownName}, $groupLabel${changed ? ', 바꿈' : ''}',
                 child: ExcludeSemantics(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SmashLabel(a.name, style: SmashText.bodyStrong),
+                      SmashLabel(a.shownName, style: SmashText.bodyStrong),
                       const SizedBox(height: SmashSpacing.xs),
                       Wrap(
                         spacing: SmashSpacing.sm,
@@ -838,11 +832,11 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             ),
             Tooltip(
               message: canChange
-                  ? '${a.name}님의 조 바꾸기'
-                  : '${a.name}님은 가능한 조가 하나뿐이에요',
+                  ? '${a.shownName}님의 조 바꾸기'
+                  : '${a.shownName}님은 가능한 조가 하나뿐이에요',
               child: SmashIconButton(
                 icon: Icons.swap_horiz,
-                semanticLabel: '${a.name}님의 조 바꾸기',
+                semanticLabel: '${a.shownName}님의 조 바꾸기',
                 onPressed: state.confirming ? null : () => _changeGroup(a),
               ),
             ),
@@ -891,12 +885,12 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
         Expanded(
           child: Semantics(
             container: true,
-            label: '${u.name}, ${u.reasonText}',
+            label: '${u.shownName}, ${u.reasonText}',
             child: ExcludeSemantics(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SmashLabel(u.name, style: SmashText.bodyStrong),
+                  SmashLabel(u.shownName, style: SmashText.bodyStrong),
                   _caption(u.reasonText),
                 ],
               ),
@@ -963,12 +957,15 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                     child: Semantics(
                       container: true,
                       label:
-                          '${d.name}, ${labels[d.groupId] ?? '조 ${d.groupId}'}, 직접 정함, 배정 예정',
+                          '${d.shownName}, ${labels[d.groupId] ?? '조 ${d.groupId}'}, 직접 정함, 배정 예정',
                       child: ExcludeSemantics(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            SmashLabel(d.name, style: SmashText.bodyStrong),
+                            SmashLabel(
+                              d.shownName,
+                              style: SmashText.bodyStrong,
+                            ),
                             _caption(labels[d.groupId] ?? '조 ${d.groupId}'),
                           ],
                         ),
@@ -986,6 +983,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
                             PreviewUnassigned(
                               userId: d.userId,
                               name: d.name,
+                              distinctName: d.distinctName,
                               reason: 'NO_AVAILABILITY',
                             ),
                           ),

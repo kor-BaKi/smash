@@ -267,7 +267,8 @@ class _LeaderSheetState extends State<_LeaderSheet> {
         children: [
           for (final a in widget.candidates)
             SmashListRow(
-              title: a.name,
+              title: a.shownName,
+              fullTitle: true,
               subtitle: a.id == widget.currentId ? '맡고 있어요' : a.studentNo,
               selected: _picked == a.id,
               trailing: _picked == a.id

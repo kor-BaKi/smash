@@ -1,3 +1,4 @@
+import '../../core/format/person_name.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/assignment_api.dart';
@@ -72,11 +73,17 @@ class DirectAssignment {
   const DirectAssignment({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.groupId,
   });
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final int groupId;
 }
 
@@ -454,7 +461,12 @@ class SemesterNotifier extends StateNotifier<SemesterState> {
       direct: [
         for (final d in state.direct)
           if (d.userId != userId) d,
-        DirectAssignment(userId: userId, name: u.name, groupId: groupId),
+        DirectAssignment(
+          userId: userId,
+          name: u.name,
+          distinctName: u.distinctName,
+          groupId: groupId,
+        ),
       ],
       clearConfirmError: true,
     );

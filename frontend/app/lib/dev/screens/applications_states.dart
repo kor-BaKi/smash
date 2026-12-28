@@ -14,6 +14,7 @@ import 'fake_auth.dart';
 import 'home_tab_states.dart';
 import '../../features/applications/application_widgets.dart';
 import '../../features/applications/form_accept_status.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -585,6 +586,28 @@ final applicationReviewScreenEntry = ScreenEntry(
       '지원서를 찾을 수 없음 (404)',
       overrides: _reviewOverrides(
         const ApplicationDetailState(phase: DetailPhase.gone),
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 메모를 쓴 임원',
+      overrides: _reviewOverrides(
+        _detail(
+          _app(
+            1,
+            '김서연',
+            '2026101001',
+            answers: _answers,
+            memos: const [
+              ApplicationMemoItem(
+                id: 1,
+                adminName: galleryLongName,
+                adminDistinctName: galleryLongDistinct,
+                content: '1-3시 조를 원해요.',
+                createdAt: '2026-12-05T10:30',
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   ],

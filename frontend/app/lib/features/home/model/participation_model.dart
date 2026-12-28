@@ -116,11 +116,15 @@ class ParticipationMonth {
   const ParticipationMonth({
     required this.items,
     required this.periods,
+    this.usedAhead = const [],
     this.today,
   });
 
   /// 그 달 날짜의 기록 (모든 종류. 달력에 보이는 것만 고르려면 [shown])
   final List<MyParticipation> items;
+
+  /// 그 달의 날짜를 **미리** 이월에 쓴 기록 (이월한 활동은 앞 달의 것일 수 있다)
+  final List<MyParticipation> usedAhead;
 
   /// 그 달과 겹치는 보장 기간 (시작일 순서)
   final List<PeriodSummary> periods;
@@ -148,19 +152,34 @@ class ParticipationMonth {
         item,
   ];
 
-  /// 응답 전체에서 [year]년 [month]월의 기록과, 그 달과 겹치는 기간을 고른다
+  /// [day]를 미리 이월에 쓴 기록 (없으면 null)
+  MyParticipation? usedAheadOn(DateTime day) =>
+      usedAhead.where((p) => p.carryoverTargetDate == day).firstOrNull;
+
+  /// 응답 전체에서 [year]년 [month]월의 기록과, 그 달의 날짜를 미리 쓴 이월, 그 달과 겹치는 기간을 고른다.
+  /// 응답에는 앞 달의 기록도 들어 있다 (앞 달 활동에 이 달의 날짜를 이월할 수 있다)
   factory ParticipationMonth.fromResponse(
     Map<String, dynamic> data,
     int year,
     int month,
   ) {
     final items = <MyParticipation>[];
+    final usedAhead = <MyParticipation>[];
     for (final raw in (data['items'] as List? ?? const [])) {
       final item = MyParticipation.tryFromJson(
         Map<String, dynamic>.from(raw as Map),
       );
-      if (item != null && item.date.year == year && item.date.month == month) {
+      if (item == null) continue;
+      if (item.date.year == year && item.date.month == month) {
         items.add(item);
+      }
+      final target = item.carryoverTargetDate;
+      if (item.kind == ParticipationKind.carryover &&
+          target != null &&
+          target.isAfter(item.date) &&
+          target.year == year &&
+          target.month == month) {
+        usedAhead.add(item);
       }
     }
     final first = DateTime(year, month, 1);
@@ -177,6 +196,7 @@ class ParticipationMonth {
     return ParticipationMonth(
       items: items,
       periods: periods,
+      usedAhead: usedAhead,
       today: today is String ? parseServerDate(today) : null,
     );
   }
@@ -186,7 +206,7 @@ class ParticipationMonth {
 String monthKey(DateTime month) =>
     '${month.year}-${month.month.toString().padLeft(2, '0')}';
 
-/// 달력 화면이 서버에 요청하는 기간의 날짜 글자 (그 달 1일과 말일)
+/// 달력 화면이 서버에 요청하는 기간의 날짜 글자
 String serverDate(DateTime day) =>
     '${day.year.toString().padLeft(4, '0')}-'
     '${day.month.toString().padLeft(2, '0')}-'

@@ -466,7 +466,7 @@ class _ActivityPhotoViewerPageState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SmashLabel(
-                    '${photo.uploadedBy}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
+                    '${photo.uploaderName}님이 ${photo.createdAt.replaceFirst('T', ' ')}에 올렸어요',
                     style: SmashText.caption.copyWith(
                       color: SmashColors.textSecondary,
                     ),

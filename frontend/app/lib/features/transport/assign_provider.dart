@@ -120,6 +120,14 @@ class AssignState {
     return null;
   }
 
+  /// 이름 옆에 보일 학번 끝 4자리. 이 활동에 이름이 같은 사람이 또 있는데 구분 이름이 없을 때만 있다
+  String? tailOf(int userId) {
+    final p = known[userId];
+    if (p == null || p.isWithdrawn || p.shownName != p.name) return null;
+    final same = known.values.where((o) => o.name == p.name).length;
+    return same > 1 ? p.studentNoTail : null;
+  }
+
   /// 호차에 들어 있는 사람의 상태
   AssignMemberStatus statusOf(int userId) {
     if (pool.isCandidate(userId)) return AssignMemberStatus.candidate;
@@ -223,6 +231,7 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
             label: a.groupLabel,
             dateText: _dateText(a.activityDate),
             isMine: a.isMyGroup,
+            isToday: true,
           ),
       ];
       if (initialActivityId != null &&
@@ -297,6 +306,7 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
         known[m.userId] = AssignPerson(
           userId: m.userId,
           name: m.name,
+          distinctName: m.distinctName,
           studentNo: known[m.userId]?.studentNo,
         );
       }

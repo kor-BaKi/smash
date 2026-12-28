@@ -87,21 +87,21 @@ void main() {
   final dec = DateTime(2026, 12, 1);
 
   group('요청: 경로와 기간', () {
-    test('GET /me/participations에 그 달 1일과 말일을 from, to로 보낸다', () async {
+    test('GET /me/participations에 앞 달 1일과 그 달 말일을 from, to로 보낸다', () async {
       final http = serve((o) async => ok([], [summary(2026, 12, 4, 0)]));
       await notifier.loadMonth(DateTime(2026, 12, 15));
       final r = http.requests.single;
       expect(r.method, 'GET');
       expect(r.path, endsWith('/me/participations'));
-      expect(r.queryParameters, {'from': '2026-12-01', 'to': '2026-12-31'});
+      expect(r.queryParameters, {'from': '2026-11-01', 'to': '2026-12-31'});
     });
 
     for (final (month, from, to) in [
-      (DateTime(2028, 2, 20), '2028-02-01', '2028-02-29'), // 윤년
-      (DateTime(2026, 2, 3), '2026-02-01', '2026-02-28'),
-      (DateTime(2026, 1, 31), '2026-01-01', '2026-01-31'), // 해의 처음
-      (DateTime(2026, 12, 1), '2026-12-01', '2026-12-31'), // 해의 끝
-      (DateTime(2026, 4, 30), '2026-04-01', '2026-04-30'),
+      (DateTime(2028, 2, 20), '2028-01-01', '2028-02-29'), // 윤년
+      (DateTime(2026, 2, 3), '2026-01-01', '2026-02-28'),
+      (DateTime(2026, 1, 31), '2025-12-01', '2026-01-31'), // 해의 처음
+      (DateTime(2026, 12, 1), '2026-11-01', '2026-12-31'), // 해의 끝
+      (DateTime(2026, 4, 30), '2026-03-01', '2026-04-30'),
     ]) {
       test('${month.year}년 ${month.month}월은 $from ~ $to로 부른다', () async {
         final http = serve((o) async => ok([], []));
@@ -110,12 +110,43 @@ void main() {
       });
     }
 
-    test('요청 기간은 서버 최대(62일)를 넘지 않는다 (한 달은 31일 이하)', () async {
-      for (var m = 1; m <= 12; m++) {
-        final first = DateTime(2026, m, 1);
-        final last = DateTime(2026, m + 1, 0);
-        expect(last.difference(first).inDays + 1, lessThanOrEqualTo(31));
+    test('요청 기간은 서버 최대(양 끝을 넣어 62일)를 넘지 않는다', () async {
+      for (final year in [2026, 2027, 2028]) {
+        for (var m = 1; m <= 12; m++) {
+          final http = serve((o) async => ok([], []));
+          await notifier.loadMonth(DateTime(year, m, 1));
+          final q = http.requests.single.queryParameters;
+          final from = DateTime.parse('${q['from']}T00:00:00Z');
+          final to = DateTime.parse('${q['to']}T00:00:00Z');
+          expect(to.difference(from).inDays + 1, lessThanOrEqualTo(62));
+        }
       }
+    });
+  });
+
+  group('미리 이월에 쓴 날', () {
+    test('앞 달 활동에 이 달의 날짜를 쓴 기록도 찾고, 앞 달 기록은 이 달 기록에 섞이지 않는다', () async {
+      serve(
+        (o) async => ok(
+          [
+            item(1, '2026-11-26', 'CARRYOVER', target: '2026-12-03'),
+            item(2, '2026-12-09', 'CARRYOVER', target: '2026-12-18'),
+            // 지난 날을 뒤에 쓴 것과 다른 달의 날짜는 "미리 쓴 날"이 아니다
+            item(3, '2026-12-10', 'CARRYOVER', target: '2026-12-04'),
+            item(4, '2026-12-16', 'CARRYOVER', target: '2027-01-08'),
+            item(5, '2026-11-12', 'REGULAR'),
+          ],
+          [summary(2026, 11, 4, 4), summary(2026, 12, 4, 3)],
+        ),
+      );
+      await notifier.loadMonth(dec);
+      final data = notifier.state.of(dec)!;
+      expect(data.items.map((i) => i.activityId), unorderedEquals([2, 3, 4]));
+      expect(data.usedAhead.map((i) => i.activityId), [1, 2]);
+      expect(data.usedAheadOn(DateTime(2026, 12, 3))!.activityId, 1);
+      expect(data.usedAheadOn(DateTime(2026, 12, 18))!.activityId, 2);
+      expect(data.usedAheadOn(DateTime(2026, 12, 4)), isNull);
+      expect(data.periods, hasLength(1), reason: '앞 달의 기간은 보이지 않는다');
     });
   });
 
@@ -358,8 +389,8 @@ void main() {
       await notifier.loadMonth(dec);
       await notifier.loadMonth(DateTime(2027, 1, 1));
       expect(http.requests, hasLength(2));
-      expect(http.requests[0].queryParameters['from'], '2026-12-01');
-      expect(http.requests[1].queryParameters['from'], '2027-01-01');
+      expect(http.requests[0].queryParameters['to'], '2026-12-31');
+      expect(http.requests[1].queryParameters['to'], '2027-01-31');
     });
 
     test('같은 달을 받는 중에 또 부르면 요청을 만들지 않는다', () async {
@@ -440,7 +471,7 @@ void main() {
       final decGate = Completer<ResponseBody>();
       final janGate = Completer<ResponseBody>();
       serve(
-        (o) => o.queryParameters['from'] == '2026-12-01'
+        (o) => o.queryParameters['to'] == '2026-12-31'
             ? decGate.future
             : janGate.future,
       );

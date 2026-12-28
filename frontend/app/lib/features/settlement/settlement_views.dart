@@ -152,7 +152,7 @@ class _RiderRow extends StatelessWidget {
             children: [
               Expanded(
                 child: SmashLabel(
-                  payment.userName,
+                  payment.shownName,
                   style: SmashText.bodyStrong,
                 ),
               ),
@@ -189,8 +189,8 @@ class _RiderRow extends StatelessWidget {
           SmashButton(
             label: paid ? '되돌리기' : '확인했어요',
             semanticLabel: paid
-                ? '${payment.userName} 확인 되돌리기'
-                : '${payment.userName} 송금 확인했어요',
+                ? '${payment.shownName} 확인 되돌리기'
+                : '${payment.shownName} 송금 확인했어요',
             variant: paid
                 ? SmashButtonVariant.secondary
                 : SmashButtonVariant.primary,
@@ -227,7 +227,7 @@ class SettlementRiderView extends StatelessWidget {
 
   /// 맨 위 큰 문구
   static String headline(SettlementInfo info) =>
-      '${info.payerName}님께 ${SettlementMath.won(info.amountPerPerson)}을 보내 주세요';
+      '${info.shownPayerName}님께 ${SettlementMath.won(info.amountPerPerson)}을 보내 주세요';
 
   @override
   Widget build(BuildContext context) {

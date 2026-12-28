@@ -1,3 +1,4 @@
+import '../../core/format/person_name.dart';
 import '../activity_admin/activity_day_model.dart';
 import '../dues_member/dues_member_models.dart' show MyDuesLevel, myDuesLevelOf;
 import '../free_period_admin/free_period_models.dart';
@@ -225,6 +226,7 @@ class DuesMember {
   const DuesMember({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.studentNo,
     required this.groupId,
     required this.level,
@@ -232,6 +234,11 @@ class DuesMember {
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final String studentNo;
   final int groupId;
   final MyDuesLevel level;
@@ -243,6 +250,7 @@ class DuesMember {
   DuesMember withLevel(MyDuesLevel level) => DuesMember(
     userId: userId,
     name: name,
+    distinctName: distinctName,
     studentNo: studentNo,
     groupId: groupId,
     level: level,
@@ -252,6 +260,7 @@ class DuesMember {
     if (json is! Map) return null;
     final id = _int(json['userId']);
     final name = json['name'];
+    final distinctName = json['distinctName'];
     final studentNo = json['studentNo'];
     final groupId = _int(json['groupId']);
     final level = myDuesLevelOf(json['level']);
@@ -261,6 +270,7 @@ class DuesMember {
     return DuesMember(
       userId: id,
       name: name,
+      distinctName: distinctName is String ? distinctName : null,
       studentNo: studentNo is String ? studentNo : '',
       groupId: groupId,
       level: level,

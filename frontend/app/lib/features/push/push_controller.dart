@@ -6,6 +6,7 @@ import '../../app.dart';
 import '../home/provider/activity_provider.dart';
 import '../home/provider/auth_provider.dart';
 import '../home/provider/poll_provider.dart';
+import '../home/provider/transport_provider.dart';
 import 'push_source.dart';
 import 'push_state.dart';
 import 'push_target.dart';
@@ -75,14 +76,24 @@ class PushController {
     switch (PushTarget.fromData(data)) {
       case PollPushTarget():
         _ref.read(pollProvider.notifier).loadOpenPolls(silent: true);
-      case ActivityPushTarget():
+      case ActivityPushTarget(:final activityId):
         _ref.read(activityProvider.notifier).loadTodayActivities(silent: true);
+        _reloadTransport(activityId);
       case SettlementPushTarget():
       // 정산은 열 때 서버에서 받는다
       case HomePushTarget():
       // 회비와 개강 알림은 화면을 바꾸지 않고 따로 갱신할 것이 없다
       case null:
         break;
+    }
+  }
+
+  /// 홈 카드가 이미 보여 주고 있는 호차를 다시 받는다 (호차 배정도 활동 알림으로 온다. 카드는 처음 뜰 때만 호차를 받는다).
+  /// 아직 보인 적이 없으면 카드가 뜰 때 받으므로 아무것도 하지 않는다
+  void _reloadTransport(int activityId) {
+    final transport = transportByActivityProvider(activityId);
+    if (_ref.exists(transport)) {
+      _ref.read(transport.notifier).loadGroups(activityId);
     }
   }
 
@@ -124,6 +135,7 @@ class PushController {
       case ActivityPushTarget(:final activityId):
         // 오늘 활동 카드가 있는 홈 탭에 둔다. 그 활동이 목록에 없으면(지났거나 취소) 알려 준다
         final notifier = _ref.read(activityProvider.notifier);
+        _reloadTransport(activityId);
         await notifier.loadTodayActivities(silent: true);
         if (_disposed) return;
         final state = _ref.read(activityProvider);

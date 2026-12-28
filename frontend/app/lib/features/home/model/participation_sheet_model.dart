@@ -104,7 +104,11 @@ List<ParticipantInfo> computeNoResponse({
       if (m.status == activeMemberStatus &&
           !responded.contains(m.id) &&
           seen.add(m.id))
-        ParticipantInfo(userId: m.id, name: m.name),
+        ParticipantInfo(
+          userId: m.id,
+          name: m.name,
+          distinctName: m.distinctName,
+        ),
   ];
   result.sort(compareNames);
   return result;

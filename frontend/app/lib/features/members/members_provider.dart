@@ -31,6 +31,10 @@ class MembersState {
       if (m.isActive) m,
   ]..sort(compareMembers);
 
+  /// 이름이 같은 부원이 있는데 구분 이름을 정하지 않은 부원 수
+  int get needsDistinctNameCount =>
+      members.where((m) => m.isActive && m.needsDistinctName).length;
+
   /// 조 번호 → 조 이름 (행마다 찾지 않고 한 번에 만든다)
   Map<int, String> get groupLabels => {for (final g in groups) g.id: g.label};
 

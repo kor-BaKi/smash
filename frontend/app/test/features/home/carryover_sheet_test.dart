@@ -158,7 +158,7 @@ void main() {
     testWidgets('회차 안에서 후보가 없으면 그 날짜 범위로 안내한다', (tester) async {
       await open(tester, period: round);
       expect(
-        text('11월 9일 ~ 12월 11일 안에서 놓친 활동이 있을 때 이월할 수 있어요'),
+        text('11월 9일 ~ 12월 11일 안에서 놓친 활동이나 앞으로 있을 활동이 있을 때 이월할 수 있어요'),
         findsOneWidget,
       );
       expect(find.textContaining('같은 달'), findsNothing);
@@ -222,7 +222,10 @@ void main() {
     testWidgets('후보 없음: 안내 문구만 있고 이월하기가 없다', (tester) async {
       await open(tester, period: november);
       expect(text('이월할 수 있는 활동이 없어요'), findsOneWidget);
-      expect(text('같은 달 안에서 놓친 활동이 있을 때 이월할 수 있어요'), findsOneWidget);
+      expect(
+        text('같은 달 안에서 놓친 활동이나 앞으로 있을 활동이 있을 때 이월할 수 있어요'),
+        findsOneWidget,
+      );
       expect(confirm(), findsNothing);
     });
 

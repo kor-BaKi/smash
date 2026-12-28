@@ -6,7 +6,7 @@
 /// | type | 담긴 값 | 알림 |
 /// |---|---|---|
 /// | `POLL` | `pollId` | 새 투표 등록 |
-/// | `ACTIVITY` | `activityId` | 오늘 활동 마감 임박 (응답하지 않은 부원) |
+/// | `ACTIVITY` | `activityId` | 오늘 활동 마감 임박 (응답하지 않은 부원), 오늘 활동의 호차가 정해지거나 바뀜 (호차가 바뀐 부원) |
 /// | `SETTLEMENT` | `activityId`, `transportGroupId` | 택시비 정산 요청 |
 /// | `DUES` | (`roundId`) | 회비 안내와 독촉: 홈으로 간다 (내 회비 화면은 아직 없다) |
 /// | `SEMESTER` | | 개강 전 조 미배정 안내(임원): 홈으로 간다 |
@@ -75,7 +75,7 @@ class PollPushTarget extends PushTarget {
   int get hashCode => Object.hash('poll', pollId);
 }
 
-/// 활동 마감 임박 알림: 홈 탭의 오늘 활동(응답 단추가 있는 곳)으로 간다
+/// 활동 마감 임박과 호차 배정 알림: 홈 탭의 오늘 활동(응답 단추와 내 호차가 있는 카드)으로 간다
 class ActivityPushTarget extends PushTarget {
   const ActivityPushTarget(this.activityId);
 

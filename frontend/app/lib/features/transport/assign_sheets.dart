@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 
+/// 오늘 활동의 호차를 저장하면 알림이 간다는 안내 (배정 화면과 확인 시트가 같은 글자를 쓴다)
+const assignNotifiesText = '저장하면 호차가 바뀐 부원에게 알림이 가요';
+
 /// 저장 전에 확인 시트에 보이는 요약
 class AssignSummaryData {
   const AssignSummaryData({
@@ -10,6 +13,7 @@ class AssignSummaryData {
     required this.unassignedCount,
     required this.staleCount,
     required this.replacesExisting,
+    this.notifies = false,
   });
 
   /// 호차별 인원 (호차 번호 순서)
@@ -23,6 +27,9 @@ class AssignSummaryData {
 
   /// 서버에 이미 배정이 있어서 바뀐다
   final bool replacesExisting;
+
+  /// 오늘 활동이라 저장하면 호차가 바뀐 부원에게 알림이 간다
+  final bool notifies;
 }
 
 /// 저장 확인 시트: 호차별 인원, 경고(배정 안 된 사람, 응답이 바뀐 사람), 기존 배정이 바뀐다는 안내.
@@ -72,7 +79,9 @@ Future<bool> showAssignConfirmSheet(
             const SizedBox(height: SmashSpacing.sm),
           ],
           SmashLabel(
-            '부원에게 알림은 가지 않아요. 부원 화면은 새로 불러올 때 바뀌어요.',
+            data.notifies
+                ? assignNotifiesText
+                : '부원에게 알림은 가지 않아요. 부원 화면은 새로 불러올 때 바뀌어요.',
             style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
           ),
           const SizedBox(height: SmashSpacing.md),

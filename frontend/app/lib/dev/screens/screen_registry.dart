@@ -52,6 +52,7 @@ final List<ScreenEntry> screenGalleryEntries = [
   availabilityScreenEntry,
   needGroupNoticeScreenEntry,
   rosterPreviewScreenEntry,
+  rosterMemberScreenEntry,
   scheduleAdminScreenEntry,
   freePeriodScreenEntry,
   semesterAdminScreenEntry,

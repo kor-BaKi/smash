@@ -107,7 +107,7 @@ class _DuesCheckPageState extends ConsumerState<DuesCheckPage> {
       case MyDuesLevel.opened:
         final confirm = await showSmashActionSheet<bool>(
           context: context,
-          title: m.name,
+          title: m.shownName,
           message: DuesAdminMessages.openedMessage,
           actions: const [
             SmashAction(
@@ -134,7 +134,7 @@ class _DuesCheckPageState extends ConsumerState<DuesCheckPage> {
     final sure = await showSmashActionSheet<bool>(
       context: context,
       title: DuesAdminMessages.revertTitle,
-      message: DuesAdminMessages.revertMessage(m.name),
+      message: DuesAdminMessages.revertMessage(m.shownName),
       cancelLabel: DuesAdminMessages.keep,
       actions: const [
         SmashAction(
@@ -153,7 +153,7 @@ class _DuesCheckPageState extends ConsumerState<DuesCheckPage> {
     if (error == null || !mounted || _state.gone) return;
     showSmashSnackBar(
       context,
-      DuesAdminMessages.payError(error, m.name),
+      DuesAdminMessages.payError(error, m.shownName),
       tone: SmashSnackTone.error,
     );
   }
@@ -444,7 +444,7 @@ class DuesMemberRow extends StatelessWidget {
         child: SmashPressable(
           onPressed: saving ? null : onTap,
           semanticLabel: [
-            m.name,
+            m.shownName,
             if (m.confirmed) DuesAdminMessages.confirmedPill,
             if (details.isNotEmpty) details,
           ].join(', '),
@@ -472,7 +472,7 @@ class DuesMemberRow extends StatelessWidget {
                         runSpacing: SmashSpacing.xs,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          SmashLabel(m.name, style: SmashText.bodyStrong),
+                          SmashLabel(m.shownName, style: SmashText.bodyStrong),
                           if (m.confirmed)
                             const SmashBadge(
                               label: DuesAdminMessages.confirmedPill,

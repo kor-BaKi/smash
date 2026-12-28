@@ -69,6 +69,10 @@ class FakeMemberDetailNotifier extends MemberDetailNotifier {
   }) async => _act('saveInfo department=$department phone=$phone');
 
   @override
+  Future<MemberActionResult> setDistinctName(String? value) async =>
+      _act('setDistinctName $value');
+
+  @override
   Future<MemberActionResult> changeGroup(int groupId) async =>
       _act('changeGroup $groupId');
 

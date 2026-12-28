@@ -191,7 +191,7 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
       ),
       for (final m in a.members)
         _memberRow(
-          m.name,
+          m.shownName,
           fulfilled: m.fulfilled,
           guaranteed: m.guaranteed,
           remaining: m.remaining,
@@ -299,7 +299,7 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
       ),
       for (final m in list)
         _memberRow(
-          m.name,
+          m.shownName,
           fulfilled: m.fulfilled,
           guaranteed: m.guaranteed,
           remaining: m.remaining,
@@ -336,7 +336,7 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
             child: Semantics(
               container: true,
               label:
-                  '${m.name}, ${m.count}회, ${[for (final a in m.activities) '${a.date} ${a.groupLabel}'].join(', ')}',
+                  '${m.shownName}, ${m.count}회, ${[for (final a in m.activities) '${a.date} ${a.groupLabel}'].join(', ')}',
               child: ExcludeSemantics(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -345,7 +345,7 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
                       children: [
                         Expanded(
                           child: SmashLabel(
-                            m.name,
+                            m.shownName,
                             style: SmashText.bodyStrong,
                           ),
                         ),

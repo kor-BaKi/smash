@@ -6,6 +6,7 @@ import '../../core/error/error_messages.dart';
 import '../../core/format/phone_format.dart';
 import '../waiting_members/waiting_member_models.dart';
 import 'member_detail_provider.dart';
+import 'member_messages.dart';
 import 'member_models.dart';
 import 'member_widgets.dart';
 
@@ -225,6 +226,193 @@ class _InfoSheetState extends State<_InfoSheet> {
               onPressed: _submitting
                   ? null
                   : () => Navigator.of(context).maybePop(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 구분 이름 규칙 (서버와 같다: 앞뒤 공백을 뺀 1~10자)
+class DistinctNameRules {
+  const DistinctNameRules._();
+
+  static const maxLength = 10;
+
+  /// 쓸 수 없는 이유 (쓸 수 있으면 null)
+  static String? error(String text) {
+    final length = text.trim().runes.length;
+    if (length == 0) return MemberMessages.distinctNameRequired;
+    if (length > maxLength) return MemberMessages.distinctNameTooLong;
+    return null;
+  }
+}
+
+/// 구분 이름을 정하거나 고치거나 지우는 시트.
+///
+/// - [current]가 있으면 "지우기"도 보인다. [onSubmit]은 값을 저장하고, null이면 지운다
+/// - 실패하면 시트를 닫지 않고 이유를 입력창 아래에 보인다 (입력은 그대로 둔다). 같은 이름의 다른 부원이 쓰는 값이면 그렇게 알린다
+/// - 저장하거나 지웠으면 done, 부원이 없어졌으면 gone, 그냥 닫으면 null을 돌려준다
+Future<MemberActionResult?> showDistinctNameSheet(
+  BuildContext context, {
+  required String name,
+  required String? current,
+  required Future<MemberActionResult> Function(String? value) onSubmit,
+  required Object? Function() lastError,
+  String? prefill,
+  bool submitOnOpen = false,
+}) {
+  return showSmashSheet<MemberActionResult>(
+    context: context,
+    title: '$name님의 구분 이름',
+    isDismissible: false,
+    enableDrag: false,
+    showCloseButton: false,
+    builder: (_) => _DistinctNameSheet(
+      current: current,
+      onSubmit: onSubmit,
+      lastError: lastError,
+      prefill: prefill,
+      submitOnOpen: submitOnOpen,
+    ),
+  );
+}
+
+class _DistinctNameSheet extends StatefulWidget {
+  const _DistinctNameSheet({
+    required this.current,
+    required this.onSubmit,
+    required this.lastError,
+    this.prefill,
+    this.submitOnOpen = false,
+  });
+
+  final String? current;
+  final Future<MemberActionResult> Function(String? value) onSubmit;
+  final Object? Function() lastError;
+  final String? prefill;
+  final bool submitOnOpen;
+
+  @override
+  State<_DistinctNameSheet> createState() => _DistinctNameSheetState();
+}
+
+class _DistinctNameSheetState extends State<_DistinctNameSheet> {
+  late final _text = TextEditingController(
+    text: widget.prefill ?? widget.current ?? '',
+  );
+
+  /// 처리 중인 것: 저장이면 true, 지우기이면 false, 없으면 null
+  bool? _working;
+  String? _error;
+
+  bool get _dirty => _text.text.trim() != (widget.current ?? '');
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.submitOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _save();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_working != null) return;
+    final error = DistinctNameRules.error(_text.text);
+    if (error != null) {
+      setState(() => _error = error);
+      return;
+    }
+    if (!_dirty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await _submit(_text.text.trim());
+  }
+
+  Future<void> _submit(String? value) async {
+    if (_working != null) return;
+    setState(() {
+      _working = value != null;
+      _error = null;
+    });
+    final result = await widget.onSubmit(value);
+    if (!mounted) return;
+    if (result == MemberActionResult.done ||
+        result == MemberActionResult.gone) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+    setState(() {
+      _working = null;
+      _error = result == MemberActionResult.ignored
+          ? null
+          : MemberMessages.distinctNameError(widget.lastError());
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = _working != null;
+    return SmashLeaveGuard(
+      isDirty: () => _dirty,
+      changes: _text,
+      busy: busy,
+      busyMessage: '저장하는 중이에요. 잠시만 기다려 주세요.',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          SmashSpacing.lg,
+          SmashSpacing.sm,
+          SmashSpacing.lg,
+          SmashSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SmashInlineNotice(message: MemberMessages.distinctNameNotice),
+            const SizedBox(height: SmashSpacing.md),
+            SmashTextField(
+              label: '구분 이름',
+              hint: '예: 26학번',
+              helper: '이름 뒤 괄호 안에 보여요. 10자까지 쓸 수 있어요.',
+              controller: _text,
+              errorText: _error,
+              enabled: !busy,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+              onSubmitted: (_) => _save(),
+            ),
+            const SizedBox(height: SmashSpacing.lg),
+            SmashButton(
+              label: '저장',
+              isLoading: _working == true,
+              onPressed: busy ? null : _save,
+            ),
+            if (widget.current != null) ...[
+              const SizedBox(height: SmashSpacing.sm),
+              SmashButton(
+                label: '구분 이름 지우기',
+                variant: SmashButtonVariant.danger,
+                isLoading: _working == false,
+                onPressed: busy ? null : () => _submit(null),
+              ),
+            ],
+            const SizedBox(height: SmashSpacing.sm),
+            SmashButton(
+              label: '취소',
+              variant: SmashButtonVariant.secondary,
+              onPressed: busy ? null : () => Navigator.of(context).maybePop(),
             ),
           ],
         ),

@@ -1,11 +1,19 @@
+import '../../../core/format/person_name.dart';
+
 class ParticipantInfo {
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final String? travelType;
 
   ParticipantInfo({
     required this.userId,
     required this.name,
+    this.distinctName,
     this.travelType,
   });
 
@@ -13,6 +21,7 @@ class ParticipantInfo {
     return ParticipantInfo(
       userId: json['userId'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       travelType: json['travelType'],
     );
   }
@@ -109,6 +118,9 @@ class ActivityDetail {
 class ActivityParticipant {
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
   final String studentNo;
   final String participationType;
   final String? travelType;
@@ -116,6 +128,7 @@ class ActivityParticipant {
   ActivityParticipant({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.studentNo,
     required this.participationType,
     this.travelType,
@@ -125,6 +138,7 @@ class ActivityParticipant {
     return ActivityParticipant(
       userId: json['userId'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       studentNo: json['studentNo'],
       participationType: json['participationType'],
       travelType: json['travelType'],

@@ -8,6 +8,7 @@ import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/transport/assign_model.dart';
 import 'package:app/features/transport/assign_page.dart';
 import 'package:app/features/transport/assign_provider.dart';
+import 'package:app/features/transport/assign_sheets.dart';
 import 'package:app/features/transport/assign_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,7 +168,69 @@ void main() {
   }
 
   group('후보와 사람 줄', () {
-    testWidgets('16명이 후보로 보이고 임원 본인은 "나"로 표시되며 이름과 학번 끝 4자리가 함께 보인다', (
+    testWidgets('이름이 같으면 구분 이름을 보이고, 구분 이름이 없는 사람만 학번 끝 4자리를 보인다', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        ready(
+          people: [
+            person(2, '임원'),
+            const AssignPerson(
+              userId: 3,
+              name: '김민준',
+              distinctName: '키 큰',
+              studentNo: '20260103',
+            ),
+            person(4, '김민준'),
+          ],
+        ),
+      );
+      expect(tile('김민준 (키 큰)'), findsOneWidget);
+      expect(tile('김민준'), findsOneWidget);
+      expect(text('학번 끝 0104'), findsOneWidget);
+      expect(find.textContaining('0103'), findsNothing);
+      expect(find.textContaining('0102'), findsNothing);
+    });
+
+    for (final today in [true, false]) {
+      testWidgets(
+        '${today ? '오늘' : '다른 날짜의'} 활동: 알림이 ${today ? '간다고 알린다' : '간다는 안내가 없다'}',
+        (tester) async {
+          await open(
+            tester,
+            ready(
+              draft: const [
+                [2],
+              ],
+              activities: [
+                AssignActivity(
+                  activityId: 1,
+                  label: '목 1-3시',
+                  isMine: true,
+                  isToday: today,
+                ),
+              ],
+            ),
+          );
+          expect(
+            text(assignNotifiesText),
+            today ? findsOneWidget : findsNothing,
+          );
+          await tester.tap(button('저장하기'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(SmashSheetFrame),
+              matching: text(assignNotifiesText),
+            ),
+            today ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
+
+    testWidgets('16명이 후보로 보이고 임원 본인은 "나"로 표시되며 이름이 겹치지 않으면 학번은 보이지 않는다', (
       tester,
     ) async {
       await open(tester, ready());
@@ -181,13 +244,12 @@ void main() {
         findsNothing,
       );
       expect(
-        find.descendant(of: tile('부원3'), matching: text('학번 끝 0103')),
-        findsOneWidget,
+        find.descendant(of: tile('부원3'), matching: find.textContaining('학번')),
+        findsNothing,
       );
       expect(text('남은 사람 16명'), findsWidgets);
       expect(text('배정 안 된 사람 16명'), findsOneWidget);
-      expect(text('학번 끝 0103'), findsOneWidget, reason: '학번 전체는 보이지 않는다');
-      expect(find.textContaining('20260103'), findsNothing);
+      expect(find.textContaining('0103'), findsNothing);
     });
 
     testWidgets(
@@ -970,13 +1032,10 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.bySemanticsLabel('임원, 학번 끝 0102, 나, 배정 안 됨. 누르면 2호차에 넣어요'),
+        find.bySemanticsLabel('임원, 나, 배정 안 됨. 누르면 2호차에 넣어요'),
         findsOneWidget,
       );
-      expect(
-        find.bySemanticsLabel('부원3, 학번 끝 0103, 1호차. 누르면 호차에서 빼요'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('부원3, 1호차. 누르면 호차에서 빼요'), findsOneWidget);
       handle.dispose();
     });
 

@@ -11,27 +11,28 @@ class ActivityApi {
     return response.data['data'];
   }
 
-  // 이월 후보 조회
-  static Future<List<dynamic>> getCarryoverCandidates(
-    int activityId,
-  ) async {
+  // 이월 후보 조회. includePlanned: 아직 활동이 만들어지지 않은 예정 날짜도 받는다 (targetActivityId가 null)
+  static Future<List<dynamic>> getCarryoverCandidates(int activityId) async {
     final response = await _dio.get(
       '/me/activities/$activityId/carryover-candidates',
+      queryParameters: {'includePlanned': true},
     );
     return response.data['data'];
   }
 
-  // 참여 응답
+  // 참여 응답. 이월은 대상을 활동 id나 날짜(yyyy-MM-dd) 중 하나로 보낸다
   static Future<void> participate({
     required int activityId,
     required String type,
     int? targetActivityId,
+    String? targetDate,
   }) async {
     await _dio.post(
       '/me/activities/$activityId/participation',
       data: {
         'type': type,
         if (targetActivityId != null) 'targetActivityId': targetActivityId,
+        'targetDate': ?targetDate,
       },
     );
   }
@@ -42,9 +43,7 @@ class ActivityApi {
   }
 
   // 활동 상세 조회 (투표 결과) - 추가
-  static Future<Map<String, dynamic>> getActivityDetail(
-    int activityId,
-  ) async {
+  static Future<Map<String, dynamic>> getActivityDetail(int activityId) async {
     final response = await _dio.get('/activities/$activityId');
     return response.data['data'];
   }

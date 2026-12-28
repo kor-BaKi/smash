@@ -192,6 +192,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
     required int activityId,
     required String type,
     int? targetActivityId,
+    String? targetDate,
     bool announce = true,
   }) async {
     if (state.busyActivityIds.contains(activityId)) return null;
@@ -201,6 +202,7 @@ class ActivityNotifier extends StateNotifier<ActivityState> {
         activityId: activityId,
         type: type,
         targetActivityId: targetActivityId,
+        targetDate: targetDate,
       );
     } catch (e) {
       final failure = await _fail(

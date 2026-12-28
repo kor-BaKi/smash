@@ -180,12 +180,22 @@ class _GroupRosterPageState extends ConsumerState<GroupRosterPage> {
 const String rosterLegend = '연한 배경은 배정 예정이에요. 아직 저장되지 않았어요.';
 
 /// 표 본체: 가로와 세로로 스크롤된다. 머리글 행은 세로 스크롤 밖(가로 스크롤 안)에 있어서 맨 위에 고정된다.
-/// [onOpenMember]가 null이면 읽기 전용이다
+/// [onOpenMember]가 null이면 읽기 전용이다. 내 조([RosterColumn.isMine])가 있으면 처음부터 그 열이 보이는 자리로 가로 스크롤되고,
+/// 머리글에 "내 조", 내 이름 아래에 "나"가 글자로 보인다. [pullable]이면 내용이 짧아도 당겨서 새로고침할 수 있다
 class RosterTable extends StatefulWidget {
-  const RosterTable({super.key, required this.data, this.onOpenMember});
+  const RosterTable({
+    super.key,
+    required this.data,
+    this.onOpenMember,
+    this.pullable = false,
+  });
 
   final RosterData data;
   final void Function(int memberId)? onOpenMember;
+  final bool pullable;
+
+  static const myGroupLabel = '내 조';
+  static const meLabel = '나';
 
   static const headerKey = ValueKey('roster-header');
   static const listKey = ValueKey('roster-rows');
@@ -195,7 +205,7 @@ class RosterTable extends StatefulWidget {
 }
 
 class _RosterTableState extends State<RosterTable> {
-  final _horizontal = ScrollController();
+  ScrollController? _horizontal;
   final _vertical = ScrollController();
 
   static const double _minColumnWidth = 104;
@@ -203,7 +213,7 @@ class _RosterTableState extends State<RosterTable> {
 
   @override
   void dispose() {
-    _horizontal.dispose();
+    _horizontal?.dispose();
     _vertical.dispose();
     super.dispose();
   }
@@ -213,7 +223,23 @@ class _RosterTableState extends State<RosterTable> {
   TextStyle get _captionStyle =>
       SmashText.caption.copyWith(color: SmashColors.textSecondary);
 
-  /// 모든 열이 같은 너비를 쓴다: 가장 긴 글자(이름, 조 이름, 보조 표시)가 한 줄에 들어갈 너비 (글자 크기를 반영)
+  TextStyle get _mineStyle => SmashText.caption.copyWith(
+    color: SmashColors.brandDeep,
+    fontWeight: FontWeight.w600,
+  );
+
+  /// 처음 보일 가로 위치: 내 조가 화면 가운데 오게 (양 끝의 조는 끝에 붙는다). 내 조가 없으면 맨 앞이다
+  double _initialOffset(double column, double table, double viewport) {
+    final mine = widget.data.columns.indexWhere((c) => c.isMine);
+    if (mine < 0) return 0;
+    return (column * mine - (viewport - column) / 2).clamp(
+      0.0,
+      math.max(0.0, table - viewport),
+    );
+  }
+
+  /// 모든 열이 같은 너비를 쓴다: 가장 긴 글자(이름, 조 이름, 보조 표시)가 들어갈 너비 (글자 크기를 반영).
+  /// 구분 이름이 붙은 이름은 두 줄(이름, 괄호)로 나뉘어도 되므로 긴 쪽만 잰다
   double _columnWidth(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
@@ -235,15 +261,23 @@ class _RosterTableState extends State<RosterTable> {
       widest = math.max(widest, measure(text, style));
     }
 
+    void takeName(String text, TextStyle style) {
+      final cut = text.indexOf(' (');
+      if (cut <= 0) return take(text, style);
+      take(text.substring(0, cut), style);
+      take(text.substring(cut + 1), style);
+    }
+
     for (final c in widget.data.columns) {
       take(c.title, _strongStyle);
+      if (c.isMine) take(RosterTable.myGroupLabel, _mineStyle);
       take('${c.total}명', SmashText.tabular(_captionStyle));
       for (final p in c.members) {
-        take(p.name, _nameStyle);
+        takeName(p.name, _nameStyle);
       }
       for (final l in [c.leader, c.vice]) {
         if (l == null) continue;
-        take(l.shownName, _strongStyle);
+        takeName(l.shownName, _strongStyle);
         take(l.note, _captionStyle);
         take(l.role, _captionStyle);
       }
@@ -271,11 +305,18 @@ class _RosterTableState extends State<RosterTable> {
         horizontal: _cellPadding,
         vertical: SmashSpacing.sm,
       ),
-      decoration: _cellBox(color: SmashColors.brandTintSoft, top: true),
+      decoration: _cellBox(
+        color: c.isMine ? SmashColors.brandTint : SmashColors.brandTintSoft,
+        top: true,
+      ),
       child: Semantics(
         container: true,
         header: true,
-        label: '${c.title}, ${c.total}명',
+        label: [
+          if (c.isMine) RosterTable.myGroupLabel,
+          c.title,
+          '${c.total}명',
+        ].join(', '),
         child: ExcludeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,6 +326,8 @@ class _RosterTableState extends State<RosterTable> {
                 '${c.total}명',
                 style: SmashText.tabular(_captionStyle),
               ),
+              if (c.isMine)
+                SmashLabel(RosterTable.myGroupLabel, style: _mineStyle),
             ],
           ),
         ),
@@ -298,7 +341,12 @@ class _RosterTableState extends State<RosterTable> {
   Widget _leaderCell(RosterLeader? l, double width) {
     if (l == null) return _empty(width);
     final tappable = l.set && l.userId != null && widget.onOpenMember != null;
-    final label = [l.role, l.shownName, if (l.note != null) l.note!].join(', ');
+    final label = [
+      l.role,
+      l.shownName,
+      if (l.isMe) RosterTable.meLabel,
+      if (l.note != null) l.note!,
+    ].join(', ');
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: SmashSpacing.minTouchTarget),
       child: Padding(
@@ -318,6 +366,7 @@ class _RosterTableState extends State<RosterTable> {
                     ? _strongStyle
                     : _nameStyle.copyWith(color: SmashColors.textDisabled),
               ),
+              if (l.isMe) SmashLabel(RosterTable.meLabel, style: _mineStyle),
               if (l.note != null) SmashLabel(l.note!, style: _captionStyle),
             ],
           ),
@@ -326,7 +375,7 @@ class _RosterTableState extends State<RosterTable> {
     );
     return Container(
       width: width,
-      decoration: _cellBox(),
+      decoration: _cellBox(color: l.isMe ? SmashColors.brandTint : null),
       child: Semantics(
         container: true,
         label: label,
@@ -345,8 +394,12 @@ class _RosterTableState extends State<RosterTable> {
 
   Widget _personCell(RosterPerson? p, double width) {
     if (p == null) return _empty(width);
-    final tappable = widget.onOpenMember != null;
-    final label = p.planned ? '${p.name}, 배정 예정' : p.name;
+    final tappable = p.id != null && widget.onOpenMember != null;
+    final label = [
+      p.name,
+      if (p.isMe) RosterTable.meLabel,
+      if (p.planned) '배정 예정',
+    ].join(', ');
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: SmashSpacing.minTouchTarget),
       child: Align(
@@ -356,21 +409,32 @@ class _RosterTableState extends State<RosterTable> {
             horizontal: _cellPadding,
             vertical: SmashSpacing.xs,
           ),
-          child: ExcludeSemantics(child: SmashLabel(p.name, style: _nameStyle)),
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SmashLabel(p.name, style: _nameStyle),
+                if (p.isMe) SmashLabel(RosterTable.meLabel, style: _mineStyle),
+              ],
+            ),
+          ),
         ),
       ),
     );
     return Container(
       width: width,
-      decoration: _cellBox(color: p.planned ? SmashColors.brandTint : null),
+      decoration: _cellBox(
+        color: p.planned || p.isMe ? SmashColors.brandTint : null,
+      ),
       child: Semantics(
         container: true,
         label: label,
         button: tappable,
-        onTap: tappable ? () => widget.onOpenMember!(p.id) : null,
+        onTap: tappable ? () => widget.onOpenMember!(p.id!) : null,
         excludeSemantics: true,
         child: tappable
-            ? InkWell(onTap: () => widget.onOpenMember!(p.id), child: content)
+            ? InkWell(onTap: () => widget.onOpenMember!(p.id!), child: content)
             : content,
       ),
     );
@@ -405,10 +469,17 @@ class _RosterTableState extends State<RosterTable> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final tableWidth = math.max(width * cols.length, constraints.maxWidth);
+        final horizontal = _horizontal ??= ScrollController(
+          initialScrollOffset: _initialOffset(
+            width,
+            tableWidth,
+            constraints.maxWidth,
+          ),
+        );
         return Scrollbar(
-          controller: _horizontal,
+          controller: horizontal,
           child: SingleChildScrollView(
-            controller: _horizontal,
+            controller: horizontal,
             scrollDirection: Axis.horizontal,
             child: SizedBox(
               width: tableWidth,
@@ -429,6 +500,9 @@ class _RosterTableState extends State<RosterTable> {
                     child: ListView.builder(
                       key: RosterTable.listKey,
                       controller: _vertical,
+                      physics: widget.pullable
+                          ? const AlwaysScrollableScrollPhysics()
+                          : null,
                       padding: EdgeInsets.only(
                         bottom:
                             SmashSpacing.lg +

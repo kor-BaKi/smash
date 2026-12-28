@@ -1,3 +1,5 @@
+import '../../core/format/person_name.dart';
+
 /// 새 학기 초기화를 하면 무엇이 얼마나 바뀌는지 (`GET /admin/semester/reset/summary`)
 class ResetSummary {
   const ResetSummary({
@@ -52,10 +54,19 @@ class ResetResult {
 
 /// 아직 가능 요일을 내지 않은 대상 부원 한 명
 class NotSubmittedMember {
-  const NotSubmittedMember({required this.userId, required this.name});
+  const NotSubmittedMember({
+    required this.userId,
+    required this.name,
+    this.distinctName,
+  });
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
 }
 
 /// 가능 요일 제출 현황 (`GET /admin/availability/status`). 대상은 자동 배정 미리보기와 같다
@@ -80,6 +91,7 @@ class AvailabilityStatus {
           NotSubmittedMember(
             userId: e['userId'] as int,
             name: (e['name'] ?? '') as String,
+            distinctName: e['distinctName'] as String?,
           ),
     ];
     return AvailabilityStatus(
@@ -95,12 +107,18 @@ class PreviewAssignment {
   const PreviewAssignment({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.assignedGroupId,
     required this.availableGroupIds,
   });
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
 
   /// 서버가 처음 정한 조
   final int assignedGroupId;
@@ -113,11 +131,17 @@ class PreviewUnassigned {
   const PreviewUnassigned({
     required this.userId,
     required this.name,
+    this.distinctName,
     required this.reason,
   });
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final String reason;
 
   /// 서버가 주는 사유 코드를 앱의 해요체 문구로 (모르는 사유는 일반 문구)
@@ -174,6 +198,7 @@ class AssignmentPreview {
           PreviewAssignment(
             userId: a['userId'] as int,
             name: (a['name'] ?? '') as String,
+            distinctName: a['distinctName'] as String?,
             assignedGroupId: a['assignedGroupId'] as int,
             availableGroupIds: [
               for (final g in (a['availableGroupIds'] as List? ?? const []))
@@ -186,6 +211,7 @@ class AssignmentPreview {
           PreviewUnassigned(
             userId: u['userId'] as int,
             name: (u['name'] ?? '') as String,
+            distinctName: u['distinctName'] as String?,
             reason: (u['reason'] ?? '') as String,
           ),
       ],

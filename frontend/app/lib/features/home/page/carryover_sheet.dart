@@ -37,6 +37,13 @@ String carryoverScope(GuaranteePeriod? period, String activityDate) {
   return '${GuaranteePeriodText.range(period, reference)} 안에서';
 }
 
+/// 앞으로 있을 날을 골랐을 때 확정 전에 보이는 안내
+String carryoverAheadNotice(String date) {
+  final d = DateTime.tryParse(date);
+  final day = d == null ? date : '${d.month}월 ${d.day}일';
+  return '$day 활동을 미리 쓰는 거예요. 그날은 정규 참여를 할 수 없어요.';
+}
+
 /// 화면을 연 사이 활동 기간이 바뀌어 서버가 거절했을 때의 안내
 const carryoverPeriodChanged = '활동 기간이 바뀌어서 이 날짜로는 이월할 수 없어요. 날짜를 다시 확인해 주세요.';
 
@@ -50,7 +57,8 @@ class CarryoverSheetPreset {
     this.error,
   });
 
-  final int? selected;
+  /// 고른 후보의 날짜 (yyyy-MM-dd)
+  final String? selected;
   final bool submitting;
   final String? error;
 }
@@ -58,9 +66,10 @@ class CarryoverSheetPreset {
 /// 이월 시트를 연다. 이월을 확정하면 true, 그 밖에는(닫기, 확정 전에 나감) false를 돌려준다 (닫으면 서버를 부르지 않는다).
 ///
 /// - 순서: 후보를 불러온다 → 하나를 고른다(선택 표시) → "이월하기"를 눌러야 확정한다. 서버 호출은 예전과 같다
-///   (후보 조회 GET carryover-candidates, 확정 POST participation의 type=CARRYOVER와 targetActivityId)
+///   (후보 조회 GET carryover-candidates, 확정 POST participation의 type=CARRYOVER와 대상).
+///   대상은 활동이 있는 날이면 targetActivityId, 아직 활동이 없는 예정 날짜이면 targetDate로 보낸다
 /// - 조 이름([groupLabel])은 머리에 한 번만 보이고, 후보는 "앞으로 있을 활동"(FUTURE)과 "참여하지 못한 활동"(PAST_ABSENT) 두 묶음이다.
-///   한쪽이 비면 그 묶음의 제목은 없다
+///   한쪽이 비면 그 묶음의 제목은 없다. 앞으로 있을 날을 고르면 그날은 정규 참여를 할 수 없다고 미리 알린다
 /// - 확정하는 동안은 버튼과 선택 줄이 잠기고 시트는 닫히지 않는다. 확정에 실패하면 시트를 닫지 않고 시트 안에 알린다
 ///   (이월할 수 없는 날짜이면 후보를 다시 불러온다)
 Future<bool> showCarryoverSheet(
@@ -104,7 +113,8 @@ class _CarryoverSheet extends ConsumerStatefulWidget {
 }
 
 class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
-  late int? _selected = widget.preset?.selected;
+  /// 고른 후보의 날짜. 예정 날짜에는 활동 id가 없어서 날짜로 가린다
+  late String? _selected = widget.preset?.selected;
   bool _loaded = false;
   GuaranteePeriod? _period;
   late bool _submitting = widget.preset?.submitting ?? false;
@@ -137,12 +147,16 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
     final stillThere = ref
         .read(activityProvider)
         .carryoverCandidates
-        .any((c) => c.targetActivityId == _selected);
+        .any((c) => c.date == _selected);
     if (!stillThere) setState(() => _selected = null);
   }
 
   Future<void> _confirm() async {
-    final target = _selected;
+    final target = ref
+        .read(activityProvider)
+        .carryoverCandidates
+        .where((c) => c.date == _selected)
+        .firstOrNull;
     if (target == null || _submitting) return;
     setState(() {
       _submitting = true;
@@ -153,7 +167,8 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
         .participate(
           activityId: widget.activityId,
           type: 'CARRYOVER',
-          targetActivityId: target,
+          targetActivityId: target.targetActivityId,
+          targetDate: target.targetActivityId == null ? target.date : null,
           announce: false,
         );
     if (!mounted) return;
@@ -212,7 +227,7 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
       body = SmashStateMessage(
         icon: Icons.event_busy_outlined,
         title: '이월할 수 있는 활동이 없어요',
-        message: '$scope 놓친 활동이 있을 때 이월할 수 있어요',
+        message: '$scope 놓친 활동이나 앞으로 있을 활동이 있을 때 이월할 수 있어요',
       );
     } else {
       body = Column(
@@ -224,8 +239,8 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
               items: future,
               selected: _selected,
               locked: _submitting,
-              onSelect: (id) => setState(() {
-                _selected = id;
+              onSelect: (date) => setState(() {
+                _selected = date;
                 _error = null;
               }),
             ),
@@ -237,11 +252,20 @@ class _CarryoverSheetState extends ConsumerState<_CarryoverSheet> {
               items: past,
               selected: _selected,
               locked: _submitting,
-              onSelect: (id) => setState(() {
-                _selected = id;
+              onSelect: (date) => setState(() {
+                _selected = date;
                 _error = null;
               }),
             ),
+          if (future.any((c) => c.date == _selected)) ...[
+            const SizedBox(height: SmashSpacing.md),
+            Semantics(
+              liveRegion: true,
+              child: SmashInlineNotice(
+                message: carryoverAheadNotice(_selected!),
+              ),
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: SmashSpacing.md),
             SmashInlineNotice(tone: SmashNoticeTone.warning, message: _error!),
@@ -298,9 +322,9 @@ class _Group extends StatelessWidget {
 
   final String title;
   final List<CarryoverCandidate> items;
-  final int? selected;
+  final String? selected;
   final bool locked;
-  final ValueChanged<int> onSelect;
+  final ValueChanged<String> onSelect;
 
   @override
   Widget build(BuildContext context) {
@@ -323,9 +347,9 @@ class _Group extends StatelessWidget {
           _CandidateRow(
             label: carryoverDateLabel(items[i].date),
             spoken: carryoverDateSpoken(items[i].date),
-            selected: items[i].targetActivityId == selected,
+            selected: items[i].date == selected,
             enabled: !locked,
-            onTap: () => onSelect(items[i].targetActivityId),
+            onTap: () => onSelect(items[i].date),
           ),
         ],
       ],

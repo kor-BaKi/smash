@@ -29,7 +29,7 @@ Future<void> main() async {
   ];
 
   test('검사할 상태가 모두 있고 이름이 겹치지 않는다', () {
-    expect(entries.map((e) => e.states.length), [5, 9, 24, 12, 16]);
+    expect(entries.map((e) => e.states.length), [5, 9, 24, 12, 17]);
     for (final e in entries) {
       expect(e.states.map((s) => s.label).toSet().length, e.states.length);
     }

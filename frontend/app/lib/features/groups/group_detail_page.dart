@@ -119,14 +119,14 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
     final ok = await showActivityConfirmSheet(
       context,
       releaseMemberConfirm(
-        name: m.name,
+        name: m.shownName,
         groupLabel: g.group.label,
         wasLeader: g.group.leaderUserId == m.id,
         wasViceLeader: g.group.viceLeaderUserId == m.id,
       ),
     );
     if (!ok || !mounted) return;
-    _report(await _actions.releaseMember(m.id), '${m.name}님을 조에서 뺐어요.');
+    _report(await _actions.releaseMember(m.id), '${m.shownName}님을 조에서 뺐어요.');
   }
 
   Future<void> _openMember(MemberSummary m) async {
@@ -271,7 +271,8 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
           Expanded(
             child: Semantics(
               container: true,
-              label: '${m.name}${m.isAdmin ? ', 임원' : ''}, 학번 ${m.studentNo}',
+              label:
+                  '${m.shownName}${m.isAdmin ? ', 임원' : ''}, 학번 ${m.studentNo}',
               child: ExcludeSemantics(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,7 +282,7 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                       spacing: SmashSpacing.sm,
                       runSpacing: SmashSpacing.xs,
                       children: [
-                        SmashLabel(m.name, style: SmashText.bodyStrong),
+                        SmashLabel(m.shownName, style: SmashText.bodyStrong),
                         if (m.isAdmin) const MemberAdminPill(),
                       ],
                     ),
@@ -299,10 +300,10 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
             ),
           ),
           Tooltip(
-            message: '${m.name}님을 조에서 빼기',
+            message: '${m.shownName}님을 조에서 빼기',
             child: SmashIconButton(
               icon: Icons.person_remove_outlined,
-              semanticLabel: '${m.name}님을 조에서 빼기',
+              semanticLabel: '${m.shownName}님을 조에서 빼기',
               onPressed: () => _release(g, m),
             ),
           ),

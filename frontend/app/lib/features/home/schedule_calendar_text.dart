@@ -121,6 +121,11 @@ abstract final class ScheduleCalendarText {
   static String carryoverNote(DateTime target) =>
       '${target.month}월 ${target.day}일 활동을 대신했어요';
 
+  /// 미리 이월에 쓴 날의 설명: "12월 28일 활동에 이월했어요" ([on]은 이월한 활동의 날짜)
+  static const usedAheadTitle = '미리 이월에 쓴 날이에요';
+  static String usedAheadNote(DateTime on) =>
+      '${on.month}월 ${on.day}일 활동에 이월했어요. 이 날은 정규 참여를 할 수 없어요.';
+
   /// 날짜 목록의 한 줄 설명: "1-3시 · 참여", "1-3시 · 이월 · 12월 2일 활동을 대신했어요"
   static String participationNote(MyParticipation p) {
     final kind = switch (p.kind) {

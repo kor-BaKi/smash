@@ -61,6 +61,7 @@ class MemberDetailState {
     this.savingInfo = false,
     this.changingGroup = false,
     this.changingRole = false,
+    this.savingDistinctName = false,
     this.deleting = false,
     this.addingNote = false,
     this.deletingNoteIds = const {},
@@ -73,6 +74,7 @@ class MemberDetailState {
   final bool savingInfo;
   final bool changingGroup;
   final bool changingRole;
+  final bool savingDistinctName;
   final bool deleting;
   final bool addingNote;
   final Set<int> deletingNoteIds;
@@ -80,7 +82,12 @@ class MemberDetailState {
   /// 마지막으로 실패한 처리의 오류 (안내 문구를 고르는 데 쓴다)
   final Object? lastError;
 
-  bool get busy => savingInfo || changingGroup || changingRole || deleting;
+  bool get busy =>
+      savingInfo ||
+      changingGroup ||
+      changingRole ||
+      savingDistinctName ||
+      deleting;
 
   MemberDetailState copyWith({
     MemberDetailPhase? phase,
@@ -90,6 +97,7 @@ class MemberDetailState {
     bool? savingInfo,
     bool? changingGroup,
     bool? changingRole,
+    bool? savingDistinctName,
     bool? deleting,
     bool? addingNote,
     Set<int>? deletingNoteIds,
@@ -102,6 +110,7 @@ class MemberDetailState {
     savingInfo: savingInfo ?? this.savingInfo,
     changingGroup: changingGroup ?? this.changingGroup,
     changingRole: changingRole ?? this.changingRole,
+    savingDistinctName: savingDistinctName ?? this.savingDistinctName,
     deleting: deleting ?? this.deleting,
     addingNote: addingNote ?? this.addingNote,
     deletingNoteIds: deletingNoteIds ?? this.deletingNoteIds,
@@ -179,6 +188,24 @@ class MemberDetailNotifier extends StateNotifier<MemberDetailState> {
     }
     await _reload();
     state = state.copyWith(savingInfo: false, lastError: error);
+    _changed();
+    return _resultOf(error);
+  }
+
+  /// 구분 이름을 정하거나 고친다. null이면 지운다. 모든 부원에게 보이는 값이라 목록도 다시 받는다
+  Future<MemberActionResult> setDistinctName(String? value) async {
+    if (!_canAct) return MemberActionResult.ignored;
+    state = state.copyWith(savingDistinctName: true, clearLastError: true);
+    Object? error;
+    try {
+      value == null
+          ? await MemberRegisterApi.clearDistinctName(id)
+          : await MemberRegisterApi.setDistinctName(id, value);
+    } catch (e) {
+      error = e;
+    }
+    await _reload();
+    state = state.copyWith(savingDistinctName: false, lastError: error);
     _changed();
     return _resultOf(error);
   }

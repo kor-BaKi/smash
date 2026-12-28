@@ -25,6 +25,7 @@ import 'fake_dues_admin.dart';
 import 'fake_free_period.dart';
 import 'fake_semester_admin.dart';
 import 'home_tab_states.dart' show galleryAdminWithGroup;
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 /// 한 장면에서 보일 화면 (갤러리에서만 쓴다)
@@ -600,6 +601,24 @@ final duesCheckScreenEntry = ScreenEntry(
     ScreenState(
       '납부 시작 전 (알림 잠김)',
       overrides: _o(scene: _check(round: 3, groupId: 1)),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 납부 확인',
+      overrides: _o(
+        remote: FakeDuesAdminRemote(
+          memberList: const [
+            DuesMember(
+              userId: 1,
+              name: galleryLongName,
+              distinctName: galleryLongDistinct,
+              studentNo: '00000001',
+              groupId: 1,
+              level: MyDuesLevel.none,
+            ),
+          ],
+        ),
+        scene: _check(groupId: 1),
+      ),
     ),
   ],
 );

@@ -141,6 +141,7 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
     unassignedCount: state.unassigned.length,
     staleCount: state.staleMembers.length,
     replacesExisting: state.server.withoutEmpty().groupCount > 0,
+    notifies: state.activity?.isToday ?? false,
   );
 
   Future<void> _save() async {
@@ -289,8 +290,8 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
       // 서버는 탈퇴한 사람의 이름을 따로 바꿔 둔다: 화면에서는 용어 사전의 "부원"으로 부른다
       name: status == AssignMemberStatus.withdrawn
           ? '탈퇴한 부원'
-          : (p?.name ?? '알 수 없는 사람'),
-      tail: p?.studentNoTail,
+          : (p?.shownName ?? '알 수 없는 사람'),
+      tail: state.tailOf(userId),
       isMe: myId != null && userId == myId,
       status: status,
     );
@@ -381,6 +382,10 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
         onSelect: (id) => _selectActivity(state, id),
       ),
       gap,
+      if (state.activity?.isToday ?? false) ...[
+        const SmashInlineNotice(message: assignNotifiesText),
+        gap,
+      ],
       AssignSummary(
         total: candidates.length,
         assigned: candidates.where((p) => draft.contains(p.userId)).length,
@@ -478,9 +483,9 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
                 children: [
                   for (final p in state.pool.undecided)
                     SmashLabel(
-                      p.studentNoTail == null
-                          ? p.name
-                          : '${p.name} (끝 ${p.studentNoTail})',
+                      state.tailOf(p.userId) == null
+                          ? p.shownName
+                          : '${p.shownName} (끝 ${state.tailOf(p.userId)})',
                       style: SmashText.body,
                     ),
                 ],
@@ -511,7 +516,7 @@ class _TransportAssignPageState extends ConsumerState<TransportAssignPage>
               Expanded(
                 child: SmashLabel(
                   '혼자 이동하는 사람 ${state.pool.alone.length}명은 호차에 넣지 않아요. '
-                  '${state.pool.alone.map((p) => p.name).join(', ')}',
+                  '${state.pool.alone.map((p) => p.shownName).join(', ')}',
                   style: SmashText.caption.copyWith(
                     color: SmashColors.textSecondary,
                   ),

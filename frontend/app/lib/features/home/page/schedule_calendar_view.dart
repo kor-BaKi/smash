@@ -42,8 +42,8 @@ final scheduleClockProvider = Provider<DateTime Function()>(
 /// - **달력**: 내가 참여, 이월, 타조참을 한 날에 모양이 다른 표시(채운 원, 마름모, 삼각형)를 찍는다. 불참과 자유활동 참석은 표시하지
 ///   않는다. **이월은 내가 실제로 간 날**(서버가 준 `activityDate`)에 찍고, 대신한 날(`carryoverTargetDate`)은 설명으로만 보인다.
 ///   행사는 네모, 투표는 기간 띠이다. 달은 이전, 다음 버튼과 가로로 밀어서 옮기고 "오늘" 버튼으로 돌아온다
-/// - **날짜 목록**: 고른 날의 내 참여 기록, 투표(누르면 투표 상세), 행사. 아무것도 없으면 "이 날은 일정이 없어요"
-/// - **요청**: 보이는 달의 1일~말일로 한 번 요청하고 달마다 캐시한다. 같은 달 중복 요청과 늦게 온 옛 응답은 무시한다.
+/// - **날짜 목록**: 고른 날을 미리 이월에 썼으면 그 안내, 고른 날의 내 참여 기록, 투표(누르면 투표 상세), 행사. 아무것도 없으면 "이 날은 일정이 없어요"
+/// - **요청**: 앞 달 1일~보이는 달 말일로 한 번 요청하고 달마다 캐시한다. 같은 달 중복 요청과 늦게 온 옛 응답은 무시한다.
 ///   앱 복귀, 탭이 다시 보일 때, 당겨서 새로고침은 서버 값으로 다시 받는다 (보이는 내용은 그대로 두고 조용히)
 /// - 마감, 응답 가능 여부는 서버 값만 쓴다. 앱 시계는 서버가 응답하기 전의 처음 보이는 달에만 쓴다
 class ScheduleCalendarView extends ConsumerStatefulWidget {
@@ -433,6 +433,7 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
     }
 
     final mine = participation?.shownOn(day) ?? const <MyParticipation>[];
+    final usedAhead = participation?.usedAheadOn(day);
     final dayEvents = [
       for (final e in events)
         if (e.isOn(day)) e,
@@ -447,7 +448,11 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
         participation == null &&
         participationState.isLoading(_month) &&
         participationState.errorOf(_month) == null;
-    final nothing = mine.isEmpty && dayEvents.isEmpty && dayPolls.isEmpty;
+    final nothing =
+        mine.isEmpty &&
+        usedAhead == null &&
+        dayEvents.isEmpty &&
+        dayPolls.isEmpty;
 
     return [
       SmashSectionHeader(title: ScheduleCalendarText.dayTitle(day)),
@@ -455,6 +460,11 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: SmashSpacing.md),
           child: _RowSkeleton(),
+        ),
+      if (usedAhead != null)
+        Padding(
+          padding: side.copyWith(bottom: SmashSpacing.sm),
+          child: _UsedAheadRow(item: usedAhead),
         ),
       for (final item in mine)
         Padding(
@@ -834,6 +844,32 @@ class _ParticipationRow extends StatelessWidget {
       title: SmashLabel(item.groupLabel, style: SmashText.bodyStrong),
       subtitle: note,
       semanticLabel: '내 참여 기록, ${item.groupLabel}, $note',
+    );
+  }
+}
+
+/// 고른 날을 다른 활동에 미리 이월했다는 줄 (달력에는 표시를 찍지 않는다: 이월 표시는 실제로 간 날에 있다)
+class _UsedAheadRow extends StatelessWidget {
+  const _UsedAheadRow({required this.item});
+
+  final MyParticipation item;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = ScheduleCalendarText.usedAheadNote(item.date);
+    return _RowFrame(
+      key: ValueKey('used-ahead-row|${item.activityId}'),
+      leading: const Icon(
+        Icons.event_repeat_outlined,
+        size: 18,
+        color: SmashColors.brandDeep,
+      ),
+      title: const SmashLabel(
+        ScheduleCalendarText.usedAheadTitle,
+        style: SmashText.bodyStrong,
+      ),
+      subtitle: note,
+      semanticLabel: '${ScheduleCalendarText.usedAheadTitle}, $note',
     );
   }
 }

@@ -1,3 +1,4 @@
+import '../../core/format/person_name.dart';
 import '../home/model/activity_detail_model.dart';
 import '../home/model/transport_model.dart';
 
@@ -6,19 +7,25 @@ class AssignPerson {
   const AssignPerson({
     required this.userId,
     required this.name,
+    this.distinctName,
     this.studentNo,
   });
 
   final int userId;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
   final String? studentNo;
+
+  String get shownName => personName(name, distinctName);
 
   /// 탈퇴한 사람은 서버가 이름을 이것으로 바꾼다
   static const String withdrawnName = '탈퇴한 회원';
 
   bool get isWithdrawn => name == withdrawnName;
 
-  /// 같은 이름을 구분하려고 학번 끝 4자리만 보인다 (학번 전체를 화면에 펼치지 않는다)
+  /// 학번 끝 4자리 (학번 전체를 화면에 펼치지 않는다). 언제 보일지는 [AssignState.tailOf]가 정한다
   String? get studentNoTail {
     final no = studentNo;
     if (no == null || no.isEmpty) return null;
@@ -58,6 +65,7 @@ class AssignPool {
       final person = AssignPerson(
         userId: p.userId,
         name: p.name,
+        distinctName: p.distinctName,
         studentNo: p.studentNo,
       );
       switch (p.travelType) {
@@ -235,6 +243,7 @@ class AssignActivity {
     required this.label,
     this.dateText,
     this.isMine = false,
+    this.isToday = false,
   });
 
   final int activityId;
@@ -247,6 +256,9 @@ class AssignActivity {
 
   /// 내 조의 활동인가
   final bool isMine;
+
+  /// 서버가 준 오늘 활동인가. 오늘 활동이면 저장할 때 호차가 바뀐 부원에게 알림이 간다
+  final bool isToday;
 
   String get title => dateText == null ? label : '$dateText $label';
 }

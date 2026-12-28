@@ -147,6 +147,25 @@ ParticipationMonth _complete() => _month(4, 4, [
   _item(7, _d(2026, 12, 25), ParticipationKind.regular),
 ]);
 
+/// 12월 9일 활동에 18일을 미리 이월했다 (18일의 활동은 아직 만들어지지 않았다)
+ParticipationMonth _usedAhead() {
+  final item = _item(
+    8,
+    _d(2026, 12, 9),
+    ParticipationKind.carryover,
+    group: '수 1-3시',
+    slot: '1-3시',
+    target: _d(2026, 12, 18),
+  );
+  final base = _month(4, 2, [item]);
+  return ParticipationMonth(
+    items: base.items,
+    periods: base.periods,
+    usedAhead: [item],
+    today: base.today,
+  );
+}
+
 ParticipationMonth _empty(int guaranteed) => _month(guaranteed, 0, const []);
 
 List<CalendarEvent> _events() => [
@@ -287,6 +306,13 @@ final scheduleCalendarScreenEntry = ScreenEntry(
       overrides: _overrides(
         participation: _loaded(_ordinary()),
         preset: _Preset(month: _d(2026, 12, 1), selected: _d(2026, 12, 10)),
+      ),
+    ),
+    ScreenState(
+      '날짜 선택: 미리 이월에 쓴 날 (12월 18일)',
+      overrides: _overrides(
+        participation: _loaded(_usedAhead()),
+        preset: _Preset(month: _d(2026, 12, 1), selected: _d(2026, 12, 18)),
       ),
     ),
     ScreenState(

@@ -11,6 +11,7 @@ import '../../features/home/provider/participation_sheet_provider.dart';
 import 'fake_auth.dart';
 import 'fake_participation_sheet.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 /// 갤러리의 나: 임원은 id 2, 부원은 id 1 (참여자 목록에 "나"로 들어 있다)
@@ -306,6 +307,43 @@ final participationSheetScreenEntry = ScreenEntry(
       '오류: 활동을 찾을 수 없음 (404)',
       overrides: _overrides(
         const ParticipationSheetState(phase: SheetPhase.gone),
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 참여한 사람',
+      overrides: _overrides(
+        _ready(
+          _detail(
+            regular: [
+              ParticipantInfo(
+                userId: 30,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+                travelType: 'TOGETHER',
+              ),
+            ],
+          ),
+          hasTransport: false,
+        ),
+      ),
+    ),
+    ScreenState(
+      '$galleryDistinctLabel: 미응답',
+      overrides: _overrides(
+        _ready(
+          _detail(regular: [_p(2, '임원', 'TOGETHER')]),
+          members: [
+            RegisteredMember(
+              id: 30,
+              name: galleryLongName,
+              distinctName: galleryLongDistinct,
+              studentNo: '20260030',
+              status: 'ACTIVE',
+            ),
+          ],
+          hasTransport: false,
+        ),
+        filter: SheetFilter.noResponse,
       ),
     ),
     ScreenState(

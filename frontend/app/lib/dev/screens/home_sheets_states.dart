@@ -62,6 +62,16 @@ CarryoverCandidate _future(int id, String date) =>
 CarryoverCandidate _past(int id, String date) =>
     CarryoverCandidate(targetActivityId: id, date: date, status: 'PAST_ABSENT');
 
+/// 아직 활동이 만들어지지 않은 예정 날짜 (활동 id가 없다)
+CarryoverCandidate _planned(String date) =>
+    CarryoverCandidate(date: date, status: 'FUTURE');
+
+final _plannedCandidates = [
+  _future(9, '2026-11-30'),
+  _planned('2026-12-07'),
+  _planned('2026-12-10'),
+  _past(8, '2026-11-19'),
+];
 final _oneCandidate = [_past(7, '2026-11-19')];
 final _manyCandidates = [
   _future(9, '2026-11-30'),
@@ -235,7 +245,32 @@ final homeSheetsScreenEntry = ScreenEntry(
       '이월 시트: 후보 선택됨 (이월하기가 눌러짐)',
       overrides: _overrides(
         candidates: _manyCandidates,
-        launch: _carryover(preset: const CarryoverSheetPreset(selected: 8)),
+        launch: _carryover(
+          preset: const CarryoverSheetPreset(selected: '2026-11-19'),
+        ),
+      ),
+    ),
+    ScreenState(
+      '이월 시트: 예정 날짜를 고름 (미리 쓰는 날이라는 안내)',
+      overrides: _overrides(
+        candidates: _plannedCandidates,
+        launch: _carryover(
+          preset: const CarryoverSheetPreset(selected: '2026-12-10'),
+        ),
+        period: _round,
+      ),
+    ),
+    ScreenState(
+      '이월 시트: 예정 날짜 확정 실패 (안내 둘이 함께 보임)',
+      overrides: _overrides(
+        candidates: _plannedCandidates,
+        launch: _carryover(
+          preset: const CarryoverSheetPreset(
+            selected: '2026-12-10',
+            error: '이월할 수 없는 날짜예요. 다시 골라 주세요.',
+          ),
+        ),
+        period: _round,
       ),
     ),
     ScreenState(
@@ -243,7 +278,10 @@ final homeSheetsScreenEntry = ScreenEntry(
       overrides: _overrides(
         candidates: _manyCandidates,
         launch: _carryover(
-          preset: const CarryoverSheetPreset(selected: 8, submitting: true),
+          preset: const CarryoverSheetPreset(
+            selected: '2026-11-19',
+            submitting: true,
+          ),
         ),
       ),
     ),
@@ -253,7 +291,7 @@ final homeSheetsScreenEntry = ScreenEntry(
         candidates: _manyCandidates,
         launch: _carryover(
           preset: const CarryoverSheetPreset(
-            selected: 8,
+            selected: '2026-11-19',
             error: '이월할 수 없는 날짜예요. 다시 골라 주세요.',
           ),
         ),
@@ -263,7 +301,9 @@ final homeSheetsScreenEntry = ScreenEntry(
       '이월 시트: 후보가 많음 (큰 글자와 좁은 폭은 조건 바꾸기로)',
       overrides: _overrides(
         candidates: _longList,
-        launch: _carryover(preset: const CarryoverSheetPreset(selected: 10)),
+        launch: _carryover(
+          preset: const CarryoverSheetPreset(selected: '2026-11-19'),
+        ),
       ),
     ),
     ScreenState(
@@ -322,6 +362,27 @@ final homeSheetsScreenEntry = ScreenEntry(
         activities: [_responded(travel: 'TOGETHER')],
         groups: [
           _group(12, ['아주아주긴이름을가진부원입니다정말로길어요', '또다른아주긴이름의부원입니다정말로길어요', '김']),
+        ],
+      ),
+    ),
+    ScreenState(
+      '호차: 이름이 같은 사람 (구분 이름이 붙음)',
+      overrides: _overrides(
+        activities: [_responded(travel: 'TOGETHER')],
+        groups: [
+          TransportGroupInfo(
+            groupId: 3,
+            groupNumber: 3,
+            members: [
+              TransportMemberInfo(userId: 1, name: '테스트'),
+              TransportMemberInfo(userId: 5, name: '김민준', distinctName: '키 큰'),
+              TransportMemberInfo(
+                userId: 6,
+                name: '남궁민수아르테미스',
+                distinctName: '가나다라마바사아자차',
+              ),
+            ],
+          ),
         ],
       ),
     ),

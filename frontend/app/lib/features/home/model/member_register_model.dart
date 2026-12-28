@@ -1,6 +1,13 @@
+import '../../../core/format/person_name.dart';
+
 class RegisteredMember {
   final int id;
   final String name;
+
+  /// 이름이 같은 부원이 있을 때의 구분 이름 (없으면 null)
+  final String? distinctName;
+
+  String get shownName => personName(name, distinctName);
   final String studentNo;
   final String status;
   final String? role;
@@ -9,6 +16,7 @@ class RegisteredMember {
   RegisteredMember({
     required this.id,
     required this.name,
+    this.distinctName,
     required this.studentNo,
     required this.status,
     this.role,
@@ -19,6 +27,7 @@ class RegisteredMember {
     return RegisteredMember(
       id: json['id'],
       name: json['name'],
+      distinctName: json['distinctName'] as String?,
       studentNo: json['studentNo'],
       status: json['status'],
       role: json['role'],
@@ -34,10 +43,7 @@ class FailedMember {
   FailedMember({required this.studentNo, required this.reason});
 
   factory FailedMember.fromJson(Map<String, dynamic> json) {
-    return FailedMember(
-      studentNo: json['studentNo'],
-      reason: json['reason'],
-    );
+    return FailedMember(studentNo: json['studentNo'], reason: json['reason']);
   }
 }
 

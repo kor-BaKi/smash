@@ -13,6 +13,7 @@ import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:app/features/home/provider/poll_provider.dart';
 import 'package:app/features/home/provider/transport_provider.dart';
 import 'package:app/features/transport/assign_page.dart';
+import 'package:app/features/transport/assign_sheets.dart';
 import 'package:app/features/transport/assign_widgets.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -176,6 +177,7 @@ void main() {
     await start(tester);
     expect(find.byType(TransportAssignPage), findsOneWidget);
     expect(find.text('12월 10일 목 1-3시'), findsOneWidget);
+    expect(find.text(assignNotifiesText), findsOneWidget, reason: '오늘 활동');
     expect(find.byType(AssignPersonTile), findsNWidgets(5));
     expect(tile('혼자가'), findsNothing);
     expect(tile('미정이'), findsNothing);
@@ -275,7 +277,10 @@ void main() {
     await tester.tap(button('확인'));
     await tester.pumpAndSettle();
     expect(find.byType(AssignMemberChip), findsOneWidget);
-    expect(find.byType(SmashInlineNotice), findsOneWidget);
+    expect(
+      find.widgetWithText(SmashInlineNotice, '정산이 있어서 바꿀 수 없어요'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('저장이 시간 초과로 실패하면 서버를 다시 받아 실제 상태를 맞춘다 (서버에는 저장돼 있었음)', (

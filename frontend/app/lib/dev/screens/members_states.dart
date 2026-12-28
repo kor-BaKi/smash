@@ -52,8 +52,12 @@ MemberSummary _m(
   int? groupId,
   bool admin = false,
   String status = 'ACTIVE',
+  String? distinct,
+  bool same = false,
 }) => MemberSummary(
   id: id,
+  distinctName: distinct,
+  hasSameName: same,
   name: name,
   studentNo: studentNo,
   status: status,
@@ -76,6 +80,22 @@ final List<MemberSummary> _members = [
   _m(12, '윤채원', '2026102010', groupId: 4),
   _m(13, '조가영', '2026102011', status: 'PENDING'),
   _m(14, '임수아', '2026102012', status: 'REJECTED'),
+];
+
+/// 이름이 같은 부원: 한 명은 구분 이름을 정했고 두 명은 아직이다
+final List<MemberSummary> _sameNames = [
+  ..._members.take(6),
+  _m(31, '김민준', '2026102031', groupId: 1, distinct: '키 큰', same: true),
+  _m(32, '김민준', '2026102032', groupId: 2, same: true),
+  _m(33, '김민준', '2026102033', same: true),
+  _m(
+    34,
+    '남궁민수아르테미스',
+    '2026102034',
+    groupId: 3,
+    distinct: '가나다라마바사아자차',
+    same: true,
+  ),
 ];
 
 MembersState _ready(List<MemberSummary> members, {List<MemberGroup>? groups}) =>
@@ -157,6 +177,17 @@ final membersScreenEntry = ScreenEntry(
         preset: const MembersPreset(filter: MemberFilter.group(9)),
       ),
     ),
+    ScreenState(
+      '이름이 같은 부원 (구분 이름을 정해 달라는 안내)',
+      overrides: _listOverrides(_ready(_sameNames)),
+    ),
+    ScreenState(
+      '이름이 같은 부원만 보기',
+      overrides: _listOverrides(
+        _ready(_sameNames),
+        preset: const MembersPreset(filter: MemberFilter.sameName()),
+      ),
+    ),
     ScreenState('불러오는 중', overrides: _listOverrides(const MembersState())),
     ScreenState(
       '불러오기 실패',
@@ -213,8 +244,13 @@ MemberDetail _detail({
   int? groupId = 2,
   String? groupLabel = '화요일 저녁 조',
   List<MemberNote>? notes,
+  String? distinct,
+  bool same = false,
 }) => MemberDetail(
   id: id,
+  distinctName: same ? distinct : null,
+  savedDistinctName: distinct,
+  hasSameName: same,
   name: name,
   studentNo: studentNo,
   isAdmin: admin,
@@ -379,6 +415,60 @@ final memberDetailScreenEntry = ScreenEntry(
       overrides: _detailOverrides(
         _ready2(_detail()),
         preset: const MemberDetailPreset(noteText: '다음 주 활동 전에 연락해 보기'),
+      ),
+    ),
+    ScreenState(
+      '이름이 같은 부원: 구분 이름을 아직 정하지 않음',
+      overrides: _detailOverrides(_ready2(_detail(name: '김민준', same: true))),
+    ),
+    ScreenState(
+      '이름이 같은 부원: 구분 이름을 정함 (긴 이름)',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '남궁민수아르테미스', same: true, distinct: '가나다라마바사아자차')),
+      ),
+    ),
+    ScreenState(
+      '정한 구분 이름이 있지만 지금은 이름이 같은 부원이 없음',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '김민준', distinct: '키 큰')),
+      ),
+    ),
+    ScreenState(
+      '구분 이름 시트: 처음 정하기',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '김민준', same: true)),
+        preset: const MemberDetailPreset(openSheet: 'distinctName'),
+      ),
+    ),
+    ScreenState(
+      '구분 이름 시트: 고치기와 지우기',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '김민준', same: true, distinct: '키 큰')),
+        preset: const MemberDetailPreset(openSheet: 'distinctName'),
+      ),
+    ),
+    ScreenState(
+      '구분 이름 시트: 10자를 넘음',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '김민준', same: true)),
+        preset: const MemberDetailPreset(
+          openSheet: 'distinctName',
+          distinctName: '가나다라마바사아자차카',
+          distinctNameSubmitOnOpen: true,
+        ),
+      ),
+    ),
+    ScreenState(
+      '구분 이름 시트: 이미 쓰는 구분 이름 (409)',
+      overrides: _detailOverrides(
+        _ready2(_detail(name: '김민준', same: true)),
+        preset: const MemberDetailPreset(
+          openSheet: 'distinctName',
+          distinctName: '키 큰',
+          distinctNameSubmitOnOpen: true,
+        ),
+        actionResult: MemberActionResult.failed,
+        failure: _http(409, 'DUPLICATE_DISTINCT_NAME'),
       ),
     ),
     ScreenState(

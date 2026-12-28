@@ -1,3 +1,5 @@
+import '../../core/format/person_name.dart';
+
 /// 지원서 상태 (서버 값 PENDING / ACCEPTED / REJECTED)
 enum ApplicationStatus {
   pending('PENDING', '처리 대기'),
@@ -34,12 +36,18 @@ class ApplicationMemoItem {
   const ApplicationMemoItem({
     required this.id,
     required this.adminName,
+    this.adminDistinctName,
     required this.content,
     required this.createdAt,
   });
 
   final int id;
   final String adminName;
+
+  /// 메모를 쓴 임원의 구분 이름 (없으면 null)
+  final String? adminDistinctName;
+
+  String get writerName => personName(adminName, adminDistinctName);
   final String content;
 
   /// 서버가 준 "2026-12-10T15:00" 모양 그대로
@@ -115,6 +123,7 @@ class ApplicationRecord {
           ApplicationMemoItem(
             id: m['id'] as int,
             adminName: (m['adminName'] ?? '') as String,
+            adminDistinctName: m['adminDistinctName'] as String?,
             content: (m['content'] ?? '') as String,
             createdAt: (m['createdAt'] ?? '') as String,
           ),

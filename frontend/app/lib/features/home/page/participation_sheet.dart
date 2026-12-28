@@ -633,7 +633,7 @@ class _PersonRow extends StatelessWidget {
     final weak = row.kind == ResponseKind.absent;
     return Semantics(
       container: true,
-      label: [person.name, if (isMe) '나', row.kind.label].join(', '),
+      label: [person.shownName, if (isMe) '나', row.kind.label].join(', '),
       child: ExcludeSemantics(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
@@ -646,7 +646,7 @@ class _PersonRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: SmashLabel(
-                          person.name,
+                          person.shownName,
                           style: SmashText.bodyStrong.copyWith(
                             color: weak
                                 ? SmashColors.textSecondary

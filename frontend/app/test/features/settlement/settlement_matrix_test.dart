@@ -17,8 +17,8 @@ void main() {
   });
 
   test('갤러리 상태 개수와 이름 규칙', () {
-    expect(settlementScreenEntry.states.length, 24);
-    expect(settlementScreenEntry.states.map((s) => s.label).toSet().length, 24);
+    expect(settlementScreenEntry.states.length, 27);
+    expect(settlementScreenEntry.states.map((s) => s.label).toSet().length, 27);
     expect(settlementScreenEntry.states.last.label, startsWith('직접 눌러 보기'));
     for (final needle in [
       '빈 입력',

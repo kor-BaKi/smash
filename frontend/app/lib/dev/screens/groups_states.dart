@@ -16,6 +16,7 @@ import 'fake_auth.dart';
 import 'fake_groups.dart';
 import 'fake_members.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -361,5 +362,43 @@ final groupDetailScreenEntry = ScreenEntry(
         ),
       ),
     ),
+    for (final sheet in [false, true])
+      ScreenState(
+        '$galleryDistinctLabel: ${sheet ? '부조장 지정 시트의 임원' : '조장과 조원'}',
+        overrides: _d(
+          _ready(
+            members: const [
+              MemberSummary(
+                id: 2,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+                studentNo: '2025000001',
+                status: 'ACTIVE',
+                isAdmin: true,
+                groupId: 1,
+              ),
+              MemberSummary(
+                id: 3,
+                name: '김민준',
+                distinctName: '키 큰',
+                studentNo: '2026102001',
+                status: 'ACTIVE',
+                isAdmin: false,
+                groupId: 1,
+              ),
+            ],
+            groups: const [
+              MemberGroup(
+                id: 1,
+                label: '월 1-3시',
+                dayOfWeek: 'MON',
+                timeSlot: 'SLOT_13_15',
+                leaderUserId: 3,
+              ),
+            ],
+          ),
+          preset: sheet ? const GroupDetailPreset(openSheet: 'vice') : null,
+        ),
+      ),
   ],
 );

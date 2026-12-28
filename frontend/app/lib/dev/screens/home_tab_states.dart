@@ -52,6 +52,7 @@ TodayActivity galleryActivity({
   List<String> buttons = const ['ATTEND', 'ABSENT'],
   String? response,
   String? travel,
+  String? target,
   bool closed = false,
 }) => TodayActivity(
   activityId: id,
@@ -66,6 +67,7 @@ TodayActivity galleryActivity({
       : ParticipationInfo(
           participationId: id * 10,
           type: response,
+          targetDate: target,
           travelType: travel,
         ),
   voteClosed: closed,
@@ -266,6 +268,21 @@ final homeTabScreenEntry = ScreenEntry(
           galleryActivity(
             group: _slot1,
             response: 'CARRYOVER',
+            buttons: const ['CARRYOVER', 'OTHER_GROUP'],
+          ),
+        ],
+      ),
+    ),
+    ScreenState(
+      '응답함: 이월 (앞으로 있을 날을 미리 씀)',
+      overrides: _overrides(
+        galleryMemberWithGroup,
+        activities: [
+          galleryActivity(
+            group: _slot1,
+            response: 'CARRYOVER',
+            target: '2027-01-08',
+            travel: 'TOGETHER',
             buttons: const ['CARRYOVER', 'OTHER_GROUP'],
           ),
         ],

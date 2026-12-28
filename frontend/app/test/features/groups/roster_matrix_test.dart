@@ -21,6 +21,7 @@ void main() {
   final entries = <ScreenEntry>[
     rosterManagedScreenEntry,
     rosterPreviewScreenEntry,
+    rosterMemberScreenEntry,
   ];
 
   test('갤러리 상태 이름은 겹치지 않는다', () {

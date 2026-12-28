@@ -27,6 +27,7 @@ import 'fake_participation_sheet.dart';
 import 'fake_activity_admin.dart';
 import 'fake_auth.dart';
 import 'home_tab_states.dart';
+import 'fake_names.dart';
 import 'screen_entry.dart';
 
 final UserInfo _admin = galleryAdminWithGroup;
@@ -502,6 +503,23 @@ final activityPhotoViewerScreenEntry = ScreenEntry(
         preset: const ActivityPhotosPreset(openDeleteConfirm: true),
       ),
     ),
+    ScreenState(
+      '$galleryDistinctLabel: 사진을 올린 사람',
+      overrides: _photoOverrides(
+        ActivityPhotosState(
+          phase: PhotosPhase.ready,
+          photos: [
+            ActivityPhotoInfo(
+              id: 2,
+              url: 'https://example.test/files/photos/2.jpg',
+              uploadedBy: galleryLongName,
+              uploadedByDistinctName: galleryLongDistinct,
+              createdAt: '2026-12-10T15:12',
+            ),
+          ],
+        ),
+      ),
+    ),
   ],
 );
 
@@ -751,5 +769,62 @@ final attendanceScreenEntry = ScreenEntry(
         ),
       ),
     ),
+    for (final (label, tab) in [
+      ('조별', AttendanceTab.group),
+      ('남은 횟수', AttendanceTab.shortfall),
+      ('타조참', AttendanceTab.otherGroup),
+    ])
+      ScreenState(
+        '$galleryDistinctLabel: $label',
+        overrides: _attOverrides(
+          _attState(
+            tab: tab,
+            att: GroupAttendance(
+              groupId: 2,
+              groupLabel: '목 1-3시',
+              guaranteedCount: 3,
+              period: _attPeriod(),
+              members: [
+                MemberAttendance(
+                  userId: 1,
+                  name: galleryLongName,
+                  distinctName: galleryLongDistinct,
+                  fulfilled: 1,
+                  guaranteed: 3,
+                  remaining: 2,
+                  isFinalShortfall: false,
+                ),
+              ],
+            ),
+            shortfall: Section.ready([
+              ShortfallMember(
+                userId: 1,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+                groupLabel: '목 1-3시',
+                fulfilled: 1,
+                guaranteed: 3,
+                remaining: 2,
+                isFinalShortfall: false,
+              ),
+            ]),
+            other: Section.ready([
+              OtherGroupMember(
+                userId: 5,
+                name: galleryLongName,
+                distinctName: galleryLongDistinct,
+                count: 1,
+                activities: [
+                  OtherGroupActivity(
+                    activityId: 11,
+                    date: '2026-12-03',
+                    groupLabel: '화 1-3시',
+                  ),
+                ],
+              ),
+            ]),
+          ),
+        ),
+      ),
   ],
 );

@@ -4,7 +4,7 @@ import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 import 'assign_model.dart';
 
-/// 화면에 보이는 사람 한 명 (이름, 학번 끝 4자리, 나인지)
+/// 화면에 보이는 사람 한 명 (구분 이름이 붙은 이름, 필요할 때만 학번 끝 4자리, 나인지)
 class AssignPersonView {
   const AssignPersonView({
     required this.userId,

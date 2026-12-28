@@ -43,6 +43,7 @@ void main() {
   late FakePushSource source;
   late FakeAuthNotifier auth;
   late FakeActivityNotifier activities;
+  final transports = <int, FakeTransportNotifier>{};
 
   /// 서버가 가진 투표: id → (종료 여부)
   Map<int, bool> serverPolls = {};
@@ -55,6 +56,7 @@ void main() {
     original = ApiClient.instance.httpClientAdapter;
     serverPolls = {1: false};
     settlementJson = null;
+    transports.clear();
   });
   tearDown(() async {
     ApiClient.instance.httpClientAdapter = original;
@@ -153,7 +155,7 @@ void main() {
             ),
           ),
           transportByActivityProvider.overrideWith(
-            (r, id) => FakeTransportNotifier(groups),
+            (r, id) => transports[id] = FakeTransportNotifier(groups),
           ),
         ],
         child: Consumer(
@@ -315,6 +317,56 @@ void main() {
       await tapAndSettle(tester, FakePushSource.activity(777));
       expect(find.byType(HomeTabView), findsOneWidget);
       expect(text(PushMessages.activityGone), findsOneWidget);
+    });
+  });
+
+  group('호차 알림도 활동 알림(ACTIVITY)으로 온다', () {
+    TransportGroupInfo car(int number) => TransportGroupInfo(
+      groupId: number,
+      groupNumber: number,
+      members: [TransportMemberInfo(userId: 1, name: '테스트')],
+    );
+
+    /// 이동 방법까지 고른 내 카드가 호차 영역을 보이는 홈에서 시작한다
+    Future<void> startWithCar(WidgetTester tester) async {
+      await start(tester, groups: [car(1)]);
+      activities.setActivities([
+        galleryActivity(
+          group: '수 1-3시',
+          response: 'REGULAR',
+          travel: 'TOGETHER',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(text('1호차'), findsOneWidget);
+      // 임원이 2호차로 바꿨다: 다시 받으면 2호차이다
+      transports[1]!.onLoad = (self, id) async =>
+          self.setTransport(groups: [car(2)]);
+    }
+
+    testWidgets('누르면 홈 카드에 바뀐 내 호차가 보인다', (tester) async {
+      await startWithCar(tester);
+      await goTab(tester, '일정');
+      await tapAndSettle(tester, FakePushSource.activity(1));
+      expect(find.byType(HomeTabView), findsOneWidget);
+      expect(text('2호차'), findsOneWidget);
+      expect(text('1호차'), findsNothing);
+    });
+
+    testWidgets('이미 홈을 보고 있을 때 눌러도(카드가 새로 뜨지 않아도) 바뀐 호차가 보인다', (tester) async {
+      await startWithCar(tester);
+      final calls = transports[1]!.loadCalls.length;
+      await tapAndSettle(tester, FakePushSource.activity(1));
+      expect(transports[1]!.loadCalls.length, greaterThan(calls));
+      expect(text('2호차'), findsOneWidget);
+      expect(text('1호차'), findsNothing);
+    });
+
+    testWidgets('앱을 보는 중에 도착해도 홈 카드의 호차를 다시 받는다', (tester) async {
+      await startWithCar(tester);
+      source.deliver(FakePushSource.activity(1));
+      await tester.pumpAndSettle();
+      expect(text('2호차'), findsOneWidget);
     });
   });
 

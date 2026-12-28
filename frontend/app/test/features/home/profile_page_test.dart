@@ -226,7 +226,11 @@ void main() {
     ) async {
       await open(tester);
       final rows = find.byType(SmashListRow);
-      expect(rows, findsNWidgets(4), reason: '회비 내역, 비밀번호 변경, 로그아웃, 오픈소스 라이선스');
+      expect(
+        rows,
+        findsNWidgets(5),
+        reason: '조 편성표, 회비 내역, 비밀번호 변경, 로그아웃, 오픈소스 라이선스',
+      );
       expect(
         tester.getTopLeft(text('비밀번호 변경')).dy,
         lessThan(tester.getTopLeft(text('로그아웃')).dy),
@@ -253,7 +257,7 @@ void main() {
       }
       expect(
         find.byIcon(Icons.chevron_right),
-        findsNWidgets(5),
+        findsNWidgets(6),
         reason: '네 줄과 탈퇴',
       );
       expect(find.textContaining('›'), findsNothing);

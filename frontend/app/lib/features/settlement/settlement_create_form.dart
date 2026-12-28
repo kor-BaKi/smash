@@ -222,7 +222,7 @@ class _SettlementCreateFormState extends State<SettlementCreateForm> {
                   children: [
                     for (final m in widget.group.members)
                       SmashBadge(
-                        label: m.name,
+                        label: m.shownName,
                         tone: SmashBadgeTone.neutral,
                         showIcon: false,
                       ),

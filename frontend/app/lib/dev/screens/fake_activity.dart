@@ -56,6 +56,9 @@ class FakeActivityNotifier extends ActivityNotifier {
   onLoadCandidates;
 
   final List<(int activityId, String type, int? target)> participateCalls = [];
+
+  /// [participateCalls]와 같은 순서의 이월 대상 날짜 (활동이 아직 없는 날을 고르면 id 대신 날짜가 온다)
+  final List<String?> targetDates = [];
   final List<int> cancelCalls = [];
   final List<(int activityId, String travelType)> travelCalls = [];
 
@@ -108,9 +111,11 @@ class FakeActivityNotifier extends ActivityNotifier {
     required int activityId,
     required String type,
     int? targetActivityId,
+    String? targetDate,
     bool announce = true,
   }) async {
     participateCalls.add((activityId, type, targetActivityId));
+    targetDates.add(targetDate);
     return onParticipate?.call(this, activityId, type, targetActivityId);
   }
 

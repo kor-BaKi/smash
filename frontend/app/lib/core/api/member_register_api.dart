@@ -119,6 +119,19 @@ class MemberRegisterApi {
     );
   }
 
+  // 구분 이름 정하기, 고치기 (이름이 같은 부원을 가려 보이는 이름)
+  static Future<void> setDistinctName(int userId, String distinctName) async {
+    await _dio.put(
+      '/admin/members/$userId/distinct-name',
+      data: {'distinctName': distinctName},
+    );
+  }
+
+  // 구분 이름 지우기 (정한 것이 없어도 성공한다)
+  static Future<void> clearDistinctName(int userId) async {
+    await _dio.delete('/admin/members/$userId/distinct-name');
+  }
+
   // 부조장 지정
   static Future<void> assignViceLeader(int groupId, int userId) async {
     await _dio.patch(

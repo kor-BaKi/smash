@@ -516,6 +516,21 @@ void main() {
       );
     });
 
+    testWidgets('이름이 나와 같은 다른 부원에게는 "나"가 붙지 않는다 (id로 본다)', (tester) async {
+      await open(
+        tester,
+        ready(
+          detail(regular: [p(2, '임원', 'TOGETHER'), p(30, '임원', 'TOGETHER')]),
+        ),
+        isAdmin: false,
+      );
+      expect(text('임원'), findsNWidgets(2));
+      expect(
+        find.descendant(of: find.byType(SmashBadge), matching: text('나')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('참여 칸만 걸러 보면 함께 이동, 혼자 이동, 이동 방법 미선택 묶음이 순서대로 보이고 불참은 없다', (
       tester,
     ) async {

@@ -43,6 +43,24 @@ AssignPerson _p(int index) => AssignPerson(
 /// 함께 이동하는 16명 (임원 본인 포함)
 final List<AssignPerson> _sixteen = [for (var i = 0; i < 16; i++) _p(i)];
 
+/// 이름이 같은 네 명: 두 명만 구분 이름을 정했다
+const _sameNames = [
+  AssignPerson(
+    userId: 41,
+    name: '김민준',
+    distinctName: '키 큰',
+    studentNo: '20260141',
+  ),
+  AssignPerson(userId: 42, name: '김민준', studentNo: '20260142'),
+  AssignPerson(
+    userId: 43,
+    name: '김민준',
+    distinctName: '가나다라마바사아자차',
+    studentNo: '20260143',
+  ),
+  AssignPerson(userId: 44, name: '김민준', studentNo: '20260144'),
+];
+
 final AssignPool _pool16 = AssignPool(candidates: _sixteen);
 
 final List<AssignActivity> _oneActivity = const [
@@ -51,6 +69,7 @@ final List<AssignActivity> _oneActivity = const [
     label: '목 1-3시',
     dateText: '12월 10일',
     isMine: true,
+    isToday: true,
   ),
 ];
 
@@ -189,9 +208,42 @@ final transportAssignScreenEntry = ScreenEntry(
               label: '목 1-3시',
               dateText: '12월 10일',
               isMine: true,
+              isToday: true,
             ),
-            AssignActivity(activityId: 2, label: '목 3-5시', dateText: '12월 10일'),
+            AssignActivity(
+              activityId: 2,
+              label: '목 3-5시',
+              dateText: '12월 10일',
+              isToday: true,
+            ),
           ],
+        ),
+      ),
+    ),
+    ScreenState(
+      '오늘이 아닌 활동 (알림 안내 없음)',
+      overrides: _overrides(
+        _ready(
+          draft: _groups([
+            [0, 1],
+          ]),
+          activities: const [AssignActivity(activityId: 1, label: '금 1-3시')],
+        ),
+        preset: const TransportAssignPreset(openConfirm: true),
+      ),
+    ),
+    ScreenState(
+      '이름이 같은 사람 (구분 이름, 정하지 않았으면 학번 끝 4자리)',
+      overrides: _overrides(
+        _ready(
+          pool: AssignPool(
+            candidates: [_sixteen[0], ..._sameNames.take(3)],
+            undecided: [_sameNames[3]],
+          ),
+          draft: AssignDraft([
+            [2, _sameNames[0].userId],
+          ]),
+          extraKnown: _sameNames,
         ),
       ),
     ),

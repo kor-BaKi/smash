@@ -132,7 +132,7 @@ class _HomeTransportGroupState extends ConsumerState<HomeTransportGroup> {
             children: [
               for (final m in myGroup.members)
                 SmashBadge(
-                  label: m.name,
+                  label: m.shownName,
                   tone: m.userId == userId
                       ? SmashBadgeTone.info
                       : SmashBadgeTone.neutral,
