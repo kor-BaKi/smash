@@ -161,11 +161,15 @@ class _CreateSheetState extends State<_CreateSheet> {
   }
 }
 
-typedef GroupLeaderSubmit = Future<GroupActionResult> Function(int userId);
+typedef GroupLeaderSubmit =
+    Future<GroupActionResult> Function(int userId, {required bool move});
 
 /// 조장 또는 부조장 고르기 시트: 활동 중인 임원 목록에서 한 명을 고르고 "지정하기"를 눌러야 저장된다.
 /// 조장 시트에서는 그 조의 부조장을, 부조장 시트에서는 그 조의 조장을 목록에서 뺀다 ([excludeId]).
-/// 현재 맡은 사람은 "맡고 있어요"로 보인다. 임원이 없으면 안내만 있다. 성공하면 true를 돌려준다
+/// 현재 맡은 사람은 "맡고 있어요"로 보인다. 임원이 없으면 안내만 있다. 성공하면 true를 돌려준다.
+///
+/// 고른 사람이 이 조([groupId]) 소속이 아니면 바로 저장하지 않고, 지금 소속을 보이며 "이 조로 옮기고 지정"과 "지정만 하기" 중에서
+/// 고르게 한다. 소속은 [groupIdOf]가 주는 지금 값으로 본다. 저장하는 동안 시트가 닫혔으면 결과를 [onLateResult]로 알린다
 Future<bool> showGroupLeaderSheet(
   BuildContext context, {
   required String title,
@@ -173,8 +177,15 @@ Future<bool> showGroupLeaderSheet(
   required int? currentId,
   required int? excludeId,
   required GroupLeaderSubmit onSubmit,
+  required String role,
+  required int groupId,
+  required int? Function(int userId) groupIdOf,
+  required String Function(int? groupId) groupLabelOf,
+  required void Function(GroupActionResult result, {required bool move})
+  onLateResult,
   int? preselectedId,
   bool submitOnOpen = false,
+  bool? moveOnOpen,
 }) async {
   final candidates = [
     for (final a in admins)
@@ -187,8 +198,14 @@ Future<bool> showGroupLeaderSheet(
       candidates: candidates,
       currentId: currentId,
       onSubmit: onSubmit,
+      role: role,
+      groupId: groupId,
+      groupIdOf: groupIdOf,
+      groupLabelOf: groupLabelOf,
+      onLateResult: onLateResult,
       preselectedId: preselectedId,
       submitOnOpen: submitOnOpen,
+      moveOnOpen: moveOnOpen,
     ),
   );
   return result ?? false;
@@ -199,15 +216,32 @@ class _LeaderSheet extends StatefulWidget {
     required this.candidates,
     required this.currentId,
     required this.onSubmit,
+    required this.role,
+    required this.groupId,
+    required this.groupIdOf,
+    required this.groupLabelOf,
+    required this.onLateResult,
     required this.preselectedId,
     required this.submitOnOpen,
+    required this.moveOnOpen,
   });
 
   final List<MemberSummary> candidates;
   final int? currentId;
   final GroupLeaderSubmit onSubmit;
+
+  /// '조장' 또는 '부조장'
+  final String role;
+  final int groupId;
+  final int? Function(int userId) groupIdOf;
+  final String Function(int? groupId) groupLabelOf;
+  final void Function(GroupActionResult result, {required bool move})
+  onLateResult;
   final int? preselectedId;
   final bool submitOnOpen;
+
+  /// 갤러리: 옮길지 고르는 단계까지 지나 바로 저장한다 (true이면 옮기고 지정, false이면 지정만)
+  final bool? moveOnOpen;
 
   @override
   State<_LeaderSheet> createState() => _LeaderSheetState();
@@ -215,7 +249,13 @@ class _LeaderSheet extends StatefulWidget {
 
 class _LeaderSheetState extends State<_LeaderSheet> {
   late int? _picked = widget.preselectedId;
-  bool _submitting = false;
+
+  /// 이 조 소속이 아닌 사람을 골라서 옮길지 묻고 있다
+  bool _asking = false;
+
+  /// 저장 중인 것: 옮기고 지정이면 true, 지정만이면 false, 없으면 null
+  bool? _saving;
+  bool get _submitting => _saving != null;
   String? _error;
 
   @override
@@ -223,34 +263,117 @@ class _LeaderSheetState extends State<_LeaderSheet> {
     super.initState();
     if (widget.submitOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _submit();
+        if (!mounted) return;
+        _submit();
+        final move = widget.moveOnOpen;
+        if (_asking && move != null) _save(move: move);
       });
     }
   }
 
-  Future<void> _submit() async {
+  bool _isInGroup(int userId) => widget.groupIdOf(userId) == widget.groupId;
+
+  /// "지정하기": 이 조 소속이면 바로 저장하고, 아니면 옮길지 먼저 묻는다
+  void _submit() {
+    final id = _picked;
+    if (_submitting || id == null) return;
+    if (_isInGroup(id)) {
+      _save(move: false);
+    } else {
+      setState(() {
+        _asking = true;
+        _error = null;
+      });
+    }
+  }
+
+  Future<void> _save({required bool move}) async {
     final id = _picked;
     if (_submitting || id == null) return;
     setState(() {
-      _submitting = true;
+      _saving = move;
       _error = null;
     });
-    final result = await widget.onSubmit(id);
-    if (!mounted) return;
+    final result = await widget.onSubmit(id, move: move);
+    if (!mounted) {
+      widget.onLateResult(result, move: move);
+      return;
+    }
     if (result.ok) {
       Navigator.of(context).pop(true);
       return;
     }
-    final message = GroupMessages.forWrite(result.error!);
+    final message = leaderResultMessage(result, role: widget.role, move: move);
     showSmashSnackBar(context, message, tone: SmashSnackTone.error);
     setState(() {
-      _submitting = false;
+      _saving = null;
       _error = message;
+      // 옮기기만 됐으면 이제 이 조 소속이다: 목록으로 돌아가 지정만 다시 하면 된다
+      if (_isInGroup(id)) _asking = false;
     });
+  }
+
+  /// 이 조 소속이 아닌 사람을 골랐을 때: 지금 소속을 보이고 옮길지 고르게 한다
+  Widget _moveStep(MemberSummary person) {
+    final from = widget.groupLabelOf(widget.groupIdOf(person.id));
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        SmashSpacing.lg,
+        SmashSpacing.sm,
+        SmashSpacing.lg,
+        SmashSpacing.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SmashLabel(
+            '${person.shownName}님은 이 조 소속이 아니에요.',
+            style: SmashText.bodyStrong,
+          ),
+          const SizedBox(height: SmashSpacing.xs),
+          SmashLabel(
+            '지금 소속: $from',
+            style: SmashText.body.copyWith(color: SmashColors.textSecondary),
+          ),
+          const SizedBox(height: SmashSpacing.md),
+          const SmashInlineNotice(message: GroupMessages.moveEffect),
+          if (_error != null) ...[
+            const SizedBox(height: SmashSpacing.md),
+            SmashInlineNotice(message: _error!, tone: SmashNoticeTone.danger),
+          ],
+          const SizedBox(height: SmashSpacing.lg),
+          SmashButton(
+            label: '이 조로 옮기고 지정',
+            isLoading: _saving == true,
+            onPressed: _submitting ? null : () => _save(move: true),
+          ),
+          const SizedBox(height: SmashSpacing.sm),
+          SmashButton(
+            label: '지정만 하기',
+            variant: SmashButtonVariant.secondary,
+            isLoading: _saving == false,
+            onPressed: _submitting ? null : () => _save(move: false),
+          ),
+          const SizedBox(height: SmashSpacing.sm),
+          SmashButton(
+            label: '다른 임원 고르기',
+            variant: SmashButtonVariant.text,
+            onPressed: _submitting
+                ? null
+                : () => setState(() {
+                    _asking = false;
+                    _error = null;
+                  }),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final person = widget.candidates.where((a) => a.id == _picked).firstOrNull;
+    if (_asking && person != null) return _moveStep(person);
     if (widget.candidates.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(SmashSpacing.lg),
@@ -327,6 +450,20 @@ class _LeaderSheetState extends State<_LeaderSheet> {
 }
 
 // ---------------------------------------------------------------- 확인 시트 문구
+
+/// 조장(부조장) 지정이 다 되지 않았을 때의 문구
+String leaderResultMessage(
+  GroupActionResult result, {
+  required String role,
+  required bool move,
+}) => move
+    ? GroupMessages.forLeaderMove(
+        result.error!,
+        role: role,
+        assigned: result.partly == LeaderMoveDone.assigned,
+        moved: result.partly == LeaderMoveDone.moved,
+      )
+    : GroupMessages.forWrite(result.error!);
 
 /// 조장 또는 부조장 해제 확인. 서버: 자리만 비운다 (그 사람은 부원 그대로이고 조도 그대로)
 ActivityConfirmData clearLeaderConfirm({

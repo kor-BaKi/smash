@@ -84,7 +84,7 @@ class InviteCodeNotifier extends StateNotifier<InviteCodeState> {
     await _fetch(silent: false);
   }
 
-  /// 당겨서 새로 고침: 쓰는 중이면 하지 않고, 실패해도 보이던 내용을 그대로 둔다
+  /// 당겨서 새로고침: 쓰는 중이면 하지 않고, 실패해도 보이던 내용을 그대로 둔다
   Future<void> refresh() async {
     if (state.phase != InvitePhase.ready || state.busy != InviteBusy.none) {
       return;

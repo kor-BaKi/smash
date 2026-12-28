@@ -301,7 +301,7 @@ void main() {
       );
       expect(
         m(FreePeriodErrorKind.notFound, FreePeriodOp.delete),
-        '기간을 찾을 수 없어요. 새로 고침해 주세요.',
+        '기간을 찾을 수 없어요. 새로고침해 주세요.',
       );
       expect(
         m(FreePeriodErrorKind.failed, FreePeriodOp.save),

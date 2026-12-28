@@ -23,7 +23,7 @@ void main() {
     ('목록', pollListScreenEntry, 9),
     ('상세', pollDetailScreenEntry, 32),
     ('결과', pollResultScreenEntry, 9),
-    ('투표자', pollVotersScreenEntry, 7),
+    ('투표자', pollVotersScreenEntry, 8),
     ('만들기', pollCreateScreenEntry, 10),
   ];
 

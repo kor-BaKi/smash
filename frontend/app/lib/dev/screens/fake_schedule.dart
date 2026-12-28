@@ -7,7 +7,7 @@ import '../../features/home/provider/participation_provider.dart';
 ///
 /// - 시작 상태는 [initial]이다. [monthBuilder]가 있으면 처음 보는 달(받아 둔 것이 없는 달)을 그 값으로 채운다
 ///   (갤러리에서 달을 넘겨 볼 때). [onLoad]가 있으면 그것을 실행한다 (실패나 늦은 응답을 만들 때)
-/// - 불러오기 호출은 [loadCalls]에 쌓인다 (달 키, 새로 고침 여부)
+/// - 불러오기 호출은 [loadCalls]에 쌓인다 (달 키, 새로고침 여부)
 class FakeParticipationNotifier extends ParticipationNotifier {
   FakeParticipationNotifier({
     ParticipationState initial = const ParticipationState(),

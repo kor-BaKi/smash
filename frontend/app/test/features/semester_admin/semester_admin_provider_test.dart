@@ -56,7 +56,7 @@ void main() {
       expect(n.state.phase, SemesterAdminPhase.ready);
     });
 
-    test('조용한 새로 고침이 실패해도 보이던 목록은 그대로다', () async {
+    test('조용한 새로고침이 실패해도 보이던 목록은 그대로다', () async {
       final (n, r) = await loaded();
       r.fetchErrors.add(network);
       await n.refresh();

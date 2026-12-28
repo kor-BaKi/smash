@@ -73,7 +73,11 @@ class SmashButton extends StatelessWidget {
       autofocus: autofocus,
       builder: _buildFace,
     );
-    return expanded ? SizedBox(width: double.infinity, child: button) : button;
+    // 스크린리더가 단추를 옆 글자와 한 덩어리로 읽지 않고 따로 짚게 한다
+    return Semantics(
+      container: true,
+      child: expanded ? SizedBox(width: double.infinity, child: button) : button,
+    );
   }
 
   Widget _buildFace(BuildContext context, Set<WidgetState> states) {

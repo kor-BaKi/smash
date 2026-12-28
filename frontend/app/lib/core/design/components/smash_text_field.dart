@@ -123,6 +123,8 @@ class SmashTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final decoration = InputDecoration(
       hintText: hint,
+      // 큰 글자와 좁은 화면에서 안내 글자가 잘리지 않고 다음 줄로 넘어간다
+      hintMaxLines: 3,
       hintStyle: SmashText.body.copyWith(color: SmashColors.textSecondary),
       counterText: '',
       filled: true,

@@ -307,8 +307,75 @@ final groupDetailScreenEntry = ScreenEntry(
           openSheet: 'leader',
           pickedId: 5,
           submitOnOpen: true,
+          moveOnOpen: false,
         ),
         result: const GroupActionResult.failed(GroupErrorKind.invalid),
+      ),
+    ),
+    ScreenState(
+      '조장 지정: 다른 조 소속인 임원 (옮길지 고르기)',
+      overrides: _d(
+        _ready(),
+        preset: const GroupDetailPreset(
+          openSheet: 'leader',
+          pickedId: 5,
+          submitOnOpen: true,
+        ),
+      ),
+    ),
+    ScreenState(
+      '부조장 지정: 조가 없는 임원, 긴 이름 (옮길지 고르기)',
+      overrides: _d(
+        _ready(
+          members: [
+            ..._members,
+            const MemberSummary(
+              id: 20,
+              name: galleryLongName,
+              distinctName: galleryLongDistinct,
+              studentNo: '2026102020',
+              status: 'ACTIVE',
+              isAdmin: true,
+            ),
+          ],
+        ),
+        preset: const GroupDetailPreset(
+          openSheet: 'vice',
+          pickedId: 20,
+          submitOnOpen: true,
+        ),
+      ),
+    ),
+    ScreenState(
+      '조장 지정: 지정만 되고 옮기지 못함',
+      overrides: _d(
+        _ready(),
+        preset: const GroupDetailPreset(
+          openSheet: 'leader',
+          pickedId: 5,
+          submitOnOpen: true,
+          moveOnOpen: true,
+        ),
+        result: const GroupActionResult.partly(
+          GroupErrorKind.failed,
+          LeaderMoveDone.assigned,
+        ),
+      ),
+    ),
+    ScreenState(
+      '조장 지정: 옮기기만 되고 지정하지 못함',
+      overrides: _d(
+        _ready(),
+        preset: const GroupDetailPreset(
+          openSheet: 'leader',
+          pickedId: 5,
+          submitOnOpen: true,
+          moveOnOpen: true,
+        ),
+        result: const GroupActionResult.partly(
+          GroupErrorKind.failed,
+          LeaderMoveDone.moved,
+        ),
       ),
     ),
     ScreenState(

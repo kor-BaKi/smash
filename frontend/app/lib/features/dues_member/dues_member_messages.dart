@@ -93,7 +93,7 @@ class DuesMemberMessages {
   // 오류 문구
   static const notTarget = '회비 대상이 아니에요. 최신 내용으로 바꿨어요.';
   static const confirmFailed = '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
-  static const confirmUnknown = '송금 확인이 됐는지 알 수 없어요. 당겨서 새로 고침해 주세요.';
+  static const confirmUnknown = '송금 확인이 됐는지 알 수 없어요. 당겨서 새로고침해 주세요.';
 
   // 회비 내역
   static const historyTitle = '회비 내역';

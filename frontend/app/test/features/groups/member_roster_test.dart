@@ -129,11 +129,90 @@ void main() {
       final tue = data.columns.last;
       expect(tue.leader!.shownName, '김민준 (키 큰)');
       expect(tue.leader!.isMe, isFalse, reason: '이름이 같아도 내가 아니다');
-      expect(tue.vice!.shownName, RosterLeader.notInGroupName);
+      expect(tue.vice!.shownName, RosterLeader.unsetName);
       expect(tue.members.single.name, '김민준');
       expect(tue.members.single.isMe, isTrue);
       expect(tue.members.single.id, isNull);
     });
+  });
+
+  group('서버의 leader, viceLeader', () {
+    Map<String, Object?> person(
+      String name, {
+      String? position,
+      String? distinct,
+      bool me = false,
+    }) => {
+      'name': name,
+      'distinctName': distinct,
+      'isMe': me,
+      'position': ?position,
+    };
+    Map<String, Object?> group(
+      int id,
+      String day, {
+      Object? leader,
+      Object? vice,
+      List<Object> members = const [],
+    }) => {
+      'groupId': id,
+      'dayOfWeek': day,
+      'timeSlot': 'SLOT_13_15',
+      'label': '$day 조',
+      'leader': leader,
+      'viceLeader': vice,
+      'members': members,
+    };
+
+    test('다른 조 소속인 조장도 이름이 보이고, 그 조에는 일반 조원으로 나온다. 인원은 members만 센다', () {
+      final d = buildMemberRoster([
+        group(1, 'MON', leader: person('최임원', me: true)),
+        group(2, 'TUE', members: [person('최임원', position: 'MEMBER', me: true)]),
+      ]);
+      expect(d.columns[0].leader!.shownName, '최임원');
+      expect(d.columns[0].leader!.isMe, isTrue);
+      expect(d.columns[0].total, 0);
+      expect(d.columns[0].isMine, isFalse, reason: '조장이어도 내 조는 소속된 조이다');
+      expect(d.columns[1].members.single.name, '최임원');
+      expect(d.columns[1].isMine, isTrue);
+      expect(d.totalCount, 1);
+    });
+
+    test('같은 조의 조장과 부조장은 조원 칸에 또 나오지 않고, 이름이 같은 조원은 남는다 (직책으로 뺀다)', () {
+      final d = buildMemberRoster([
+        group(
+          1,
+          'MON',
+          leader: person('김민준'),
+          vice: person('이임원', distinct: '키 큰'),
+          members: [
+            person('김민준', position: 'LEADER'),
+            person('이임원', position: 'VICE_LEADER', distinct: '키 큰'),
+            person('김민준', position: 'MEMBER'),
+          ],
+        ),
+      ]);
+      final c = d.columns.single;
+      expect(c.members.map((p) => p.name), ['김민준']);
+      expect(c.vice!.shownName, '이임원 (키 큰)');
+      expect(c.total, 3);
+    });
+
+    test('null이면 "미지정"', () {
+      final c = buildMemberRoster([group(1, 'MON')]).columns.single;
+      expect(c.leader!.shownName, '미지정');
+      expect(c.vice!.shownName, '미지정');
+    });
+  });
+
+  testWidgets('다른 조 소속인 조장은 이름만, 정하지 않은 자리는 "미지정"으로 보이고 읽힌다', (tester) async {
+    final handle = tester.ensureSemantics();
+    await start(tester);
+    expect(find.bySemanticsLabel('조장, 임원 라'), findsOneWidget);
+    expect(find.bySemanticsLabel('조장, 미지정'), findsWidgets);
+    expect(find.textContaining('이 조에 없어요'), findsNothing);
+    expect(find.textContaining('소속'), findsNothing);
+    handle.dispose();
   });
 
   for (final (role, user) in [

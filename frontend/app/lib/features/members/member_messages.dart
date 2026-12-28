@@ -8,7 +8,7 @@ class MemberMessages {
 
   static const lastAdminRole = '마지막 임원은 부원으로 바꿀 수 없어요. 다른 임원을 먼저 지정해 주세요.';
   static const lastAdminDelete = '마지막 임원은 삭제할 수 없어요. 다른 임원을 먼저 지정해 주세요.';
-  static const selfDelete = '내 계정은 설정에서 탈퇴해 주세요.';
+  static const selfDelete = '내 계정은 내 정보에서 탈퇴해 주세요.';
   static const selfRole = '내 권한은 여기서 바꿀 수 없어요.';
   static const deleteNotFound = '이미 삭제되었거나 없는 부원이에요.';
   static const deleteNotRemoved = '지웠다고 했는데 목록에 그대로 있어요. 잠시 후 다시 확인해 주세요.';

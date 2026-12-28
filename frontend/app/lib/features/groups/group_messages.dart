@@ -43,19 +43,19 @@ class GroupMessages {
   static const notActiveLeader = '활동 중인 부원만 지정할 수 있어요.';
   static const notActiveAssign = '활동 중인 부원만 조에 넣을 수 있어요.';
   static const invalidLeader = '임원이 아니거나 같은 사람이에요. 다른 임원을 골라 주세요.';
-  static const notFound = '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.';
+  static const notFound = '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.';
   static const saveFailed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
   static const confirmConflict = '미리보기를 만든 뒤 부원 상태가 바뀌었어요.';
   static const confirmInvalid = '배정 내용이 맞지 않아요.';
   static const confirmNotFound = '부원이나 조를 찾을 수 없어요.';
-  static const confirmUnknown = '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.';
+  static const confirmUnknown = '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.';
   static const confirmFailed = '확정하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
-  static const resetUnknown = '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.';
+  static const resetUnknown = '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.';
   static const resetFailed = '초기화하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
-  static const manualUnknown = '저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.';
+  static const manualUnknown = '저장됐는지 확인하지 못했어요. 새로고침해서 확인해 주세요.';
 
   static const manualSavedBeforeConfirm = '확정할 때 저장돼요.';
   static const manualSavedNow = '바로 저장돼요.';
@@ -80,6 +80,23 @@ class GroupMessages {
     GroupErrorKind.failed => saveFailed,
     GroupErrorKind.unknownOutcome => saveFailed,
   };
+
+  /// 이 조 소속이 아닌 사람을 조장(부조장)으로 고를 때 옮기면 달라지는 것
+  static const moveEffect = '옮기면 회비 금액과 계좌, 활동 횟수가 이 조 기준으로 바뀌어요.';
+  static const moveUnknown = '결과를 확인하지 못했어요. 새로고침해서 조장과 소속을 확인해 주세요.';
+
+  /// "이 조로 옮기고 지정"이 다 되지 않았을 때: 무엇이 됐고 무엇이 안 됐는지
+  static String forLeaderMove(
+    GroupErrorKind kind, {
+    required String role,
+    bool assigned = false,
+    bool moved = false,
+  }) {
+    if (assigned) return '$role으로 지정했지만 이 조로 옮기지 못했어요. 소속은 그대로예요.';
+    if (moved) return '이 조로 옮겼지만 $role으로 지정하지 못했어요. 다시 지정해 주세요.';
+    if (kind == GroupErrorKind.unknownOutcome) return moveUnknown;
+    return '${forWrite(kind)} 조도 옮기지 않았어요.';
+  }
 
   /// 자동 배정 확정 오류 문구
   static String forConfirm(GroupErrorKind kind) => switch (kind) {

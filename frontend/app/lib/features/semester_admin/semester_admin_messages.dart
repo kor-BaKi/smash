@@ -121,7 +121,7 @@ class SemesterAdminMessages {
   // 오류
   static const invalid = '날짜를 확인해 주세요. 종강일은 시작일 이후, 오늘 이후여야 해요.';
   static const invalidDelete = '지난 학기는 삭제할 수 없어요.';
-  static const notFound = '학기를 찾을 수 없어요. 새로 고침해 주세요.';
+  static const notFound = '학기를 찾을 수 없어요. 새로고침해 주세요.';
   static const saveFailed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const deleteFailed = '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const saveUnknown = '저장됐는지 확인하지 못했어요.';

@@ -31,36 +31,40 @@ class SmashIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SmashPressable(
-      onPressed: onPressed,
-      haptic: haptic,
-      semanticLabel: semanticLabel,
-      borderRadius: SmashRadius.circular(SmashRadius.full),
-      builder: (context, states) {
-        final disabled = states.contains(WidgetState.disabled);
-        final pressed = states.contains(WidgetState.pressed);
-        return AnimatedContainer(
-          duration: SmashMotion.fast,
-          curve: SmashMotion.easeOut,
-          width: 48,
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: pressed ? SmashColors.fillDisabled : Colors.transparent,
-            border: states.contains(WidgetState.focused)
-                ? Border.all(color: SmashColors.brand, width: 2)
-                : null,
-          ),
-          child: Icon(
-            icon,
-            size: 24,
-            color: disabled
-                ? SmashColors.textDisabled
-                : (color ?? SmashColors.text),
-          ),
-        );
-      },
+    // 스크린리더가 아이콘 단추를 옆 글자와 한 덩어리로 읽지 않고 따로 짚게 한다
+    return Semantics(
+      container: true,
+      child: SmashPressable(
+        onPressed: onPressed,
+        haptic: haptic,
+        semanticLabel: semanticLabel,
+        borderRadius: SmashRadius.circular(SmashRadius.full),
+        builder: (context, states) {
+          final disabled = states.contains(WidgetState.disabled);
+          final pressed = states.contains(WidgetState.pressed);
+          return AnimatedContainer(
+            duration: SmashMotion.fast,
+            curve: SmashMotion.easeOut,
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: pressed ? SmashColors.fillDisabled : Colors.transparent,
+              border: states.contains(WidgetState.focused)
+                  ? Border.all(color: SmashColors.brand, width: 2)
+                  : null,
+            ),
+            child: Icon(
+              icon,
+              size: 24,
+              color: disabled
+                  ? SmashColors.textDisabled
+                  : (color ?? SmashColors.text),
+            ),
+          );
+        },
+      ),
     );
   }
 }

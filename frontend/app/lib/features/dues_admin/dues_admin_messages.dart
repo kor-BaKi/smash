@@ -301,7 +301,7 @@ class DuesAdminMessages {
     DuesErrorKind.notActive => '$name 부원은 활동 중이 아니에요. 목록을 다시 받았어요.',
     DuesErrorKind.notFound => '$name 부원은 회비 대상이 아니에요. 목록을 다시 받았어요.',
     DuesErrorKind.unknownOutcome =>
-      '$name 부원이 저장됐는지 확인하지 못했어요. 당겨서 새로 고침해 주세요.',
+      '$name 부원이 저장됐는지 확인하지 못했어요. 당겨서 새로고침해 주세요.',
     _ => '$name 부원을 저장하지 못해서 원래대로 돌렸어요.',
   };
 

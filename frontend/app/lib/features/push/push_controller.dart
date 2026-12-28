@@ -93,7 +93,7 @@ class PushController {
   void _reloadTransport(int activityId) {
     final transport = transportByActivityProvider(activityId);
     if (_ref.exists(transport)) {
-      _ref.read(transport.notifier).loadGroups(activityId);
+      _ref.read(transport.notifier).loadGroups(activityId, silent: true);
     }
   }
 

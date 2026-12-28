@@ -460,7 +460,7 @@ void main() {
       await pick(tester, '종료일', 12);
       await tester.tap(button('저장하기'));
       await tester.pumpAndSettle();
-      expect(toast('기간을 찾을 수 없어요. 새로 고침해 주세요.'), findsOneWidget);
+      expect(toast('기간을 찾을 수 없어요. 새로고침해 주세요.'), findsOneWidget);
       expect(remote.calls.where((c) => c == 'fetch').length, 2);
     });
 

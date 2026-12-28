@@ -62,6 +62,9 @@ class _ProbeState extends State<_Probe> {
 void main() {
   setUpAll(loadPretendard);
 
+  // 진짜 홈 탭이 서버를 부를 때 저장된 토큰을 읽는다. 앞선 시험에 기대지 않고 혼자 돌려도 되게 매번 비운다
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   late List<String> events;
 
   Future<FakeAuthNotifier> open(
@@ -94,7 +97,9 @@ void main() {
         't',
         overrides: [
           authProvider.overrideWith((ref) => fake),
-          availabilityRemoteProvider.overrideWithValue(FakeAvailabilityRemote()),
+          availabilityRemoteProvider.overrideWithValue(
+            FakeAvailabilityRemote(),
+          ),
           // 홈 탭은 실제 홈 화면이다: 서버 없이 뜨도록 가짜로 바꾼다 (오늘 활동 없음)
           activityProvider.overrideWith((ref) => FakeActivityNotifier()),
           pollProvider.overrideWith((ref) => FakePollNotifier()),
@@ -478,16 +483,15 @@ void main() {
       expect(find.byType(AdminMenuPage), findsOneWidget);
     });
 
-    testWidgets(
-      '조 미배정 안내 문구: 운영진도 회원과 같은 카드로 가능 요일을 낸다(Drawer가 없어졌다)',
-      (tester) async {
-        await open(tester, user: FakeAuthNotifier.fakeAdmin, probes: false);
-        expect(find.text('가능 요일을 내 주세요'), findsOneWidget);
-        expect(find.textContaining('습니다'), findsNothing);
-        expect(find.textContaining('왼쪽 상단'), findsNothing);
-        expect(find.text('가능 요일 제출하기'), findsOneWidget, reason: '임원도 같은 카드로 낸다');
-      },
-    );
+    testWidgets('조 미배정 안내 문구: 운영진도 회원과 같은 카드로 가능 요일을 낸다(Drawer가 없어졌다)', (
+      tester,
+    ) async {
+      await open(tester, user: FakeAuthNotifier.fakeAdmin, probes: false);
+      expect(find.text('가능 요일을 내 주세요'), findsOneWidget);
+      expect(find.textContaining('습니다'), findsNothing);
+      expect(find.textContaining('왼쪽 상단'), findsNothing);
+      expect(find.text('가능 요일 제출하기'), findsOneWidget, reason: '임원도 같은 카드로 낸다');
+    });
 
     testWidgets('조 미배정 회원에게는 가능 요일 제출 버튼이 보인다', (tester) async {
       await open(tester, user: FakeAuthNotifier.fakeUser, probes: false);

@@ -203,75 +203,79 @@ class AssignGroupCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SmashPressable(
-              onPressed: enabled ? onSelect : null,
-              semanticLabel: _headerSpoken,
-              borderRadius: SmashRadius.circular(SmashRadius.sm),
-              builder: (context, states) => Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SmashSpacing.sm,
-                  vertical: SmashSpacing.xs,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      active
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
-                      size: 22,
-                      color: active ? SmashColors.brand : SmashColors.border,
-                    ),
-                    const SizedBox(width: SmashSpacing.sm),
-                    Expanded(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: SmashSpacing.sm,
-                        runSpacing: 2,
-                        children: [
-                          SmashLabel(
-                            '$number호차',
-                            style: _tabular(SmashText.heading),
-                          ),
-                          SmashLabel(
-                            '${members.length}/$maxPeoplePerGroup명',
-                            style: _tabular(
-                              SmashText.bodyStrong.copyWith(
-                                color: full
-                                    ? SmashColors.brandDeep
-                                    : SmashColors.textSecondary,
+            // 스크린리더가 호차 고르기를 아래 글자와 따로 짚게 한다
+            Semantics(
+              container: true,
+              child: SmashPressable(
+                onPressed: enabled ? onSelect : null,
+                semanticLabel: _headerSpoken,
+                borderRadius: SmashRadius.circular(SmashRadius.sm),
+                builder: (context, states) => Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: SmashSpacing.sm,
+                    vertical: SmashSpacing.xs,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        active
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: 22,
+                        color: active ? SmashColors.brand : SmashColors.border,
+                      ),
+                      const SizedBox(width: SmashSpacing.sm),
+                      Expanded(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: SmashSpacing.sm,
+                          runSpacing: 2,
+                          children: [
+                            SmashLabel(
+                              '$number호차',
+                              style: _tabular(SmashText.heading),
+                            ),
+                            SmashLabel(
+                              '${members.length}/$maxPeoplePerGroup명',
+                              style: _tabular(
+                                SmashText.bodyStrong.copyWith(
+                                  color: full
+                                      ? SmashColors.brandDeep
+                                      : SmashColors.textSecondary,
+                                ),
                               ),
                             ),
-                          ),
-                          if (full)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.lock_outline,
-                                  size: 16,
-                                  color: SmashColors.brandDeep,
-                                ),
-                                const SizedBox(width: 2),
-                                SmashLabel(
-                                  '가득 찼어요',
-                                  style: SmashText.caption.copyWith(
+                            if (full)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.lock_outline,
+                                    size: 16,
                                     color: SmashColors.brandDeep,
                                   ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                    if (active && !full)
-                      SmashLabel(
-                        '넣을 호차',
-                        style: SmashText.caption.copyWith(
-                          color: SmashColors.brand,
-                          fontWeight: FontWeight.w600,
+                                  const SizedBox(width: 2),
+                                  SmashLabel(
+                                    '가득 찼어요',
+                                    style: SmashText.caption.copyWith(
+                                      color: SmashColors.brandDeep,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
                         ),
                       ),
-                  ],
+                      if (active && !full)
+                        SmashLabel(
+                          '넣을 호차',
+                          style: SmashText.caption.copyWith(
+                            color: SmashColors.brand,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

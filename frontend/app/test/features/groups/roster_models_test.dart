@@ -5,7 +5,7 @@ import 'package:app/features/members/member_models.dart';
 import 'package:app/features/members/members_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// 조 편성표 계산: 총원, 조장/부조장 중복 제거, 다른 조 소속, 조 없음 열, 미리보기의 배정 예정
+/// 조 편성표 계산: 총원, 조장/부조장 중복 제거, 조 없음 열, 미리보기의 배정 예정
 void main() {
   MemberSummary m(
     int id,
@@ -55,11 +55,10 @@ void main() {
         '다은',
       ], reason: '가나다순, 조장·부조장 제외');
       expect(c.leader!.shownName, '조장');
-      expect(c.leader!.note, isNull);
       expect(c.vice!.shownName, '부조장');
     });
 
-    test('조장이 다른 조 소속이면 이름만 보이고 총원에 넣지 않으며 "다른 조 소속"이 붙는다', () {
+    test('조장이 다른 조 소속이면 이름만 보이고 총원에 넣지 않는다', () {
       final d = buildManagedRoster(
         state([
           m(1, '조장', group: 2, admin: true),
@@ -70,13 +69,12 @@ void main() {
       final c = d.columns.first;
       expect(c.total, 2, reason: '조장은 2조 소속이라 1조 총원에 넣지 않는다');
       expect(c.leader!.shownName, '조장');
-      expect(c.leader!.note, '다른 조 소속');
       expect(c.members.map((p) => p.name), ['가은']);
     });
 
-    test('조장이 조가 없는 부원이면 "조 없음" 보조 표시', () {
+    test('조장이 조가 없는 부원이어도 이름이 보인다', () {
       final d = buildManagedRoster(state([m(1, '조장', admin: true)]));
-      expect(d.columns.first.leader!.note, '조 없음');
+      expect(d.columns.first.leader!.shownName, '조장');
     });
 
     test('지정이 없으면 "미지정", 지정은 있는데 활동 중인 부원 목록에 없으면 이름을 확인할 수 없다', () {
@@ -230,7 +228,7 @@ void main() {
       );
     });
 
-    test('배정 예정인 임원이 이 조의 조장이면 조원 목록에서 빠지고 "다른 조 소속"도 붙지 않는다', () {
+    test('배정 예정인 임원이 이 조의 조장이면 조원 목록에서 빠진다', () {
       final p = AssignmentPreview(
         previewToken: 't',
         basedOnMemberIds: const [1],
@@ -251,7 +249,7 @@ void main() {
       );
       expect(d.columns[0].members, isEmpty);
       expect(d.columns[0].total, 1);
-      expect(d.columns[0].leader!.note, isNull);
+      expect(d.columns[0].leader!.shownName, '조장');
     });
   });
 }

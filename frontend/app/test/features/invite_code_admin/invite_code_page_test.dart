@@ -323,7 +323,7 @@ void main() {
       );
       remote.codes = const [];
       await tapSwitch(tester);
-      const text = '가입코드를 찾을 수 없어요. 새로 고침해 주세요.';
+      const text = '가입코드를 찾을 수 없어요. 새로고침해 주세요.';
       expect(toast(text), findsOneWidget);
       expect(find.text('아직 가입코드가 없어요'), findsOneWidget);
       expect(remote.calls.where((c) => c == 'fetch').length, 2);

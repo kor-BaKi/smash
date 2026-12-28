@@ -338,10 +338,10 @@ void main() {
       await tester.tap(inSheet(button('초기화하기')));
       await tester.pumpAndSettle();
       expect(
-        inSheet(find.text('결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.')),
+        inSheet(find.text('결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.')),
         findsOneWidget,
       );
-      expect(toast('결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
+      expect(toast('결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
       expect(remote.calls.last, 'summary');
       expect(members.calls, contains('refresh'));
       expect(find.text('방금 정리했어요'), findsNothing);
@@ -587,12 +587,12 @@ void main() {
       await tester.tap(inSheet(button('5명 배정 확정하기')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        notice('결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.'),
+        notice('결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.'),
         -300,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(notice('결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
-      expect(toast('결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
+      expect(notice('결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
+      expect(toast('결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.'), findsOneWidget);
     });
   });
 
@@ -928,7 +928,7 @@ void main() {
     });
 
     for (final (error, text) in [
-      (http(404, 'RESOURCE_NOT_FOUND'), '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.'),
+      (http(404, 'RESOURCE_NOT_FOUND'), '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.'),
       (http(500, 'X'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
     ]) {
       testWidgets('PATCH 실패 "$text"', (tester) async {
@@ -949,7 +949,7 @@ void main() {
       members.refreshResult = false;
       remote.assignErrorByUser[16] = network;
       await confirmAll(tester, '6명 배정 확정하기');
-      expect(toast('저장됐는지 확인하지 못했어요. 새로 고침해서 확인해 주세요.'), findsOneWidget);
+      expect(toast('저장됐는지 확인하지 못했어요. 새로고침해서 확인해 주세요.'), findsOneWidget);
     });
 
     testWidgets('결과를 알 수 없지만 다시 받아 보니 조가 생겼으면 저장된 것으로 센다', (tester) async {

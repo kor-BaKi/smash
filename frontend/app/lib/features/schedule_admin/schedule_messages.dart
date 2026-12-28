@@ -65,7 +65,7 @@ class ScheduleMessages {
   static const saved = '저장했어요.';
 
   // 오류
-  static const invalid = '저장하지 못했어요. 새로 고침한 뒤 다시 시도해 주세요.';
+  static const invalid = '저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.';
   static const failed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const unknownOutcome = '저장됐는지 확인하지 못했어요.';
 
@@ -81,7 +81,7 @@ class ScheduleMessages {
   static const loadFailedMessage = '잠시 뒤 다시 시도해 주세요.';
   static const retry = '다시 시도';
   static const emptyTitle = '설정된 요일이 없어요';
-  static const emptyMessage = '서버에 정규활동 요일이 아직 없어요. 새로 고침해 주세요.';
+  static const emptyMessage = '서버에 정규활동 요일이 아직 없어요. 새로고침해 주세요.';
   static const leaveMessage = '나가면 바꾼 내용이 사라져요.';
   static const leaveStay = '계속 바꾸기';
   static const saving = '저장하는 중이에요. 잠시만 기다려 주세요.';

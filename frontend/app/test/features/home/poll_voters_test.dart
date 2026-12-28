@@ -177,6 +177,48 @@ void main() {
       expect(text(pollMyOptionLabel), findsNothing);
     });
 
+    testWidgets('서버가 나를 알려 주면 그 줄에만 "나"가 붙고 "$pollMyOptionLabel"은 없다', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      PollOptionResult option(int id, List<bool> me) =>
+          PollOptionResult.fromJson({
+            'id': id,
+            'content': '선택지$id',
+            'orderIndex': id,
+            'voteCount': me.length,
+            'voters': [for (final _ in me) '테스트'],
+            'voterDetails': [
+              for (final m in me)
+                {'name': '테스트', 'distinctName': m ? '키 큰' : null, 'isMe': m},
+            ],
+          });
+      await openVoters(
+        tester,
+        PollInfo(
+          id: 1,
+          title: '정기 모임',
+          isAnonymous: false,
+          isClosed: false,
+          isExpired: false,
+          createdAt: '2026-12-01T10:00:00',
+          myVotedOptionId: 1,
+          options: [
+            option(1, [false, true]),
+            option(2, [false]),
+          ],
+        ),
+      );
+      expect(find.bySemanticsLabel('테스트 (키 큰), 나'), findsOneWidget);
+      expect(find.bySemanticsLabel('테스트'), findsOneWidget);
+      expect(text('나'), findsOneWidget);
+      expect(text(pollMyOptionLabel), findsNothing);
+      await tester.tap(chip('선택지2 1명'));
+      await tester.pumpAndSettle();
+      expect(text('나'), findsNothing);
+      handle.dispose();
+    });
+
     testWidgets('내가 투표하지 않았으면 아무 표시도 없다', (tester) async {
       await openVoters(tester, poll(voters: names));
       expect(text(pollMyOptionLabel), findsNothing);
@@ -186,10 +228,14 @@ void main() {
     testWidgets('스크린리더: 칩은 "선택지 이름 N명, 선택됨"으로, 투표자는 이름으로 읽힌다', (tester) async {
       final handle = tester.ensureSemantics();
       await openVoters(tester, poll(voters: names, voted: 0));
-      final selectedChip = tester.getSemantics(chip('토요일 3명'));
+      final selectedChip = tester
+          .getSemantics(find.bySemanticsLabel('토요일 3명'))
+          .getSemanticsData();
       expect(selectedChip.label, contains('토요일 3명'));
       expect(selectedChip.flagsCollection.isSelected, Tristate.isTrue);
-      final other = tester.getSemantics(chip('일요일 1명'));
+      final other = tester
+          .getSemantics(find.bySemanticsLabel('일요일 1명'))
+          .getSemanticsData();
       expect(other.flagsCollection.isSelected, isNot(Tristate.isTrue));
       expect(find.bySemanticsLabel('테스트'), findsOneWidget);
       expect(find.bySemanticsLabel('김하늘'), findsOneWidget);

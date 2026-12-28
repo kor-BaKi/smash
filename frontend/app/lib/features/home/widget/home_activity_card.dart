@@ -195,7 +195,7 @@ class HomeActivityCard extends StatelessWidget {
               transport!,
             ],
           ],
-          const SizedBox(height: SmashSpacing.xs),
+          const SizedBox(height: SmashSpacing.sm),
           SmashButton(
             label: '참여 현황 보기',
             variant: SmashButtonVariant.text,

@@ -246,6 +246,7 @@ class FakePollNotifier extends PollNotifier {
               orderIndex: o.orderIndex,
               voteCount: o.id == optionId ? o.voteCount + 1 : o.voteCount,
               voters: o.voters,
+              myVoterIndex: o.myVoterIndex,
             ),
         ],
       ),
@@ -278,6 +279,7 @@ class FakePollNotifier extends PollNotifier {
               orderIndex: o.orderIndex,
               voteCount: o.id == mine ? o.voteCount - 1 : o.voteCount,
               voters: o.voters,
+              myVoterIndex: o.myVoterIndex,
             ),
         ],
       ),
@@ -324,6 +326,7 @@ class FakePollNotifier extends PollNotifier {
                   ? o.voteCount + 1
                   : (o.id == mine ? o.voteCount - 1 : o.voteCount),
               voters: o.voters,
+              myVoterIndex: o.myVoterIndex,
             ),
         ],
       ),
@@ -433,8 +436,14 @@ class FakeTransportNotifier extends TransportNotifier {
   );
 
   @override
-  Future<void> loadGroups(int activityId) async {
+  Future<void> loadGroups(int activityId, {bool silent = false}) async {
     loadCalls.add(activityId);
     await onLoad?.call(this, activityId);
   }
+
+  /// 앱으로 돌아왔을 때의 확인 횟수
+  int staleChecks = 0;
+
+  @override
+  Future<void> refreshIfStale(int activityId) async => staleChecks++;
 }

@@ -715,6 +715,37 @@ final pollVotersScreenEntry = ScreenEntry(
         null,
       ),
       (
+        '내 이름에 "나" (이름이 같은 다른 부원에게는 없음)',
+        PollInfo(
+          id: 1,
+          title: '정기 모임 장소',
+          isAnonymous: false,
+          isClosed: false,
+          isExpired: false,
+          createdAt: '2026-12-01T10:00:00',
+          myVotedOptionId: 10,
+          options: [
+            PollOptionResult.fromJson(const {
+              'id': 10,
+              'content': '학교 앞 체육관',
+              'orderIndex': 0,
+              'voteCount': 3,
+              'voters': ['테스트', '테스트', galleryLongName],
+              'voterDetails': [
+                {'name': '테스트', 'distinctName': null, 'isMe': false},
+                {'name': '테스트', 'distinctName': '키 큰', 'isMe': true},
+                {
+                  'name': galleryLongName,
+                  'distinctName': galleryLongDistinct,
+                  'isMe': false,
+                },
+              ],
+            }),
+          ],
+        ),
+        null,
+      ),
+      (
         '투표자 100명 (지연 생성 목록)',
         galleryPoll(
           id: 1,

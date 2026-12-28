@@ -51,7 +51,7 @@ void main() {
       expect(n.state.phase, InvitePhase.ready);
     });
 
-    test('조용한 새로 고침이 실패해도 보이던 코드는 그대로이다', () async {
+    test('조용한 새로고침이 실패해도 보이던 코드는 그대로이다', () async {
       final (n, r) = await loaded();
       r.fetchErrors.add(network);
       await n.refresh();

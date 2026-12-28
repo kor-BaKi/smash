@@ -139,16 +139,18 @@ class _SmashChipRowState<T> extends State<SmashChipRow<T>> {
       padding: EdgeInsets.only(left: index == 0 ? 0 : SmashSpacing.sm),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: Semantics(
-          inMutuallyExclusiveGroup: true,
-          hint: '${widget.options.length}개 중 ${index + 1}번째',
-          child: SmashChip(
-            label: option.label,
-            icon: option.icon,
-            selected: selected,
-            onPressed: () {
-              if (!selected) widget.onChanged(option.value);
-            },
+        child: MergeSemantics(
+          child: Semantics(
+            inMutuallyExclusiveGroup: true,
+            hint: '${widget.options.length}개 중 ${index + 1}번째',
+            child: SmashChip(
+              label: option.label,
+              icon: option.icon,
+              selected: selected,
+              onPressed: () {
+                if (!selected) widget.onChanged(option.value);
+              },
+            ),
           ),
         ),
       ),

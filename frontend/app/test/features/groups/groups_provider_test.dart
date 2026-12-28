@@ -103,7 +103,7 @@ void main() {
       );
       expect(
         GroupMessages.forWrite(GroupErrorKind.notFound),
-        '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.',
+        '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.',
       );
       expect(
         GroupMessages.forWrite(GroupErrorKind.failed),
@@ -174,6 +174,99 @@ void main() {
       expect(http.requests[0].data, {'viceLeaderUserId': 9});
       await actions.clearViceLeader(3);
       expect(call(1), 'DELETE /admin/groups/3/vice-leader');
+    });
+
+    group('이 조로 옮기고 지정', () {
+      late List<int> moved;
+
+      /// [assignOk], [moveOk]: 서버가 각 요청을 받아들이는가. 다시 받은 값에는 받아들인 것만 들어 있다
+      GroupActions server({
+        bool assignOk = true,
+        bool moveOk = true,
+        bool refreshOk = true,
+        bool vice = false,
+      }) {
+        var leader = false;
+        var inGroup = false;
+        moved = [];
+        http = FakeHttpAdapter((o) async {
+          final move = path(o).endsWith('/members/9/group');
+          if (move ? !moveOk : !assignOk) return err(409, 'MEMBER_NOT_ACTIVE');
+          move ? inGroup = true : leader = true;
+          return ok();
+        });
+        ApiClient.instance.httpClientAdapter = http;
+        return GroupActions(
+          () async => refreshOk,
+          read: () => MembersState(
+            phase: MembersPhase.ready,
+            members: [
+              MemberSummary(
+                id: 9,
+                name: '임원',
+                studentNo: '1',
+                status: 'ACTIVE',
+                isAdmin: true,
+                groupId: inGroup ? 3 : 5,
+              ),
+            ],
+            groups: [
+              MemberGroup(
+                id: 3,
+                label: '월 1-3시',
+                leaderUserId: leader && !vice ? 9 : null,
+                viceLeaderUserId: leader && vice ? 9 : null,
+              ),
+            ],
+          ),
+          onMoved: moved.add,
+        );
+      }
+
+      for (final vice in [false, true]) {
+        test('${vice ? '부조장' : '조장'}: 지정한 다음 옮긴다', () async {
+          final r = await server(vice: vice).setLeaderAndMove(3, 9, vice: vice);
+          expect(r.ok, isTrue);
+          expect(call(0), 'PATCH /admin/groups/3/${vice ? 'vice-' : ''}leader');
+          expect(call(1), 'PATCH /admin/members/9/group');
+          expect(http.requests[1].data, {'groupId': 3});
+          expect(moved, [9]);
+        });
+      }
+
+      test('지정이 거절되면 옮기지 않는다', () async {
+        final r = await server(
+          assignOk: false,
+        ).setLeaderAndMove(3, 9, vice: false);
+        expect(r.ok, isFalse);
+        expect(r.partly, isNull);
+        expect(http.requests, hasLength(1));
+        expect(moved, isEmpty);
+      });
+
+      for (final refreshOk in [true, false]) {
+        test(
+          '지정만 되고 옮기지 못하면 성공이 아니다 (다시 받기 ${refreshOk ? '성공' : '실패'})',
+          () async {
+            final r = await server(
+              moveOk: false,
+              refreshOk: refreshOk,
+            ).setLeaderAndMove(3, 9, vice: false);
+            expect(r.ok, isFalse);
+            expect(r.partly, LeaderMoveDone.assigned);
+            expect(moved, isEmpty);
+          },
+        );
+      }
+
+      test('문구: 무엇이 됐고 무엇이 안 됐는지', () {
+        String text(GroupErrorKind k, {bool a = false, bool m = false}) =>
+            GroupMessages.forLeaderMove(k, role: '조장', assigned: a, moved: m);
+        expect(text(GroupErrorKind.failed), contains('조도 옮기지 않았어요'));
+        expect(text(GroupErrorKind.unknownOutcome), GroupMessages.moveUnknown);
+        expect(text(GroupErrorKind.failed, a: true), contains('지정했지만'));
+        expect(text(GroupErrorKind.failed, m: true), contains('옮겼지만'));
+      });
     });
 
     test('조에서 빼기: DELETE /admin/members/{id}/group', () async {

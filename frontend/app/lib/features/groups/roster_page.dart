@@ -238,7 +238,7 @@ class _RosterTableState extends State<RosterTable> {
     );
   }
 
-  /// 모든 열이 같은 너비를 쓴다: 가장 긴 글자(이름, 조 이름, 보조 표시)가 들어갈 너비 (글자 크기를 반영).
+  /// 모든 열이 같은 너비를 쓴다: 가장 긴 글자(이름, 조 이름)가 들어갈 너비 (글자 크기를 반영).
   /// 구분 이름이 붙은 이름은 두 줄(이름, 괄호)로 나뉘어도 되므로 긴 쪽만 잰다
   double _columnWidth(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -278,7 +278,6 @@ class _RosterTableState extends State<RosterTable> {
       for (final l in [c.leader, c.vice]) {
         if (l == null) continue;
         takeName(l.shownName, _strongStyle);
-        take(l.note, _captionStyle);
         take(l.role, _captionStyle);
       }
     }
@@ -345,7 +344,6 @@ class _RosterTableState extends State<RosterTable> {
       l.role,
       l.shownName,
       if (l.isMe) RosterTable.meLabel,
-      if (l.note != null) l.note!,
     ].join(', ');
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: SmashSpacing.minTouchTarget),
@@ -367,7 +365,6 @@ class _RosterTableState extends State<RosterTable> {
                     : _nameStyle.copyWith(color: SmashColors.textDisabled),
               ),
               if (l.isMe) SmashLabel(RosterTable.meLabel, style: _mineStyle),
-              if (l.note != null) SmashLabel(l.note!, style: _captionStyle),
             ],
           ),
         ),

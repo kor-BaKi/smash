@@ -39,7 +39,7 @@ class AvailabilityMessages {
   // 오류
   static const alreadyAssigned = '이미 조가 정해졌어요. 홈에서 내 조를 확인해 주세요.';
   static const notActive = '활동 중인 부원만 가능 요일을 낼 수 있어요.';
-  static const notFound = '조를 찾을 수 없어요. 새로 고침해 주세요.';
+  static const notFound = '조를 찾을 수 없어요. 새로고침해 주세요.';
   static const failed = '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const unknownOutcome = '제출됐는지 확인하지 못했어요.';
 
@@ -65,7 +65,7 @@ class AvailabilityMessages {
   static const notCreated = '만들어지지 않았어요';
   static const loadFailedTitle = '가능 요일 화면을 불러오지 못했어요';
   static const noGroupsTitle = '아직 만들어진 조가 없어요';
-  static const noGroupsMessage = '관리자가 조를 만들면 낼 수 있어요.';
+  static const noGroupsMessage = '임원이 조를 만들면 낼 수 있어요.';
   static const assignedTitle = '이미 조가 정해졌어요';
   static const assignedMessage = '홈에서 내 조를 확인해 주세요.';
   static const goHome = '홈으로 가기';

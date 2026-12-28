@@ -244,7 +244,7 @@ class _ResetSheetState extends ConsumerState<_ResetSheet> {
             if (ready && !state.summary!.isEmpty) ...[
               const SizedBox(height: SmashSpacing.md),
               SmashTextField(
-                label: "계속하려면 '$semesterResetConfirmWord'을 입력하세요",
+                label: "계속하려면 '$semesterResetConfirmWord'를 입력해 주세요",
                 hint: semesterResetConfirmWord,
                 controller: _input,
                 enabled: !_submitting,

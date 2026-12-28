@@ -154,7 +154,7 @@ void main() {
     testWidgets('조가 하나도 없으면 안내만 있고 제출 단추가 없다', (tester) async {
       await open(tester, r: FakeAvailabilityRemote(groupsValue: const []));
       expect(find.text('아직 만들어진 조가 없어요'), findsOneWidget);
-      expect(find.text('관리자가 조를 만들면 낼 수 있어요.'), findsOneWidget);
+      expect(find.text('임원이 조를 만들면 낼 수 있어요.'), findsOneWidget);
       expect(find.byType(SmashBottomBar), findsNothing);
     });
 
@@ -336,7 +336,7 @@ void main() {
 
     for (final (error, text) in [
       (http(403, 'NOT_ACTIVE'), '활동 중인 부원만 가능 요일을 낼 수 있어요.'),
-      (http(404, 'RESOURCE_NOT_FOUND'), '조를 찾을 수 없어요. 새로 고침해 주세요.'),
+      (http(404, 'RESOURCE_NOT_FOUND'), '조를 찾을 수 없어요. 새로고침해 주세요.'),
       (http(400, 'INVALID_REQUEST'), '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
       (http(500, 'X'), '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
     ]) {

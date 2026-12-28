@@ -210,7 +210,7 @@ class _EditSheetState extends State<_EditSheet> {
                   : () => Navigator.of(context).maybePop(),
             ),
             if (_editing) ...[
-              const SizedBox(height: SmashSpacing.xs),
+              const SizedBox(height: SmashSpacing.sm),
               SmashButton(
                 label: FreePeriodMessages.deleteInSheet,
                 variant: SmashButtonVariant.text,

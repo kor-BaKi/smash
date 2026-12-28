@@ -577,7 +577,7 @@ void main() {
       await pick(tester, '종강일', 25, monthsAhead: 6);
       await tester.tap(button('저장하기'));
       await tester.pumpAndSettle();
-      expect(toast('학기를 찾을 수 없어요. 새로 고침해 주세요.'), findsOneWidget);
+      expect(toast('학기를 찾을 수 없어요. 새로고침해 주세요.'), findsOneWidget);
       expect(remote.calls.where((c) => c == 'fetch').length, 2);
     });
 
@@ -626,9 +626,9 @@ void main() {
     });
   });
 
-  testWidgets('당겨서 새로 고침하면 목록을 다시 받는다', (tester) async {
+  testWidgets('당겨서 새로고침하면 목록을 다시 받는다', (tester) async {
     await open(tester);
-    // 화면 높이의 4분의 1보다 더 당겨야 새로 고침이 시작된다
+    // 화면 높이의 4분의 1보다 더 당겨야 새로고침이 시작된다
     await tester.drag(find.byType(ListView).first, const Offset(0, 800));
     await tester.pumpAndSettle();
     expect(remote.calls.where((c) => c == 'fetch').length, 2);

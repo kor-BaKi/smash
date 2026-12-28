@@ -20,6 +20,7 @@ class GroupDetailPreset {
     this.openSheet,
     this.pickedId,
     this.submitOnOpen = false,
+    this.moveOnOpen,
     this.snack,
     this.snackError = false,
   });
@@ -28,6 +29,9 @@ class GroupDetailPreset {
   final String? openSheet;
   final int? pickedId;
   final bool submitOnOpen;
+
+  /// 이 조 소속이 아닌 사람: null이면 옮길지 고르는 단계에서 멈추고, 값이 있으면 그대로 저장한다
+  final bool? moveOnOpen;
   final String? snack;
   final bool snackError;
 }
@@ -35,6 +39,7 @@ class GroupDetailPreset {
 /// 조 상세: 조 이름과 인원, 조장과 부조장(지정, 바꾸기, 해제), 조원 목록(조에서 빼기, 탭하면 부원 상세).
 ///
 /// - 조장과 부조장은 활동 중인 임원만 맡는다. 조장 시트에서는 이 조의 부조장을, 부조장 시트에서는 이 조의 조장을 목록에서 뺀다
+/// - 이 조 소속이 아닌 임원을 고르면 이 조로 옮길지 먼저 묻는다. 묻지 않고 옮기지 않는다
 /// - 해제와 조에서 빼기는 확인 시트를 거친다. 조에서 빼는 부원이 이 조의 조장이나 부조장이면 확인 문구에 그 자리도 비워진다고 적는다
 /// - 모든 쓰기는 끝나면(실패해도) 서버에서 다시 받아 화면을 맞춘다
 class GroupDetailPage extends ConsumerStatefulWidget {
@@ -87,19 +92,48 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
     required bool vice,
   }) async {
     final p = widget.preset;
+    final role = vice ? '부조장' : '조장';
+    void toastDone(bool move) =>
+        _toast(move ? '이 조로 옮기고 $role으로 지정했어요.' : '$role을 지정했어요.');
+    var moved = false;
     final done = await showGroupLeaderSheet(
       context,
       title: vice ? '${g.group.label} 부조장 지정' : '${g.group.label} 조장 지정',
       admins: v.admins,
       currentId: vice ? g.group.viceLeaderUserId : g.group.leaderUserId,
       excludeId: vice ? g.group.leaderUserId : g.group.viceLeaderUserId,
-      onSubmit: (userId) => vice
-          ? _actions.setViceLeader(g.group.id, userId)
-          : _actions.setLeader(g.group.id, userId),
+      role: role,
+      groupId: g.group.id,
+      groupIdOf: (userId) => ref
+          .read(membersProvider)
+          .members
+          .where((m) => m.id == userId)
+          .firstOrNull
+          ?.groupId,
+      groupLabelOf: (groupId) => groupId == null
+          ? '조 없음'
+          : ref.read(membersProvider).groupLabels[groupId] ?? '다른 조',
+      onSubmit: (userId, {required move}) {
+        moved = move;
+        if (move) {
+          return _actions.setLeaderAndMove(g.group.id, userId, vice: vice);
+        }
+        return vice
+            ? _actions.setViceLeader(g.group.id, userId)
+            : _actions.setLeader(g.group.id, userId);
+      },
+      // 저장하는 동안 시트를 닫았어도 결과는 알린다
+      onLateResult: (result, {required move}) => result.ok
+          ? toastDone(move)
+          : _toast(
+              leaderResultMessage(result, role: role, move: move),
+              tone: SmashSnackTone.error,
+            ),
       preselectedId: p?.pickedId,
       submitOnOpen: p?.submitOnOpen ?? false,
+      moveOnOpen: p?.moveOnOpen,
     );
-    if (done) _toast(vice ? '부조장을 지정했어요.' : '조장을 지정했어요.');
+    if (done) toastDone(moved);
   }
 
   Future<void> _clearLeader(GroupSummary g, {required bool vice}) async {
@@ -342,7 +376,7 @@ class _GroupDetailPageState extends ConsumerState<GroupDetailPage> {
                             : '조를 찾을 수 없어요',
                         message: state.phase == MembersPhase.loading
                             ? null
-                            : '목록으로 돌아가서 새로 고침해 주세요.',
+                            : '목록으로 돌아가서 새로고침해 주세요.',
                         liveRegion: true,
                       ),
                     ),

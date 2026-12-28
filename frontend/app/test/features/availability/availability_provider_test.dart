@@ -216,7 +216,7 @@ void main() {
       );
       expect(
         AvailabilityMessages.forError(AvailabilityErrorKind.notFound),
-        '조를 찾을 수 없어요. 새로 고침해 주세요.',
+        '조를 찾을 수 없어요. 새로고침해 주세요.',
       );
       expect(
         AvailabilityMessages.forError(AvailabilityErrorKind.failed),

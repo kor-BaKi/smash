@@ -130,7 +130,7 @@ void main() {
 
   testWidgets('탈퇴가 실패하면 내 정보에 머물고 로그인 정보가 남는다', (tester) async {
     await start(tester);
-    auth.onWithdraw = (_) async => '탈퇴에 실패했습니다.';
+    auth.onWithdraw = (_) async => '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
     await tester.scrollUntilVisible(
       find.text('탈퇴하기'),
       200,
@@ -144,7 +144,7 @@ void main() {
     expect(auth.clearSessionCalls, 0);
     expect(auth.state.user, isNotNull);
     expect(
-      find.text('탈퇴에 실패했습니다.'),
+      find.text('탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
       findsOneWidget,
       reason: '앱이 돌려준 문구를 그대로 보인다',
     );

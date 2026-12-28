@@ -71,19 +71,22 @@ class SmashPanel extends StatelessWidget {
     if (onTap == null) {
       return Semantics(container: true, child: _face(pressed: false));
     }
-    return SmashPressable(
-      onPressed: onTap,
-      borderRadius: SmashRadius.circular(SmashRadius.lg),
-      minSize: const Size.square(SmashSpacing.minTouchTarget),
-      builder: (context, states) => DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: SmashRadius.circular(SmashRadius.lg),
-          border: states.contains(WidgetState.focused)
-              ? Border.all(color: SmashColors.text, width: 2)
-              : null,
+    // 누르는 카드는 스크린리더가 안의 글자와 함께 단추 하나로 읽는다
+    return MergeSemantics(
+      child: SmashPressable(
+        onPressed: onTap,
+        borderRadius: SmashRadius.circular(SmashRadius.lg),
+        minSize: const Size.square(SmashSpacing.minTouchTarget),
+        builder: (context, states) => DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: SmashRadius.circular(SmashRadius.lg),
+            border: states.contains(WidgetState.focused)
+                ? Border.all(color: SmashColors.text, width: 2)
+                : null,
+          ),
+          child: _face(pressed: states.contains(WidgetState.pressed)),
         ),
-        child: _face(pressed: states.contains(WidgetState.pressed)),
       ),
     );
   }

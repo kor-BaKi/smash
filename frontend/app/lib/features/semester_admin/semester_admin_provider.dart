@@ -59,7 +59,7 @@ class SemesterAdminNotifier extends StateNotifier<SemesterAdminState> {
     await _fetch(silent: false);
   }
 
-  /// 보이던 목록을 그대로 두고 조용히 다시 받는다 (당겨서 새로 고침, 쓰기 뒤)
+  /// 보이던 목록을 그대로 두고 조용히 다시 받는다 (당겨서 새로고침, 쓰기 뒤)
   Future<void> refresh() async {
     if (state.phase != SemesterAdminPhase.ready) return;
     await _fetch(silent: true);

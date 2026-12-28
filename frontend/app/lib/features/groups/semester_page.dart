@@ -353,7 +353,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             );
           },
         ),
-        const SizedBox(height: SmashSpacing.xs),
+        const SizedBox(height: SmashSpacing.sm),
         SmashButton(
           label: '나중에',
           variant: SmashButtonVariant.text,

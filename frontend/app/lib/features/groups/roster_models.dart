@@ -25,16 +25,14 @@ class RosterPerson {
   final bool isMe;
 }
 
-/// 조장 또는 부조장 칸
+/// 조장 또는 부조장 칸. 어느 조 소속인지는 표시하지 않고 이름만 보인다
 class RosterLeader {
   const RosterLeader({
     required this.role,
     required this.set,
     this.userId,
     this.name,
-    this.note,
     this.isMe = false,
-    this.unsetText = unsetName,
   });
 
   /// '조장' 또는 '부조장'
@@ -47,24 +45,13 @@ class RosterLeader {
   /// 이름을 알 수 없으면 null (지정은 되어 있지만 활동 중인 부원 목록에 없을 때)
   final String? name;
 
-  /// 이름 옆에 붙는 짧은 보조 표시 (그 조 소속이 아닐 때 "다른 조 소속")
-  final String? note;
-
   /// 로그인한 나인가 (부원용 표에서만 쓴다)
   final bool isMe;
-
-  /// [set]이 아닐 때 보일 글자
-  final String unsetText;
 
   static const unknownName = '이름을 확인할 수 없어요';
   static const unsetName = '미지정';
 
-  /// 부원용 표: 서버는 그 조에 속한 조장만 알려 준다. 없으면 정하지 않은 것인지 다른 조 소속인지 알 수 없다
-  static const notInGroupName = '이 조에 없어요';
-  static const otherGroupNote = '다른 조 소속';
-  static const noGroupNote = '조 없음';
-
-  String get shownName => set ? (name ?? unknownName) : unsetText;
+  String get shownName => set ? (name ?? unknownName) : unsetName;
 }
 
 /// 조 편성표의 열 하나: 조 하나, 또는 조가 없는 부원 ("조 없음")
@@ -122,31 +109,19 @@ int _byName(RosterPerson a, RosterPerson b) {
 RosterLeader _leader(
   String role,
   int? userId,
-  int groupId,
   Map<int, MemberSummary> active,
-  Map<int, int?> groupOf,
-) {
-  if (userId == null) return RosterLeader(role: role, set: false);
-  final m = active[userId];
-  String? note;
-  if (m != null && groupOf[userId] != groupId) {
-    note = groupOf[userId] == null
-        ? RosterLeader.noGroupNote
-        : RosterLeader.otherGroupNote;
-  }
-  return RosterLeader(
-    role: role,
-    set: true,
-    userId: userId,
-    name: m?.shownName,
-    note: note,
-  );
-}
+) => userId == null
+    ? RosterLeader(role: role, set: false)
+    : RosterLeader(
+        role: role,
+        set: true,
+        userId: userId,
+        name: active[userId]?.shownName,
+      );
 
 RosterColumn _groupColumn(
   MemberGroup g,
   Map<int, MemberSummary> active,
-  Map<int, int?> groupOf,
   List<RosterPerson> persons,
 ) {
   final sorted = [...persons]..sort(_byName);
@@ -159,8 +134,8 @@ RosterColumn _groupColumn(
       for (final p in sorted)
         if (!skip.contains(p.id)) p,
     ],
-    leader: _leader('조장', g.leaderUserId, g.id, active, groupOf),
-    vice: _leader('부조장', g.viceLeaderUserId, g.id, active, groupOf),
+    leader: _leader('조장', g.leaderUserId, active),
+    vice: _leader('부조장', g.viceLeaderUserId, active),
   );
 }
 
@@ -168,7 +143,6 @@ RosterColumn _groupColumn(
 RosterData buildManagedRoster(MembersState state) {
   final active = state.activeMembers;
   final byId = {for (final m in active) m.id: m};
-  final groupOf = {for (final m in active) m.id: m.groupId};
   final byGroup = <int, List<RosterPerson>>{};
   final none = <RosterPerson>[];
   for (final m in active) {
@@ -183,7 +157,7 @@ RosterData buildManagedRoster(MembersState state) {
   return RosterData(
     columns: [
       for (final g in state.groups)
-        _groupColumn(g, byId, groupOf, byGroup[g.id] ?? const []),
+        _groupColumn(g, byId, byGroup[g.id] ?? const []),
       if (none.isNotEmpty)
         RosterColumn(
           key: noGroupKey,
@@ -202,7 +176,6 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
   final preview = state.preview;
   final active = members.activeMembers;
   final byId = {for (final m in active) m.id: m};
-  final groupOf = {for (final m in active) m.id: m.groupId};
   final byGroup = <int, List<RosterPerson>>{};
   final seen = <int>{};
   for (final m in active) {
@@ -216,7 +189,6 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
   if (preview != null) {
     for (final a in preview.assignments) {
       if (!seen.add(a.userId)) continue;
-      groupOf[a.userId] = state.currentGroupOf(a);
       byGroup
           .putIfAbsent(state.currentGroupOf(a), () => [])
           .add(RosterPerson(id: a.userId, name: a.shownName, planned: true));
@@ -225,7 +197,6 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
   // 직접 정한 부원은 이미 저장됐다. 부원 목록을 다시 받기 전이어도 표에서 사라지지 않게 한다
   for (final d in state.direct) {
     if (!seen.add(d.userId)) continue;
-    groupOf[d.userId] = d.groupId;
     byGroup
         .putIfAbsent(d.groupId, () => [])
         .add(RosterPerson(id: d.userId, name: d.shownName, planned: true));
@@ -238,7 +209,7 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
   return RosterData(
     columns: [
       for (final g in members.groups)
-        _groupColumn(g, byId, groupOf, byGroup[g.id] ?? const []),
+        _groupColumn(g, byId, byGroup[g.id] ?? const []),
       if (none.isNotEmpty)
         RosterColumn(
           key: noGroupKey,
@@ -251,7 +222,34 @@ RosterData buildPreviewRoster(MembersState members, SemesterState state) {
   );
 }
 
+/// 부원용 표의 조장 또는 부조장 칸. 서버가 주는 `leader`, `viceLeader`는 어느 조 소속이든 오고, null이면 정하지 않은 것이다.
+/// 이 값이 아예 없는 서버(옛 버전)이면 조원 중 그 직책인 사람을 쓴다 (조장이 표에서 사라지지 않게)
+RosterLeader _memberLeader(
+  String role,
+  Map group,
+  String key,
+  String position,
+) {
+  final raw = group.containsKey(key)
+      ? group[key]
+      : (group['members'] as List? ?? const [])
+            .where((m) => m is Map && m['position'] == position)
+            .firstOrNull;
+  if (raw is! Map) return RosterLeader(role: role, set: false);
+  return RosterLeader(
+    role: role,
+    set: true,
+    name: personName(
+      (raw['name'] ?? '') as String,
+      raw['distinctName'] as String?,
+    ),
+    isMe: raw['isMe'] == true,
+  );
+}
+
 /// 부원용 표 (`GET /groups/roster`): 조마다 이름과 직책만 온다. 다른 부원의 id, 학번, 전화번호는 없다.
+/// 이 조의 조원인 조장과 부조장은 `leader`와 `members`에 모두 온다: 직책(position)을 보고 조원 칸에서 뺀다 (이름으로 비교하지 않는다).
+/// 인원에는 그대로 넣는다. 다른 조의 조원인 조장은 그 조에 일반 조원으로 나온다.
 /// 조원 순서는 서버가 준 가나다순 그대로이고, 조는 조 관리의 표와 같은 순서(요일, 시간)이다
 RosterData buildMemberRoster(List<dynamic> json) {
   final groups = {
@@ -270,20 +268,11 @@ RosterData buildMemberRoster(List<dynamic> json) {
   var total = 0;
   final columns = <RosterColumn>[];
   for (final g in order) {
-    var leader = const RosterLeader(
-      role: '조장',
-      set: false,
-      unsetText: RosterLeader.notInGroupName,
-    );
-    var vice = const RosterLeader(
-      role: '부조장',
-      set: false,
-      unsetText: RosterLeader.notInGroupName,
-    );
+    final group = groups[g.id]!;
     final members = <RosterPerson>[];
     var count = 0;
     var mine = false;
-    for (final raw in (groups[g.id]!['members'] as List? ?? const [])) {
+    for (final raw in (group['members'] as List? ?? const [])) {
       final m = raw as Map;
       final name = personName(
         (m['name'] ?? '') as String,
@@ -292,14 +281,8 @@ RosterData buildMemberRoster(List<dynamic> json) {
       final isMe = m['isMe'] == true;
       count++;
       mine = mine || isMe;
-      switch (m['position']) {
-        case 'LEADER':
-          leader = RosterLeader(role: '조장', set: true, name: name, isMe: isMe);
-        case 'VICE_LEADER':
-          vice = RosterLeader(role: '부조장', set: true, name: name, isMe: isMe);
-        default:
-          members.add(RosterPerson(name: name, isMe: isMe));
-      }
+      if (m['position'] == 'LEADER' || m['position'] == 'VICE_LEADER') continue;
+      members.add(RosterPerson(name: name, isMe: isMe));
     }
     total += count;
     columns.add(
@@ -308,8 +291,8 @@ RosterData buildMemberRoster(List<dynamic> json) {
         title: g.label,
         total: count,
         members: members,
-        leader: leader,
-        vice: vice,
+        leader: _memberLeader('조장', group, 'leader', 'LEADER'),
+        vice: _memberLeader('부조장', group, 'viceLeader', 'VICE_LEADER'),
         isMine: mine,
       ),
     );

@@ -40,6 +40,15 @@ class FakeGroupActions extends GroupActions {
       _record('setViceLeader $groupId $userId');
 
   @override
+  Future<GroupActionResult> setLeaderAndMove(
+    int groupId,
+    int userId, {
+    required bool vice,
+  }) async => _record(
+    '${vice ? 'setViceLeaderAndMove' : 'setLeaderAndMove'} $groupId $userId',
+  );
+
+  @override
   Future<GroupActionResult> clearViceLeader(int groupId) async =>
       _record('clearViceLeader $groupId');
 

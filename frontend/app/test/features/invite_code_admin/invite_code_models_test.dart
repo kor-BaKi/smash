@@ -106,7 +106,7 @@ void main() {
       );
       expect(
         InviteMessages.forError(InviteErrorKind.notFound, InviteOp.toggle),
-        '가입코드를 찾을 수 없어요. 새로 고침해 주세요.',
+        '가입코드를 찾을 수 없어요. 새로고침해 주세요.',
       );
       expect(
         InviteMessages.forError(

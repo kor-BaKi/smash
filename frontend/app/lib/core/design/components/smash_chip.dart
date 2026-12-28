@@ -37,6 +37,7 @@ class SmashChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
+      container: true,
       selected: selected,
       child: SmashPressable(
         onPressed: onPressed,

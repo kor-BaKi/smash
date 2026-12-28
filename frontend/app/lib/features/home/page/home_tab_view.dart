@@ -18,6 +18,7 @@ import '../../semester_admin/semester_current.dart';
 import '../provider/activity_provider.dart';
 import '../provider/auth_provider.dart';
 import '../provider/poll_provider.dart';
+import '../provider/transport_provider.dart';
 import '../activity_order.dart';
 import '../widget/home_activity_card.dart';
 import '../widget/home_poll_card.dart';
@@ -80,8 +81,24 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
       // 토스에서 돌아왔을 때: 회비 카드도 서버 값으로 맞춘다
       ref.read(myDuesProvider.notifier).load(force: true);
       _refreshMeOnResume();
+      _refreshTransports(force: false);
     }
   }
+
+  /// 카드가 보여 주고 있는 호차를 조용히 다시 받는다 (보이던 호차는 그대로 두고 맞춘다). [force]가 아니면 방금 받은 것은 건너뛴다.
+  /// 아직 보인 적 없는 호차는 카드가 뜰 때 받는다
+  Future<void> _refreshTransports({required bool force}) => Future.wait([
+    for (final a in ref.read(activityProvider).activities)
+      if (a.myParticipation != null &&
+          ref.exists(transportByActivityProvider(a.activityId)))
+        force
+            ? ref
+                  .read(transportByActivityProvider(a.activityId).notifier)
+                  .loadGroups(a.activityId, silent: true)
+            : ref
+                  .read(transportByActivityProvider(a.activityId).notifier)
+                  .refreshIfStale(a.activityId),
+  ]);
 
   /// 앱으로 돌아오면 내 정보(조 번호)를 조용히 다시 받는다. 마지막으로 받은 지 30초가 지나지 않았으면 받지 않는다.
   /// 받았고 아직 조가 없으면 가능 요일 안내 카드의 값도 다시 받는다
@@ -263,13 +280,14 @@ class _HomeTabViewState extends ConsumerState<HomeTabView>
     );
 
     Widget list(Widget header) => RefreshIndicator(
-      // 당겨서 새로고침: 활동, 열린 투표, 내 정보(조 번호)를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
+      // 당겨서 새로고침: 활동, 열린 투표, 내 정보(조 번호), 보이는 호차를 함께 다시 받는다 (투표는 조용히: 보이던 것을 그대로 두고 맞춘다)
       onRefresh: () => Future.wait([
         notifier.loadTodayActivities(),
         _refreshSemester(),
         ref.read(myDuesProvider.notifier).load(force: true),
         ref.read(pollProvider.notifier).loadOpenPolls(silent: true),
         _refreshMe(),
+        _refreshTransports(force: true),
       ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

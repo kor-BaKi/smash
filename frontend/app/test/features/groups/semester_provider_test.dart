@@ -224,7 +224,7 @@ void main() {
     test('문구: 결과를 알 수 없는 오류는 "결과를 확인하지 못했어요", 그 밖은 "초기화하지 못했어요"', () {
       expect(
         GroupMessages.forReset(GroupErrorKind.unknownOutcome),
-        '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.',
+        '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.',
       );
       expect(
         GroupMessages.forReset(GroupErrorKind.failed),
@@ -335,7 +335,7 @@ void main() {
         );
         expect(
           GroupMessages.forConfirm(GroupErrorKind.unknownOutcome),
-          '결과를 확인하지 못했어요. 새로 고침해서 조 배정을 확인해 주세요.',
+          '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.',
         );
       },
     );

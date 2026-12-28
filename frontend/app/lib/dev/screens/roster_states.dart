@@ -98,7 +98,7 @@ List<MemberSummary> _members({int perGroup = 4}) {
     _m(2, '임원 가', group: 1, admin: true),
     _m(3, '임원 나', group: 1, admin: true),
     _m(4, '임원 다', group: 2, admin: true),
-    _m(5, '임원 라', group: 6, admin: true), // 수 1-3시 조장이지만 수 3-5시 소속: 다른 조 소속
+    _m(5, '임원 라', group: 6, admin: true), // 수 1-3시 조장이지만 수 3-5시 소속
   ];
   var id = 20;
   for (var g = 1; g <= 10; g++) {
@@ -369,6 +369,17 @@ List<Map<String, Object?>> sampleMemberRoster({
       'dayOfWeek': _tenGroups[g].dayOfWeek,
       'timeSlot': _tenGroups[g].timeSlot,
       'label': _tenGroups[g].label,
+      // 조장은 어느 조 소속이든 온다: 둘째 조의 조장은 다른 조 소속이라 조원에는 없다
+      'leader': g == mine && meLeader
+          ? {'name': '테스트', 'distinctName': null, 'isMe': true}
+          : g.isEven
+          ? {'name': '임원 ${g + 1}', 'distinctName': null, 'isMe': false}
+          : g == 1
+          ? {'name': '임원 라', 'distinctName': null, 'isMe': false}
+          : null,
+      'viceLeader': g == 0
+          ? {'name': '임원 나', 'distinctName': null, 'isMe': false}
+          : null,
       'members': [
         if (g == mine && meLeader)
           _rosterMember('테스트', position: 'LEADER', me: true)

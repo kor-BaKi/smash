@@ -271,7 +271,7 @@ void main() {
     });
   });
 
-  group('새로 고침', () {
+  group('새로고침', () {
     test('바꾼 내용은 서버에 있는 칸이면 그대로 두고, 서버 값과 같아진 칸은 뺀다', () async {
       final (n, remote) = await loaded();
       n.toggle('MON', 'SLOT_13_15');
@@ -281,7 +281,7 @@ void main() {
       expect(n.state.changedSlots.map((s) => s.key), ['MON/SLOT_13_15']);
     });
 
-    test('새로 고침이 실패해도 보이던 것은 그대로다', () async {
+    test('새로고침이 실패해도 보이던 것은 그대로다', () async {
       final (n, remote) = await loaded();
       n.toggle('MON', 'SLOT_13_15');
       remote.fetchError = network;

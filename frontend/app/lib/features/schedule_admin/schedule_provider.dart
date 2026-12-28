@@ -108,7 +108,7 @@ class ScheduleNotifier extends StateNotifier<ScheduleState> {
     await _fetch(keepChanges: false);
   }
 
-  /// 당겨서 새로 고침: 화면에 보이던 바꾼 내용은 서버에 있는 칸이면 그대로 둔다
+  /// 당겨서 새로고침: 화면에 보이던 바꾼 내용은 서버에 있는 칸이면 그대로 둔다
   Future<void> refresh() async {
     if (state.phase != SchedulePhase.ready || state.saving) return;
     await _fetch(keepChanges: true);

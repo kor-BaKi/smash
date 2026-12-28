@@ -227,11 +227,11 @@ void main() {
       expect(top('가은'), lessThan(top('하준')));
     });
 
-    testWidgets('조장이 다른 조 소속이면 이름 옆에 "다른 조 소속"이 붙는다 (총원에는 넣지 않음)', (
-      tester,
-    ) async {
+    testWidgets('조장이 다른 조 소속이면 이름만 보인다 (소속 글자 없음, 총원에는 넣지 않음)', (tester) async {
       await open(tester, ready(list, g));
-      expect(find.bySemanticsLabel('조장, 최임원, 다른 조 소속'), findsOneWidget);
+      expect(find.bySemanticsLabel('조장, 최임원'), findsOneWidget);
+      expect(find.textContaining('다른 조 소속'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('다른 조|, 조 없음')), findsNothing);
       expect(find.bySemanticsLabel('월 3-5시, 1명'), findsOneWidget);
     });
 

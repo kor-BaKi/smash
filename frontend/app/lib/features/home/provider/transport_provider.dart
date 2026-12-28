@@ -27,24 +27,51 @@ class TransportState {
   }
 }
 
+/// 앱으로 돌아올 때 호차를 다시 받는 최소 간격
+const transportMinInterval = Duration(seconds: 30);
+
 class TransportNotifier extends StateNotifier<TransportState> {
-  TransportNotifier() : super(const TransportState());
+  TransportNotifier({DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      super(const TransportState());
+
+  /// 간격 계산에만 쓴다
+  final DateTime Function() _now;
+  DateTime? _lastDone;
+
+  /// 가장 최근에 시작한 요청만 결과를 반영한다 (늦게 온 옛 응답이 덮어쓰지 않게)
+  int _seq = 0;
 
   // 택시 그룹 조회
-  Future<void> loadGroups(int activityId) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+  // silent이면 불러오는 중 표시를 켜지 않고, 실패해도 보이던 것을 그대로 둔다 (새로고침과 앱 복귀)
+  Future<void> loadGroups(int activityId, {bool silent = false}) async {
+    final seq = ++_seq;
+    if (!silent) state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final data = await TransportApi.getGroups(activityId);
+      if (!mounted || seq != _seq) return;
+      _lastDone = _now();
       final groups = data
           .map((json) => TransportGroupInfo.fromJson(json))
           .toList();
       state = state.copyWith(groups: groups, isLoading: false);
     } catch (e) {
+      if (!mounted || seq != _seq) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: '그룹 정보를 불러오지 못했습니다.',
+        errorMessage: silent && !state.isLoading
+            ? state.errorMessage
+            : '그룹 정보를 불러오지 못했습니다.',
       );
     }
+  }
+
+  /// 앱으로 돌아왔을 때: 받는 중이거나 마지막으로 받은 지 [transportMinInterval]이 지나지 않았으면 받지 않는다
+  Future<void> refreshIfStale(int activityId) async {
+    if (state.isLoading) return;
+    final last = _lastDone;
+    if (last != null && _now().difference(last) < transportMinInterval) return;
+    await loadGroups(activityId, silent: true);
   }
 
   // 내가 속한 그룹 찾기 (부원)

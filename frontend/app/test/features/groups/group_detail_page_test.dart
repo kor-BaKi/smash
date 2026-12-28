@@ -184,9 +184,79 @@ void main() {
       expect(act.calls, isEmpty);
       await tester.tap(inSheet(button('지정하기')));
       await tester.pumpAndSettle();
+      expect(act.calls, isEmpty, reason: '이 조 소속이 아니면 먼저 묻는다');
+      await tester.tap(inSheet(button('지정만 하기')));
+      await tester.pumpAndSettle();
       expect(act.calls, ['setLeader 1 3']);
       expect(find.text('조장을 지정했어요.'), findsOneWidget);
     });
+
+    /// 조장으로 [name]을 고르고 "지정하기"까지 누른다
+    Future<void> pick(WidgetTester tester, String name) async {
+      await tester.tap(icon('조장 바꾸기'));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text(name)));
+      await tester.pump();
+      await tester.tap(inSheet(button('지정하기')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('이미 이 조 소속이면 묻지 않고 바로 지정한다', (tester) async {
+      final act = await open(
+        tester,
+        ready(list: [...members(), m(7, '최임원', group: 1, admin: true)]),
+      );
+      await pick(tester, '최임원');
+      expect(act.calls, ['setLeader 1 7']);
+      expect(find.text('조장을 지정했어요.'), findsOneWidget);
+    });
+
+    testWidgets('소속이 아니면 지금 소속과 달라지는 것을 보이고, "이 조로 옮기고 지정"을 눌러야 옮긴다', (
+      tester,
+    ) async {
+      final act = await open(
+        tester,
+        ready(list: [...members(), m(7, '최임원', group: 2, admin: true)]),
+      );
+      await pick(tester, '최임원');
+      expect(inSheet(find.text('지금 소속: 화 3-5시')), findsOneWidget);
+      expect(
+        inSheet(find.text('옮기면 회비 금액과 계좌, 활동 횟수가 이 조 기준으로 바뀌어요.')),
+        findsOneWidget,
+      );
+      await tester.tap(inSheet(button('다른 임원 고르기')));
+      await tester.pumpAndSettle();
+      await tester.tap(inSheet(find.text('이임원')));
+      await tester.pump();
+      await tester.tap(inSheet(button('지정하기')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('지금 소속: 조 없음')), findsOneWidget);
+      expect(act.calls, isEmpty);
+      await tester.tap(inSheet(button('이 조로 옮기고 지정')));
+      await tester.pumpAndSettle();
+      expect(act.calls, ['setLeaderAndMove 1 3']);
+      expect(find.text('이 조로 옮기고 조장으로 지정했어요.'), findsOneWidget);
+    });
+
+    for (final (done, message) in [
+      (LeaderMoveDone.assigned, '조장으로 지정했지만 이 조로 옮기지 못했어요. 소속은 그대로예요.'),
+      (LeaderMoveDone.moved, '이 조로 옮겼지만 조장으로 지정하지 못했어요. 다시 지정해 주세요.'),
+    ]) {
+      testWidgets('하나만 됐으면($done) 무엇이 됐는지 알리고 시트는 열려 있다', (tester) async {
+        await open(
+          tester,
+          ready(),
+          actions: FakeGroupActions(
+            result: GroupActionResult.partly(GroupErrorKind.failed, done),
+          ),
+        );
+        await pick(tester, '이임원');
+        await tester.tap(inSheet(button('이 조로 옮기고 지정')));
+        await tester.pumpAndSettle();
+        expect(inSheet(find.text(message)), findsOneWidget);
+        expect(find.textContaining('지정했어요.'), findsNothing);
+      });
+    }
 
     testWidgets('부조장 지정은 부조장 호출을 쓴다', (tester) async {
       final act = await open(tester, ready(vice: null));
@@ -195,6 +265,9 @@ void main() {
       await tester.tap(inSheet(find.text('이임원')));
       await tester.pump();
       await tester.tap(inSheet(button('지정하기')));
+      await tester.pumpAndSettle();
+      expect(act.calls, isEmpty, reason: '이 조 소속이 아니면 먼저 묻는다');
+      await tester.tap(inSheet(button('지정만 하기')));
       await tester.pumpAndSettle();
       expect(act.calls, ['setViceLeader 1 3']);
     });
@@ -225,7 +298,7 @@ void main() {
     for (final (kind, text) in [
       (GroupErrorKind.notActive, '활동 중인 부원만 지정할 수 있어요.'),
       (GroupErrorKind.invalid, '임원이 아니거나 같은 사람이에요. 다른 임원을 골라 주세요.'),
-      (GroupErrorKind.notFound, '부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.'),
+      (GroupErrorKind.notFound, '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.'),
       (GroupErrorKind.failed, '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
       (GroupErrorKind.unknownOutcome, '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
     ]) {
@@ -240,6 +313,8 @@ void main() {
         await tester.tap(inSheet(find.text('이임원')));
         await tester.pump();
         await tester.tap(inSheet(button('지정하기')));
+        await tester.pumpAndSettle();
+        await tester.tap(inSheet(button('지정만 하기')));
         await tester.pumpAndSettle();
         expect(inSheet(find.text(text)), findsOneWidget);
         expect(find.byType(SmashSheetFrame), findsOneWidget);
@@ -322,7 +397,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(inSheet(button('조에서 빼기')));
       await tester.pumpAndSettle();
-      expect(find.text('부원이나 조를 찾을 수 없어요. 새로 고침해 주세요.'), findsOneWidget);
+      expect(find.text('부원이나 조를 찾을 수 없어요. 새로고침해 주세요.'), findsOneWidget);
     });
 
     testWidgets('접근성: 조에서 빼기 아이콘은 터치 영역 44 이상이고 툴팁이 있다', (tester) async {

@@ -762,7 +762,7 @@ void main() {
 
     for (final (result, message) in [
       (MemberDeleteResult.lastAdmin, '마지막 임원은 삭제할 수 없어요. 다른 임원을 먼저 지정해 주세요.'),
-      (MemberDeleteResult.self, '내 계정은 설정에서 탈퇴해 주세요.'),
+      (MemberDeleteResult.self, '내 계정은 내 정보에서 탈퇴해 주세요.'),
       (MemberDeleteResult.notFound, '이미 삭제되었거나 없는 부원이에요.'),
       (MemberDeleteResult.notRemoved, '지웠다고 했는데 목록에 그대로 있어요. 잠시 후 다시 확인해 주세요.'),
     ]) {
@@ -796,7 +796,7 @@ void main() {
     testWidgets('내 계정은 삭제 단추가 없고 안내만 있다', (tester) async {
       final fake = await open(tester, ready(detail(admin: true)), selfId: 4);
       expect(button('부원 삭제'), findsNothing);
-      expect(find.text('내 계정은 설정에서 탈퇴해 주세요.'), findsOneWidget);
+      expect(find.text('내 계정은 내 정보에서 탈퇴해 주세요.'), findsOneWidget);
       expect(fake.calls, isEmpty);
     });
   });

@@ -16,8 +16,8 @@ const pollMyOptionLabel = '내가 투표한 선택지';
 /// - 아래는 선택한 선택지의 투표자 이름이 한 줄에 한 명씩 보이는 지연 생성 목록이다 (100명이어도 보이는 줄만 만든다).
 ///   시트 안에서 스크롤된다. 이름이 길어도 줄바꿈되어 잘리지 않는다
 /// - 이름이 같은 부원은 구분 이름이 붙는다 ("김민준 (키 큰)")
-/// - 내가 투표한 선택지이면 목록 위에 [pollMyOptionLabel]이 보인다. **어느 줄이 나인지는 표시하지 않는다**: 서버는 투표자의 id를
-///   주지 않고, 이름으로 비교하면 이름이 같은 다른 부원을 나로 잘못 알 수 있다
+/// - 내 줄에는 "나"가 붙는다. 누가 나인지는 서버가 준 값(`isMe`)으로만 안다 (이름이 같은 다른 부원과 헷갈리지 않게).
+///   서버가 그 값을 주지 않으면 내가 투표한 선택지의 목록 위에 [pollMyOptionLabel]을 보인다
 /// - 투표자가 없는 선택지는 "아직 투표한 사람이 없어요"를 보인다
 /// - 투표 상세와 결과 시트가 공개하는 범위와 같다 (기명이면 투표 전에도 보인다). 익명 투표에는 열지 않는다
 Future<void> showPollVotersSheet(
@@ -60,7 +60,8 @@ class _PollVotersSheetState extends State<_PollVotersSheet> {
     if (options.isEmpty) return const SizedBox.shrink();
     final option = options[_selected];
     final names = option.voters;
-    final mine = option.id == poll.myVotedOptionId;
+    final myIndex = option.myVoterIndex;
+    final mine = option.id == poll.myVotedOptionId && myIndex == null;
     final maxListHeight = (MediaQuery.sizeOf(context).height * 0.4).clamp(
       160.0,
       420.0,
@@ -120,7 +121,8 @@ class _PollVotersSheetState extends State<_PollVotersSheet> {
               itemCount: names.length,
               separatorBuilder: (_, _) =>
                   const Divider(height: 1, color: SmashColors.line),
-              itemBuilder: (context, index) => _VoterRow(name: names[index]),
+              itemBuilder: (context, index) =>
+                  _VoterRow(name: names[index], mine: index == myIndex),
             ),
           ),
       ],
@@ -128,17 +130,35 @@ class _PollVotersSheetState extends State<_PollVotersSheet> {
   }
 }
 
-/// 투표자 한 줄. 이름이 길면 줄바꿈된다
+/// 투표자 한 줄. 이름이 길면 줄바꿈된다. 내 이름에는 "나" 배지가 붙는다
 class _VoterRow extends StatelessWidget {
-  const _VoterRow({required this.name});
+  const _VoterRow({required this.name, required this.mine});
 
   final String name;
+  final bool mine;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: SmashSpacing.sm + 2),
-      child: SmashLabel(name, style: SmashText.body),
+    return Semantics(
+      container: true,
+      label: mine ? '$name, 나' : name,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: SmashSpacing.sm + 2),
+        child: Row(
+          children: [
+            Expanded(child: SmashLabel(name, style: SmashText.body)),
+            if (mine) ...[
+              const SizedBox(width: SmashSpacing.sm),
+              const SmashBadge(
+                label: '나',
+                tone: SmashBadgeTone.info,
+                showIcon: false,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

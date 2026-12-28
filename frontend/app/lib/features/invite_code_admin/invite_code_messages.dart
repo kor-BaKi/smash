@@ -80,7 +80,7 @@ class InviteMessages {
   // 쓰기 오류
   static const createFailed = '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   static const toggleFailed = '상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-  static const notFound = '가입코드를 찾을 수 없어요. 새로 고침해 주세요.';
+  static const notFound = '가입코드를 찾을 수 없어요. 새로고침해 주세요.';
   static const unknown = '저장됐는지 확인하지 못했어요.';
 
   static String forError(InviteErrorKind kind, InviteOp op) => switch (kind) {
