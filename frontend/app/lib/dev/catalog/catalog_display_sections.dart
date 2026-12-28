@@ -57,6 +57,44 @@ final chipEntry = CatalogEntry(
   ],
 );
 
+Widget _chipRow(int selected, {int count = 10}) => SmashChipRow<int>(
+  semanticLabel: '조 고르기',
+  selected: selected,
+  onChanged: (_) {},
+  options: _chipOptions.take(count).toList(),
+);
+
+final _chipOptions = [
+  for (final (i, day) in ['월', '화', '수', '목', '금'].indexed)
+    for (final (j, time) in ['1-3시', '3-5시'].indexed)
+      SmashChipOption(value: i * 2 + j, label: '$day $time'),
+];
+
+final chipRowEntry = CatalogEntry(
+  name: 'SmashChipRow',
+  description:
+      '여럿 중 하나를 고르는 칩의 가로 한 줄. 고른 칩이 보이는 자리로 스스로 스크롤하고, 옆에 더 있으면 끝이 흐려지고 화살표가 보인다.',
+  states: [
+    CatalogState('첫째 (오른쪽에 더 있음)', (_) => _chipRow(0)),
+    CatalogState('가운데 (양쪽에 더 있음)', (_) => _chipRow(5)),
+    CatalogState('마지막 (왼쪽에 더 있음)', (_) => _chipRow(9)),
+    CatalogState('다 들어가는 줄 (화살표 없음)', (_) => _chipRow(0, count: 2)),
+    CatalogState(
+      interactiveStateLabel,
+      (_) => CatalogStateHost<int>(
+        initial: 0,
+        describe: (value) => _chipOptions[value].label,
+        builder: (context, value, onChanged) => SmashChipRow<int>(
+          semanticLabel: '조 고르기',
+          selected: value,
+          onChanged: onChanged,
+          options: _chipOptions,
+        ),
+      ),
+    ),
+  ],
+);
+
 final badgeEntry = CatalogEntry(
   name: 'SmashBadge',
   description: '상태를 알리는 알약. 색과 함께 아이콘과 문구로 전달한다. 눌러지지 않는다.',

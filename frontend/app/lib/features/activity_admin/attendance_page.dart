@@ -135,16 +135,13 @@ class _AttendanceStatusPageState extends ConsumerState<AttendanceStatusPage>
     final g = st.group;
     return [
       const SmashSectionHeader(title: '조 고르기'),
-      Wrap(
-        spacing: SmashSpacing.sm,
-        runSpacing: SmashSpacing.sm,
-        children: [
+      SmashChipRow<int?>(
+        semanticLabel: '조 고르기',
+        selected: st.selectedGroupId,
+        onChanged: (id) => _n.selectGroup(id!),
+        options: [
           for (final item in st.groups)
-            SmashChip(
-              label: item.label,
-              selected: item.id == st.selectedGroupId,
-              onPressed: () => _n.selectGroup(item.id),
-            ),
+            SmashChipOption(value: item.id, label: item.label),
         ],
       ),
       const SizedBox(height: SmashSpacing.md),

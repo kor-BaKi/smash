@@ -276,13 +276,16 @@ class _DuesCheckPageState extends ConsumerState<DuesCheckPage> {
           ),
           const SizedBox(height: SmashSpacing.md),
         ],
-        SmashSelectField<int?>(
-          label: DuesAdminMessages.groupFilter,
-          value: s.groupId,
+        SmashChipRow<int?>(
+          semanticLabel: DuesAdminMessages.groupFilter,
+          selected: s.groupId,
           options: [
-            const SmashOption(value: null, label: DuesAdminMessages.allGroups),
+            const SmashChipOption(
+              value: null,
+              label: DuesAdminMessages.allGroups,
+            ),
             for (final g in s.detail!.groups)
-              SmashOption(value: g.groupId, label: g.label),
+              SmashChipOption(value: g.groupId, label: g.label),
           ],
           onChanged: _notifier.pickGroup,
         ),

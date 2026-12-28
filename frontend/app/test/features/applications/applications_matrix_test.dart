@@ -59,7 +59,7 @@ void main() {
               if (!animates) await tester.pumpAndSettle();
               expect(tester.takeException(), isNull);
 
-              for (final element in find.byType(SmashLabel).evaluate()) {
+              for (final element in find.byType(RichText).evaluate()) {
                 final box = element.renderObject;
                 if (box is! RenderParagraph) continue;
                 final left = box.localToGlobal(Offset.zero).dx;

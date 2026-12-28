@@ -26,6 +26,7 @@ final List<CatalogEntry> catalogEntries = [
   switchRowEntry,
   checkboxRowEntry,
   chipEntry,
+  chipRowEntry,
   badgeEntry,
   listRowEntry,
   menuTileEntry,

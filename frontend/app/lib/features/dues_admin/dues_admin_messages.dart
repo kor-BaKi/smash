@@ -263,7 +263,7 @@ class DuesAdminMessages {
   static const checkLoading = '부원 목록을 불러오고 있어요';
   static const checkFailedTitle = '부원 목록을 불러오지 못했어요';
   static const refreshFailed = '새로 고치지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-  static const groupFilter = '조';
+  static const groupFilter = '조 고르기';
   static const allGroups = '전체';
   static const unconfirmedOnly = '송금 확인 안 된 사람만 보기';
   static const confirmedPill = '송금 확인';

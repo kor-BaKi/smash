@@ -164,6 +164,24 @@ final applicationsScreenEntry = ScreenEntry(
       overrides: _listOverrides(_ready(_items)),
     ),
     ScreenState(
+      '상태 숫자가 세 자리 (대기 128, 합격 100, 불합격 123)',
+      overrides: _listOverrides(
+        _ready([
+          for (var i = 1; i <= 351; i++)
+            _app(
+              i,
+              '지원자$i',
+              '${2026200000 + i}',
+              status: i <= 128
+                  ? ApplicationStatus.pending
+                  : i <= 228
+                  ? ApplicationStatus.accepted
+                  : ApplicationStatus.rejected,
+            ),
+        ]),
+      ),
+    ),
+    ScreenState(
       '합격 탭',
       overrides: _listOverrides(
         _ready(_items),

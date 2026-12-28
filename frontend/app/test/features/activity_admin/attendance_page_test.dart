@@ -18,6 +18,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import '../../support/fake_attendance_server.dart';
 import '../../support/fake_http.dart';
 import '../../support/screen_pump.dart';
+import '../../support/chip_row_checks.dart';
 
 /// 출석 현황 화면: 실제 routerProvider로 운영 탭에서 들어가 진짜 상태와 가짜 서버로 본다
 void main() {
@@ -110,6 +111,41 @@ void main() {
     expect(text('남은 횟수가 있는 부원 3명'), findsOneWidget);
     noShortfall();
     handle.dispose();
+  });
+
+  testWidgets('조가 많으면 한 줄로 놓이고, 밀어서 마지막 조를 고르면 그 조를 받고 칩이 보인다', (tester) async {
+    server.groups = [
+      for (final (i, day) in ['월', '화', '수', '목', '금'].indexed)
+        for (final (j, time) in ['1-3시', '3-5시'].indexed)
+          {
+            'id': i * 2 + j + 1,
+            'label': '$day $time',
+            'dayOfWeek': const ['MON', 'TUE', 'WED', 'THU', 'FRI'][i],
+            'timeSlot': 'S${j + 1}',
+          },
+    ];
+    await open(tester);
+    final chips = find.byType(SmashChip);
+    expect(chips, findsNWidgets(10));
+    expect({
+      for (final e in chips.evaluate())
+        tester.getRect(find.byWidget(e.widget)).top,
+    }, hasLength(1));
+    expect(find.byKey(SmashChipRow.moreAfterKey), findsOneWidget);
+    await tester.drag(chips.first, const Offset(-3000, 0));
+    await tester.pumpAndSettle();
+    server.calls.clear();
+    await tester.tap(find.widgetWithText(SmashChip, '금 3-5시'));
+    await tester.pumpAndSettle();
+    expect(server.calls.single, contains('groupId: 10'));
+    expect(
+      tester
+          .widgetList<SmashChip>(chips)
+          .where((c) => c.selected)
+          .map((c) => c.label),
+      ['금 3-5시'],
+    );
+    expect(expectChipRowsFit(tester, 390), 1);
   });
 
   testWidgets('이전 기간으로 가면 끝난 기간이라 미달을 표시하고, 다음으로 돌아온다', (tester) async {

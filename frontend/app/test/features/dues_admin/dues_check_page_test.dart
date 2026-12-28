@@ -26,6 +26,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/chip_row_checks.dart';
 import '../../support/screen_pump.dart';
 import 'dues_admin_provider_test.dart' show timeout;
 
@@ -79,6 +80,12 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  /// 조 칩 줄에서 고른 칩
+  String chosen(WidgetTester t) => t
+      .widgetList<SmashChip>(find.byType(SmashChip))
+      .singleWhere((c) => c.selected)
+      .label;
 
   Finder rowOf(String name) =>
       find.ancestor(of: find.text(name), matching: find.byType(DuesMemberRow));
@@ -222,16 +229,32 @@ void main() {
       );
       expect(find.text('5명 × 13,000원 = 65,000원'), findsOneWidget);
       expect(find.text('예상 8명, 104,000원'), findsOneWidget);
-      await tap(t, find.bySemanticsLabel('조, 월 1-3시'));
+      expect(chosen(t), '월 1-3시');
       for (final g in fakeDuesAccounts()) {
-        expect(find.text(g.groupLabel), findsWidgets);
+        expect(find.widgetWithText(SmashChip, g.groupLabel), findsOneWidget);
       }
-      await tap(t, find.text(M.allGroups));
+      await tap(t, find.widgetWithText(SmashChip, M.allGroups));
+      expect(chosen(t), M.allGroups);
       expect(storage.saved, (groupId: null));
       expect(find.text('45명, 합계 585,000원'), findsOneWidget);
       expect(find.text('예상 80명, 1,040,000원'), findsOneWidget);
       expect(find.textContaining('×'), findsNothing);
       expect(find.text('00000046, 수 3-5시'), findsOneWidget);
+    });
+
+    testWidgets('줄을 밀어 마지막 조를 고르면 기억하고, 다시 열면 그 조가 보이는 자리에 있다', (t) async {
+      final storage = FakeDuesFilterStorage();
+      final last = fakeDuesAccounts().last;
+      await open(t, FakeDuesAdminRemote(), check(), storage: storage);
+      await t.drag(find.byType(SmashChip).first, const Offset(-3000, 0));
+      await t.pumpAndSettle();
+      await tap(t, find.widgetWithText(SmashChip, last.groupLabel));
+      expect(chosen(t), last.groupLabel);
+      expect(storage.saved, (groupId: last.groupId));
+      await t.pumpWidget(const SizedBox());
+      await open(t, FakeDuesAdminRemote(), check(), storage: storage);
+      expect(chosen(t), last.groupLabel);
+      expectChipRowsFit(t, 402);
     });
 
     testWidgets('송금 확인 안 된 사람만 보기: 남은 사람이 없으면 알린다', (t) async {
@@ -359,13 +382,13 @@ void main() {
         t,
         find.bySemanticsLabel('수 3-5시, 8명 중 4명 체크, 예상 104,000원 중 52,000원'),
       );
-      expect(find.bySemanticsLabel('조, 수 3-5시'), findsOneWidget);
+      expect(chosen(t), '수 3-5시');
     });
 
     testWidgets('납부 확인하기는 조를 정하지 않고 연다 (내 조)', (t) async {
       await open(t, FakeDuesAdminRemote(), const DuesRoundPage(roundId: 2));
       await tap(t, button(M.openCheck));
-      expect(find.bySemanticsLabel('조, 월 1-3시'), findsOneWidget);
+      expect(chosen(t), '월 1-3시');
     });
   });
 

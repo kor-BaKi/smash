@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/chip_row_checks.dart';
 import '../../support/screen_pump.dart';
 
 /// 회비 관리 갤러리의 모든 상태를 폭 320/360/390 × 글자 1.0/2.0 × 아래 안전 영역 0/34로 검증한다 (입력 화면과 시트는 키보드가 올라온 경우도).
@@ -28,7 +29,7 @@ Future<void> main() async {
   ];
 
   test('검사할 상태가 모두 있고 이름이 겹치지 않는다', () {
-    expect(entries.map((e) => e.states.length), [5, 9, 24, 12, 15]);
+    expect(entries.map((e) => e.states.length), [5, 9, 24, 12, 16]);
     for (final e in entries) {
       expect(e.states.map((s) => s.label).toSet().length, e.states.length);
     }
@@ -70,10 +71,12 @@ Future<void> main() async {
                 }
                 if (!animates) await tester.pumpAndSettle();
                 expect(tester.takeException(), isNull);
+                final chipRows = expectChipRowsFit(tester, width);
+                if (state.label.startsWith('조 고르기')) expect(chipRows, 1);
 
                 for (final element in find.byType(RichText).evaluate()) {
                   final box = element.renderObject;
-                  if (box is! RenderParagraph) continue;
+                  if (box is! RenderParagraph || inChipRow(element)) continue;
                   final rect = box.localToGlobal(Offset.zero) & box.size;
                   expect(
                     rect.left,
@@ -103,6 +106,7 @@ Future<void> main() async {
                 for (final e in find.byType(SmashPressable).evaluate()) {
                   final rect = tester.getRect(find.byWidget(e.widget));
                   expect(rect.height, greaterThanOrEqualTo(43.5));
+                  if (inChipRow(e)) continue;
                   expect(rect.left, greaterThanOrEqualTo(-0.5));
                   expect(rect.right, lessThanOrEqualTo(width + 0.5));
                 }

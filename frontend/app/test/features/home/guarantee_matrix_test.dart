@@ -4,10 +4,12 @@ import 'package:app/dev/screens/home_sheets_states.dart';
 import 'package:app/dev/screens/schedule_calendar_states.dart';
 import 'package:app/dev/screens/screen_conditions.dart';
 import 'package:app/dev/screens/screen_entry.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/chip_row_checks.dart';
 import '../../support/screen_pump.dart';
 
 /// 보장 기간을 보여 주는 화면(일정 요약, 이월 시트, 출석 현황)의 상태를 폭 320/360/390 × 글자 1.0/2.0 × 아래 안전 영역 0/34로 검증한다.
@@ -26,7 +28,7 @@ Future<void> main() async {
   ];
 
   test('검사할 상태가 모두 있고 이름이 겹치지 않는다', () {
-    expect(cases.length, 8 + 13 + 16);
+    expect(cases.length, 8 + 13 + 18);
     expect(cases.map((c) => c.$2.label).toSet().length, cases.length);
   });
 
@@ -54,10 +56,21 @@ Future<void> main() async {
             if (!animates) await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
 
+            if (state.label.startsWith('조 고르기')) {
+              // 큰 글자에서는 칩 줄이 화면 아래에 있어서 스크롤해야 만들어진다
+              await tester.scrollUntilVisible(
+                find.byWidgetPredicate((w) => w is SmashChipRow),
+                100,
+                scrollable: find.byType(Scrollable).first,
+              );
+              await tester.pumpAndSettle();
+              expect(expectChipRowsFit(tester, width), 1);
+            }
+
             final calendar = find.byType(SmashCalendar);
-            for (final element in find.byType(SmashLabel).evaluate()) {
+            for (final element in find.byType(RichText).evaluate()) {
               final box = element.renderObject;
-              if (box is! RenderParagraph) continue;
+              if (box is! RenderParagraph || inChipRow(element)) continue;
               final text = box.text.toPlainText();
               final rect = box.localToGlobal(Offset.zero) & box.size;
               expect(rect.left, greaterThanOrEqualTo(-0.5), reason: text);
@@ -79,6 +92,7 @@ Future<void> main() async {
             for (final e in find.byType(SmashPressable).evaluate()) {
               final rect = tester.getRect(find.byWidget(e.widget));
               expect(rect.height, greaterThanOrEqualTo(43.5));
+              if (inChipRow(e)) continue;
               expect(rect.left, greaterThanOrEqualTo(-0.5));
               expect(rect.right, lessThanOrEqualTo(width + 0.5));
             }

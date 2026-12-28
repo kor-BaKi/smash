@@ -513,6 +513,18 @@ final _groups = [
   GroupItem(id: 3, label: '목 3-5시', dayOfWeek: 'THU', timeSlot: 'S2'),
 ];
 
+/// 월~금 x 1-3시/3-5시: 한 줄에 다 들어가지 않아 옆으로 밀어 고른다
+final _manyGroups = [
+  for (final (i, day) in ['월', '화', '수', '목', '금'].indexed)
+    for (final (j, time) in ['1-3시', '3-5시'].indexed)
+      GroupItem(
+        id: i * 2 + j + 1,
+        label: '$day $time',
+        dayOfWeek: const ['MON', 'TUE', 'WED', 'THU', 'FRI'][i],
+        timeSlot: 'S${j + 1}',
+      ),
+];
+
 GuaranteePeriod _attPeriod({bool ended = false}) => ended
     ? GuaranteePeriod(
         start: DateTime(2026, 11, 1),
@@ -535,9 +547,10 @@ GroupAttendance _att({
   bool ended = false,
   int guaranteed = 3,
   bool full = false,
+  String label = '목 1-3시',
 }) => GroupAttendance(
   groupId: 2,
-  groupLabel: '목 1-3시',
+  groupLabel: label,
   guaranteedCount: guaranteed,
   period: _attPeriod(ended: ended),
   members: [
@@ -568,14 +581,16 @@ AttendanceViewState _attState({
   Section<GroupAttendance>? groupSection,
   Section<List<ShortfallMember>>? shortfall,
   Section<List<OtherGroupMember>>? other,
+  List<GroupItem>? groups,
+  int selected = 2,
 }) => AttendanceViewState(
   phase: LoadStatus.ready,
   today: DateTime(2026, 12, 10),
   date: ended ? DateTime(2026, 11, 30) : DateTime(2026, 12, 10),
   period: _attPeriod(ended: ended),
   moving: moving,
-  groups: _groups,
-  selectedGroupId: 2,
+  groups: groups ?? _groups,
+  selectedGroupId: selected,
   group: groupSection ?? Section.ready(att ?? _att(ended: ended)),
   shortfall:
       shortfall ??
@@ -626,6 +641,20 @@ final attendanceScreenEntry = ScreenEntry(
     ScreenState(
       '조별: 진행 중 (미달이라고 하지 않음)',
       overrides: _attOverrides(_attState()),
+    ),
+    ScreenState(
+      '조 고르기: 조 10개, 가운데 조',
+      overrides: _attOverrides(_attState(groups: _manyGroups, selected: 7)),
+    ),
+    ScreenState(
+      '조 고르기: 조 10개, 마지막 조',
+      overrides: _attOverrides(
+        _attState(
+          groups: _manyGroups,
+          selected: 10,
+          att: _att(label: '금 3-5시'),
+        ),
+      ),
     ),
     ScreenState(
       '조별: 끝난 기간 (미달 표시)',

@@ -10,10 +10,18 @@ import 'smash_label.dart';
 import 'smash_pressable.dart';
 
 class SmashSegment<T> {
-  const SmashSegment({required this.value, required this.label, this.enabled = true});
+  const SmashSegment({
+    required this.value,
+    required this.label,
+    this.semanticLabel,
+    this.enabled = true,
+  });
 
   final T value;
   final String label;
+
+  /// 스크린리더가 [label] 대신 읽을 말 (보이는 글자를 줄였을 때: "대기 3" → "처리 대기 3건")
+  final String? semanticLabel;
   final bool enabled;
 }
 
@@ -28,6 +36,8 @@ class SmashSegment<T> {
 /// - 스크린리더는 라벨 원문에 "N개 중 M번째"를 덧붙여 읽는다. 가로든 세로든 목록 순서로 정해지고 화면 위치에 의존하지 않는다.
 ///   선택 여부는 위치가 아니라 선택 상태(`selected`)와 체크 아이콘, 굵은 글자로 표시한다
 /// - 선택된 조각을 다시 눌러도 [onChanged]는 불리지 않는다
+/// - **[compact]**: 짧은 이름에 숫자가 붙는 세 칸("불합격 123")을 좁은 폭에서도 한 줄로 두는 모양. 체크 아이콘 대신
+///   테두리와 굵은 글자로 선택을 구분하고 좌우 여백을 줄인다. 라벨이 두 줄이 되느니 세로로 쌓는다
 class SmashSegmentedControl<T> extends StatelessWidget {
   const SmashSegmentedControl({
     super.key,
@@ -35,6 +45,7 @@ class SmashSegmentedControl<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.semanticLabel,
+    this.compact = false,
   });
 
   final List<SmashSegment<T>> segments;
@@ -45,6 +56,9 @@ class SmashSegmentedControl<T> extends StatelessWidget {
 
   /// 이 선택 그룹이 무엇을 고르는 것인지 (스크린리더가 먼저 읽는다)
   final String? semanticLabel;
+
+  /// 체크 아이콘 없는 좁은 모양 (클래스 문서)
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -73,23 +87,30 @@ class SmashSegmentedControl<T> extends StatelessWidget {
   }
 
   static const double _checkWidth = 18 + SmashSpacing.xs;
-  static const double _segmentPadding = SmashSpacing.sm * 2;
+
+  double get _sidePadding => compact ? 2 : SmashSpacing.sm;
 
   /// 모든 조각이 "선택된 모습"(체크 아이콘 + 굵은 글자)일 때 필요한 칸 폭의 최대값.
   /// 선택이 바뀌어도 열 수가 바뀌지 않게 이 값을 칸 폭의 하한으로 쓴다.
-  /// 글자 폭은 화면에 그리는 글자([SmashLabel]이 그리는 문자열)와 같은 기준으로 잰다 (가장 긴 낱말)
+  /// 글자 폭은 화면에 그리는 글자([SmashLabel]이 그리는 문자열)와 같은 기준으로 잰다 (가장 긴 낱말. [compact]는 라벨 전체)
   double _selectedCellWidth(BuildContext context) {
     var widest = 0.0;
     for (final segment in segments) {
       final painter = TextPainter(
-        text: TextSpan(text: noCharBreak(segment.label), style: SmashText.bodyStrong),
+        text: TextSpan(
+          text: noCharBreak(segment.label),
+          style: SmashText.bodyStrong,
+        ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
       )..layout();
-      widest = widest < painter.minIntrinsicWidth ? painter.minIntrinsicWidth : widest;
+      final need = compact
+          ? painter.maxIntrinsicWidth.ceilToDouble()
+          : painter.minIntrinsicWidth;
+      widest = widest < need ? need : widest;
       painter.dispose();
     }
-    return widest + _checkWidth + _segmentPadding;
+    return widest + (compact ? 0 : _checkWidth) + _sidePadding * 2;
   }
 
   Widget _buildSegment(SmashSegment<T> segment, int index) {
@@ -107,18 +128,21 @@ class SmashSegmentedControl<T> extends StatelessWidget {
               }
             : null,
         borderRadius: SmashRadius.circular(SmashRadius.sm),
-        minSize: const Size(SmashSpacing.minTouchTarget, SmashSpacing.minTouchTarget),
+        minSize: const Size(
+          SmashSpacing.minTouchTarget,
+          SmashSpacing.minTouchTarget,
+        ),
         builder: (context, states) {
           final disabled = states.contains(WidgetState.disabled);
           final pressed = states.contains(WidgetState.pressed);
           final foreground = disabled
               ? SmashColors.textDisabled
               : isSelected
-                  ? SmashColors.brand
-                  : SmashColors.text;
+              ? SmashColors.brand
+              : SmashColors.text;
           return Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: SmashSpacing.sm,
+            padding: EdgeInsets.symmetric(
+              horizontal: _sidePadding,
               vertical: SmashSpacing.sm,
             ),
             alignment: Alignment.center,
@@ -126,23 +150,26 @@ class SmashSegmentedControl<T> extends StatelessWidget {
               color: isSelected
                   ? SmashColors.brandTint
                   : pressed
-                      ? SmashColors.background
-                      : Colors.transparent,
+                  ? SmashColors.background
+                  : Colors.transparent,
               borderRadius: SmashRadius.circular(SmashRadius.sm),
               border: states.contains(WidgetState.focused)
                   ? Border.all(color: SmashColors.brand, width: 2)
+                  : compact && isSelected
+                  ? Border.all(color: SmashColors.brand)
                   : null,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isSelected) ...[
+                if (isSelected && !compact) ...[
                   Icon(Icons.check, size: 18, color: foreground),
                   const SizedBox(width: SmashSpacing.xs),
                 ],
                 Flexible(
                   child: SmashLabel(
                     segment.label,
+                    semanticsLabel: segment.semanticLabel,
                     textAlign: TextAlign.center,
                     style: (isSelected ? SmashText.bodyStrong : SmashText.body)
                         .copyWith(color: foreground),

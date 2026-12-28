@@ -533,6 +533,13 @@ final duesCheckScreenEntry = ScreenEntry(
       ),
     ),
     ScreenState(
+      '조 고르기: 마지막 조',
+      overrides: _o(
+        remote: FakeDuesAdminRemote(members: 100, checked: 45),
+        scene: _check(groupId: 10),
+      ),
+    ),
+    ScreenState(
       '부원이 없는 조',
       overrides: _o(
         remote: FakeDuesAdminRemote(members: 9),

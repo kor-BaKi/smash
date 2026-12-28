@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import '../../support/typing.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/dev/screens/fake_applications.dart';
@@ -109,11 +111,11 @@ void main() {
       find.descendant(of: find.byType(SmashSheetFrame), matching: f);
 
   group('목록', () {
-    testWidgets('상태 칩에 전체 수가 보이고 처리 대기 요약에 이미 부원 수가 보인다', (tester) async {
+    testWidgets('상태 전환에 전체 수가 보이고 처리 대기 요약에 이미 부원 수가 보인다', (tester) async {
       await openList(tester, listState(items()));
-      expect(find.widgetWithText(SmashChip, '처리 대기 7'), findsOneWidget);
-      expect(find.widgetWithText(SmashChip, '합격 1'), findsOneWidget);
-      expect(find.widgetWithText(SmashChip, '불합격 1'), findsOneWidget);
+      expect(find.text('대기 7'), findsOneWidget);
+      expect(find.text('합격 1'), findsOneWidget);
+      expect(find.text('불합격 1'), findsOneWidget);
       expect(find.text('처리 대기 7명'), findsWidgets);
       expect(find.text('이미 부원인 지원서 2명이 들어 있어요.'), findsOneWidget);
     });
@@ -122,7 +124,7 @@ void main() {
       await openList(tester, listState(items()));
       expect(find.text('이미 부원이에요'), findsNWidgets(2));
       expect(find.byIcon(Icons.how_to_reg_outlined), findsNWidgets(2));
-      await tester.tap(find.widgetWithText(SmashChip, '합격 1'));
+      await tester.tap(find.text('합격 1'));
       await tester.pumpAndSettle();
       expect(find.text('강민준'), findsOneWidget);
       expect(
@@ -132,16 +134,43 @@ void main() {
       );
     });
 
+    testWidgets('상태 전환은 한 줄 세 칸이고 스크린리더는 "처리 대기 7건"처럼 읽는다', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openList(tester, listState(items()));
+      final tops = {
+        for (final t in ['대기 7', '합격 1', '불합격 1'])
+          tester.getCenter(find.text(t)).dy,
+      };
+      expect(tops, hasLength(1));
+      for (final (label, selected) in [
+        ('처리 대기 7건', true),
+        ('합격 1건', false),
+        ('불합격 1건', false),
+      ]) {
+        final data = tester
+            .getSemantics(find.bySemanticsLabel(label))
+            .getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue, reason: label);
+        expect(
+          data.flagsCollection.isSelected,
+          selected ? Tristate.isTrue : Tristate.isFalse,
+          reason: label,
+        );
+      }
+      expect(find.bySemanticsLabel('대기 7'), findsNothing);
+      handle.dispose();
+    });
+
     testWidgets('카드에는 연락처가 보이지 않는다 (학번과 학과만)', (tester) async {
       await openList(tester, listState(items()));
       expect(find.textContaining('010-'), findsNothing);
       expect(find.textContaining('202610001'), findsWidgets);
     });
 
-    testWidgets('상태 칩으로 합격과 불합격 목록을 본다', (tester) async {
+    testWidgets('상태 전환으로 합격과 불합격 목록을 본다', (tester) async {
       await openList(tester, listState(items()));
       expect(find.text('김서연'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SmashChip, '불합격 1'));
+      await tester.tap(find.text('불합격 1'));
       await tester.pumpAndSettle();
       expect(find.text('임수아'), findsOneWidget);
       expect(find.text('김서연'), findsNothing);

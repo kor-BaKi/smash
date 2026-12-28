@@ -10,6 +10,7 @@ export 'smash_button.dart';
 export 'smash_calendar.dart';
 export 'smash_checkbox_row.dart';
 export 'smash_chip.dart';
+export 'smash_chip_row.dart';
 export 'smash_date_field.dart';
 export 'smash_date_picker.dart';
 export 'smash_date_time_field.dart';

@@ -109,38 +109,36 @@ class _MembersPageState extends ConsumerState<MembersPage>
     return _filter;
   }
 
-  Widget _filterChips(MembersState state, MemberFilter current) {
-    Widget chip(String label, MemberFilter f, IconData icon) => Padding(
-      padding: const EdgeInsets.only(right: SmashSpacing.sm),
-      child: SmashChip(
-        label: label,
-        icon: icon,
-        selected: current == f,
-        onPressed: () => setState(() => _filter = f),
-      ),
-    );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: SmashSpacing.md),
-      child: Row(
-        children: [
-          chip('전체', const MemberFilter.all(), Icons.people_outline),
-          chip(
-            '임원',
-            const MemberFilter.admin(),
-            Icons.admin_panel_settings_outlined,
+  Widget _filterChips(MembersState state, MemberFilter current) =>
+      SmashChipRow<MemberFilter>(
+        semanticLabel: '부원 골라 보기',
+        padding: const EdgeInsets.symmetric(horizontal: SmashSpacing.md),
+        selected: current,
+        onChanged: (f) => setState(() => _filter = f),
+        options: [
+          const SmashChipOption(
+            value: MemberFilter.all(),
+            label: '전체',
+            icon: Icons.people_outline,
+          ),
+          const SmashChipOption(
+            value: MemberFilter.admin(),
+            label: '임원',
+            icon: Icons.admin_panel_settings_outlined,
           ),
           for (final g in state.groups)
-            chip(g.label, MemberFilter.group(g.id), Icons.groups_outlined),
-          chip(
-            '미배정',
-            const MemberFilter.unassigned(),
-            Icons.warning_amber_outlined,
+            SmashChipOption(
+              value: MemberFilter.group(g.id),
+              label: g.label,
+              icon: Icons.groups_outlined,
+            ),
+          const SmashChipOption(
+            value: MemberFilter.unassigned(),
+            label: '미배정',
+            icon: Icons.warning_amber_outlined,
           ),
         ],
-      ),
-    );
-  }
+      );
 
   Widget _summary(MembersState state, int shown, bool narrowed) {
     final total = state.activeMembers.length;

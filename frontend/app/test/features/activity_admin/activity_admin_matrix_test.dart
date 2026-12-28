@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import '../../support/chip_row_checks.dart';
 import '../../support/screen_pump.dart';
 
 /// 날짜별 활동 관리, 활동 사진, 사진 크게 보기, 출석 현황 갤러리의 모든 상태를 폭 320/360/390 × 글자 1.0/2.0으로 검증한다
@@ -72,9 +73,9 @@ void main() {
             if (!animates) await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
 
-            for (final element in find.byType(SmashLabel).evaluate()) {
+            for (final element in find.byType(RichText).evaluate()) {
               final box = element.renderObject;
-              if (box is! RenderParagraph) continue;
+              if (box is! RenderParagraph || inChipRow(element)) continue;
               final left = box.localToGlobal(Offset.zero).dx;
               expect(
                 left,
@@ -92,6 +93,7 @@ void main() {
               final rect = tester.getRect(find.byWidget(e.widget));
               // 호차 안의 사람 칩은 44, 나머지는 48 이상이다
               expect(rect.height, greaterThanOrEqualTo(43.5));
+              if (inChipRow(e)) continue;
               expect(rect.left, greaterThanOrEqualTo(-0.5));
               expect(rect.right, lessThanOrEqualTo(width + 0.5));
             }

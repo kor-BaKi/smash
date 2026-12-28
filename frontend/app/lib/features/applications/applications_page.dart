@@ -41,12 +41,12 @@ class ApplicationsPreset {
 
 /// 운영 탭의 "지원서 관리": 지원서를 상태별로 보고, 열어서 처리하고, 전체 합격과 엑셀 내보내기를 한다.
 ///
-/// - 위쪽에 지원 접수 열기/마감, 처리 대기 수와 전체 합격 입구를 두고, 그 아래에 검색(이름이나 학번)과 상태 칩(처리 대기, 합격, 불합격)과 목록이 있다.
-///   칩의 숫자는 검색과 상관없이 전체 수이다 (처리 대기 수가 항상 한눈에 보인다)
+/// - 위쪽에 지원 접수 열기/마감, 처리 대기 수와 전체 합격 입구를 두고, 그 아래에 검색(이름이나 학번)과 상태 전환(처리 대기, 합격, 불합격)과 목록이 있다.
+///   전환의 숫자는 검색과 상관없이 전체 수이다 (처리 대기 수가 항상 한눈에 보인다)
 /// - 카드: 이름, 상태(아이콘과 글자), 처리 대기인데 이미 부원이면 "이미 부원이에요", 학번과 학과, 지원한 날. 연락처는 목록에 보이지 않는다
 /// - 전체 합격은 확인 시트에서 "N명이 합격하고, M명은 이미 부원이라 건너뛰어요"를 알리고 확인을 받은 뒤에만 보낸다. 되돌릴 수 없어서 실행 중에는 다시 누를 수 없고,
 ///   실패하면 서버의 현재 목록을 받아 실제 상태를 보여 준다. 합격시킬 지원서가 없으면 누를 수 없고 이유가 보인다
-/// - 열 때, 앱으로 돌아올 때, 당겨서 새로고침할 때 서버 값을 받는다 (검색어와 고른 칩은 그대로)
+/// - 열 때, 앱으로 돌아올 때, 당겨서 새로고침할 때 서버 값을 받는다 (검색어와 고른 상태는 그대로)
 /// - 입력창은 검색 하나뿐이고 잃을 작업이 아니라서 나가기 보호는 쓰지 않는다
 class ApplicationsPage extends ConsumerStatefulWidget {
   const ApplicationsPage({super.key, this.preset});
@@ -337,17 +337,20 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
     );
   }
 
+  /// 상태 전환 세 칸. 좁은 폭에서도 한 줄이도록 "처리 대기"만 "대기"로 줄여 보이고, 읽을 때는 "처리 대기 3건"이다
   Widget _filters(ApplicationsState state) {
-    return Wrap(
-      spacing: SmashSpacing.sm,
-      runSpacing: SmashSpacing.sm,
-      children: [
+    return SmashSegmentedControl<ApplicationStatus>(
+      compact: true,
+      semanticLabel: '지원서 상태',
+      selected: _filter,
+      onChanged: (s) => setState(() => _filter = s),
+      segments: [
         for (final s in ApplicationStatus.values)
-          SmashChip(
-            label: '${s.label} ${state.countOf(s)}',
-            icon: ApplicationStatusPill.iconOf(s),
-            selected: _filter == s,
-            onPressed: () => setState(() => _filter = s),
+          SmashSegment(
+            value: s,
+            label:
+                '${s == ApplicationStatus.pending ? '대기' : s.label} ${state.countOf(s)}',
+            semanticLabel: '${s.label} ${state.countOf(s)}건',
           ),
       ],
     );

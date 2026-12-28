@@ -8,7 +8,8 @@ import 'catalog_state_host.dart';
 class _FieldHost extends StatefulWidget {
   const _FieldHost({required this.builder, this.initialText = ''});
 
-  final Widget Function(BuildContext context, TextEditingController controller) builder;
+  final Widget Function(BuildContext context, TextEditingController controller)
+  builder;
   final String initialText;
 
   @override
@@ -16,8 +17,9 @@ class _FieldHost extends StatefulWidget {
 }
 
 class _FieldHostState extends State<_FieldHost> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initialText);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialText,
+  );
 
   @override
   void dispose() {
@@ -34,8 +36,7 @@ class _FieldHostState extends State<_FieldHost> {
 Widget _field(
   Widget Function(BuildContext, TextEditingController) builder, {
   String text = '',
-}) =>
-    _FieldHost(initialText: text, builder: builder);
+}) => _FieldHost(initialText: text, builder: builder);
 
 final textFieldEntry = CatalogEntry(
   name: 'SmashTextField',
@@ -43,7 +44,10 @@ final textFieldEntry = CatalogEntry(
   states: [
     CatalogState(
       '기본 (힌트)',
-      (_) => _field((_, c) => SmashTextField(label: '학번', hint: '예: 20250001', controller: c)),
+      (_) => _field(
+        (_, c) =>
+            SmashTextField(label: '학번', hint: '예: 20250001', controller: c),
+      ),
     ),
     CatalogState(
       '입력됨',
@@ -55,13 +59,18 @@ final textFieldEntry = CatalogEntry(
     CatalogState(
       '도움말',
       (_) => _field(
-        (_, c) => SmashTextField(label: '학번', helper: '숫자만 입력해 주세요', controller: c),
+        (_, c) =>
+            SmashTextField(label: '학번', helper: '숫자만 입력해 주세요', controller: c),
       ),
     ),
     CatalogState(
       '에러',
       (_) => _field(
-        (_, c) => SmashTextField(label: '학번', errorText: '등록되지 않은 학번이에요', controller: c),
+        (_, c) => SmashTextField(
+          label: '학번',
+          errorText: '등록되지 않은 학번이에요',
+          controller: c,
+        ),
         text: '20259999',
       ),
     ),
@@ -134,7 +143,8 @@ final passwordFieldEntry = CatalogEntry(
     CatalogState(
       '비활성',
       (_) => _field(
-        (_, c) => SmashPasswordField(label: '비밀번호', enabled: false, controller: c),
+        (_, c) =>
+            SmashPasswordField(label: '비밀번호', enabled: false, controller: c),
         text: 'abc12345',
       ),
     ),
@@ -158,6 +168,19 @@ Widget _segmented({
     onChanged: disabled ? null : (_) {},
   );
 }
+
+/// 체크 아이콘 없이 테두리와 굵은 글자로 고른 칸을 구분하는 좁은 모양
+Widget _counts() => SmashSegmentedControl<int>(
+  compact: true,
+  semanticLabel: '지원서 상태',
+  segments: const [
+    SmashSegment(value: 0, label: '대기 128', semanticLabel: '처리 대기 128건'),
+    SmashSegment(value: 1, label: '합격 100', semanticLabel: '합격 100건'),
+    SmashSegment(value: 2, label: '불합격 123', semanticLabel: '불합격 123건'),
+  ],
+  selected: 2,
+  onChanged: (_) {},
+);
 
 final segmentedEntry = CatalogEntry(
   name: 'SmashSegmentedControl',
@@ -197,18 +220,31 @@ final segmentedEntry = CatalogEntry(
       ),
     ),
     CatalogState(
+      '좁은 모양 (숫자가 붙는 세 칸, 폭 288)',
+      (_) => _fixedWidth(_counts(), width: 288, textScale: 1.0),
+    ),
+    CatalogState(
+      '좁은 모양이 세로로 쌓임 (폭 288, 글자 2.0배)',
+      (_) => _fixedWidth(_counts(), width: 288, textScale: 2.0),
+    ),
+    CatalogState(
       '2×2 전환 (조각 4개, 폭 320, 글자 2.0배)',
       (_) => _fixedWidth(_attendanceFour(), width: 320, textScale: 2.0),
     ),
     CatalogState(
       '세로 전환 (조각 4개, 긴 낱말, 폭 320, 글자 2.0배)',
-      (_) => _fixedWidth(_attendanceFour(labels: _longWords), width: 320, textScale: 2.0),
+      (_) => _fixedWidth(
+        _attendanceFour(labels: _longWords),
+        width: 320,
+        textScale: 2.0,
+      ),
     ),
     CatalogState(
       '폭 슬라이더로 줄여 보기 (직접 눌러 보기)',
       (_) => CatalogStateHost<({double width, int selected})>(
         initial: (width: 360, selected: 1),
-        describe: (value) => '폭 ${value.width.round()}, 선택 ${_longWords[value.selected]}',
+        describe: (value) =>
+            '폭 ${value.width.round()}, 선택 ${_longWords[value.selected]}',
         builder: (context, value, onChanged) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -218,7 +254,8 @@ final segmentedEntry = CatalogEntry(
               divisions: 20,
               value: value.width,
               label: '${value.width.round()}',
-              onChanged: (width) => onChanged((width: width, selected: value.selected)),
+              onChanged: (width) =>
+                  onChanged((width: width, selected: value.selected)),
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -227,7 +264,8 @@ final segmentedEntry = CatalogEntry(
                 child: _attendanceFour(
                   labels: _longWords,
                   selected: value.selected,
-                  onChanged: (selected) => onChanged((width: value.width, selected: selected)),
+                  onChanged: (selected) =>
+                      onChanged((width: value.width, selected: selected)),
                 ),
               ),
             ),
@@ -248,17 +286,26 @@ Widget _attendanceFour({
 }) {
   return SmashSegmentedControl<int>(
     semanticLabel: '참석 구분',
-    segments: [for (var i = 0; i < labels.length; i++) SmashSegment(value: i, label: labels[i])],
+    segments: [
+      for (var i = 0; i < labels.length; i++)
+        SmashSegment(value: i, label: labels[i]),
+    ],
     selected: selected,
     onChanged: onChanged ?? (_) {},
   );
 }
 
 /// 폭과 글자 배율을 정해서 보여준다 (블록의 글자 배율과 상관없이 같은 모습)
-Widget _fixedWidth(Widget child, {required double width, required double textScale}) {
+Widget _fixedWidth(
+  Widget child, {
+  required double width,
+  required double textScale,
+}) {
   return Builder(
     builder: (context) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(textScale)),
       child: Align(
         alignment: Alignment.centerLeft,
         child: SizedBox(width: width, child: child),
@@ -273,22 +320,10 @@ final switchRowEntry = CatalogEntry(
   name: 'SmashSwitchRow',
   description: '줄 어디를 눌러도 바뀐다. 높이 56 이상. 라벨, 설명, 켜짐 여부를 한 번에 읽는다.',
   states: [
-    const CatalogState(
-      '꺼짐',
-      _switchOff,
-    ),
-    const CatalogState(
-      '켜짐',
-      _switchOn,
-    ),
-    const CatalogState(
-      '설명 포함',
-      _switchWithDescription,
-    ),
-    const CatalogState(
-      '비활성',
-      _switchDisabled,
-    ),
+    const CatalogState('꺼짐', _switchOff),
+    const CatalogState('켜짐', _switchOn),
+    const CatalogState('설명 포함', _switchWithDescription),
+    const CatalogState('비활성', _switchDisabled),
     CatalogState(
       interactiveStateLabel,
       (_) => CatalogStateHost<bool>(
@@ -310,11 +345,11 @@ Widget _switchOff(BuildContext context) =>
 Widget _switchOn(BuildContext context) =>
     const SmashSwitchRow(label: '투표 알림', value: true, onChanged: _noop);
 Widget _switchWithDescription(BuildContext context) => const SmashSwitchRow(
-      label: '정산 알림',
-      description: '택시비 정산 요청이 오면 알려드려요',
-      value: true,
-      onChanged: _noop,
-    );
+  label: '정산 알림',
+  description: '택시비 정산 요청이 오면 알려드려요',
+  value: true,
+  onChanged: _noop,
+);
 Widget _switchDisabled(BuildContext context) =>
     const SmashSwitchRow(label: '활동 알림', value: true, onChanged: null);
 
@@ -342,15 +377,24 @@ final checkboxRowEntry = CatalogEntry(
   ],
 );
 
-Widget _checkOff(BuildContext context) =>
-    const SmashCheckboxRow(label: '개인정보 처리방침에 동의해요', value: false, onChanged: _noop);
-Widget _checkOn(BuildContext context) =>
-    const SmashCheckboxRow(label: '개인정보 처리방침에 동의해요', value: true, onChanged: _noop);
+Widget _checkOff(BuildContext context) => const SmashCheckboxRow(
+  label: '개인정보 처리방침에 동의해요',
+  value: false,
+  onChanged: _noop,
+);
+Widget _checkOn(BuildContext context) => const SmashCheckboxRow(
+  label: '개인정보 처리방침에 동의해요',
+  value: true,
+  onChanged: _noop,
+);
 Widget _checkWithDescription(BuildContext context) => const SmashCheckboxRow(
-      label: '개인정보 처리방침에 동의해요',
-      description: '가입을 위해 꼭 필요해요',
-      value: false,
-      onChanged: _noop,
-    );
-Widget _checkDisabled(BuildContext context) =>
-    const SmashCheckboxRow(label: '개인정보 처리방침에 동의해요', value: true, onChanged: null);
+  label: '개인정보 처리방침에 동의해요',
+  description: '가입을 위해 꼭 필요해요',
+  value: false,
+  onChanged: _noop,
+);
+Widget _checkDisabled(BuildContext context) => const SmashCheckboxRow(
+  label: '개인정보 처리방침에 동의해요',
+  value: true,
+  onChanged: null,
+);
