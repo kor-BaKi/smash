@@ -13,6 +13,8 @@ public class OtherGroupResponse {
 
     private Long userId;
     private String name;
+    @com.fasterxml.jackson.annotation.JsonInclude // 값이 없어도 null로 내려준다
+    private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
     private int count;
     private List<ActivityInfo> activities;
     private PeriodView period; // date 경로에서만

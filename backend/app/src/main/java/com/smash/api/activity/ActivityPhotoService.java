@@ -1,5 +1,6 @@
 package com.smash.api.activity;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.activity.ActivityPhoto;
@@ -101,9 +102,10 @@ public class ActivityPhotoService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 활동입니다."));
 
+        DistinctNames names = DistinctNames.load(userRepository);
         return photoRepository.findByActivityOrderByCreatedAtAsc(activity)
                 .stream()
-                .map(photo -> ActivityPhotoResponse.of(photo, baseUrl))
+                .map(photo -> ActivityPhotoResponse.of(photo, baseUrl, names))
                 .toList();
     }
 

@@ -1,5 +1,6 @@
 package com.smash.api.application;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.domain.application.Application;
 import com.smash.domain.application.ApplicationAnswer;
 import com.smash.domain.application.ApplicationMemo;
@@ -41,7 +42,8 @@ public class ApplicationResponse {
             Application application,
             List<ApplicationAnswer> answers,
             List<ApplicationMemo> memos,
-            boolean alreadyMember) {
+            boolean alreadyMember,
+            DistinctNames names) {
         return ApplicationResponse.builder()
                 .id(application.getId())
                 .name(application.getName())
@@ -60,7 +62,7 @@ public class ApplicationResponse {
                                 .build())
                         .toList())
                 .memos(memos.stream()
-                        .map(MemoResponse::of)
+                        .map(memo -> MemoResponse.of(memo, names))
                         .toList())
                 .alreadyMember(alreadyMember)
                 .build();
@@ -87,13 +89,15 @@ public class ApplicationResponse {
     public static class MemoResponse {
         private Long id;
         private String adminName;
+        private String adminDistinctName; // 같은 이름이 있을 때만 (없으면 null)
         private String content;
         private String createdAt;
 
-        public static MemoResponse of(ApplicationMemo memo) {
+        public static MemoResponse of(ApplicationMemo memo, DistinctNames names) {
             return MemoResponse.builder()
                     .id(memo.getId())
                     .adminName(memo.getAdmin().getName())
+                    .adminDistinctName(names.of(memo.getAdmin()))
                     .content(memo.getContent())
                     .createdAt(memo.getCreatedAt().toString().substring(0, 16))
                     .build();

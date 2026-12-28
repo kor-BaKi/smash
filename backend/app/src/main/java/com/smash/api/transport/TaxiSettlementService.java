@@ -1,5 +1,6 @@
 package com.smash.api.transport;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
 import com.smash.api.fcm.PushDispatcher;
@@ -123,7 +124,7 @@ public class TaxiSettlementService {
             requestSettlementPush(settlement.getId(), activityId, groupId, riderIds);
         }
 
-        return TaxiSettlementResponse.of(settlement, payments);
+        return TaxiSettlementResponse.of(settlement, payments, DistinctNames.load(userRepository));
     }
 
     // 정산 요청 알림. 커밋된 뒤에 요청과 따로 보낸다: 정산이 저장되지 않으면 가지 않고, 알림이 실패해도 정산은 남는다.
@@ -181,7 +182,7 @@ public class TaxiSettlementService {
 
         List<TaxiSettlementPayment> payments =
                 paymentRepository.findBySettlement(settlement);
-        return TaxiSettlementResponse.of(settlement, payments);
+        return TaxiSettlementResponse.of(settlement, payments, DistinctNames.load(userRepository));
     }
 
     // 납부 확인 토글

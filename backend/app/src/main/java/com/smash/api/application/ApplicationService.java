@@ -1,5 +1,6 @@
 package com.smash.api.application;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.application.*;
 import com.smash.domain.availability.MemberAvailability;
@@ -304,7 +305,8 @@ public class ApplicationService {
         List<ApplicationMemo> memos =
                 memoRepository.findByApplicationOrderByCreatedAtAsc(application);
         boolean alreadyMember = userRepository.existsByStudentNo(application.getStudentNo());
-        return ApplicationResponse.of(application, answers, memos, alreadyMember);
+        return ApplicationResponse.of(application, answers, memos, alreadyMember,
+                DistinctNames.load(userRepository));
     }
 
     // 합격 처리

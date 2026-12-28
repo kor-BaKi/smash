@@ -1,5 +1,7 @@
 package com.smash.domain.user;
 
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -56,4 +58,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // 활동 중인 임원 (개강 알림 대상)
     @Query("SELECT u FROM User u WHERE u.role = 'ADMIN' AND u.status = 'ACTIVE' AND u.deletedAt IS NULL")
     List<User> findActiveAdmins();
+
+    // 활동 중이고 삭제되지 않은 부원의 이름 전부 (같은 이름이 둘 이상인지 셀 때). 부원 수와 상관없이 조회 한 번
+    @Query("SELECT u.name FROM User u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL")
+    List<String> findActiveNames();
+
+    // 구분 이름을 바꿀 때: 활동 중인 부원을 모두 쓰기 잠금으로 읽어, 동시에 바꾸는 요청이 차례로 검사하게 한다.
+    // DB 유니크 제약을 쓰지 않은 이유: 어기면 이름과 구분 이름이 DB 오류 로그에 남는다. 트랜잭션의 첫 조회로 불러야 한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.status = 'ACTIVE' AND u.deletedAt IS NULL ORDER BY u.id")
+    List<User> findAllActiveForUpdate();
 }

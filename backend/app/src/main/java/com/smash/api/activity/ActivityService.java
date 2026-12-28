@@ -1,5 +1,6 @@
 package com.smash.api.activity;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.guarantee.GuaranteeCounter;
 import com.smash.domain.group.GroupRepository;
 import java.util.Set;
@@ -269,6 +270,7 @@ public class ActivityService {
         Activity activity = getActivity(activityId);
 
         List<Participation> participations = participationRepository.findByActivity(activity);
+        DistinctNames names = DistinctNames.load(userRepository);
 
         // 유형별로 분류
         List<ActivityDetailResponse.UserInfo> regular = new ArrayList<>();
@@ -281,6 +283,7 @@ public class ActivityService {
             ActivityDetailResponse.UserInfo info = ActivityDetailResponse.UserInfo.builder()
                     .userId(p.getUser().getId())
                     .name(p.getUser().getName())
+                    .distinctName(names.of(p.getUser()))
                     .travelType(p.getTravelType() == null ? null : p.getTravelType().name())
                     .build();
 
@@ -402,12 +405,13 @@ public class ActivityService {
     public List<ParticipantResponse> getParticipants(Long activityId) {
         Activity activity = getActivity(activityId);
         List<Participation> participations = participationRepository.findByActivity(activity);
+        DistinctNames names = DistinctNames.load(userRepository);
 
         return participations.stream()
                 .filter(p -> p.getType() != ParticipationType.ABSENT)
                 .sorted(Comparator.comparing(p ->
                         p.getTravelType() == TravelType.ALONE ? 1 : 0)) // Alone은 맨 아래 정렬
-                .map(ParticipantResponse::of)
+                .map(p -> ParticipantResponse.of(p, names))
                 .toList();
     }
 

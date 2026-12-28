@@ -551,7 +551,7 @@ class DuesPayStartIntegrationTest extends DuesTestBase {
     }
 
     @Test
-    @DisplayName("쿼리 수: 부원 화면과 임원 화면이 늘지 않는다 (current 6, history 5, 목록 2, 상세 5)")
+    @DisplayName("쿼리 수: 부원 화면과 임원 화면이 늘지 않는다 (current 6, history 5, 목록 2, 상세 6)")
     void queryCounts() {
         Long id = register();
         at(22, 12, 0);
@@ -559,7 +559,7 @@ class DuesPayStartIntegrationTest extends DuesTestBase {
         assertThat(queries(() -> myDuesService.current(unpaid.getId()))).isEqualTo(6);
         assertThat(queries(() -> myDuesService.history(unpaid.getId()))).isEqualTo(5);
         assertThat(queries(roundService::list)).isEqualTo(2);
-        assertThat(queries(() -> roundService.detail(id))).isEqualTo(5);
+        assertThat(queries(() -> roundService.detail(id))).isEqualTo(6); // 구분 이름용 이름 조회 1번 포함
     }
 
     @Test

@@ -24,6 +24,7 @@ public class AttendanceResponse { // 조별 충족 현황. 조 정보 및 부원
     public static class MemberAttendance {
         private Long userId;
         private String name;
+        private String distinctName; // 같은 이름이 있을 때만 (없으면 null)
         private int fulfilled;  // 참여 횟수
         private int guaranteed; // 보장된 활동 횟수 (보통 4)
         private int shortfall; // 미달 횟수 (불참 횟수)
@@ -36,6 +37,9 @@ public class AttendanceResponse { // 조별 충족 현황. 조 정보 및 부원
 
         @JsonProperty("name")
         public String getName() { return name; }
+
+        @JsonProperty("distinctName")
+        public String getDistinctName() { return distinctName; }
 
         @JsonProperty("fulfilled")
         public int getFulfilled() { return fulfilled; }

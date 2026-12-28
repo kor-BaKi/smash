@@ -1,5 +1,6 @@
 package com.smash.api.transport;
 
+import com.smash.domain.user.DistinctNames;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import com.smash.common.exception.BusinessException;
@@ -110,12 +111,13 @@ public class TransportService {
         Activity activity = getActivity(activityId);
         List<TransportGroup> groups =
                 transportGroupRepository.findByActivityOrderByGroupNumber(activity);
+        DistinctNames names = DistinctNames.load(userRepository);
 
         return groups.stream()
                 .map(group -> {
                     List<TransportMember> members =
                             transportMemberRepository.findByTransportGroup(group);
-                    return TransportGroupResponse.of(group, members);
+                    return TransportGroupResponse.of(group, members, names);
                 })
                 .toList();
     }

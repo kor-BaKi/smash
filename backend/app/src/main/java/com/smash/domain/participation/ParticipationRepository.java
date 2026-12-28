@@ -1,5 +1,6 @@
 package com.smash.domain.participation;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import com.smash.domain.activity.Activity;
 import com.smash.domain.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -84,6 +85,8 @@ public interface ParticipationRepository extends JpaRepository<Participation, In
             @Param("start") LocalDate start,
             @Param("end") LocalDate end);
 
+    // 부원까지 한 번에 가져온다 (참여자 수만큼 조회하지 않게)
+    @EntityGraph(attributePaths = "user")
     List<Participation> findByActivity(Activity activity);
 
     @Query("SELECT p FROM Participation p WHERE p.activity.id IN :activityIds AND p.user.id = :userId")

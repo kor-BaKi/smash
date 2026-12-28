@@ -1,5 +1,6 @@
 package com.smash.api.poll;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
 import com.smash.api.fcm.PushDispatcher;
@@ -91,16 +92,20 @@ public class PollService {
         } else {
             throw new BusinessException("INVALID_REQUEST", "status는 open만 사용할 수 있습니다.");
         }
+        DistinctNames names = DistinctNames.load(userRepository);
         return polls
                 .stream()
-                .map(poll -> getDetail(userId, poll.getId()))
+                .map(poll -> detail(userId, poll, names))
                 .toList();
     }
 
     // 투표 상세 조회
     @Transactional(readOnly = true)
     public PollResponse getDetail(Long userId, Long pollId) {
-        Poll poll = getPoll(pollId);
+        return detail(userId, getPoll(pollId), DistinctNames.load(userRepository));
+    }
+
+    private PollResponse detail(Long userId, Poll poll, DistinctNames names) {
         List<PollOption> options = pollOptionRepository.findByPollOrderByOrderIndex(poll);
 
         // 옵션별 투표 수
@@ -111,13 +116,15 @@ public class PollService {
         }
 
         // 기명이면 투표자 이름 목록
-        Map<Long, List<String>> voterNames = new HashMap<>();
+        Map<Long, List<PollResponse.Voter>> voters = new HashMap<>();
         if (!poll.isAnonymous()) {
             List<PollVote> votes = pollVoteRepository.findByPoll(poll);
-            voterNames = votes.stream()
+            voters = votes.stream()
                     .collect(Collectors.groupingBy(
                             v -> v.getOption().getId(),
-                            Collectors.mapping(v -> v.getUser().getName(), Collectors.toList())
+                            Collectors.mapping(v -> PollResponse.Voter.builder()
+                                    .name(v.getUser().getName()).distinctName(names.of(v.getUser())).build(),
+                                    Collectors.toList())
                     ));
         }
 
@@ -128,7 +135,7 @@ public class PollService {
                 .map(v -> v.getOption().getId())
                 .orElse(null);
 
-        return PollResponse.of(poll, options, voteCounts, voterNames, myVotedOptionId);
+        return PollResponse.of(poll, options, voteCounts, voters, myVotedOptionId);
     }
 
     // 투표 참여

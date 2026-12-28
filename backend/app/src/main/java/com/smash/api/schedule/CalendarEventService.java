@@ -1,5 +1,6 @@
 package com.smash.api.schedule;
 
+import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.schedule.Schedule;
 import com.smash.domain.schedule.ScheduleRepository;
@@ -21,9 +22,10 @@ public class CalendarEventService {
     // 월별 일정 조회
     @Transactional(readOnly = true)
     public List<CalendarEventResponse> getEvents(int year, int month) {
+        DistinctNames names = DistinctNames.load(userRepository);
         return scheduleRepository.findByYearAndMonth(year, month)
                 .stream()
-                .map(CalendarEventResponse::of)
+                .map(schedule -> CalendarEventResponse.of(schedule, names))
                 .toList();
     }
 
@@ -44,7 +46,7 @@ public class CalendarEventService {
                         .build()
         );
 
-        return CalendarEventResponse.of(schedule);
+        return CalendarEventResponse.of(schedule, DistinctNames.load(userRepository));
     }
 
     // 일정 삭제 (임원만)

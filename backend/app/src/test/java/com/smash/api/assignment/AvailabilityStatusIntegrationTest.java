@@ -165,7 +165,7 @@ class AvailabilityStatusIntegrationTest {
     }
 
     @Test
-    @DisplayName("응답에는 id와 이름만 있고 임원도 대상에 들어간다")
+    @DisplayName("응답에는 id와 이름, 구분 이름만 있고 임원도 대상에 들어간다")
     void adminsAreTargetsAndOnlyIdAndName() {
         User admin = userRepository.save(User.builder()
                 .studentNo("20250001").name("임원").password("pw").department("체육")
@@ -176,7 +176,7 @@ class AvailabilityStatusIntegrationTest {
         assertThat(r.getTargetCount()).isEqualTo(1);
         assertThat(r.getNotSubmitted().get(0).getUserId()).isEqualTo(admin.getId());
         assertThat(AvailabilityStatusResponse.NotSubmittedItem.class.getDeclaredFields())
-                .extracting(f -> f.getName()).containsExactlyInAnyOrder("userId", "name");
+                .extracting(f -> f.getName()).containsExactlyInAnyOrder("userId", "name", "distinctName");
     }
 
     @Test
@@ -232,7 +232,7 @@ class AvailabilityStatusIntegrationTest {
         long large = stats.getPrepareStatementCount();
 
         assertThat(r.getTargetCount()).isEqualTo(43);
-        assertThat(small).isEqualTo(2);
+        assertThat(small).isEqualTo(3); // 대상, 제출한 사람, 활동 중인 이름(구분 이름용)
         assertThat(large).isEqualTo(small);
     }
 }

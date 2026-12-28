@@ -1,5 +1,7 @@
 package com.smash.api.admin;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.smash.domain.user.DistinctNames;
 import com.smash.domain.group.Group;
 import com.smash.domain.user.MemberNote;
 import com.smash.domain.user.User;
@@ -21,6 +23,12 @@ public class MemberDetailResponse {
     private Long groupId;
     private String groupLabel;
     private List<NoteResponse> notes;
+    private String distinctName;      // 보여 줄 구분 이름: 같은 이름이 있을 때만 (없으면 null)
+    private String savedDistinctName; // 저장된 구분 이름 (같은 이름이 없어도 준다)
+    private boolean hasSameName;      // 활동 중인 부원 중 같은 이름이 있는가
+
+    @JsonProperty("hasSameName")
+    public boolean isHasSameName() { return hasSameName; }
 
     @Getter
     @Builder
@@ -39,10 +47,13 @@ public class MemberDetailResponse {
     }
 
     public static MemberDetailResponse of(User user, Group group,
-                                          List<MemberNote> notes) {
+                                          List<MemberNote> notes, DistinctNames names) {
         return MemberDetailResponse.builder()
                 .id(user.getId())
                 .name(user.getName())
+                .distinctName(names.of(user))
+                .savedDistinctName(user.getDistinctName())
+                .hasSameName(names.hasSameName(user))
                 .studentNo(user.getStudentNo())
                 .department(user.getDepartment())
                 .phone(user.getPhone())

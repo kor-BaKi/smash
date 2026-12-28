@@ -131,4 +131,20 @@ public class AdminMemberController {
         adminMemberService.updateMemberInfo(userId, request);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
+
+    // 구분 이름 정하기, 고치기
+    @PutMapping("/api/v1/admin/members/{userId}/distinct-name")
+    public ResponseEntity<ApiResponse<Void>> setDistinctName(
+            @PathVariable Long userId,
+            @RequestBody DistinctNameRequest request) {
+        adminMemberService.setDistinctName(userId, request.getDistinctName());
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    // 구분 이름 지우기
+    @DeleteMapping("/api/v1/admin/members/{userId}/distinct-name")
+    public ResponseEntity<ApiResponse<Void>> clearDistinctName(@PathVariable Long userId) {
+        adminMemberService.clearDistinctName(userId);
+        return ResponseEntity.ok(ApiResponse.success(null));
+    }
 }

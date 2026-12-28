@@ -1,5 +1,6 @@
 package com.smash.domain.poll;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import com.smash.domain.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,8 @@ public interface PollVoteRepository extends JpaRepository<PollVote, Long> {
     @Query("SELECT v.option.id, COUNT(v) FROM PollVote v WHERE v.poll = :poll GROUP BY v.option.id")
     List<Object[]> countByOptionForPoll(@Param("poll") Poll poll);
 
+    // 투표자까지 한 번에 가져온다 (투표자 수만큼 조회하지 않게)
+    @EntityGraph(attributePaths = "user")
     List<PollVote> findByPoll(Poll poll);
 
     @Transactional
