@@ -23,10 +23,17 @@ public interface FcmTokenRepository extends JpaRepository<FcmToken, Long> {
     // 토큰으로 조회 (중복 방지용)
     Optional<FcmToken> findByToken(String token);
 
-    // 유저 ID로 모든 토큰 삭제 (로그아웃 시)
+    // 유저의 모든 토큰 삭제 (탈퇴 시)
     void deleteByUser(User user);
 
-    void deleteByUserAndToken(User user, String token);
+    // 로그아웃할 때의 삭제. 먼저 읽고 지우면 로그아웃이 겹칠 때 MariaDB가 1020 오류를 내므로 한 문장으로 지운다 (이미 없으면 0건)
+    @Modifying
+    @Query("DELETE FROM FcmToken t WHERE t.user.id = :userId")
+    void deleteAllOfUser(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM FcmToken t WHERE t.user.id = :userId AND t.token = :token")
+    void deleteOneOfUser(@Param("userId") Long userId, @Param("token") String token);
 
     @Modifying
     @Transactional(propagation = Propagation.REQUIRES_NEW) // REQUIRES_NEW가 필요한 이유는 호출하는 스케줄러가 @Transactional(readOnly = true)라서, 같은 트랜잭션에 참여하면 삭제가 반영되지 않기 때문
