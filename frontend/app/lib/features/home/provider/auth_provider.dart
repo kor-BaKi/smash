@@ -10,6 +10,7 @@ import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/fcm_api.dart';
@@ -45,7 +46,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier({
     AuthState initial = const AuthState(),
     Duration Function()? uptime,
+    Future<String?> Function()? pushToken,
+    Future<void> Function()? deletePushToken,
   }) : _uptime = uptime ?? _stopwatchUptime(),
+       _pushToken = pushToken ?? _firebaseToken,
+       _deletePushToken = deletePushToken ?? _deleteFirebaseToken,
        super(initial) {
     // 토큰 갱신을 서버가 거부하면 ApiClient가 알려 준다 (ApiClient가 이 파일을 알지 않도록 여기서 연결한다)
     ApiClient.onSessionExpired = expireSession;
@@ -54,6 +59,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// 앱이 켜진 뒤 흐른 시간. 벽시계가 아니라 단조 시계(Stopwatch)라서 시각이 바뀌어도 간격이 틀어지지 않는다 (테스트가 바꿔 끼운다)
   final Duration Function() _uptime;
   Duration? _lastUserRefresh;
+
+  /// 로그아웃할 때 이 기기의 알림 토큰을 얻는 함수와, 탈퇴한 뒤 지우는 함수 (테스트가 바꿔 끼운다)
+  final Future<String?> Function() _pushToken;
+  final Future<void> Function() _deletePushToken;
+
+  static Future<String?> _firebaseToken() =>
+      FirebaseMessaging.instance.getToken();
+  static Future<void> _deleteFirebaseToken() =>
+      FirebaseMessaging.instance.deleteToken();
 
   static Duration Function() _stopwatchUptime() {
     final watch = Stopwatch()..start();
@@ -139,7 +153,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await _tokenRefreshSub?.cancel();
     _tokenRefreshSub = null;
     try {
-      await FirebaseMessaging.instance.deleteToken();
+      await _limitOnAndroid(_deletePushToken());
     } catch (_) {}
     await TokenStorage.deleteAll();
     state = const AuthState();
@@ -273,6 +287,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     return AuthMessages.loginRejected;
   }
 
+  /// 로그아웃과 탈퇴가 알림 토큰을 기다리는 가장 긴 시간 (Android)
+  static const pushTokenTimeout = Duration(seconds: 5);
+
+  /// Android에서는 Google Play 서비스가 없거나 응답하지 않으면 알림 토큰 요청이 끝나지 않을 수 있다.
+  /// 그래도 로그아웃과 탈퇴는 끝나야 하므로 기다리는 시간을 제한한다. iPhone은 그대로 기다린다
+  Future<T> _limitOnAndroid<T>(Future<T> request) =>
+      defaultTargetPlatform == TargetPlatform.android
+      ? request.timeout(pushTokenTimeout)
+      : request;
+
   // 로그아웃
   Future<void> logout() async {
     await _tokenRefreshSub?.cancel(); // 로그아웃 후 갱신 이벤트가 401을 내지 않도록
@@ -280,7 +304,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       // FCM 삭제가 실패해도 서버 로그아웃(refresh token 폐기)은 반드시 진행
       try {
-        final token = await FirebaseMessaging.instance.getToken();
+        final token = await _limitOnAndroid(_pushToken());
         await FcmApi.deleteToken(token);
       } catch (_) {}
       await AuthApi.logout();
