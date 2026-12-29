@@ -46,6 +46,39 @@ dependencies {
 	implementation 'com.google.firebase:firebase-admin:9.4.3'
 }
 
+// 테스트용 가짜 Firebase 키. 실행할 때 만들고 build 폴더에만 둔다.
+// 테스트에서는 이 파일이 src/main/resources의 진짜 키보다 먼저 읽힌다. jar에는 들어가지 않는다.
+def testFirebaseDir = layout.buildDirectory.dir('generated/test-firebase')
+def generateTestFirebaseKey = tasks.register('generateTestFirebaseKey') {
+	outputs.dir(testFirebaseDir)
+	doLast {
+		def generator = java.security.KeyPairGenerator.getInstance('RSA')
+		generator.initialize(2048)
+		def key = java.util.Base64.getMimeEncoder(64, '\n'.bytes)
+				.encodeToString(generator.generateKeyPair().private.encoded)
+		testFirebaseDir.get().file('firebase-service-account.json').asFile.text = groovy.json.JsonOutput.toJson([
+				type          : 'service_account',
+				project_id    : 'smash-test',
+				private_key_id: 'test',
+				private_key   : "-----BEGIN PRIVATE KEY-----\n${key}\n-----END PRIVATE KEY-----\n".toString(),
+				client_email  : 'test@smash-test.iam.gserviceaccount.com',
+				client_id     : '0',
+				token_uri     : 'http://127.0.0.1:1/token'
+		])
+	}
+}
+sourceSets.test.resources.srcDir(generateTestFirebaseKey)
+
+// 의존성 내려받기만 따로 한다 (GitHub Actions에서 실패하면 이 단계만 다시 시도한다)
+tasks.register('downloadDependencies') {
+	doLast {
+		['compileClasspath', 'annotationProcessor', 'runtimeClasspath',
+		 'testCompileClasspath', 'testAnnotationProcessor', 'testRuntimeClasspath'].each {
+			configurations.getByName(it).files
+		}
+	}
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 }
