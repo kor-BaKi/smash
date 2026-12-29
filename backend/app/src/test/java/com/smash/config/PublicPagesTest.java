@@ -57,7 +57,7 @@ class PublicPagesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/privacy.html", "/delete-account.html"})
+    @ValueSource(strings = {"/privacy.html", "/delete-account.html", "/apply.html"})
     @DisplayName("공개 페이지는 로그인 없이 열린다")
     void publicPagesOpenWithoutLogin(String path) {
         ResponseEntity<String> response = rest.getForEntity(path, String.class);
@@ -65,5 +65,17 @@ class PublicPagesTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().getContentType()).asString().startsWith("text/html");
         assertThat(response.getBody()).contains("SMASH");
+    }
+
+    @Test
+    @DisplayName("웹 지원서는 제출 단추 위에서 사용 목적을 알리고, 처리방침을 새 창으로 연다")
+    void applyPageShowsPrivacyNoteAboveSubmit() {
+        String page = rest.getForObject("/apply.html", String.class);
+
+        int note = page.indexOf("제출하면 이름, 학번, 학과, 전화번호와 답변을 부원 모집에 사용해요.");
+        int link = page.indexOf("<a href=\"/privacy.html\" target=\"_blank\" rel=\"noopener\">");
+        assertThat(note).isPositive();
+        assertThat(link).isGreaterThan(note);
+        assertThat(page.indexOf("id=\"submitBtn\"")).isGreaterThan(link);
     }
 }
