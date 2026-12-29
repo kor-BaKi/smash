@@ -64,7 +64,7 @@ jobs:
           strip_components: 4
 
       - name: Restart Spring Boot
-        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        uses: appleboy/ssh-action@c4f70287fc37c43b14b30b407224bbbc8e8c6327 # v1.2.5 이후 커밋, 체크섬 확인 포함. 다음 정식 버전이 나오면 교체
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
