@@ -1,6 +1,7 @@
 // ApplicationRepository.java
 package com.smash.domain.application;
-import jakarta.persistence.LockModeType;
+
+import java.util.Optional;import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -8,6 +9,18 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
+
+    // 지금 상태만 읽는다
+    @Query("SELECT a.status FROM Application a WHERE a.id = :id")
+    Optional<ApplicationStatus> findStatusNow(@Param("id") Long id);
+
+
+
+    // 지원서를 쓰는 요청의 첫 조회. 겹친 요청은 앞 요청이 끝난 뒤의 값을 읽는다 (먼저 읽고 나중에 바꾸면 MariaDB가 1020 오류를 낸다)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM Application e WHERE e.id = :id")
+    Optional<Application> findByIdForUpdate(@Param("id") Long id);
+
     List<Application> findByFormOrderByCreatedAtDesc(ApplicationForm form);
     boolean existsByFormAndStudentNo(ApplicationForm form, String studentNo); // 중복 지원 방지 (같음 폼에 같은 학번)
 

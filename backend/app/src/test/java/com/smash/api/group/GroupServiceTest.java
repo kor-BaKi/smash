@@ -49,7 +49,7 @@ class GroupServiceTest {
                 .timeSlot(TimeSlot.SLOT_13_15)
                 .build();
         group.assignLeader(LEADER_ID);
-        given(groupRepository.findById(GROUP_ID)).willReturn(Optional.of(group));
+        given(groupRepository.findByIdForUpdate(GROUP_ID)).willReturn(Optional.of(group));
     }
 
     // 주의: given(...) 안의 인자 위치에서 이 메서드를 호출하면 중첩 스터빙 오류가 나므로

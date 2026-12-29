@@ -33,6 +33,7 @@ class TransportServiceTest {
     @Mock UserRepository userRepository;
     @Mock TaxiSettlementRepository taxiSettlementRepository;
     @Mock TransportPushService pushService;
+    @Mock com.smash.domain.group.GroupRepository groupRepository;
 
     @InjectMocks TransportService transportService;
 
@@ -42,6 +43,7 @@ class TransportServiceTest {
     @BeforeEach
     void setUp() {
         activity = mock(Activity.class);
+        org.mockito.Mockito.lenient().when(activity.getGroup()).thenReturn(mock(com.smash.domain.group.Group.class));
         user = mock(User.class);
         given(user.getId()).willReturn(1L);
         given(user.getName()).willReturn("김동현");
@@ -54,8 +56,9 @@ class TransportServiceTest {
         TransportGroup savedGroup = mock(TransportGroup.class);
         given(savedGroup.getGroupNumber()).willReturn(1);
 
-        given(activityRepository.findById(1L))
+        given(activityRepository.findByIdForShare(1L))
                 .willReturn(Optional.of(activity));
+        org.mockito.Mockito.lenient().when(activityRepository.findById(1L)).thenReturn(Optional.of(activity));
         given(transportGroupRepository.findByActivityOrderByGroupNumber(activity))
                 .willReturn(List.of());
         given(transportGroupRepository.save(any()))
@@ -82,8 +85,9 @@ class TransportServiceTest {
         TransportGroup savedGroup = mock(TransportGroup.class);
         given(savedGroup.getGroupNumber()).willReturn(1);
 
-        given(activityRepository.findById(1L))
+        given(activityRepository.findByIdForShare(1L))
                 .willReturn(Optional.of(activity));
+        org.mockito.Mockito.lenient().when(activityRepository.findById(1L)).thenReturn(Optional.of(activity));
         given(transportGroupRepository.findByActivityOrderByGroupNumber(activity))
                 .willReturn(List.of());
         given(transportGroupRepository.save(any()))
@@ -107,8 +111,9 @@ class TransportServiceTest {
     void reset_success() {
         // given
         TransportGroup group = mock(TransportGroup.class);
-        given(activityRepository.findById(1L))
+        given(activityRepository.findByIdForShare(1L))
                 .willReturn(Optional.of(activity));
+        org.mockito.Mockito.lenient().when(activityRepository.findById(1L)).thenReturn(Optional.of(activity));
         given(transportGroupRepository.findByActivityIdForUpdate(1L))
                 .willReturn(List.of(group));
 

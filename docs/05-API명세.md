@@ -25,6 +25,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | 404 | RESOURCE_NOT_FOUND (없는 리소스·없는 주소) |
 | 405 | METHOD_NOT_ALLOWED |
 | 409 | ALREADY_EXISTS / ALREADY_REGISTERED / ALREADY_ASSIGNED / ASSIGNMENT_CONFLICT / OVERLAPPING_PERIOD |
+| 409 | CONCURRENT_REQUEST: 다른 요청과 겹쳐서 처리하지 못함. 아무것도 바뀌지 않았으므로 다시 보내면 된다 (/auth/refresh만 503) |
 | 429 | TOO_MANY_ATTEMPTS (로그인·탈퇴 비밀번호 확인 5회 실패 → 10분 잠금) |
 | 500 | SERVER_ERROR |
 
@@ -38,7 +39,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | POST | /auth/signup | 공개 | `{code, studentNo, password}` 가입코드·사전등록 학번 확인 후 가입(ACTIVE). REJECTED는 NOT_ALLOWED |
 | POST | /auth/login | 공개 | `{studentNo, password}` ACTIVE만 허용. 5회 실패 시 10분 잠금(429) |
-| POST | /auth/refresh | 공개 | `{refreshToken}` Rotation, 재사용·위조·만료는 INVALID_REFRESH_TOKEN |
+| POST | /auth/refresh | 공개 | `{refreshToken}` Rotation, 재사용·위조·만료는 INVALID_REFRESH_TOKEN. 60초 안에 같은 토큰이 다시 오면 처음과 같은 답을 준다(그 사이 로그아웃이나 새 로그인을 했으면 거절) |
 | POST | /auth/logout | 인증 | 저장된 refresh 삭제 |
 | PATCH | /auth/password | 인증 | `{currentPassword, newPassword}` 현재 비밀번호 확인 |
 | GET | /me | 인증 | 내 정보(이름·학번·조·권한 등) |
@@ -103,7 +104,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 |---|---|---|---|
 | GET | /me/activities/today | 인증 | `scope=MY(기본)/ALL`. `[{activityId,activityDate,groupId,groupLabel,activityType,isMyGroup,availableButtons,myParticipation,voteClosed}]` |
 | POST | /me/activities/{activityId}/participation | 인증 | `{type, targetActivityId?, targetDate?}` 이월 대상은 활동 id나 날짜(yyyy-MM-dd)로 보낸다(예정 날짜는 날짜로만, 둘 다 보내면 같은 날). type=ATTEND/OTHER_GROUP/FREE_ATTEND/ABSENT/CARRYOVER. 마감 후 VOTE_CLOSED, 허용되지 않는 유형·이월 대상은 400 오류(INVALID_CARRYOVER_TARGET 등) |
-| DELETE | /me/activities/{activityId}/participation | 인증 | 응답 취소(이월이면 기록 삭제로 자격 복구) |
+| DELETE | /me/activities/{activityId}/participation | 인증 | 응답 취소(이월이면 기록 삭제로 자격 복구). 취소할 응답이 없어도 성공 |
 | GET | /me/activities/{activityId}/carryover-candidates | 인증 | `[{targetActivityId,date,status:FUTURE|PAST_ABSENT}]`. `?includePlanned=true`면 아직 활동이 없는 예정 날짜도 준다(targetActivityId는 null, status는 FUTURE) |
 | PATCH | /me/activities/{activityId}/travel-type | 인증 | `{travelType: TOGETHER|ALONE}` 이동 방식 |
 | GET | /me/activity-calendar | 인증 | `?year=&month=` 내 조의 월간 활동(실제+예정 투영) |
@@ -143,9 +144,9 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | POST | /admin/polls | ADMIN | `{title, description, isAnonymous, closedAt?, sendNotification, options:[...]}` |
 | GET | /polls | 인증 | 투표 목록 |
 | GET | /polls/{pollId} | 인증 | 상세 `{options:[{id,content,voteCount,voters,voterDetails:[{name,distinctName,isMe}]}], myVotedOptionId, isClosed, isExpired}` (익명이면 voters와 voterDetails 모두 빈 목록) |
-| POST | /polls/{pollId}/vote | 인증 | `{optionId}` 1인 1표. 종료 POLL_CLOSED, 중복 ALREADY_VOTED |
-| DELETE | /polls/{pollId}/vote | 인증 | 투표 취소 (종료된 투표는 불가) |
-| PATCH | /admin/polls/{pollId}/close | ADMIN | 수동 종료 |
+| POST | /polls/{pollId}/vote | 인증 | `{optionId}` 1인 1표. 종료 POLL_CLOSED, 다른 선택지로 이미 투표했으면 ALREADY_VOTED (같은 선택지면 성공) |
+| DELETE | /polls/{pollId}/vote | 인증 | 투표 취소 (종료된 투표는 불가). 투표하지 않았어도 성공 |
+| PATCH | /admin/polls/{pollId}/close | ADMIN | 수동 종료. 이미 수동으로 종료했으면 성공, 마감 시각이 지났으면 POLL_CLOSED |
 
 ## H. 이동 동행 / 정산
 
@@ -156,7 +157,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | DELETE | /admin/activities/{activityId}/transport-groups | ADMIN | 호차 편성 삭제 |
 | POST | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | `{totalAmount, accountBank, accountNumber, sendNotification}` 정산 생성. 호차당 1건 |
 | GET | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | 정산 조회 `{payerName, payerDistinctName, payerUserId, totalAmount, amountPerPerson, accountBank, accountNumber, payments:[{userId,userName,distinctName,isPaid,paidAt}]}` |
-| PATCH | /settlements/{settlementId}/payments/{userId} | 결제자 | 납부 확인/해제 |
+| PATCH | /settlements/{settlementId}/payments/{userId} | 결제자 | 납부 확인/해제 (누를 때마다 바뀐다. 겹쳐 누르면 한 번만 바뀐다) |
 | DELETE | /settlements/{settlementId} | 결제자 | 정산 삭제 |
 
 계좌번호는 DB에 AES-GCM으로 암호화되어 저장되고 응답 시 복호화된다.
@@ -185,10 +186,11 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | POST | /applications | 공개 | 지원서 제출 `{name,studentNo,department,phone,availabilities:[{dayOfWeek,timeSlot}],answers:[{questionId,answer}]}`. 중복 ALREADY_APPLIED, 비활성 FORM_NOT_ACTIVE |
 | GET | /admin/applications | ADMIN | 지원서 목록 |
 | GET | /admin/applications/{applicationId} | ADMIN | 상세(답변·메모) |
-| PATCH | /admin/applications/{applicationId}/accept | ADMIN | 합격 → users PENDING 사전등록 + 가능 요일 등록 |
+| PATCH | /admin/applications/{applicationId}/accept | ADMIN | 합격 → users PENDING 사전등록 + 가능 요일 등록. 이미 합격 처리했으면 성공 |
 | PATCH | /admin/applications/accept-all | ADMIN | 일괄 합격 |
-| PATCH | /admin/applications/{applicationId}/reject | ADMIN | 불합격 |
-| PATCH | /admin/applications/{applicationId}/cancel-reject | ADMIN | 불합격 취소 |
+| PATCH | /admin/applications/{applicationId}/reject | ADMIN | 불합격. 합격 처리와 겹쳤으면 CONCURRENT_REQUEST |
+| PATCH | /admin/applications/{applicationId}/cancel-reject | ADMIN | 불합격 취소. 합격한 지원서면 CONCURRENT_REQUEST |
+
 | PATCH | /admin/applications/{applicationId}/memo | ADMIN | 단일 메모 수정 `{memo}`. 빈 글자는 지우기, 255자까지. 옛 앱의 `?memo=`도 당분간 받음(지울 예정) |
 | POST | /admin/applications/{applicationId}/memos | ADMIN | 임원별 메모 추가 `{content}`. 빈 메모와 65,535바이트를 넘는 메모는 INVALID_INPUT. 옛 앱의 `?content=`도 당분간 받음(지울 예정) |
 | DELETE | /admin/applications/memos/{memoId} | ADMIN | 메모 삭제 |

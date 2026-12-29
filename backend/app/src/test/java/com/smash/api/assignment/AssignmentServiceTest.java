@@ -156,7 +156,7 @@ class AssignmentServiceTest {
         assignmentService.resetAllAvailability();
 
         // then
-        verify(availabilityRepository, times(1)).deleteAll();
+        verify(availabilityRepository, times(1)).deleteEvery();
     }
 
     @Test
@@ -168,7 +168,7 @@ class AssignmentServiceTest {
                 .role(Role.MEMBER).status(Status.ACTIVE).build());
         Group group = mock(Group.class);
 
-        given(userRepository.findById(1L)).willReturn(Optional.of(member));
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(member));
         given(groupRepository.findById(1L)).willReturn(Optional.of(group));
 
         // when

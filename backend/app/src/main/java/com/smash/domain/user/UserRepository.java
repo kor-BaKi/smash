@@ -14,6 +14,12 @@ import java.util.Optional;
 // JpaRepository<User, Long>에서 User : 다룰 엔티티, Long : PK 타입
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    // 로그인과 가입의 첫 조회. 같은 계정의 로그인, 가입, 갱신이 차례로 로그인 유지 정보를 바꾼다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u FROM User u WHERE u.studentNo = :studentNo")
+    Optional<User> findByStudentNoForUpdate(@Param("studentNo") String studentNo);
+
+
     Optional<User> findByStudentNo(String studentNo);
 
     boolean existsByStudentNo(String studentNo);

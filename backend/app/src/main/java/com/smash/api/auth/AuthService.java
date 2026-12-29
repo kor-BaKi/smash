@@ -1,6 +1,7 @@
 
 package com.smash.api.auth;
-import com.smash.auth.JwtProvider;
+
+import java.util.Optional;import com.smash.auth.JwtProvider;
 import com.smash.auth.LoginAttemptService;
 import com.smash.auth.SignupAttemptService;
 import com.smash.common.exception.BusinessException;
@@ -32,6 +33,7 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final LoginAttemptService loginAttemptService;
     private final SignupAttemptService signupAttemptService;
+    private final RecentRefreshes recentRefreshes;
 
 
     /**
@@ -61,13 +63,15 @@ public class AuthService {
     }
 
     private AuthResponse doSignup(SignupRequest request) {
+        // 계정을 먼저 잠근다: 같은 계정의 가입과 로그인이 차례로 처리된다. 없는 학번이라는 답은 가입코드를 확인한 뒤에 한다
+        Optional<User> locked = userRepository.findByStudentNoForUpdate(request.getStudentNo());
 
         inviteCodeRepository.findByCodeAndIsActiveTrue(request.getCode())
                 .orElseThrow(() -> new BusinessException(
                         "INVALID_INVITE_CODE", "유효하지 않은 가입코드입니다."
                 ));
 
-        User user = userRepository.findByStudentNo(request.getStudentNo())
+        User user = locked
                 .orElseThrow(() -> new BusinessException(
                         "STUDENT_NO_NOT_FOUND", "사전 등록된 학번이 없습니다."));
 
@@ -103,7 +107,7 @@ public class AuthService {
             );
         }
 
-        User user = userRepository.findByStudentNo(request.getStudentNo())
+        User user = userRepository.findByStudentNoForUpdate(request.getStudentNo())
                 .orElseThrow(() -> {
                     loginAttemptService.recordFailure(attemptKey);
                     return new BusinessException(
@@ -184,11 +188,21 @@ public class AuthService {
             둘 중 하나라도 false면 예외 발생
          */
 
+        // 계정을 먼저 잠근다: 겹친 갱신은 앞 요청이 끝난 뒤의 값을 읽는다
+        userRepository.findByIdForUpdate(jwtProvider.getUserId(refreshToken));
+
         // 서버에 저장된 토큰과 비교
-        RefreshToken stored = refreshTokenRepository.findByToken(hash(refreshToken))
-                .orElseThrow(() -> new BusinessException(
-                        "INVALID_REFRESH_TOKEN", "유효하지 않는 리프레시 토큰입니다."
-                ));
+        String oldHash = hash(refreshToken);
+        Optional<RefreshToken> found = refreshTokenRepository.findByToken(oldHash);
+        if (found.isEmpty()) {
+            // 방금 같은 토큰으로 갱신했으면 그때의 답을 다시 준다. 여기서 401을 주면 앱이 로그아웃한다.
+            // 그 답의 토큰이 지금도 저장돼 있을 때만 준다 (그 사이에 로그아웃했거나 다시 로그인했으면 거절)
+            return recentRefreshes.find(oldHash)
+                    .filter(r -> refreshTokenRepository.findByToken(hash(r.getRefreshToken())).isPresent())
+                    .orElseThrow(() -> new BusinessException(
+                            "INVALID_REFRESH_TOKEN", "유효하지 않는 리프레시 토큰입니다."));
+        }
+        RefreshToken stored = found.get();
 
         // JWT 유효성 검증
         if (!jwtProvider.isValid(refreshToken)) {
@@ -213,7 +227,7 @@ public class AuthService {
         // 기존 토큰 교체
         stored.rotate(hash(newRefreshToken), expiresAt);
 
-        return AuthResponse.builder()
+        AuthResponse response = AuthResponse.builder()
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
                 .user(AuthResponse.UserInfo.builder()
@@ -223,6 +237,8 @@ public class AuthService {
                         .groupId(user.getGroupId())
                         .build())
                 .build();
+        recentRefreshes.remember(oldHash, response);
+        return response;
     }
 
     // 로그아웃
@@ -248,7 +264,7 @@ public class AuthService {
     // 비밀번호 변경
     @Transactional
     public void changePassword(Long userId, ChangePasswordRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."
                 ));

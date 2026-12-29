@@ -13,6 +13,12 @@ import java.util.Optional;
 
 public interface FcmTokenRepository extends JpaRepository<FcmToken, Long> {
 
+    // 이미 있는 기기 토큰의 주인을 바꾼다. 읽지 않고 한 문장으로 바꿔서 겹친 요청과 부딪치지 않는다
+    @Modifying
+    @Query("UPDATE FcmToken t SET t.user = :user, t.deviceType = :deviceType WHERE t.token = :token")
+    int assign(@Param("token") String token, @Param("user") User user, @Param("deviceType") String deviceType);
+
+
     // 유저의 모든 토큰 조회 (여러 기기)
     List<FcmToken> findByUser(User user);
 

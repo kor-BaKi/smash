@@ -38,7 +38,7 @@ public class WithdrawalService {
 
     @Transactional
     public void withdraw(Long userId, WithdrawRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."));
 
@@ -66,6 +66,9 @@ public class WithdrawalService {
     public void eraseAccount(User user) {
         if (user.getDeletedAt() != null) {
             throw new BusinessException("RESOURCE_NOT_FOUND", "이미 삭제된 계정입니다.");
+        }
+        if (user.getRole() == Role.ADMIN) {
+            userRepository.findAllForUpdate(); // 임원 둘이 함께 탈퇴해도 마지막 임원 검사가 차례로 돌게 한다
         }
         assertNotLastAdmin(user);
 

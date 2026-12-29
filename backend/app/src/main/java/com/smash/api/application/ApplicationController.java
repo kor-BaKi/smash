@@ -134,7 +134,7 @@ public class ApplicationController {
     @PatchMapping("/api/v1/admin/applications/{applicationId}/reject")
     public ResponseEntity<ApiResponse<Void>> reject(
             @PathVariable Long applicationId) {
-        applicationService.reject(applicationId);
+        applicationService.reject(applicationId, applicationService.getStatus(applicationId));
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 

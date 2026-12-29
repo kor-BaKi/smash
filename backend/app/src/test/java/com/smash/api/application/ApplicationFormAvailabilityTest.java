@@ -66,7 +66,7 @@ class ApplicationFormAvailabilityTest {
     }
 
     JsonNode adminJson(ApplicationForm f, LocalDateTime now) throws Exception {
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(f));
+        latestForm(f);
         given(questionRepository.findByFormOrderByOrderIndex(any())).willReturn(List.of());
         return mapper.valueToTree(serviceAt(now).getForm());
     }
@@ -187,7 +187,7 @@ class ApplicationFormAvailabilityTest {
     @Test
     @DisplayName("지원자용 공개 응답(getActiveForm)에는 availability가 없고 기존처럼 accepting이 있다")
     void publicResponseUnchanged() throws Exception {
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(form(true, START, END)));
+        latestForm(form(true, START, END));
         given(questionRepository.findByFormOrderByOrderIndex(any())).willReturn(List.of());
         JsonNode j = mapper.valueToTree(serviceAt(START.plusDays(1)).getActiveForm());
         assertThat(j.has("availability")).isFalse();
@@ -199,7 +199,7 @@ class ApplicationFormAvailabilityTest {
     @DisplayName("질문 추가 응답(임원용)에도 availability가 같은 값으로 들어간다")
     void addQuestionResponseHasAvailability() throws Exception {
         ApplicationForm f = form(true, START, END);
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(f));
+        latestForm(f);
         given(questionRepository.findByFormOrderByOrderIndex(any())).willReturn(List.of());
         FormQuestionRequest req = new FormQuestionRequest();
         org.springframework.test.util.ReflectionTestUtils.setField(req, "content", "질문");
@@ -207,5 +207,11 @@ class ApplicationFormAvailabilityTest {
         JsonNode j = mapper.valueToTree(serviceAt(END).addQuestion(req));
         assertThat(j.get("availability").asText()).isEqualTo("ENDED");
         assertThat(j.get("accepting").asBoolean()).isFalse();
+    }
+
+    /** 가장 최근 양식. 읽는 요청과 쓰는 요청(잠금)이 다른 조회를 쓴다 */
+    private void latestForm(ApplicationForm form) {
+        org.mockito.Mockito.lenient().when(formRepository.findTopByOrderByCreatedAtDesc()).thenReturn(Optional.of(form));
+        org.mockito.Mockito.lenient().when(formRepository.findAllForUpdate()).thenReturn(List.of(form));
     }
 }

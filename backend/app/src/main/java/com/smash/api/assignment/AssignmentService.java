@@ -37,7 +37,7 @@ public class AssignmentService {
     // 조가 하나라도 없으면 기존 가능 요일을 지우기 전에 거절한다 (일부만 저장되거나 기존 값이 사라지는 일이 없다)
     @Transactional
     public List<AvailabilityResponse> submitAvailability(Long userId, AvailabilityRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."
                 ));
@@ -241,6 +241,7 @@ public class AssignmentService {
     // 전체가 한 트랜잭션이다. 어느 검사에서든 걸리면 아무것도 저장하지 않는다
     @Transactional
     public void confirm(AssignmentConfirmRequest request) {
+        userRepository.findAllActiveForUpdate(); // 확정이 겹치면 나중 요청은 바뀐 대상을 보고 거절된다. 첫 조회여야 한다
         // 1. 정합성 검증 : 현재 미배정 부원 집합과 대조
         List<Long> currentUnassignedIds = userRepository.findUnassignedMembers()
                 .stream()
@@ -304,7 +305,7 @@ public class AssignmentService {
     // 새 조의 자리는 건드리지 않는다. 같은 조로 옮기는 요청은 아무것도 바꾸지 않는다
     @Transactional
     public void assignMember(Long userId, Long groupId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
                 ));
@@ -333,7 +334,7 @@ public class AssignmentService {
     // 비우는 부원이 그 조의 조장이나 부조장이면 그 자리도 함께 비운다 (조장이 조원이 아닌 상태로 남지 않게)
     @Transactional
     public void releaseMember(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."
                 ));
@@ -377,7 +378,7 @@ public class AssignmentService {
 
     @Transactional
     public void resetAllAvailability() {
-        availabilityRepository.deleteAll();
+        availabilityRepository.deleteEvery();
     }
 
     // 새 학기 초기화 영향 요약 (읽기 전용). 실제 초기화(resetSemester)가 세는 것과 같은 조회로 센다
@@ -402,14 +403,14 @@ public class AssignmentService {
     // 실행한 관리자와 건수를 INFO 로그 한 줄로 남긴다 (개인정보는 남기지 않는다)
     @Transactional
     public SemesterResetResponse resetSemester(Long adminId) {
+        userRepository.findAllForUpdate(); // 첫 조회여야 한다
         int released = 0;
         for (User user : userRepository.findByGroupIdIsNotNull()) {
             user.assignGroup(null);
             released++;
         }
 
-        long availabilityDeleted = availabilityRepository.count();
-        availabilityRepository.deleteAll();
+        long availabilityDeleted = availabilityRepository.deleteEvery();
 
         int leadersCleared = 0;
         int vicesCleared = 0;

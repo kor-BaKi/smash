@@ -16,6 +16,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -185,8 +186,8 @@ public class TaxiSettlementService {
         return TaxiSettlementResponse.of(settlement, payments, DistinctNames.load(userRepository));
     }
 
-    // 납부 확인 토글
-    @Transactional
+    // 납부 확인 토글. 겹쳐 누르면 한 번만 바뀐다: 두 요청이 같은 값을 읽었으면 나중 요청은 바꿀 것이 없다.
+    // @Transactional이 없다: 읽은 뒤 같은 트랜잭션에서 바꾸면 MariaDB가 1020 오류를 낸다. 바꾸는 것은 한 문장이다
     public void togglePayment(Long settlementId, Long userId, Long requesterId) {
         TaxiSettlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new BusinessException(
@@ -206,17 +207,14 @@ public class TaxiSettlementService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "납부 정보가 없습니다."));
 
-        if (payment.getIsPaid()) {
-            payment.markAsUnpaid();
-        } else {
-            payment.markAsPaid();
-        }
+        boolean paid = !payment.getIsPaid();
+        paymentRepository.changePaid(payment.getId(), paid, paid ? LocalDateTime.now() : null);
     }
 
     // 정산 삭제
     @Transactional
     public void delete(Long settlementId, Long requesterId) {
-        TaxiSettlement settlement = settlementRepository.findById(settlementId)
+        TaxiSettlement settlement = settlementRepository.findByIdForUpdate(settlementId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "정산 정보가 없습니다."
                 ));

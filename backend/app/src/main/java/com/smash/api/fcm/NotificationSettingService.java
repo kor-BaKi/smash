@@ -32,7 +32,7 @@ public class NotificationSettingService {
     // 알림 설정 수정
     @Transactional
     public NotificationSettingResponse updateSetting(Long userId, NotificationSettingRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."));
 
         UserNotificationSetting setting = notificationSettingRepository.findByUser(user)

@@ -260,14 +260,10 @@ public class ActivityService {
             throw new BusinessException("VOTE_CLOSED", "투표가 마감되어 취소할 수 없습니다.");
         }
 
-        Participation participation = participationRepository
-                .findByActivityAndUser(activity, user)
+        // 이미 취소했으면 지울 것이 없고, 그대로 성공이다 (단추를 두 번 눌렀을 때)
+        participationRepository.findByActivityAndUser(activity, user)
                 .filter(p -> !p.isNotRevived())
-                .orElseThrow(() -> new BusinessException(
-                        "RESOURCE_NOT_FOUND", "응답 기록이 없습니다."
-                ));
-
-        participationRepository.delete(participation);
+                .ifPresent(participationRepository::delete);
     }
 
     // D-5. 활동 상세 조회
@@ -363,7 +359,8 @@ public class ActivityService {
         if (restoring) {
             userRepository.findAllForUpdate(); // 이월과 정규 참여가 끼어들지 못하게 한다. 첫 조회여야 한다
         }
-        Activity activity = getActivity(activityId);
+        Activity activity = activityRepository.findByIdForUpdate(activityId)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "활동을 찾을 수 없습니다."));
 
         if (restoring && activity.isCancelled()) {
             settleCarryovers(activity);

@@ -87,7 +87,7 @@ class AuthServiceSignupTest {
                 .thenReturn(Optional.of(InviteCode.builder().code(CODE).build()));
 
         service = new AuthService(userRepository, passwordEncoder, jwtProvider, inviteCodeRepository,
-                refreshTokenRepository, new LoginAttemptService(), attempts);
+                refreshTokenRepository, new LoginAttemptService(), attempts, new RecentRefreshes());
     }
 
     private static void set(Object target, String field, Object value) throws Exception {
@@ -111,7 +111,7 @@ class AuthServiceSignupTest {
     private User user(String studentNo, Status status) {
         User u = User.builder().studentNo(studentNo).name("김가입").department("체육").phone("010-1")
                 .role(Role.MEMBER).status(status).build();
-        when(userRepository.findByStudentNo(studentNo)).thenReturn(Optional.of(u));
+        when(userRepository.findByStudentNoForUpdate(studentNo)).thenReturn(Optional.of(u));
         return u;
     }
 
@@ -134,7 +134,7 @@ class AuthServiceSignupTest {
     @Test
     @DisplayName("학번의 계정이 없으면 STUDENT_NO_NOT_FOUND (새로 만들지 않는다)")
     void unknownStudentNo_rejected() {
-        when(userRepository.findByStudentNo("2026999")).thenReturn(Optional.empty());
+        when(userRepository.findByStudentNoForUpdate("2026999")).thenReturn(Optional.empty());
         BusinessException e = failure(request(CODE, "2026999"));
         assertThat(e.getCode()).isEqualTo("STUDENT_NO_NOT_FOUND");
         verify(userRepository, never()).save(any());
@@ -163,10 +163,10 @@ class AuthServiceSignupTest {
         set(u, "id", 7L);
         u.withdraw(); // 학번이 withdrawn-7이 되고 deletedAt이 채워지며 상태는 PENDING 그대로
         assertThat(u.getStatus()).isEqualTo(Status.PENDING);
-        when(userRepository.findByStudentNo("withdrawn-7")).thenReturn(Optional.of(u));
+        when(userRepository.findByStudentNoForUpdate("withdrawn-7")).thenReturn(Optional.of(u));
 
         BusinessException deleted = failure(request(CODE, "withdrawn-7"));
-        when(userRepository.findByStudentNo("2026999")).thenReturn(Optional.empty());
+        when(userRepository.findByStudentNoForUpdate("2026999")).thenReturn(Optional.empty());
         BusinessException unknown = failure(request(CODE, "2026999"));
 
         assertThat(deleted.getCode()).isEqualTo("STUDENT_NO_NOT_FOUND");
@@ -187,11 +187,12 @@ class AuthServiceSignupTest {
     }
 
     @Test
-    @DisplayName("잘못된 가입코드는 INVALID_INVITE_CODE이고 학번을 조회하지 않는다")
-    void wrongCode_rejectedBeforeLookup() {
-        user("2026001", Status.PENDING);
+    @DisplayName("잘못된 가입코드는 있는 학번이든 없는 학번이든 똑같이 INVALID_INVITE_CODE다 (학번이 있는지 알려 주지 않는다)")
+    void wrongCode_sameAnswerForAnyStudentNo() {
+        User user = user("2026001", Status.PENDING);
         assertThat(failure(request("WRONG000", "2026001")).getCode()).isEqualTo("INVALID_INVITE_CODE");
-        verify(userRepository, never()).findByStudentNo(any());
+        assertThat(failure(request("WRONG000", "2026999")).getCode()).isEqualTo("INVALID_INVITE_CODE");
+        assertThat(user.getStatus()).isEqualTo(Status.PENDING);
     }
 
     @Test
@@ -230,7 +231,7 @@ class AuthServiceSignupTest {
         org.mockito.Mockito.clearInvocations(userRepository, inviteCodeRepository);
         failure(request(CODE, "2026001"));
         verify(inviteCodeRepository, never()).findByCodeAndIsActiveTrue(any());
-        verify(userRepository, never()).findByStudentNo(any());
+        verify(userRepository, never()).findByStudentNoForUpdate(any());
     }
 
     @Test
@@ -249,7 +250,7 @@ class AuthServiceSignupTest {
                 .role(Role.MEMBER).status(Status.PENDING).build();
         set(deleted, "id", 9L);
         deleted.withdraw();
-        when(userRepository.findByStudentNo(any())).thenAnswer(inv -> {
+        when(userRepository.findByStudentNoForUpdate(any())).thenAnswer(inv -> {
             String s = inv.getArgument(0);
             return switch (s.charAt(0)) {
                 case 'N' -> Optional.<User>empty();

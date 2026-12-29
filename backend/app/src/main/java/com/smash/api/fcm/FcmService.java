@@ -19,26 +19,20 @@ public class FcmService {
     private final UserRepository userRepository;
     private final UserNotificationSettingRepository notificationSettingRepository;
 
-    // FCM 토큰 저장/업데이트
+    // FCM 토큰 저장/업데이트. 같은 부원의 요청은 부원 잠금으로 차례로 처리된다
     @Transactional
     public void saveToken(Long userId, String token, String deviceType) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
+        if (fcmTokenRepository.assign(token, user, deviceType) == 0) {
+            fcmTokenRepository.save(FcmToken.builder().user(user).token(token).deviceType(deviceType).build());
+        }
+
         // 알림 설정 기본값 생성 (최초 로그인 시)
-        notificationSettingRepository.findByUser(user).orElseGet(() ->
-                notificationSettingRepository.save(
-                        UserNotificationSetting.builder().user(user).build()
-                )
-        );
-
-        fcmTokenRepository.findByToken(token).ifPresentOrElse(
-                fcmToken -> fcmToken.assignTo(user, deviceType),
-                () -> fcmTokenRepository.save(
-                        FcmToken.builder().user(user).token(token).deviceType(deviceType).build()
-                )
-        );
-
+        if (notificationSettingRepository.findByUser(user).isEmpty()) {
+            notificationSettingRepository.save(UserNotificationSetting.builder().user(user).build());
+        }
     }
 
     // 특정 유저에게 알림 전송

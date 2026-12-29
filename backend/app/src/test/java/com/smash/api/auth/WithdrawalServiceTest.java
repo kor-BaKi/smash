@@ -91,7 +91,7 @@ class WithdrawalServiceTest {
     @BeforeEach
     void setUp() {
         user = newUser(USER_ID, STUDENT_NO, Role.MEMBER);
-        given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(user));
 
         request = mock(WithdrawRequest.class);
         given(request.getPassword()).willReturn("my-password");
@@ -138,7 +138,7 @@ class WithdrawalServiceTest {
     @DisplayName("마지막 남은 임원은 탈퇴할 수 없다 (LAST_ADMIN)")
     void lastAdmin_rejected() {
         User admin = newUser(USER_ID, STUDENT_NO, Role.ADMIN);
-        given(userRepository.findById(USER_ID)).willReturn(Optional.of(admin));
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(admin));
         given(userRepository.findAllActiveMembers()).willReturn(List.of(admin));
 
         Throwable thrown = catchThrowable(() -> withdrawalService.withdraw(USER_ID, request));
@@ -173,7 +173,7 @@ class WithdrawalServiceTest {
     void admin_withAnotherAdmin_canWithdraw_andLeavesLeaderSeats() {
         User admin = newUser(USER_ID, STUDENT_NO, Role.ADMIN);
         User otherAdmin = newUser(8L, "20240002", Role.ADMIN);
-        given(userRepository.findById(USER_ID)).willReturn(Optional.of(admin));
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(admin));
         given(userRepository.findAllActiveMembers()).willReturn(List.of(admin, otherAdmin));
 
         Group leaderGroup = mock(Group.class);

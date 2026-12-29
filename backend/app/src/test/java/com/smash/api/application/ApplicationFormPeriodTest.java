@@ -1,5 +1,6 @@
 package com.smash.api.application;
 
+import java.util.List;
 import java.time.Clock;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.application.ApplicationAnswerRepository;
@@ -72,7 +73,7 @@ class ApplicationFormPeriodTest {
     @DisplayName("폼 생성: 종료가 시작보다 이르면 INVALID_PERIOD, 저장도 이전 폼 마감도 하지 않는다")
     void createForm_endBeforeStart_rejected() {
         ApplicationForm previous = ApplicationForm.builder().isActive(true).build();
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(previous));
+        latestForm(previous);
 
         Throwable thrown = catchThrowable(
                 () -> applicationService.createForm(request(END, START)));
@@ -93,7 +94,7 @@ class ApplicationFormPeriodTest {
     @Test
     @DisplayName("폼 생성: 종료가 시작보다 이후면 기간이 저장된다")
     void createForm_validPeriod_saved() {
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.empty());
+        given(formRepository.findAllForUpdate()).willReturn(List.of());
         given(formRepository.save(any(ApplicationForm.class))).willAnswer(returnsFirstArg());
 
         applicationService.createForm(request(START, END));
@@ -107,7 +108,7 @@ class ApplicationFormPeriodTest {
     @Test
     @DisplayName("폼 생성: 시작이나 종료가 비어 있으면(기간 미설정) 검증하지 않는다")
     void createForm_partialOrEmptyPeriod_allowed() {
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.empty());
+        given(formRepository.findAllForUpdate()).willReturn(List.of());
         given(formRepository.save(any(ApplicationForm.class))).willAnswer(returnsFirstArg());
 
         applicationService.createForm(request(START, null));
@@ -122,7 +123,7 @@ class ApplicationFormPeriodTest {
     void updateFormPeriod_endBeforeStart_rejected() {
         ApplicationForm form = ApplicationForm.builder()
                 .isActive(true).startDate(START).endDate(END).build();
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(form));
+        latestForm(form);
 
         Throwable thrown = catchThrowable(
                 () -> applicationService.updateFormPeriod(request(END, START)));
@@ -137,7 +138,7 @@ class ApplicationFormPeriodTest {
     void updateFormPeriod_valid_updated() {
         ApplicationForm form = ApplicationForm.builder()
                 .isActive(true).startDate(START).endDate(END).build();
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(form));
+        latestForm(form);
         LocalDateTime newStart = START.plusDays(1);
         LocalDateTime newEnd = END.plusDays(7);
 
@@ -145,5 +146,11 @@ class ApplicationFormPeriodTest {
 
         assertThat(form.getStartDate()).isEqualTo(newStart);
         assertThat(form.getEndDate()).isEqualTo(newEnd);
+    }
+
+    /** 가장 최근 양식. 읽는 요청과 쓰는 요청(잠금)이 다른 조회를 쓴다 */
+    private void latestForm(ApplicationForm form) {
+        org.mockito.Mockito.lenient().when(formRepository.findTopByOrderByCreatedAtDesc()).thenReturn(Optional.of(form));
+        org.mockito.Mockito.lenient().when(formRepository.findAllForUpdate()).thenReturn(List.of(form));
     }
 }

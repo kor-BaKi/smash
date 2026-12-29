@@ -36,6 +36,7 @@ public class ScheduleService {  // 정규활동 일정 관리 서비스
             }
         }
 
+        scheduleRepository.findAllForUpdate(); // 처음 저장이 겹쳐도 같은 규칙이 두 줄 생기지 않게 한다
         for (ScheduleRequest.ScheduleItem item : request.getSchedules()) {
             scheduleRepository.findByDayOfWeekAndTimeSlot(
                     item.getDayOfWeek(), item.getTimeSlot()

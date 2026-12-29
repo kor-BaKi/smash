@@ -1,5 +1,6 @@
 package com.smash.api.transport;
 
+import com.smash.domain.group.GroupRepository;
 import com.smash.domain.user.DistinctNames;
 import java.util.Map;
 import java.util.LinkedHashMap;
@@ -29,6 +30,7 @@ public class TransportService {
     private final UserRepository userRepository;
     private final TaxiSettlementRepository taxiSettlementRepository;
     private final TransportPushService pushService;
+    private final GroupRepository groupRepository;
 
     /** 정산이 등록된 호차가 있어 재배정과 초기화를 막을 때의 응답 (409) */
     static final String SETTLEMENT_EXISTS_CODE = "SETTLEMENT_EXISTS";
@@ -44,11 +46,11 @@ public class TransportService {
             Long activityId,
             TransportGroupRequest request
     ) {
-        // 호차를 쓰기 잠금으로 가장 먼저 읽고, 정산이 있으면 아무것도 지우기 전에 거절한다
+        Activity activity = lockAssignment(activityId);
+        // 호차를 쓰기 잠금으로 읽고, 정산이 있으면 아무것도 지우기 전에 거절한다
         List<TransportGroup> existing =         // 이 활동의 기존 그룹 목록을 가져옴 -> [1호차, 2호차]
                 transportGroupRepository.findByActivityIdForUpdate(activityId);
         rejectIfSettlementExists(existing);
-        Activity activity = getActivity(activityId);
 
         Map<Long, Integer> before = pushService.riderNumbers(activityId); // 지우기 전의 배정 (알림 비교용)
 
@@ -126,14 +128,27 @@ public class TransportService {
     // 한 트랜잭션: 호차 잠금과 정산 검사, 멤버와 호차 삭제가 전부 성공하거나 전부 취소된다 (멤버만 지워지는 일이 없다)
     @Transactional
     public void reset(Long activityId) {
+        Activity activity = lockAssignment(activityId);
         List<TransportGroup> groups =
                 transportGroupRepository.findByActivityIdForUpdate(activityId);
         rejectIfSettlementExists(groups);
-        Activity activity = getActivity(activityId);
         for (TransportGroup group : groups) {
             transportMemberRepository.deleteByTransportGroup(group);
         }
         transportGroupRepository.deleteByActivity(activity);
+    }
+
+    /**
+     * 같은 조의 호차 배정을 차례로 처리한다. 첫 조회여야 한다. 아직 호차가 하나도 없으면 잠글 호차 행이 없어서,
+     * 겹친 저장이 둘 다 1호차를 만든다. 그래서 조의 행을 잠근다: 활동 행을 쓰기로 잠그면 활동 응답과 교착이 날 수 있다
+     */
+    private Activity lockAssignment(Long activityId) {
+        Activity activity = activityRepository.findByIdForShare(activityId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "존재하지 않는 활동입니다."
+                ));
+        groupRepository.findByIdForUpdate(activity.getGroup().getId());
+        return activity;
     }
 
     /** 호차 중 하나라도 정산이 있으면 거절한다. 삭제는 이 검사를 통과한 뒤에만 시작한다 */

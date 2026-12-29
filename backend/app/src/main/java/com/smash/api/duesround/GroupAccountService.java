@@ -43,7 +43,7 @@ public class GroupAccountService {
 
     @Transactional
     public AccountView put(Long groupId, GroupAccountRequest request, Long adminUserId) {
-        Group group = groupRepository.findById(groupId)
+        Group group = groupRepository.findByIdForUpdate(groupId) // 처음 등록이 겹쳐도 차례로
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "조를 찾을 수 없습니다."));
 
         String bank = text(request.getBankName(), "은행");

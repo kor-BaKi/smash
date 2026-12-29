@@ -124,6 +124,7 @@ public class DuesRoundService {
 
     @Transactional
     public Summary create(DuesRoundRequest request) {
+        roundRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         Fields f = validateFields(request);
         LocalDate today = today();
 
@@ -167,6 +168,7 @@ public class DuesRoundService {
 
     @Transactional
     public UpdateResult update(Long id, DuesRoundRequest request) {
+        roundRepository.findAllForUpdate();
         DuesRound round = findRound(id);
         Fields f = validateFields(request);
         LocalDate today = today();
@@ -273,6 +275,7 @@ public class DuesRoundService {
 
     @Transactional
     public void delete(Long id) {
+        roundRepository.findAllForUpdate();
         DuesRound round = findRound(id);
         if (!round.getStartDate().isAfter(today())) {
             throw invalid("이미 시작된 회차는 삭제할 수 없습니다.");

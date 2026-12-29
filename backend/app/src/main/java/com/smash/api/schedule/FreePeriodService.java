@@ -45,6 +45,7 @@ public class FreePeriodService {
     // 추가 (기존 기간과 하루라도 겹치면 거부)
     @Transactional
     public FreePeriodResponse add(FreePeriodRequest request) {
+        freePeriodRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         validate(request, null);
 
         FreePeriod created = freePeriodRepository.save(
@@ -58,6 +59,7 @@ public class FreePeriodService {
     // 수정 (검증은 추가와 같고, 겹침 검사에서 자기 자신은 뺀다)
     @Transactional
     public FreePeriodResponse update(Long id, FreePeriodRequest request) {
+        freePeriodRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         FreePeriod period = freePeriodRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "해당 기간을 찾을 수 없습니다."
@@ -72,6 +74,7 @@ public class FreePeriodService {
     // 개발 삭제
     @Transactional
     public void delete(Long id) {
+        freePeriodRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         if (!freePeriodRepository.existsById(id)) {
             throw new BusinessException(
                     "RESOURCE_NOT_FOUND", "해당 기간을 찾을 수 없습니다."

@@ -44,7 +44,7 @@ class AdminMemberServiceTest {
     @DisplayName("부원 삭제: 공용 삭제·익명화 로직으로 처리된다 (물리 삭제 아님)")
     void deleteMember_delegatesToErase() {
         User member = mock(User.class);
-        given(userRepository.findById(MEMBER_ID)).willReturn(Optional.of(member));
+        given(userRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.of(member));
 
         adminMemberService.deleteMember(MEMBER_ID, ADMIN_ID);
 
@@ -65,7 +65,7 @@ class AdminMemberServiceTest {
     @Test
     @DisplayName("부원 삭제: 존재하지 않는 사용자는 RESOURCE_NOT_FOUND")
     void deleteMember_notFound_rejected() {
-        given(userRepository.findById(MEMBER_ID)).willReturn(Optional.empty());
+        given(userRepository.findByIdForUpdate(MEMBER_ID)).willReturn(Optional.empty());
 
         Throwable thrown = catchThrowable(
                 () -> adminMemberService.deleteMember(MEMBER_ID, ADMIN_ID));

@@ -4,12 +4,20 @@ import com.smash.domain.user.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface TaxiSettlementRepository extends JpaRepository<TaxiSettlement, Long> {
+
+    // 정산을 쓰는 요청의 첫 조회. 겹친 요청은 앞 요청이 끝난 뒤의 값을 읽는다 (먼저 읽고 나중에 바꾸면 MariaDB가 1020 오류를 낸다)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT e FROM TaxiSettlement e WHERE e.id = :id")
+    Optional<TaxiSettlement> findByIdForUpdate(@Param("id") Long id);
+
     Optional<TaxiSettlement> findByTransportGroup(TransportGroup transportGroup);
     void deleteByTransportGroup(TransportGroup transportGroup);
 
