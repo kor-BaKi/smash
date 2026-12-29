@@ -66,6 +66,29 @@ public class ActivityPhotoService {
             extensions.add(ext);
         }
 
+        List<Path> saved = new ArrayList<>();
+        try {
+            for (int i = 0; i < files.size(); i++) {
+                saved.add(store(activityId, files.get(i), extensions.get(i)));
+            }
+            for (Path path : saved) {
+                photoRepository.save(ActivityPhoto.builder()
+                        .activity(activity)
+                        .uploadedBy(uploader)
+                        .filePath(path.toString())
+                        .build());
+            }
+        } catch (RuntimeException e) {
+            // 한 장이라도 실패하면 이번에 저장한 파일을 모두 지운다 (DB는 롤백된다)
+            saved.forEach(ActivityPhotoService::deleteQuietly);
+            throw e;
+        }
+
+        return getPhotos(activityId);
+    }
+
+    // 촬영 위치 같은 메타데이터를 지우면서 저장한다. 원본을 그대로 저장하지 않는다
+    private Path store(Long activityId, MultipartFile file, String extension) {
         // 활동별 디렉토리 생성
         Path activityDir = Paths.get(uploadDir, String.valueOf(activityId));
         try {
@@ -74,25 +97,25 @@ public class ActivityPhotoService {
             throw new BusinessException("FILE_ERROR", "디렉토리 생성에 실패했습니다.");
         }
 
-        // 파일 저장
-        for (int i = 0; i < files.size(); i++) {
-            String fileName = UUID.randomUUID() + extensions.get(i);
-            Path filePath = activityDir.resolve(fileName);
-
-            try {
-                files.get(i).transferTo(filePath);
-            } catch (IOException e) {
-                throw new BusinessException("FILE_ERROR", "파일 저장에 실패했습니다.");
-            }
-
-            photoRepository.save(ActivityPhoto.builder()
-                    .activity(activity)
-                    .uploadedBy(uploader)
-                    .filePath(filePath.toString())
-                    .build());
+        Path filePath = activityDir.resolve(UUID.randomUUID() + extension);
+        try {
+            PhotoMetadataStripper.strip(file, filePath);
+            return filePath;
+        } catch (PhotoMetadataStripper.BrokenPhotoException e) {
+            deleteQuietly(filePath);
+            throw new BusinessException("INVALID_FILE", "손상된 사진은 업로드할 수 없습니다.");
+        } catch (IOException e) {
+            deleteQuietly(filePath);
+            throw new BusinessException("FILE_ERROR", "파일 저장에 실패했습니다.");
         }
+    }
 
-        return getPhotos(activityId);
+    private static void deleteQuietly(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // 원래 오류를 그대로 알린다
+        }
     }
 
     // 사진 목록 조회

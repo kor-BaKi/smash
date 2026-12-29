@@ -1,6 +1,7 @@
 package com.smash.api.fcm;
 
 import com.smash.common.response.ApiResponse;
+import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,13 +24,15 @@ public class FcmController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    // FCM 토큰 삭제 (로그아웃 시)
+    // FCM 토큰 삭제 (로그아웃 시). 토큰을 보내지 않으면 내 모든 기기의 토큰을 지운다
     @DeleteMapping("/token")
     public ResponseEntity<ApiResponse<Void>> deleteToken(
             @AuthenticationPrincipal Long userId,
-            @RequestParam(required = false) String token
+            // 옛 앱용. 개인정보가 주소에 남으므로 앱이 모두 바뀌면 지운다
+            @Parameter(deprecated = true) @RequestParam(required = false) String token,
+            @RequestBody(required = false) FcmTokenDeleteRequest request
     ) {
-        fcmService.deleteToken(userId, token);
+        fcmService.deleteToken(userId, FcmTokenDeleteRequest.valueOf(request, token));
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 }

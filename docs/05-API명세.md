@@ -62,7 +62,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | PATCH | /admin/members/{userId}/reject | 가입 거절(REJECTED) |
 | PATCH | /admin/members/{userId}/restore | 거절 복구 |
 | DELETE | /admin/members/{userId} | 부원 삭제(익명화, 마지막 임원 불가) |
-| POST | /admin/members/{userId}/notes | 임원 메모 작성 `{content}` |
+| POST | /admin/members/{userId}/notes | 임원 메모 작성 `{content}`. 빈 메모와 65,535바이트를 넘는 메모는 INVALID_INPUT. 옛 앱의 `?content=`도 당분간 받음(지울 예정) |
 | DELETE | /admin/members/notes/{noteId} | 메모 삭제 |
 | GET | /admin/groups/{groupId}/members | 조별 부원 목록 |
 
@@ -165,7 +165,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 | Method | Path | 권한 | 설명 |
 |---|---|---|---|
-| POST | /admin/activities/{activityId}/photos | ADMIN | multipart 다중 업로드. JPG/PNG/GIF/WEBP를 **파일 시그니처**로 검증(INVALID_FILE), 용량 초과 FILE_TOO_LARGE |
+| POST | /admin/activities/{activityId}/photos | ADMIN | multipart 다중 업로드. JPG/PNG/GIF/WEBP를 **파일 시그니처**로 검증(INVALID_FILE), 용량 초과 FILE_TOO_LARGE. 촬영 위치 등 메타데이터는 방향만 남기고 지운 뒤 저장, 손상된 사진은 INVALID_FILE |
 | GET | /admin/activities/{activityId}/photos | ADMIN | 사진 목록 `[{id,url,uploadedBy,createdAt}]` |
 | DELETE | /admin/activities/photos/{photoId} | ADMIN | 사진 삭제 |
 | GET | /files/photos/{filename} | ADMIN | 사진 파일 (UUID 파일명, 임원 인증 필요) |
@@ -189,8 +189,8 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | PATCH | /admin/applications/accept-all | ADMIN | 일괄 합격 |
 | PATCH | /admin/applications/{applicationId}/reject | ADMIN | 불합격 |
 | PATCH | /admin/applications/{applicationId}/cancel-reject | ADMIN | 불합격 취소 |
-| PATCH | /admin/applications/{applicationId}/memo | ADMIN | 단일 메모 수정 |
-| POST | /admin/applications/{applicationId}/memos | ADMIN | 임원별 메모 추가 |
+| PATCH | /admin/applications/{applicationId}/memo | ADMIN | 단일 메모 수정 `{memo}`. 빈 글자는 지우기, 255자까지. 옛 앱의 `?memo=`도 당분간 받음(지울 예정) |
+| POST | /admin/applications/{applicationId}/memos | ADMIN | 임원별 메모 추가 `{content}`. 빈 메모와 65,535바이트를 넘는 메모는 INVALID_INPUT. 옛 앱의 `?content=`도 당분간 받음(지울 예정) |
 | DELETE | /admin/applications/memos/{memoId} | ADMIN | 메모 삭제 |
 | GET | /admin/applications/export | ADMIN | 지원서 엑셀 내보내기 |
 
@@ -208,7 +208,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | Method | Path | 설명 |
 |---|---|---|
 | POST | /fcm/token | `{token, deviceType}` 기기 토큰 등록 |
-| DELETE | /fcm/token | 토큰 해제(로그아웃 시) |
+| DELETE | /fcm/token | 토큰 해제(로그아웃 시) `{token}`. 토큰이 없으면 내 모든 기기의 토큰 삭제. 옛 앱의 `?token=`도 당분간 받음(지울 예정) |
 | GET / PUT | /notification/setting | `{pollNotification, settlementNotification, activityNotification}` 조회 / 수정 |
 
 푸시 `data` payload: POLL `{pollId}` / SETTLEMENT `{activityId, transportGroupId}` / ACTIVITY `{activityId}` (모든 값 문자열)

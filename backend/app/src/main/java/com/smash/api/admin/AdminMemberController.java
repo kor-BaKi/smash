@@ -3,6 +3,9 @@ package com.smash.api.admin;
 import com.smash.api.auth.MemberRegisterRequest;
 import com.smash.api.auth.MemberRegisterResponse;
 import com.smash.common.response.ApiResponse;
+import com.smash.common.validation.MemoRequest;
+import com.smash.common.validation.MemoText;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -109,9 +112,11 @@ public class AdminMemberController {
     @PostMapping("/api/v1/admin/members/{userId}/notes")
     public ResponseEntity<ApiResponse<Void>> addNote(
             @PathVariable Long userId,
-            @RequestParam String content,
+            // 옛 앱용. 개인정보가 주소에 남으므로 앱이 모두 바뀌면 지운다
+            @Parameter(deprecated = true) @RequestParam(required = false) String content,
+            @RequestBody(required = false) MemoRequest request,
             @AuthenticationPrincipal Long adminId) {
-        adminMemberService.addNote(userId, adminId, content);
+        adminMemberService.addNote(userId, adminId, MemoText.forNewMemo(MemoRequest.valueOf(request, content)));
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 

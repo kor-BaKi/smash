@@ -151,6 +151,8 @@
     }
     .time-item .time-label { font-size: 14px; font-weight: 600; color: var(--ink); }
     .time-item .time-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
+    .privacy-note { font-size: 13px; color: var(--sub); line-height: 1.6; margin: 4px 4px 8px; word-break: keep-all; }
+    .privacy-note a { color: var(--primary); display: inline-block; padding: 4px 0; }
     .submit-btn {
       width: 100%;
       background: var(--primary);
@@ -244,6 +246,8 @@
       </div>
     </div>
 
+    <p class="privacy-note">제출하면 이름, 학번, 학과, 전화번호와 답변을 부원 모집에 사용해요.
+      <a href="/privacy.html" target="_blank" rel="noopener">개인정보 처리방침 보기</a></p>
     <button class="submit-btn" id="submitBtn" onclick="submitForm()">지원서 제출하기</button>
   </div>
 

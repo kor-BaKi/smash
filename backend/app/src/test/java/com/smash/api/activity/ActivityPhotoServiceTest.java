@@ -46,7 +46,9 @@ class ActivityPhotoServiceTest {
 
     @TempDir Path tempDir;
 
-    private static final byte[] JPEG = {
+    private static final byte[] JPEG = TestPhotos.jpeg(6);
+    // 앞부분만 JPEG이고 사진이 없는 파일
+    private static final byte[] BROKEN_JPEG = {
             (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0, 0, 0, 0, 0, 0, 0};
     private static final byte[] NOT_IMAGE = "<html><script>alert(1)</script></html>".getBytes();
 
@@ -100,5 +102,32 @@ class ActivityPhotoServiceTest {
         verify(photoRepository, never()).save(any());
         // 검증을 먼저 하므로 활동 디렉토리조차 만들어지지 않음
         assertThat(Files.exists(tempDir.resolve("1"))).isFalse();
+    }
+
+    @Test
+    @DisplayName("저장된 파일에는 촬영 위치가 없다")
+    void upload_storesWithoutLocation() throws Exception {
+        assertThat(TestPhotos.hasSecret(JPEG)).isTrue();
+
+        photoService.upload(1L, List.of(new MockMultipartFile("files", "a.jpg", "image/jpeg", JPEG)), 2L);
+
+        ArgumentCaptor<ActivityPhoto> captor = ArgumentCaptor.forClass(ActivityPhoto.class);
+        verify(photoRepository).save(captor.capture());
+        assertThat(TestPhotos.hasSecret(Files.readAllBytes(Path.of(captor.getValue().getFilePath())))).isFalse();
+    }
+
+    @Test
+    @DisplayName("손상된 사진이 섞이면 INVALID_FILE이고, 먼저 저장한 파일도 남지 않는다")
+    void upload_brokenPhoto_leavesNoFile() throws Exception {
+        MockMultipartFile valid = new MockMultipartFile("files", "a.jpg", "image/jpeg", JPEG);
+        MockMultipartFile broken = new MockMultipartFile("files", "b.jpg", "image/jpeg", BROKEN_JPEG);
+
+        Throwable thrown = catchThrowable(() -> photoService.upload(1L, List.of(valid, broken), 2L));
+
+        assertThat(((BusinessException) thrown).getCode()).isEqualTo("INVALID_FILE");
+        verify(photoRepository, never()).save(any());
+        try (var files = Files.list(tempDir.resolve("1"))) {
+            assertThat(files).isEmpty();
+        }
     }
 }

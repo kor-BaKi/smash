@@ -141,16 +141,14 @@ public class FcmService {
         }
     }
 
-    // 로그아웃 시 토큰 삭제
+    // 로그아웃 시 토큰 삭제. 토큰이 없으면 내 모든 기기의 토큰을 지운다.
+    // 유저를 먼저 읽지 않는다: 로그아웃이 겹치면 읽은 뒤 바뀐 행을 지우다가 MariaDB가 1020 오류를 낸다
     @Transactional
     public void deleteToken(Long userId, String token) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
         if (token == null || token.isBlank()) {
-            fcmTokenRepository.deleteByUser(user);
+            fcmTokenRepository.deleteAllOfUser(userId);
         } else {
-            fcmTokenRepository.deleteByUserAndToken(user, token);
-
+            fcmTokenRepository.deleteOneOfUser(userId, token);
         }
     }
 }
