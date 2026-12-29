@@ -3,14 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('그림자', () {
-    test('elevation1은 번지지 않는 1px 위쪽 선이다', () {
-      final shadow = SmashShadows.elevation1.single;
-
-      expect(shadow.blurRadius, 0);
-      expect(shadow.offset.dy, -1);
-      expect(shadow.color, SmashColors.line);
-    });
-
     test('elevation2는 아래로 8, 번짐 28, 투명도 12%', () {
       final shadow = SmashShadows.elevation2.single;
 

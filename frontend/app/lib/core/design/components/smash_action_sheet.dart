@@ -54,26 +54,40 @@ Future<T?> showSmashActionSheet<T extends Object>({
     title: title,
     // 취소 버튼이 따로 있으므로 제목줄의 닫기 버튼은 두지 않는다
     showCloseButton: false,
+    fullBleed: true,
     builder: (sheetContext) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (message != null) ...[
-          _text(message, style: SmashText.body),
-          const SizedBox(height: SmashSpacing.sm),
-        ],
+        if (message != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SmashSpacing.md,
+              0,
+              SmashSpacing.md,
+              SmashSpacing.sm,
+            ),
+            child: _text(message, style: SmashText.body),
+          ),
         for (var i = 0; i < actions.length; i++)
           _ActionRow<T>(
             action: actions[i],
             showDivider: i < actions.length - 1,
             onPick: () => Navigator.of(sheetContext).pop(actions[i].value),
           ),
-        const SizedBox(height: SmashSpacing.md),
-        SmashButton(
-          label: cancelLabel,
-          variant: SmashButtonVariant.secondary,
-          autofocus: hasDestructive,
-          onPressed: () => Navigator.of(sheetContext).pop(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SmashSpacing.md,
+            SmashSpacing.md,
+            SmashSpacing.md,
+            0,
+          ),
+          child: SmashButton(
+            label: cancelLabel,
+            variant: SmashButtonVariant.secondary,
+            autofocus: hasDestructive,
+            onPressed: () => Navigator.of(sheetContext).pop(),
+          ),
         ),
       ],
     ),
@@ -113,7 +127,7 @@ class _ActionRow<T extends Object> extends StatelessWidget {
             builder: (context, states) => Container(
               constraints: const BoxConstraints(minHeight: 56),
               padding: const EdgeInsets.symmetric(
-                horizontal: SmashSpacing.xs,
+                horizontal: SmashSpacing.md,
                 vertical: SmashSpacing.sm,
               ),
               color:
@@ -143,7 +157,13 @@ class _ActionRow<T extends Object> extends StatelessWidget {
             ),
           ),
           if (showDivider)
-            const Divider(height: 1, thickness: 1, color: SmashColors.line),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              indent: SmashSpacing.md,
+              endIndent: SmashSpacing.md,
+              color: SmashColors.line,
+            ),
         ],
       ),
     );

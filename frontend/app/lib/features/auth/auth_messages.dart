@@ -11,7 +11,7 @@ import '../../core/error/error_messages.dart';
 abstract final class AuthMessages {
   // ---- 로그인 화면 ----
   static const loginTitle = '다시 만나 반가워요';
-  static const loginSubtitle = 'SMASH 계정으로 로그인하세요';
+  static const loginSubtitle = 'SMASH 계정으로 로그인해 주세요';
   static const studentNoLabel = '학번';
   static const passwordLabel = '비밀번호';
   static const loginButton = '로그인';

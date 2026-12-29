@@ -168,7 +168,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     ).push<void>(MaterialPageRoute(builder: (_) => const DuesHistoryPage()));
   }
 
-  /// Flutter의 라이선스 화면을 연다 (등록된 글꼴 SUITE, Pretendard의 라이선스 전문도 여기에 보인다).
+  /// Flutter의 라이선스 화면을 연다 (등록된 글꼴 SUITE의 라이선스 전문도 여기에 보인다).
   /// 앱 이름과 버전을 넣어 라이선스 화면을 연다.
   /// 라이선스 화면은 화면 위에 쌓이므로 닫으면 내 정보 탭이 그대로 남는다
   void _openLicenses() {

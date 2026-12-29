@@ -491,7 +491,7 @@ void main() {
     });
   });
 
-  group('폭 × 글자 크기 행렬 (실제 Pretendard)', () {
+  group('폭 × 글자 크기 행렬 (실제 글꼴)', () {
     final sets = {
       '짧은 3단계': _signup,
       '5단계': _five,

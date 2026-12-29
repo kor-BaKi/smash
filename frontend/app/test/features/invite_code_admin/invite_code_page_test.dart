@@ -158,7 +158,7 @@ void main() {
       );
       await tester.tap(find.text('가입코드 만들기'));
       await tester.pumpAndSettle();
-      const text = '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      const text = '가입코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
       expect(toast(text), findsOneWidget);
       expect(notice(text), findsOneWidget);
       expect(find.text('가입코드 만들기'), findsOneWidget);
@@ -251,7 +251,7 @@ void main() {
       );
       await tester.tap(button('복사'));
       await tester.pumpAndSettle();
-      expect(toast('복사하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(toast('복사하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
     });
 
     testWidgets('꺼져 있어도 복사된다. 상태 안내는 꺼져 있다고 알린다', (tester) async {
@@ -304,7 +304,7 @@ void main() {
         r: FakeInviteCodeRemote(toggleErrors: [http(500, 'SERVER_ERROR')]),
       );
       await tapSwitch(tester);
-      const text = '상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      const text = '상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';
       expect(toast(text), findsOneWidget);
       expect(notice(text), findsOneWidget);
       expect(find.text('사용 중'), findsOneWidget, reason: '되돌려졌다');
@@ -342,7 +342,7 @@ void main() {
     testWidgets('결과를 알 수 없고 서버에 반영돼 있지 않으면 실패 문구이고 되돌려진다', (tester) async {
       await open(tester, r: FakeInviteCodeRemote(toggleErrors: [network]));
       await tapSwitch(tester);
-      expect(toast('상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(toast('상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       expect(find.text('사용 중'), findsOneWidget);
     });
 
@@ -412,7 +412,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('다시 만들기'));
       await tester.pumpAndSettle();
-      const text = '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      const text = '가입코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
       expect(find.text('코드를 다시 만들까요?'), findsOneWidget);
       expect(inSheet(find.text(text)), findsOneWidget);
       expect(toast(text), findsOneWidget);

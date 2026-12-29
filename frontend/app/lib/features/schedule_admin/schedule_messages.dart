@@ -66,7 +66,7 @@ class ScheduleMessages {
 
   // 오류
   static const invalid = '저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.';
-  static const failed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const failed = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
   static const unknownOutcome = '저장됐는지 확인하지 못했어요.';
 
   static String forError(ScheduleErrorKind kind) => switch (kind) {
@@ -78,7 +78,7 @@ class ScheduleMessages {
   // 상태
   static const loading = '정규활동 요일을 불러오고 있어요';
   static const loadFailedTitle = '정규활동 요일을 불러오지 못했어요';
-  static const loadFailedMessage = '잠시 뒤 다시 시도해 주세요.';
+  static const loadFailedMessage = '잠시 후 다시 시도해 주세요.';
   static const retry = '다시 시도';
   static const emptyTitle = '설정된 요일이 없어요';
   static const emptyMessage = '서버에 정규활동 요일이 아직 없어요. 새로고침해 주세요.';

@@ -74,11 +74,9 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
       busy: _busy,
       busyMessage: DuesMemberMessages.confirming,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -81,7 +81,7 @@ class DuesAdminMessages {
   static const emptyMessage = '회차를 만들면 납부 시작일부터 부원이 홈에서 회비를 확인해요.';
   static const loading = '회차를 불러오고 있어요';
   static const loadFailedTitle = '회차를 불러오지 못했어요';
-  static const loadFailedMessage = '잠시 뒤 다시 시도해 주세요.';
+  static const loadFailedMessage = '잠시 후 다시 시도해 주세요.';
   static const retry = '다시 시도';
   static String missingAccounts(int n) => '계좌를 등록하지 않은 조가 $n개 있어요.';
   static const openAccounts = '조 계좌 보기';
@@ -247,9 +247,9 @@ class DuesAdminMessages {
     DuesErrorKind.failed ||
     DuesErrorKind.notActive ||
     DuesErrorKind.alreadySent => switch (op) {
-      DuesOp.create => '회차를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      DuesOp.update => '회차를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      DuesOp.delete => '회차를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      DuesOp.create => '회차를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+      DuesOp.update => '회차를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+      DuesOp.delete => '회차를 지우지 못했어요. 잠시 후 다시 시도해 주세요.',
     },
     DuesErrorKind.unknownOutcome =>
       op == DuesOp.create
@@ -262,7 +262,7 @@ class DuesAdminMessages {
   static const backLabel = '돌아가기';
   static const checkLoading = '부원 목록을 불러오고 있어요';
   static const checkFailedTitle = '부원 목록을 불러오지 못했어요';
-  static const refreshFailed = '새로 고치지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const refreshFailed = '새로 고치지 못했어요. 잠시 후 다시 시도해 주세요.';
   static const groupFilter = '조 고르기';
   static const allGroups = '전체';
   static const unconfirmedOnly = '송금 확인 안 된 사람만 보기';
@@ -323,7 +323,7 @@ class DuesAdminMessages {
     DuesErrorKind.notFound => '회차나 조가 없어졌어요. 목록을 다시 받았어요.',
     DuesErrorKind.unknownOutcome =>
       '알림이 갔는지 확인하지 못했어요. 나중에 다시 눌러도 하루에 한 번만 가요.',
-    _ => '알림을 보내지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    _ => '알림을 보내지 못했어요. 잠시 후 다시 시도해 주세요.',
   };
 
   // ---------------------------------------------------------- 임원 홈 카드
@@ -361,7 +361,7 @@ class DuesAdminMessages {
     DuesErrorKind.notFound => '없어진 조예요. 목록을 다시 확인해 주세요.',
     DuesErrorKind.invalid => '은행, 계좌번호, 예금주를 다시 확인해 주세요.',
     DuesErrorKind.unknownOutcome => '저장됐는지 확인하지 못했어요. 목록을 먼저 확인해 주세요.',
-    _ => '계좌를 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+    _ => '계좌를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
   };
 }
 

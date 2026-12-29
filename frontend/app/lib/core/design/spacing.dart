@@ -7,9 +7,6 @@ abstract final class SmashSpacing {
   static const double xl = 32;
   static const double xxl = 48;
 
-  /// 화면 좌우 여백
-  static const double screenMargin = md;
-
   /// 터치 영역 최소 크기 (dp). 모든 조작 요소가 이 크기 이상이어야 한다
   static const double minTouchTarget = 48;
 

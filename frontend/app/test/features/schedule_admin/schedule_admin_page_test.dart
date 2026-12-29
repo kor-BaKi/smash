@@ -372,12 +372,12 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SmashSheetFrame),
-          matching: notice('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+          matching: notice('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         ),
         findsOneWidget,
         reason: '시트 안 문구',
       );
-      expect(toast('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(toast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       await tester.tap(find.text('끄고 저장하기'));
       await tester.pumpAndSettle();
       expect(find.text('2칸을 끌까요?'), findsNothing);
@@ -397,7 +397,7 @@ void main() {
         http(400, 'INVALID_INPUT'),
         '저장하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.',
       ),
-      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('$name: 토스트와 화면 안 문구가 함께 보이고 바꾼 내용이 남는다', (tester) async {
         await open(
@@ -428,7 +428,7 @@ void main() {
       await tapCell(tester, '수요일 1-3시, 꺼짐');
       await tester.tap(button('저장하기'));
       await tester.pumpAndSettle();
-      expect(notice('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(notice('저장하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
 
       r.saveErrors.add(network);
       r.fetchError = network;

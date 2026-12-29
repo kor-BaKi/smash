@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../format/hour12.dart';
 import '../../format/ko_date_format.dart';
-import '../../rules/deadline_rules.dart';
+import '../../rules/deadline_preset.dart';
 import '../../rules/time_slots.dart';
 import '../colors.dart';
 import '../spacing.dart';

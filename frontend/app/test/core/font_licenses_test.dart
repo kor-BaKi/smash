@@ -9,7 +9,6 @@ Future<List<LicenseEntry>> _entries(String package) async {
   return all.where((e) => e.packages.contains(package)).toList();
 }
 
-Future<List<LicenseEntry>> _pretendardEntries() => _entries('Pretendard');
 Future<List<LicenseEntry>> _suiteEntries() => _entries('SUITE');
 
 void main() {
@@ -21,17 +20,6 @@ void main() {
   });
 
   group('글꼴 라이선스 등록', () {
-    test('등록하면 Pretendard 라이선스 전문이 라이선스 화면 목록에 나온다', () async {
-      registerFontLicenses();
-
-      final entries = await _pretendardEntries();
-
-      expect(entries, hasLength(1));
-      final text = entries.single.paragraphs.map((p) => p.text).join('\n');
-      expect(text, contains('SIL Open Font License, Version 1.1'));
-      expect(text, contains("Reserved Font Name 'Pretendard'"));
-    });
-
     test('등록하면 SUITE 라이선스 전문(저작권 표기 포함)이 라이선스 화면 목록에 나온다', () async {
       registerFontLicenses();
 
@@ -52,41 +40,16 @@ void main() {
       registerFontLicenses();
       registerFontLicenses();
 
-      expect(await _pretendardEntries(), hasLength(1));
       expect(await _suiteEntries(), hasLength(1));
     });
 
     test('라이선스 자산이 pubspec에 등록되어 있다', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('- $pretendardLicenseAsset'));
       expect(pubspec, contains('- $suiteLicenseAsset'));
     });
 
     test('등록하지 않으면 목록에 없다 (등록 코드가 실제로 필요함을 확인)', () async {
-      expect(await _pretendardEntries(), isEmpty);
       expect(await _suiteEntries(), isEmpty);
-    });
-  });
-
-  group('번들 글꼴 무결성 (Pretendard, 되돌림용: OFL 수정본은 Pretendard 이름을 쓸 수 없음)', () {
-    // 공식 저장소 packages/pretendard/dist/public/static 의 원본 파일 크기 (v1.3.9)
-    // 서브셋이나 변환을 하면 크기가 달라지므로 실수로 수정한 파일이 들어오는 것을 막는 안전장치.
-    // 글꼴을 교체하거나 정리하면 이 목록도 함께 바꾼다.
-    const officialSizes = <String, int>{
-      'Pretendard-Regular.otf': 1574352,
-      'Pretendard-Medium.otf': 1584068,
-      'Pretendard-SemiBold.otf': 1583704,
-      'Pretendard-Bold.otf': 1576660,
-      'Pretendard-ExtraBold.otf': 1568512,
-    };
-
-    officialSizes.forEach((name, size) {
-      test('$name 은 공식 원본과 크기가 같다', () {
-        final file = File('assets/fonts/$name');
-
-        expect(file.existsSync(), isTrue, reason: '$name 파일이 없음');
-        expect(file.lengthSync(), size);
-      });
     });
   });
 

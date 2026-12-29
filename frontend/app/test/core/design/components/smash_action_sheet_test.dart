@@ -544,16 +544,8 @@ void main() {
         lessThan(30),
         reason: '눌린 행 안쪽은 강조 색',
       );
-      expect(
-        colorDistance(px((rowRect.left - 3).round(), y), tint),
-        greaterThan(30),
-        reason: '행 왼쪽 바깥',
-      );
-      expect(
-        colorDistance(px((rowRect.right + 3).round(), y), tint),
-        greaterThan(30),
-        reason: '행 오른쪽 바깥',
-      );
+      // 줄 전체가 눌리는 목록이라 강조가 시트의 양 끝까지 닿는다
+      expect((rowRect.left, rowRect.right), (sheetRect.left, sheetRect.right));
       for (final x in [
         sheetRect.left.round() + 1,
         sheetRect.right.round() - 2,

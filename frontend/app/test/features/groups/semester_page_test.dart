@@ -319,7 +319,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(inSheet(find.textContaining('초기화하지 못했어요.')), findsOneWidget);
       expect(
-        toast('초기화하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+        toast('초기화하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         findsOneWidget,
         reason: '화면 안 문구와 함께 토스트로도 보인다',
       );
@@ -929,7 +929,7 @@ void main() {
 
     for (final (error, text) in [
       (http(404, 'RESOURCE_NOT_FOUND'), '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.'),
-      (http(500, 'X'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      (http(500, 'X'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('PATCH 실패 "$text"', (tester) async {
         await open(tester);

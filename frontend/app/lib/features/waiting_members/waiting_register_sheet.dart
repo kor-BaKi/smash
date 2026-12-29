@@ -183,11 +183,9 @@ class _RegisterSheetState extends State<_RegisterSheet> {
       busy: _submitting,
       busyMessage: '등록하는 중이에요. 잠시만 기다려 주세요.',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

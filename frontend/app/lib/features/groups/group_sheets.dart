@@ -91,11 +91,9 @@ class _CreateSheetState extends State<_CreateSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -194,6 +192,7 @@ Future<bool> showGroupLeaderSheet(
   final result = await showSmashSheet<bool>(
     context: context,
     title: title,
+    fullBleed: true,
     builder: (_) => _LeaderSheet(
       candidates: candidates,
       currentId: currentId,
@@ -318,9 +317,9 @@ class _LeaderSheetState extends State<_LeaderSheet> {
     final from = widget.groupLabelOf(widget.groupIdOf(person.id));
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
+        SmashSpacing.md,
         SmashSpacing.sm,
-        SmashSpacing.lg,
+        SmashSpacing.md,
         SmashSpacing.lg,
       ),
       child: Column(
@@ -376,7 +375,10 @@ class _LeaderSheetState extends State<_LeaderSheet> {
     if (_asking && person != null) return _moveStep(person);
     if (widget.candidates.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.all(SmashSpacing.lg),
+        padding: EdgeInsets.symmetric(
+          horizontal: SmashSpacing.md,
+          vertical: SmashSpacing.lg,
+        ),
         child: SmashStateMessage(
           icon: Icons.admin_panel_settings_outlined,
           title: '고를 수 있는 임원이 없어요',
@@ -402,9 +404,9 @@ class _LeaderSheetState extends State<_LeaderSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                SmashSpacing.lg,
                 SmashSpacing.md,
-                SmashSpacing.lg,
+                SmashSpacing.md,
+                SmashSpacing.md,
                 0,
               ),
               child: SmashInlineNotice(
@@ -414,9 +416,9 @@ class _LeaderSheetState extends State<_LeaderSheet> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              SmashSpacing.lg,
               SmashSpacing.md,
-              SmashSpacing.lg,
+              SmashSpacing.md,
+              SmashSpacing.md,
               0,
             ),
             child: Column(

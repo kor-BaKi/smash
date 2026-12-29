@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:app/features/auth/auth_messages.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/migrated_screens.dart';
@@ -32,6 +33,7 @@ void main() {
     '합쇼체(~니까)': (RegExp('니까(?![가-힣])'), '해요체(~해요?)'),
     '합쇼체(~십시오)': (RegExp('십시오'), '~해 주세요'),
     '붙여 쓴 해주세요': (RegExp('해주(세요|시|실)'), '"해 주세요"로 띄어 쓴다'),
+    '잠시 뒤': (RegExp('잠시\\s*뒤'), '잠시 후'),
   };
 
   /// 예외: 파일 → {문자열 일부: 이유}. 오탐은 이유를 적는다 (이유가 없는 예외는 허용하지 않는다).
@@ -141,6 +143,7 @@ final d = \'\'\'여러 줄
       '입력하십시오',
       '입력해주세요',
       '확인해주시면',
+      '잠시 뒤 다시 시도해 주세요.',
     ]) {
       expect(hit(bad), isNotNull, reason: bad);
     }
@@ -151,6 +154,7 @@ final d = \'\'\'여러 줄
       '부원 직접 등록',
       '로그인이 필요해요',
       '입력해 주세요.',
+      '잠시 후 다시 시도해 주세요.',
       '이미 가입한 학번이에요.',
       '아니다를 쓰지 않는다',
     ]) {
@@ -188,6 +192,10 @@ final d = \'\'\'여러 줄
     for (final title in ['평소 관리', '부원 모집', '학기 준비']) {
       expect(admin.contains("title: '$title'"), isTrue, reason: title);
     }
+  });
+
+  test('로그인 안내는 부탁하는 말투다', () {
+    expect(AuthMessages.loginSubtitle, 'SMASH 계정으로 로그인해 주세요');
   });
 
   test('예외 목록은 이유가 있고 아직 필요한 것만 남아 있다', () {

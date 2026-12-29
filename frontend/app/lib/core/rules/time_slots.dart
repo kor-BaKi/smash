@@ -5,7 +5,7 @@ typedef SelectablePredicate = bool Function(DateTime candidate);
 
 /// 12시간제 시간 목록(오전/오후, 시 1~12, 분 0~59)의 활성 판정. 순수 계산이다.
 ///
-/// 규칙은 [SelectablePredicate] 하나로 받는다 (예: `DeadlineRules.isSelectable`). 목록의 모든 줄은
+/// 규칙은 [SelectablePredicate] 하나로 받는다 (예: "지금 이후"). 목록의 모든 줄은
 /// "그 시각을 고를 수 있는가"의 답이므로, 위젯과 단위 테스트가 같은 계산을 쓴다.
 /// 시 목록은 화면에 1, 2, ... 12 순서로 놓인다 ([hourList]). "첫 활성 값"은 이 목록 순서에서 맨 위에 있는 값이다.
 abstract final class TimeSlots {

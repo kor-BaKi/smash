@@ -492,8 +492,8 @@ void main() {
         http(409, 'OVERLAPPING_PERIOD'),
         '이미 있는 학기와 겹쳐요.',
       ),
-      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
-      ('연결 끊김 (서버에 없음)', network, '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      ('연결 끊김 (서버에 없음)', network, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('추가 $name: 시트 안 문구와 토스트가 함께 보이고 시트가 열려 있다', (tester) async {
         await tryAdd(tester, error);
@@ -613,13 +613,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('삭제하기'));
       await tester.pumpAndSettle();
-      expect(inSheet(find.text('삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.')), findsOneWidget);
-      expect(toast('삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(inSheet(find.text('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')), findsOneWidget);
+      expect(toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
     });
 
     testWidgets('다시 고르면 시트 안 오류 문구가 지워진다', (tester) async {
       await tryAdd(tester, http(500, 'SERVER_ERROR'));
-      const text = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      const text = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
       expect(inSheet(find.text(text)), findsOneWidget);
       await pick(tester, '종강일', 27);
       expect(inSheet(find.text(text)), findsNothing);

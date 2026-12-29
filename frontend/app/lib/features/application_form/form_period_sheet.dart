@@ -302,11 +302,9 @@ class _FormPeriodSheetState extends State<_FormPeriodSheet> {
       message: '바꾼 기간이 사라져요.',
       stayLabel: '계속 바꾸기',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

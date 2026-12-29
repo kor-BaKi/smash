@@ -305,7 +305,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(button('송금했어요').last);
       await tester.pumpAndSettle();
-      expect(find.text('확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.'), findsOneWidget);
+      expect(find.text('확인하지 못했어요. 잠시 후 다시 눌러 주세요.'), findsOneWidget);
       await tester.tap(button('송금했어요').last);
       await tester.pumpAndSettle();
       expect(remote.confirmCalls, [1, 1]);

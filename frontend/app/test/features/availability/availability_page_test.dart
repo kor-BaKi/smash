@@ -337,8 +337,8 @@ void main() {
     for (final (error, text) in [
       (http(403, 'NOT_ACTIVE'), '활동 중인 부원만 가능 요일을 낼 수 있어요.'),
       (http(404, 'RESOURCE_NOT_FOUND'), '조를 찾을 수 없어요. 새로고침해 주세요.'),
-      (http(400, 'INVALID_REQUEST'), '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
-      (http(500, 'X'), '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      (http(400, 'INVALID_REQUEST'), '가능 요일을 제출하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      (http(500, 'X'), '가능 요일을 제출하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('오류 "$text": 토스트와 화면 안 문구가 함께 보이고 화면은 그대로다', (tester) async {
         await open(tester, r: FakeAvailabilityRemote(submitErrors: [error]));
@@ -420,7 +420,7 @@ void main() {
       await tester.pump();
       await tester.tap(button('제출하기'));
       await tester.pumpAndSettle();
-      expect(notice('가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(notice('가능 요일을 제출하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       expect(find.byType(AvailabilityPage), findsOneWidget);
     });
 

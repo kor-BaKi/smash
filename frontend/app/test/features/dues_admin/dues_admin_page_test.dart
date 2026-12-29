@@ -291,6 +291,9 @@ void main() {
         find.text(periodDateText(d(2027, 4, 5), fakeDuesToday)),
         findsNothing,
       );
+      final edit = t.getRect(find.bySemanticsLabel('월요일 금액 고치기'));
+      final dates = t.getRect(find.bySemanticsLabel('월요일 날짜 보기'));
+      expect(dates.left - edit.right, 8, reason: '글자 단추 사이 간격');
       await t.tap(find.bySemanticsLabel('월요일 날짜 보기'));
       await t.pumpAndSettle();
       expect(

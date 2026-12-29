@@ -6,12 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-/// C15a(SmashTabBar, SmashSelectField, showSmashActionSheet)의 카탈로그 항목.
+/// C15a(SmashSelectField, showSmashActionSheet)의 카탈로그 항목.
 /// 값이 바뀌는 컴포넌트이므로 "직접 눌러 보기" 상태에서 실제로 값이 바뀌어야 한다.
 void main() {
   setUpAll(() async => initializeDateFormatting('ko_KR', null));
 
-  const names = ['SmashTabBar', 'SmashSelectField', 'showSmashActionSheet'];
+  const names = ['SmashSelectField', 'showSmashActionSheet'];
 
   CatalogEntry entryNamed(String name) =>
       catalogEntries.firstWhere((e) => e.name == name);
@@ -31,7 +31,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
   }
 
-  test('새 컴포넌트 세 개가 목록에 순서대로 이어 붙어 있다 (뒤에 무엇이 붙는지는 검사하지 않는다)', () {
+  test('두 컴포넌트가 목록에 순서대로 이어 붙어 있다 (뒤에 무엇이 붙는지는 검사하지 않는다)', () {
     final all = catalogEntries.map((e) => e.name).toList();
     final start = all.indexOf(names.first);
     expect(start, greaterThanOrEqualTo(0), reason: '${names.first}가 목록에 있다');
@@ -42,80 +42,12 @@ void main() {
     }
   });
 
-  test('세 컴포넌트 모두 직접 눌러 보기 상태를 가지고, 상태 이름이 중복되지 않는다', () {
+  test('두 컴포넌트 모두 직접 눌러 보기 상태를 가지고, 상태 이름이 중복되지 않는다', () {
     for (final name in names) {
       final labels = entryNamed(name).states.map((s) => s.label).toList();
       expect(labels, contains(interactiveStateLabel), reason: name);
       expect(labels.toSet().length, labels.length, reason: '$name 상태 이름 중복');
     }
-  });
-
-  group('SmashTabBar', () {
-    testWidgets('직접 눌러 보기: 탭을 누르면 현재 값과 본문이 바뀌고, 옆으로 밀어도 따라간다', (tester) async {
-      await open(tester, 'SmashTabBar');
-
-      expect(
-        inBlock('SmashTabBar', 1.0, find.text('현재 값: 1번째 탭 (미처리)')),
-        findsOneWidget,
-      );
-      await tester.tap(inBlock('SmashTabBar', 1.0, find.text('합격')));
-      await tester.pumpAndSettle();
-      expect(
-        inBlock('SmashTabBar', 1.0, find.text('현재 값: 2번째 탭 (합격)')),
-        findsOneWidget,
-      );
-      expect(
-        inBlock('SmashTabBar', 1.0, find.textContaining('합격 화면')),
-        findsOneWidget,
-      );
-
-      await tester.fling(
-        inBlock('SmashTabBar', 1.0, find.byType(TabBarView)),
-        const Offset(-300, 0),
-        1500,
-      );
-      await tester.pumpAndSettle();
-      expect(
-        inBlock('SmashTabBar', 1.0, find.text('현재 값: 3번째 탭 (불합격)')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('글자 배율 블록마다 값이 독립이다 (1.0배에서 눌러도 1.3배는 그대로)', (tester) async {
-      await open(tester, 'SmashTabBar');
-
-      await tester.tap(inBlock('SmashTabBar', 1.0, find.text('합격')));
-      await tester.pumpAndSettle();
-
-      expect(
-        inBlock('SmashTabBar', 1.0, find.text('현재 값: 2번째 탭 (합격)')),
-        findsOneWidget,
-      );
-      expect(
-        inBlock('SmashTabBar', 1.3, find.text('현재 값: 1번째 탭 (미처리)')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('정적 상태의 탭은 눌러도 바뀌지 않는다 (모양 확인용)', (tester) async {
-      await open(tester, 'SmashTabBar');
-      final staticBlock = find.byKey(
-        const ValueKey('SmashTabBar|1.0|고정 3탭 (같은 폭)'),
-      );
-      final controllerBefore = tester
-          .widget<TabBar>(
-            find.descendant(of: staticBlock, matching: find.byType(TabBar)),
-          )
-          .controller!;
-
-      await tester.tap(
-        find.descendant(of: staticBlock, matching: find.text('종료된 투표')),
-        warnIfMissed: false,
-      );
-      await tester.pumpAndSettle();
-
-      expect(controllerBefore.index, 0);
-    });
   });
 
   group('SmashSelectField', () {

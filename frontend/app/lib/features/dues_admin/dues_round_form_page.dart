@@ -589,6 +589,8 @@ class _DuesRoundFormPageState extends ConsumerState<DuesRoundFormPage> {
             style: SmashText.caption,
           ),
         Wrap(
+          spacing: SmashSpacing.sm,
+          runSpacing: SmashSpacing.sm,
           children: [
             action(DuesAdminMessages.editAmount, () => _editAmount(d)),
             if (custom)

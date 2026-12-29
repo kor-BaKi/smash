@@ -1,5 +1,3 @@
-import 'dart:io' show SocketException;
-
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
@@ -7,7 +5,6 @@ import 'package:app/core/error/error_messages.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget app(Widget child, {double textScale = 1.0, bool disableAnimations = false, double width = 360, double height = 640}) =>
@@ -252,136 +249,6 @@ void main() {
       await tester.tap(find.text('다시 시도'));
 
       expect(retries, 1);
-    });
-  });
-
-  group('SmashAsyncView', () {
-    Widget view(AsyncValue<int> value, {VoidCallback? onRetry, bool Function(int)? isEmpty, Widget? empty, Widget? loading}) => app(
-          SmashAsyncView<int>(
-            value: value,
-            onRetry: onRetry,
-            isEmpty: isEmpty,
-            empty: empty,
-            loading: loading,
-            data: (context, data) => Center(child: Text('값 $data')),
-          ),
-        );
-
-    testWidgets('처음 불러오는 중이면 스켈레톤(또는 지정한 loading)을 보여준다', (tester) async {
-      await tester.pumpWidget(view(const AsyncLoading<int>()));
-      expect(find.byType(SmashSkeletonList), findsOneWidget);
-
-      await tester.pumpWidget(view(const AsyncLoading<int>(), loading: const Text('직접 만든 로딩')));
-      expect(find.text('직접 만든 로딩'), findsOneWidget);
-      expect(find.byType(SmashSkeletonList), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('값이 있으면 내용을 그린다', (tester) async {
-      await tester.pumpWidget(view(const AsyncData(7)));
-
-      expect(find.text('값 7'), findsOneWidget);
-      expect(find.byType(SmashErrorView), findsNothing);
-    });
-
-    testWidgets('isEmpty가 true이면 empty를, empty가 없으면 기본 빈 화면을 보여준다', (tester) async {
-      await tester.pumpWidget(view(const AsyncData(0), isEmpty: (v) => v == 0, empty: const SmashEmpty(title: '직접 만든 빈 화면')));
-      expect(find.text('직접 만든 빈 화면'), findsOneWidget);
-      expect(find.text('값 0'), findsNothing);
-
-      await tester.pumpWidget(view(const AsyncData(0), isEmpty: (v) => v == 0));
-      expect(find.byType(SmashEmpty), findsOneWidget);
-
-      await tester.pumpWidget(view(const AsyncData(1), isEmpty: (v) => v == 0));
-      expect(find.text('값 1'), findsOneWidget);
-    });
-
-    testWidgets('이전 내용 없이 실패하면 오류 화면이고, 다시 시도가 불린다', (tester) async {
-      var retries = 0;
-      await tester.pumpWidget(view(AsyncError<int>(serverError(), StackTrace.empty), onRetry: () => retries++));
-
-      expect(find.byType(SmashErrorView), findsOneWidget);
-      await tester.tap(find.text('다시 시도'));
-      expect(retries, 1);
-    });
-
-    testWidgets('오류 뒤 다시 시도해서 불러오는 중이면 오류 화면이 아니라 로딩을 보여준다', (tester) async {
-      final retrying = const AsyncLoading<int>().copyWithPrevious(AsyncError<int>(serverError(), StackTrace.empty));
-      await tester.pumpWidget(view(retrying));
-
-      expect(find.byType(SmashSkeletonList), findsOneWidget);
-      expect(find.byType(SmashErrorView), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('내용이 있는 채 새로고침 중이면 내용을 그대로 두고 로딩 화면으로 바꾸지 않는다', (tester) async {
-      final refreshing = const AsyncLoading<int>().copyWithPrevious(const AsyncData(5));
-      await tester.pumpWidget(view(refreshing));
-
-      expect(find.text('값 5'), findsOneWidget);
-      expect(find.byType(SmashSkeletonList), findsNothing);
-    });
-
-    testWidgets('내용이 있는데 새로고침에 실패하면 내용은 두고 위에 안내만 붙인다', (tester) async {
-      var retries = 0;
-      final failed = AsyncError<int>(offlineError(), StackTrace.empty).copyWithPrevious(const AsyncData(5));
-      await tester.pumpWidget(view(failed, onRetry: () => retries++));
-
-      expect(find.text('값 5'), findsOneWidget);
-      expect(find.byType(SmashErrorView), findsNothing);
-      expect(find.byType(SmashErrorBanner), findsOneWidget);
-      expect(find.text('인터넷에 연결되지 않았어요'), findsOneWidget);
-      expect(tester.getTopLeft(find.byType(SmashErrorBanner)).dy, lessThan(tester.getTopLeft(find.text('값 5')).dy));
-      await tester.tap(find.text('다시 시도'));
-      expect(retries, 1);
-    });
-
-    testWidgets('새로고침에 실패한 뒤 다시 시도하는 중이면 이전 오류 안내는 사라지고 내용은 그대로다', (tester) async {
-      final failed = AsyncError<int>(offlineError(), StackTrace.empty).copyWithPrevious(const AsyncData(5));
-      final retrying = const AsyncLoading<int>().copyWithPrevious(failed);
-      expect(retrying.hasError && retrying.isLoading && retrying.hasValue, isTrue, reason: '이 테스트가 겨냥하는 상태가 맞는지 확인');
-
-      await tester.pumpWidget(view(retrying));
-
-      expect(find.text('값 5'), findsOneWidget);
-      expect(find.byType(SmashErrorBanner), findsNothing);
-      expect(find.byType(SmashSkeletonList), findsNothing);
-    });
-
-    testWidgets('새로고침 실패 + 이전 내용이 비어 있으면 빈 화면과 안내가 함께 보인다', (tester) async {
-      final failed = AsyncError<int>(serverError(), StackTrace.empty).copyWithPrevious(const AsyncData(0));
-      await tester.pumpWidget(view(failed, isEmpty: (v) => v == 0));
-
-      expect(find.byType(SmashEmpty), findsOneWidget);
-      expect(find.byType(SmashErrorBanner), findsOneWidget);
-    });
-
-    testWidgets('실제 Riverpod provider 상태 전환: 로딩 → 데이터', (tester) async {
-      final provider = FutureProvider<int>((ref) async {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-        return 9;
-      });
-      await tester.pumpWidget(ProviderScope(
-        child: Consumer(builder: (context, ref, _) => view(ref.watch(provider))),
-      ));
-      expect(find.byType(SmashSkeletonList), findsOneWidget);
-
-      await tester.pump(const Duration(milliseconds: 20));
-      await tester.pump();
-
-      expect(find.text('값 9'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    });
-
-    testWidgets('SocketException으로 실패해도 오프라인 안내가 나온다 (Dio unknown 타입)', (tester) async {
-      final socket = DioException(
-        requestOptions: RequestOptions(path: '/x'),
-        type: DioExceptionType.unknown,
-        error: const SocketException('x'),
-      );
-      await tester.pumpWidget(view(AsyncError<int>(socket, StackTrace.empty), onRetry: () {}));
-
-      expect(find.text('인터넷에 연결되지 않았어요'), findsWidgets);
     });
   });
 }

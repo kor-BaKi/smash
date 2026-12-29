@@ -220,7 +220,7 @@ void main() {
       );
       expect(
         AvailabilityMessages.forError(AvailabilityErrorKind.failed),
-        '가능 요일을 제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        '가능 요일을 제출하지 못했어요. 잠시 후 다시 시도해 주세요.',
       );
       expect(
         AvailabilityMessages.forError(AvailabilityErrorKind.unknownOutcome),

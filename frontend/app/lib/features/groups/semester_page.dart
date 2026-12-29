@@ -532,7 +532,7 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
             SmashStateMessage(
               icon: Icons.error_outline,
               title: GroupMessages.previewFailed,
-              message: '잠시 뒤 다시 시도해 주세요.',
+              message: '잠시 후 다시 시도해 주세요.',
               actionLabel: '다시 시도',
               onAction: _loadPreview,
               liveRegion: true,

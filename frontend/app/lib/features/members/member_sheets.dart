@@ -169,11 +169,9 @@ class _InfoSheetState extends State<_InfoSheet> {
       busy: _submitting,
       busyMessage: '저장하는 중이에요. 잠시만 기다려 주세요.',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -369,11 +367,9 @@ class _DistinctNameSheetState extends State<_DistinctNameSheet> {
       busy: busy,
       busyMessage: '저장하는 중이에요. 잠시만 기다려 주세요.',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -432,10 +428,14 @@ Future<int?> showMemberGroupSheet(
   return showSmashSheet<int>(
     context: context,
     title: '$name님의 조 바꾸기',
+    fullBleed: true,
     builder: (sheetContext) {
       if (groups.isEmpty) {
         return const Padding(
-          padding: EdgeInsets.all(SmashSpacing.lg),
+          padding: EdgeInsets.symmetric(
+            horizontal: SmashSpacing.md,
+            vertical: SmashSpacing.lg,
+          ),
           child: SmashStateMessage(
             icon: Icons.groups_outlined,
             title: '고를 수 있는 조가 없어요',
@@ -497,11 +497,9 @@ class _DeleteSheetState extends State<_DeleteSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

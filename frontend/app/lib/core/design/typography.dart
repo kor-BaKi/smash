@@ -7,7 +7,7 @@ import 'colors.dart';
 /// - **앱 코드가 쓰는 굵기는 pubspec에 선언한 굵기(SUITE: 400, 500, 600, 700)뿐이다.** 선언하지 않은 굵기(800 등)를
 ///   지정하면 글꼴이 없는 굵기를 흉내 내거나 다른 굵기로 바뀐다. `font_guard_test`가 앱 코드 전체에서 검사한다.
 /// - 글꼴 이름은 [titleFamily](제목용)와 [bodyFamily](본문용) 두 곳에서만 정한다. 본문만 다른 글꼴로 바꾸려면
-///   [bodyFamily]를 바꾼다 (되돌림용으로 Pretendard 파일과 pubspec 선언을 남겨 두었다).
+///   [bodyFamily]를 바꾼다.
 ///   다른 곳에는 글꼴 이름을 적지 않는다 (`font_guard_test`).
 ///
 /// - 본문은 17sp, 가장 작은 글자(caption)도 13sp 이상이다.

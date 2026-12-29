@@ -411,8 +411,8 @@ void main() {
       await tester.tap(button('삭제하기'));
       await tester.pumpAndSettle();
       expect(find.text('이 기간을 삭제할까요?'), findsOneWidget);
-      expect(inSheet(find.text('삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.')), findsOneWidget);
-      expect(toast('삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.'), findsOneWidget);
+      expect(inSheet(find.text('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.')), findsOneWidget);
+      expect(toast('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
       await tester.tap(button('삭제하기'));
       await tester.pumpAndSettle();
       expect(find.text('이 기간을 삭제할까요?'), findsNothing);
@@ -432,7 +432,7 @@ void main() {
         http(409, 'OVERLAPPING_PERIOD'),
         '이미 있는 자유활동 기간과 겹쳐요.',
       ),
-      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('추가 $name: 시트 안 문구와 토스트가 함께 보이고 시트가 열려 있다', (tester) async {
         await open(tester, r: FakeFreePeriodRemote(createErrors: [error]));
@@ -488,9 +488,9 @@ void main() {
       await pick(tester, '종료일', 31);
       await tester.tap(button('추가하기'));
       await tester.pumpAndSettle();
-      expect(inSheet(find.text('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.')), findsOneWidget);
+      expect(inSheet(find.text('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')), findsOneWidget);
       await pick(tester, '종료일', 30);
-      expect(inSheet(find.text('저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.')), findsNothing);
+      expect(inSheet(find.text('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')), findsNothing);
     });
   });
 }

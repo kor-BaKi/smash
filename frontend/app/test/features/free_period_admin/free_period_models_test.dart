@@ -305,11 +305,11 @@ void main() {
       );
       expect(
         m(FreePeriodErrorKind.failed, FreePeriodOp.save),
-        '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
       );
       expect(
         m(FreePeriodErrorKind.failed, FreePeriodOp.delete),
-        '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        '삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
       );
       expect(
         m(FreePeriodErrorKind.unknownOutcome, FreePeriodOp.save),

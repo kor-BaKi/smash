@@ -4,9 +4,9 @@ import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
 import '../../core/design/typography.dart';
 import '../../core/format/ko_date_format.dart';
-import '../../core/rules/deadline_rules.dart';
 import 'catalog_entry.dart';
 import 'catalog_state_host.dart';
+import 'sample_deadline.dart';
 
 /// 카탈로그에서 "지금"을 고정해야 모양이 매번 같다 (프리셋 칩, 비활성 시각이 그 시각 기준으로 나온다)
 final _fixedNow = DateTime(2026, 11, 11, 14, 52, 10);
@@ -22,13 +22,13 @@ SmashDateTimeConstraints _deadline(
   bool withInitial = true,
   DateTime? notBefore,
 }) {
-  final rules = DeadlineRules(now, notBefore: notBefore);
+  final rules = SampleDeadline(now, notBefore: notBefore);
   return SmashDateTimeConstraints(
-    firstDate: rules.firstSelectableDate,
+    firstDate: rules.firstDate,
     lastDate: _lastDate,
     isSelectable: rules.isSelectable,
     initialValue: withInitial ? (initial ?? rules.initialValue) : null,
-    presets: rules.presets(),
+    presets: rules.presets,
   );
 }
 
@@ -83,7 +83,7 @@ final timeFieldPickerEntry = CatalogEntry(
       ),
     ),
     CatalogState('오늘 오후 3:30, 지금 14:52:10 (오전과 14:52 이전 시각은 비활성)', (_) {
-      final rules = DeadlineRules(_fixedNow);
+      final rules = SampleDeadline(_fixedNow);
       return CatalogStateHost<DateTime>(
         initial: DateTime(2026, 11, 11, 15, 30),
         describe: _text,
@@ -95,7 +95,7 @@ final timeFieldPickerEntry = CatalogEntry(
       );
     }),
     CatalogState('고른 시각이 지났을 때 (오늘 오후 2:30 → 분 목록은 53분이 보이게 열림)', (_) {
-      final rules = DeadlineRules(_fixedNow);
+      final rules = SampleDeadline(_fixedNow);
       return CatalogStateHost<DateTime>(
         initial: DateTime(2026, 11, 11, 14, 30),
         describe: _text,
@@ -112,7 +112,7 @@ final timeFieldPickerEntry = CatalogEntry(
         initial: (tomorrow: true, value: DateTime(2026, 11, 12, 15, 30)),
         describe: (v) => _text(v.value),
         builder: (context, v, onChanged) {
-          final rules = DeadlineRules(_fixedNow);
+          final rules = SampleDeadline(_fixedNow);
           DateTime onDay(bool tomorrow) =>
               DateTime(2026, 11, tomorrow ? 12 : 11);
           return Column(
@@ -126,16 +126,17 @@ final timeFieldPickerEntry = CatalogEntry(
                     selected: !v.tomorrow,
                     onPressed: () {
                       final day = onDay(false);
-                      final next = rules.adjust(
-                        DateTime(
-                          day.year,
-                          day.month,
-                          day.day,
-                          v.value.hour,
-                          v.value.minute,
-                        ),
+                      final next = DateTime(
+                        day.year,
+                        day.month,
+                        day.day,
+                        v.value.hour,
+                        v.value.minute,
                       );
-                      onChanged((tomorrow: false, value: next.value));
+                      onChanged((
+                        tomorrow: false,
+                        value: rules.isSelectable(next) ? next : rules.min,
+                      ));
                     },
                   ),
                   SmashChip(
@@ -201,13 +202,13 @@ final dateTimeFieldEntry = CatalogEntry(
       ),
     ),
     CatalogState(
-      '모집 시작과 종료 (종료는 시작보다 1분 이상 뒤: 오류 문구는 DeadlineRules가 정함)',
+      '모집 시작과 종료 (종료는 시작보다 1분 이상 뒤)',
       (_) => CatalogStateHost<({DateTime? start, DateTime? end})>(
         initial: (start: DateTime(2026, 11, 20, 9, 0), end: null),
         describe: (v) => '${_text(v.start)} ~ ${_text(v.end)}',
         builder: (context, v, onChanged) {
-          final rules = DeadlineRules(_fixedNow);
-          final error = rules.validatePeriod(v.start, v.end);
+          final start = v.start, end = v.end;
+          final wrong = start != null && end != null && !end.isAfter(start);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -221,9 +222,7 @@ final dateTimeFieldEntry = CatalogEntry(
               _field(
                 label: '모집 종료',
                 value: v.end,
-                error: error == null
-                    ? null
-                    : DeadlineRules.periodErrorMessage(error),
+                error: wrong ? '모집 종료 시각은 시작 시각보다 이후로 설정해 주세요.' : null,
                 constraints: () => _deadline(
                   _fixedNow,
                   notBefore: v.start?.add(const Duration(minutes: 1)),

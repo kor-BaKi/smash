@@ -98,7 +98,7 @@ final systemUiEntry = CatalogEntry(
 
 final appBarEntry = CatalogEntry(
   name: 'SmashAppBar',
-  description: '화면 위 막대. 높이 56, 제목 한 줄 말줄임, 뒤로 가기는 화면이 정한다.',
+  description: '화면 위 막대. 높이 56, 제목 한 줄(큰 글자에서는 두 줄까지), 뒤로 가기는 화면이 정한다.',
   states: [
     CatalogState('제목만(첫 화면)', (_) => const _AppBarDemo(SmashAppBar(title: '홈'))),
     CatalogState('뒤로 가기', (_) => _AppBarDemo(SmashAppBar(title: '활동 상세', onBack: () {}))),
@@ -128,7 +128,10 @@ class _AppBarDemo extends StatelessWidget {
   final SmashAppBar bar;
 
   @override
-  Widget build(BuildContext context) => SizedBox(height: SmashAppBar.height + 1, child: bar);
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: SmashAppBar.height + 1),
+        child: bar,
+      );
 }
 
 final bottomBarEntry = CatalogEntry(

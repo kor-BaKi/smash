@@ -13,7 +13,7 @@ import '../../../support/text_lines.dart';
 import '../../../support/fonts.dart';
 
 /// 조각 선택의 세로 전환: 칸이 가장 긴 낱말(선택 표시 포함)을 담지 못하면 2열/세로로 쌓인다.
-/// 실제 글꼴(Pretendard)로 잰다 (테스트 글꼴은 한글 폭이 달라 경계가 어긋난다).
+/// 실제 글꼴(SUITE)로 잰다 (테스트 글꼴은 한글 폭이 달라 경계가 어긋난다).
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -186,7 +186,7 @@ void main() {
   });
 
   group('칸 폭 하한 = 어느 조각이 선택돼도 필요한 폭 (실제로 그려지는 선택된 조각의 최소 폭과 같다)', () {
-    // 영문/숫자는 굵기에 따라 폭이 달라진다 (한글 음절은 Pretendard에서 굵기와 무관하게 폭이 같다)
+    // 영문/숫자는 굵기에 따라 폭이 달라진다 (한글 음절은 SUITE에서 굵기와 무관하게 폭이 같다)
     for (final entry in {
       '2개': two,
       '3개': three,
@@ -230,7 +230,7 @@ void main() {
     }
   });
 
-  group('폭 × 글자 크기 행렬 (실제 Pretendard)', () {
+  group('폭 × 글자 크기 행렬 (실제 글꼴)', () {
     for (final entry in {
       '2개': two,
       '3개': three,

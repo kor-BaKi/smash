@@ -92,7 +92,7 @@ class DuesMemberMessages {
 
   // 오류 문구
   static const notTarget = '회비 대상이 아니에요. 최신 내용으로 바꿨어요.';
-  static const confirmFailed = '확인하지 못했어요. 잠시 뒤 다시 눌러 주세요.';
+  static const confirmFailed = '확인하지 못했어요. 잠시 후 다시 눌러 주세요.';
   static const confirmUnknown = '송금 확인이 됐는지 알 수 없어요. 당겨서 새로고침해 주세요.';
 
   // 회비 내역
@@ -101,7 +101,7 @@ class DuesMemberMessages {
   static const historyEmptyTitle = '회비 내역이 아직 없어요';
   static const historyEmptyMessage = '임원이 회차를 만들면 여기에 보여요.';
   static const historyFailedTitle = '회비 내역을 불러오지 못했어요';
-  static const historyFailedMessage = '잠시 뒤 다시 시도해 주세요.';
+  static const historyFailedMessage = '잠시 후 다시 시도해 주세요.';
   static const retry = '다시 시도';
   static const historyConfirmed = '확인됨';
   static const historyOpened = '확인 전';

@@ -1,6 +1,6 @@
+import 'package:app/dev/catalog/sample_deadline.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
-import 'package:app/core/rules/deadline_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -224,12 +224,12 @@ void main() {
           ),
         ),
       );
-      final rules = DeadlineRules(_now);
+      final rules = SampleDeadline(_now);
       showSmashDateTimePicker(
         context: ctx,
         today: _today,
         constraints: SmashDateTimeConstraints(
-          firstDate: rules.firstSelectableDate,
+          firstDate: rules.firstDate,
           lastDate: DateTime(2027, 12, 31),
           isSelectable: rules.isSelectable,
           initialValue: DateTime(2026, 11, 12, 15, 30),

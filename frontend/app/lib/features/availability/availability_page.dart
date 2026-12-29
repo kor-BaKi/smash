@@ -274,7 +274,7 @@ class _AvailabilityPageState extends ConsumerState<AvailabilityPage> {
           child: SmashStateMessage(
             icon: Icons.error_outline,
             title: AvailabilityMessages.loadFailedTitle,
-            message: '잠시 뒤 다시 시도해 주세요.',
+            message: '잠시 후 다시 시도해 주세요.',
             actionLabel: '다시 시도',
             onAction: _n.load,
             liveRegion: true,

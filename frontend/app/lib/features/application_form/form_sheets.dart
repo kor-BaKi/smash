@@ -329,11 +329,9 @@ class _AddQuestionSheetState extends State<_AddQuestionSheet> {
       busy: _submitting,
       busyMessage: '질문을 저장하는 중이에요. 잠시만 기다려 주세요.',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

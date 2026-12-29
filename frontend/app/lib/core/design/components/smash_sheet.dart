@@ -12,6 +12,8 @@ import 'smash_label.dart';
 ///
 /// - [isDismissible]: 바깥을 눌러 닫기. [enableDrag]: 아래로 끌어 닫기 (끄면 손잡이도 숨긴다)
 /// - 입력 중인 내용이 있는 시트(날짜, 시간 고르기 등)는 둘 다 끈다. 실수로 닫혀 값이 사라지는 것을 막는다
+/// - [fullBleed]: 내용이 시트의 양 끝까지 닿는다 (줄 전체가 눌리는 목록). 줄이 스스로 가진 좌우 여백 16이 제목과 같은 선이 된다.
+///   이때 목록이 아닌 내용(안내, 단추)은 [SmashSpacing.md]만큼 스스로 띄운다. 기본은 틀이 좌우 16을 준다
 /// - 키보드가 올라오면 시트가 키보드 위로 올라오고, 내용이 길면 시트 안에서 스크롤된다 (화면의 90%까지)
 Future<T?> showSmashSheet<T>({
   required BuildContext context,
@@ -20,6 +22,7 @@ Future<T?> showSmashSheet<T>({
   bool isDismissible = true,
   bool enableDrag = true,
   bool showCloseButton = true,
+  bool fullBleed = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -41,6 +44,7 @@ Future<T?> showSmashSheet<T>({
       title: title,
       showCloseButton: showCloseButton,
       showHandle: enableDrag,
+      fullBleed: fullBleed,
       child: builder(context),
     ),
   );
@@ -54,12 +58,16 @@ class SmashSheetFrame extends StatelessWidget {
     this.title,
     this.showCloseButton = true,
     this.showHandle = true,
+    this.fullBleed = false,
   });
 
   final Widget child;
   final String? title;
   final bool showCloseButton;
   final bool showHandle;
+
+  /// 내용의 좌우 여백을 틀이 주지 않는다
+  final bool fullBleed;
 
   @override
   Widget build(BuildContext context) {
@@ -147,10 +155,10 @@ class SmashSheetFrame extends StatelessWidget {
                     ),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(
-                        SmashSpacing.md,
+                      padding: EdgeInsets.fromLTRB(
+                        fullBleed ? 0 : SmashSpacing.md,
                         SmashSpacing.sm,
-                        SmashSpacing.md,
+                        fullBleed ? 0 : SmashSpacing.md,
                         SmashSpacing.md,
                       ),
                       child: child,

@@ -22,8 +22,7 @@ void main() {
       expect(SmashSpacing.all, sorted);
     });
 
-    test('화면 좌우 여백은 16, 터치 영역 최소는 48', () {
-      expect(SmashSpacing.screenMargin, 16);
+    test('터치 영역 최소는 48', () {
       expect(SmashSpacing.minTouchTarget, 48);
     });
   });

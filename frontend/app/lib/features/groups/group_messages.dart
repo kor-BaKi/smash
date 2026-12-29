@@ -44,16 +44,16 @@ class GroupMessages {
   static const notActiveAssign = '활동 중인 부원만 조에 넣을 수 있어요.';
   static const invalidLeader = '임원이 아니거나 같은 사람이에요. 다른 임원을 골라 주세요.';
   static const notFound = '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.';
-  static const saveFailed = '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const saveFailed = '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
   static const confirmConflict = '미리보기를 만든 뒤 부원 상태가 바뀌었어요.';
   static const confirmInvalid = '배정 내용이 맞지 않아요.';
   static const confirmNotFound = '부원이나 조를 찾을 수 없어요.';
   static const confirmUnknown = '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.';
-  static const confirmFailed = '확정하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const confirmFailed = '확정하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
   static const resetUnknown = '결과를 확인하지 못했어요. 새로고침해서 조 배정을 확인해 주세요.';
-  static const resetFailed = '초기화하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const resetFailed = '초기화하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
   static const manualUnknown = '저장됐는지 확인하지 못했어요. 새로고침해서 확인해 주세요.';
 

@@ -648,7 +648,7 @@ void main() {
     });
   });
 
-  group('폭 × 글자 크기 행렬 (실제 Pretendard)', () {
+  group('폭 × 글자 크기 행렬 (실제 글꼴)', () {
     final cases = <String, Widget Function()>{
       '투표 전, 긴 이름': () => row(
         label: '정규 활동을 목요일 저녁 7시에서 토요일 오전 10시로 옮기는 것에 찬성해요',

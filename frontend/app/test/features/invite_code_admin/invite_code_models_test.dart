@@ -98,11 +98,11 @@ void main() {
     test('문구는 쓰기 종류에 따라 다르고 서버 문구는 없다', () {
       expect(
         InviteMessages.forError(InviteErrorKind.failed, InviteOp.create),
-        '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        '가입코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
       );
       expect(
         InviteMessages.forError(InviteErrorKind.failed, InviteOp.toggle),
-        '상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+        '상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
       );
       expect(
         InviteMessages.forError(InviteErrorKind.notFound, InviteOp.toggle),

@@ -124,11 +124,9 @@ class _AddEventSheetState extends State<_AddEventSheet> {
 
   Widget _form() {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -162,11 +162,14 @@ void main() {
       expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('BMJUA')));
     });
 
-    test('되돌림용 Pretendard 파일과 선언이 남아 있다', () {
-      final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('- family: Pretendard\n'));
-      for (final name in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-        expect(File('assets/fonts/Pretendard-$name.otf').existsSync(), isTrue, reason: name);
+    test('Pretendard도 쓰이지 않아 파일과 선언이 없고, 대체 글꼴을 지정한 곳이 없다', () {
+      expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('Pretendard')));
+      final names = [
+        for (final e in Directory('assets').listSync(recursive: true)) e.path,
+      ];
+      expect(names.where((n) => n.contains('Pretendard')), isEmpty);
+      for (final f in dartFiles('lib')) {
+        expect(code(f), isNot(contains('fontFamilyFallback')), reason: f.path);
       }
     });
 

@@ -1,10 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
-import '../../core/design/typography.dart';
 import 'catalog_entry.dart';
 import 'catalog_state_host.dart';
 
@@ -119,77 +117,6 @@ final errorViewEntry = CatalogEntry(
         builder: (context, value, onChanged) => _box(
           SmashErrorView(error: _fakeServer(), onRetry: () => onChanged(value + 1)),
           height: 300,
-        ),
-      ),
-    ),
-  ],
-);
-
-enum _Demo { loading, data, empty, error, offline, refreshing, refreshFailed }
-
-const _demoLabels = {
-  _Demo.loading: '로딩',
-  _Demo.data: '내용',
-  _Demo.empty: '비어 있음',
-  _Demo.error: '오류',
-  _Demo.offline: '오프라인',
-  _Demo.refreshing: '새로고침 중',
-  _Demo.refreshFailed: '새로고침 실패',
-};
-
-AsyncValue<List<String>> _valueFor(_Demo demo) {
-  const items = ['김민수', '이서연', '박지훈'];
-  return switch (demo) {
-    _Demo.loading => const AsyncLoading<List<String>>(),
-    _Demo.data => const AsyncData(items),
-    _Demo.empty => const AsyncData(<String>[]),
-    _Demo.error => AsyncError<List<String>>(_fakeServer(), StackTrace.empty),
-    _Demo.offline => AsyncError<List<String>>(_fakeOffline(), StackTrace.empty),
-    _Demo.refreshing => const AsyncLoading<List<String>>().copyWithPrevious(const AsyncData(items)),
-    _Demo.refreshFailed =>
-      AsyncError<List<String>>(_fakeOffline(), StackTrace.empty).copyWithPrevious(const AsyncData(items)),
-  };
-}
-
-final asyncViewEntry = CatalogEntry(
-  name: 'SmashAsyncView',
-  description: 'AsyncValue 하나를 로딩, 오류, 비어 있음, 내용으로 나눠 그린다. 이전 내용이 있으면 새로고침 중이나 실패해도 내용을 지키고 위에 안내만 붙인다.',
-  states: [
-    CatalogState(
-      interactiveStateLabel,
-      (_) => CatalogStateHost<_Demo>(
-        initial: _Demo.data,
-        describe: (value) => _demoLabels[value]!,
-        builder: (context, value, onChanged) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Wrap(
-              spacing: SmashSpacing.sm,
-              children: [
-                for (final demo in _Demo.values)
-                  SmashChip(label: _demoLabels[demo]!, selected: value == demo, onPressed: () => onChanged(demo)),
-              ],
-            ),
-            const SizedBox(height: SmashSpacing.sm),
-            _box(
-              SmashAsyncView<List<String>>(
-                value: _valueFor(value),
-                onRetry: () => onChanged(_Demo.loading),
-                isEmpty: (items) => items.isEmpty,
-                empty: const SmashEmpty(title: '아직 아무도 없어요', message: '회원이 들어오면 여기에 보여요.', scrollable: true),
-                data: (context, items) => ListView(
-                  // 안전 영역이 상자 안 목록의 위아래 여백으로 새지 않게 한다
-                  padding: EdgeInsets.zero,
-                  children: [
-                    for (final name in items)
-                      SmashListRow(title: name, leading: SmashAvatar(name: name)),
-                  ],
-                ),
-              ),
-              height: 360,
-            ),
-            Text('"다시 시도"를 누르면 로딩으로 바뀐다', style: SmashText.caption),
-          ],
         ),
       ),
     ),

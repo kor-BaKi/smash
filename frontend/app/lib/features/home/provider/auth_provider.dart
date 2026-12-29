@@ -130,7 +130,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } on DioException catch (e) {
       return _withdrawErrorMessage(e);
     } catch (_) {
-      return '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+      return '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
     }
   }
 
@@ -155,9 +155,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (message is String && message.isNotEmpty) return message;
     }
     if (response.statusCode == 429) {
-      return '시도가 너무 많아요. 잠시 뒤 다시 시도해 주세요.';
+      return '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
     }
-    return '탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+    return '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
   }
 
   // 앱 시작 시 토큰 확인

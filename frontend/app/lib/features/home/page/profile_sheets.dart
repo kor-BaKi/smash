@@ -109,11 +109,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: AutofillGroup(
         child: Column(
@@ -237,11 +235,9 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

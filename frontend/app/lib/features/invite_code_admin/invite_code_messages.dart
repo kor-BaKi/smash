@@ -59,7 +59,7 @@ class InviteMessages {
   static const recreate = '코드 다시 만들기';
   static const created = '새 가입코드를 만들었어요.';
   static const copied = '가입코드를 복사했어요.';
-  static const copyFailed = '복사하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const copyFailed = '복사하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
   // 재발급 확인 시트
   static const reissueTitle = '코드를 다시 만들까요?';
@@ -72,14 +72,14 @@ class InviteMessages {
   // 상태 화면
   static const loading = '가입코드를 불러오고 있어요';
   static const loadFailedTitle = '가입코드를 불러오지 못했어요.';
-  static const loadFailedMessage = '잠시 뒤 다시 시도해 주세요.';
+  static const loadFailedMessage = '잠시 후 다시 시도해 주세요.';
   static const retry = '다시 시도';
   static const emptyTitle = '아직 가입코드가 없어요';
   static const emptyMessage = '가입코드를 만들면 새 부원이 가입할 수 있어요.';
 
   // 쓰기 오류
-  static const createFailed = '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-  static const toggleFailed = '상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  static const createFailed = '가입코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.';
+  static const toggleFailed = '상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.';
   static const notFound = '가입코드를 찾을 수 없어요. 새로고침해 주세요.';
   static const unknown = '저장됐는지 확인하지 못했어요.';
 

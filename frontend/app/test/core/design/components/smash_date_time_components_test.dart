@@ -1,10 +1,10 @@
+import 'package:app/dev/catalog/sample_deadline.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
 import 'package:app/core/format/ko_date_format.dart';
-import 'package:app/core/rules/deadline_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
@@ -45,13 +45,13 @@ SmashDateTimeConstraints constraintsAt(
   bool withInitial = true,
   DateTime? notBefore,
 }) {
-  final rules = DeadlineRules(now, notBefore: notBefore);
+  final rules = SampleDeadline(now, notBefore: notBefore);
   return SmashDateTimeConstraints(
-    firstDate: rules.firstSelectableDate,
+    firstDate: rules.firstDate,
     lastDate: _last,
     isSelectable: rules.isSelectable,
     initialValue: withInitial ? (initial ?? rules.initialValue) : null,
-    presets: rules.presets(),
+    presets: rules.presets,
   );
 }
 

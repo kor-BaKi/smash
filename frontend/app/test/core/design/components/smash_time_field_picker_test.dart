@@ -1,10 +1,10 @@
+import 'package:app/dev/catalog/sample_deadline.dart';
 import 'dart:ui' show Tristate;
 
 import 'package:app/core/design/typography.dart';
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
-import 'package:app/core/rules/deadline_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +13,7 @@ import '../../../support/pump.dart';
 import '../../../support/segment_label.dart';
 
 final _now = DateTime(2026, 11, 11, 14, 52, 10);
-final _rules = DeadlineRules(_now);
+final _rules = SampleDeadline(_now);
 
 Widget app(
   Widget child, {

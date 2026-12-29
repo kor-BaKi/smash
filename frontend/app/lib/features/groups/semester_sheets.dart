@@ -16,6 +16,7 @@ Future<int?> showUnsubmittedSheet(
   return showSmashSheet<int>(
     context: context,
     title: '미제출 부원 ${members.length}명',
+    fullBleed: true,
     builder: (sheetContext) => SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: SmashSpacing.lg),
       child: Column(
@@ -32,9 +33,9 @@ Future<int?> showUnsubmittedSheet(
             ),
           const Padding(
             padding: EdgeInsets.fromLTRB(
-              SmashSpacing.lg,
               SmashSpacing.md,
-              SmashSpacing.lg,
+              SmashSpacing.md,
+              SmashSpacing.md,
               0,
             ),
             child: SmashInlineNotice(message: GroupMessages.unsubmittedNotice),
@@ -231,11 +232,9 @@ class _ResetSheetState extends ConsumerState<_ResetSheet> {
       busy: _submitting,
       busyMessage: '초기화하는 중이에요. 잠시만 기다려 주세요.',
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          SmashSpacing.lg,
-          SmashSpacing.sm,
-          SmashSpacing.lg,
-          SmashSpacing.lg,
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -316,10 +315,14 @@ Future<int?> showGroupPickSheet(
   return showSmashSheet<int>(
     context: context,
     title: title,
+    fullBleed: true,
     builder: (sheetContext) {
       if (options.isEmpty) {
         return Padding(
-          padding: const EdgeInsets.all(SmashSpacing.lg),
+          padding: const EdgeInsets.symmetric(
+            horizontal: SmashSpacing.md,
+            vertical: SmashSpacing.lg,
+          ),
           child: SmashStateMessage(
             icon: Icons.groups_outlined,
             title: emptyMessage,
@@ -335,9 +338,9 @@ Future<int?> showGroupPickSheet(
             if (notice != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
                   SmashSpacing.xs,
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
                   SmashSpacing.sm,
                 ),
                 child: SmashInlineNotice(message: notice),
@@ -358,9 +361,9 @@ Future<int?> showGroupPickSheet(
             if (only && clearLabel == null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  SmashSpacing.lg,
                   SmashSpacing.md,
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
+                  SmashSpacing.md,
                   0,
                 ),
                 child: SmashInlineNotice(message: onlyOneMessage),
@@ -368,9 +371,9 @@ Future<int?> showGroupPickSheet(
             if (clearLabel != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  SmashSpacing.lg,
                   SmashSpacing.md,
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
+                  SmashSpacing.md,
                   0,
                 ),
                 child: SmashButton(
@@ -417,11 +420,9 @@ class _ConfirmSheetState extends State<_ConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
-        SmashSpacing.sm,
-        SmashSpacing.lg,
-        SmashSpacing.lg,
+      padding: const EdgeInsets.only(
+        top: SmashSpacing.sm,
+        bottom: SmashSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

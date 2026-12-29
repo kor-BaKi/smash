@@ -299,8 +299,8 @@ void main() {
       (GroupErrorKind.notActive, '활동 중인 부원만 지정할 수 있어요.'),
       (GroupErrorKind.invalid, '임원이 아니거나 같은 사람이에요. 다른 임원을 골라 주세요.'),
       (GroupErrorKind.notFound, '부원이나 조를 찾을 수 없어요. 새로고침해 주세요.'),
-      (GroupErrorKind.failed, '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
-      (GroupErrorKind.unknownOutcome, '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),
+      (GroupErrorKind.failed, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+      (GroupErrorKind.unknownOutcome, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('오류 $kind: 시트 안에 "$text"가 보이고 시트는 열려 있다', (tester) async {
         await open(

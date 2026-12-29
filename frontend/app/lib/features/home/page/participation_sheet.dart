@@ -49,6 +49,8 @@ Future<bool> showParticipationSheet(
     context: context,
     // 제목 줄(제목, 날짜, 닫기)은 본문에서 직접 그린다
     showCloseButton: false,
+    // 닫기 단추와 스크롤 영역이 시트 끝까지 닿도록 좌우 여백도 본문이 준다
+    fullBleed: true,
     builder: (_) => ParticipationSheetBody(
       keyOf: (
         activityId: activityId,
@@ -270,6 +272,8 @@ class _ParticipationSheetBodyState
           ),
         ),
         SmashPanel(
+          // 이름이 제목과 같은 선에서 시작한다 (면이 시트와 같은 흰색이라 좌우 여백이 따로 보이지 않는다)
+          padding: const EdgeInsets.symmetric(vertical: SmashSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -359,7 +363,7 @@ class _ParticipationSheetBodyState
   Widget _titleRow() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        SmashSpacing.lg,
+        SmashSpacing.md,
         SmashSpacing.xs,
         SmashSpacing.xs,
         SmashSpacing.xs,
@@ -464,9 +468,9 @@ class _ParticipationSheetBodyState
                   shrinkWrap: true,
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(
-                    SmashSpacing.lg,
+                    SmashSpacing.md,
                     SmashSpacing.xs,
-                    SmashSpacing.lg,
+                    SmashSpacing.md,
                     SmashSpacing.md,
                   ),
                   children: [content],
@@ -476,9 +480,9 @@ class _ParticipationSheetBodyState
             if (showTransportButton)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
                   SmashSpacing.xs,
-                  SmashSpacing.lg,
+                  SmashSpacing.md,
                   SmashSpacing.lg,
                 ),
                 child: SmashButton(

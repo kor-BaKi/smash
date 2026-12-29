@@ -720,18 +720,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    /// 가장 위 화면의 뒤로 가기 단추를 누른다 (아래 화면의 단추도 트리에 남아 있어 pageBack은 둘을 찾는다)
-    Future<void> back(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Back').last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-    }
-
     /// 줄을 눌러 라이선스 화면을 열고 목록이 그려질 때까지 기다린다
     Future<void> openLicenses(WidgetTester tester) async {
       await tester.tap(text('오픈소스 라이선스'));
       await tester.pump();
-      await waitLicenses(tester, until: find.text('Pretendard'));
+      await waitLicenses(tester, until: find.text('SUITE'));
     }
 
     setUp(() {
@@ -773,7 +766,7 @@ void main() {
     // 라이선스 목록을 읽는 테스트는 한 번에 한다 (Flutter의 라이선스 화면은 목록을 읽은 뒤 같은 테스트 안의 다음 화면 읽기가
     // 이어지는 방식이라, 읽는 테스트를 여러 개로 나누면 앞 테스트의 읽기가 뒤 테스트에 남는다)
     testWidgets(
-      '누르면 라이선스 화면이 라이트 테마로 열리고, SUITE와 Pretendard 항목과 원문이 보이며, 뒤로 가면 내 정보가 그대로이다',
+      '누르면 라이선스 화면이 라이트 테마로 열리고, SUITE 항목과 원문이 보이며, 뒤로 가면 내 정보가 그대로이다',
       (tester) async {
         await open(tester, appTheme: SmashTheme.light());
         expect(data.loadCalls, 1);
@@ -788,7 +781,7 @@ void main() {
         );
 
         expect(find.text('SUITE'), findsOneWidget);
-        expect(find.text('Pretendard'), findsOneWidget);
+        expect(find.text('Pretendard'), findsNothing);
 
         // SUITE 원문
         await tester.tap(find.text('SUITE'));
@@ -803,18 +796,8 @@ void main() {
           findsWidgets,
         );
 
-        // 목록으로 돌아가 Pretendard 원문
-        await back(tester);
-        await tester.tap(find.text('Pretendard'));
-        await tester.pump();
-        await waitLicenses(tester, until: find.textContaining('Kil Hyung-jin'));
-        expect(
-          find.textContaining('Copyright (c) 2021, Kil Hyung-jin'),
-          findsOneWidget,
-        );
-
         // 목록, 라이선스 화면을 모두 닫으면 내 정보가 그대로이고 서버를 다시 부르지 않는다
-        // 목록(Pretendard 상세 → 목록) → 내 정보로 돌아온다 (시스템 뒤로 가기)
+        // 목록(SUITE 상세 → 목록) → 내 정보로 돌아온다 (시스템 뒤로 가기)
         for (var i = 0; i < 2; i++) {
           expect(await tester.binding.handlePopRoute(), isTrue);
           await tester.pump();

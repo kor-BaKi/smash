@@ -89,7 +89,7 @@ void main() {
       );
       final result = await n.create();
       expect(result.error!.kind, InviteErrorKind.failed);
-      expect(n.state.error!.message, '가입코드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      expect(n.state.error!.message, '가입코드를 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
       expect(n.state.code!.code, fakeInviteCodeValue);
       await n.create();
       expect(n.state.error, isNull);
@@ -162,7 +162,7 @@ void main() {
       expect(result.error!.kind, InviteErrorKind.failed);
       expect(n.state.shownActive, isTrue);
       expect(n.state.pendingActive, isNull);
-      expect(n.state.error!.message, '상태를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      expect(n.state.error!.message, '상태를 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.');
       await n.setActive(false);
       expect(n.state.error, isNull);
       expect(n.state.shownActive, isFalse);

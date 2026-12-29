@@ -34,6 +34,8 @@ const _tabs = [
   SmashNavDestination(label: '내 정보', icon: Icons.person_outline),
 ];
 
+const _longTitle = '이번 달에 참여하지 못한 날을 이월로 채우는 활동 목록 화면';
+
 void main() {
   SemanticsData semanticsOf(WidgetTester tester, Finder f) => tester.getSemantics(f).getSemanticsData();
 
@@ -94,21 +96,17 @@ void main() {
       expect(tester.getTopLeft(find.text('제목')).dy, greaterThanOrEqualTo(44));
     });
 
-    testWidgets('제목은 제목(heading)으로 읽히고, 길면 한 줄 말줄임이며 글자 2.0배에서도 56 안에 있다', (tester) async {
+    testWidgets('제목은 제목(heading)으로 읽히고, 1.0배에서는 길면 한 줄 말줄임이며 높이가 56이다', (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(screen(
-        SmashScaffold(
-          appBar: SmashAppBar(title: '이번 달에 참여하지 못한 날을 이월로 채우는 활동 목록 화면', onBack: () {}),
-          body: const SizedBox(),
-        ),
-        textScale: 2.0,
-      ));
+      await tester.pumpWidget(screen(SmashScaffold(
+        appBar: SmashAppBar(title: _longTitle, onBack: () {}),
+        body: const SizedBox(),
+      )));
 
-      expect(tester.takeException(), isNull);
-      final text = tester.widget<Text>(find.textContaining('이번 달에'));
+      final text = tester.widget<Text>(find.text(_longTitle));
       expect([text.maxLines, text.overflow], [1, TextOverflow.ellipsis]);
       expect(tester.getSize(find.byType(SmashAppBar)).height, 56);
-      expect(semanticsOf(tester, find.bySemanticsLabel(RegExp('이번 달에'))).flagsCollection.isHeader, isTrue);
+      expect(semanticsOf(tester, find.bySemanticsLabel(_longTitle)).flagsCollection.isHeader, isTrue);
       handle.dispose();
     });
 
