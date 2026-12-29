@@ -299,7 +299,9 @@ public class AssignmentService {
     }
 
     // 개별 배정 수정 (부원 상세의 "조 바꾸기", 자동 배정 화면의 미배정자 수동 배정이 쓴다).
-    // 활동 중(ACTIVE)이고 삭제되지 않은 부원만 받는다. 이미 조가 있는 부원의 조를 바꾸는 것은 허용한다
+    // 활동 중(ACTIVE)이고 삭제되지 않은 부원만 받는다. 이미 조가 있는 부원의 조를 바꾸는 것은 허용한다.
+    // 다른 조로 옮기면 떠나는 조에서 맡은 조장이나 부조장 자리만 비운다. 앱이 새 조의 조장 지정을 먼저 하고 옮기므로
+    // 새 조의 자리는 건드리지 않는다. 같은 조로 옮기는 요청은 아무것도 바꾸지 않는다
     @Transactional
     public void assignMember(Long userId, Long groupId) {
         User user = userRepository.findById(userId)
@@ -319,6 +321,10 @@ public class AssignmentService {
                         "RESOURCE_NOT_FOUND", "존재하지 않는 조입니다. "
                 ));
 
+        Long leavingGroupId = user.getGroupId();
+        if (leavingGroupId != null && !leavingGroupId.equals(groupId)) {
+            clearLeaderSlots(leavingGroupId, userId);
+        }
         user.assignGroup(groupId);
     }
 
@@ -338,6 +344,12 @@ public class AssignmentService {
         if (groupId == null) {
             return;
         }
+        clearLeaderSlots(groupId, userId);
+        user.assignGroup(null);
+    }
+
+    // 이 조에서 이 사람이 맡은 조장, 부조장 자리만 비운다
+    private void clearLeaderSlots(Long groupId, Long userId) {
         groupRepository.findById(groupId).ifPresent(group -> {
             if (userId.equals(group.getLeaderUserId())) {
                 group.assignLeader(null);
@@ -346,7 +358,6 @@ public class AssignmentService {
                 group.assignViceLeader(null);
             }
         });
-        user.assignGroup(null);
     }
 
     // 미배정자 목록
