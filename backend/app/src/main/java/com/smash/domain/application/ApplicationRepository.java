@@ -1,6 +1,7 @@
 // ApplicationRepository.java
 package com.smash.domain.application;
 
+import java.time.LocalDateTime;
 import java.util.Optional;import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,6 +15,11 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     @Query("SELECT a.status FROM Application a WHERE a.id = :id")
     Optional<ApplicationStatus> findStatusNow(@Param("id") Long id);
 
+    // 보관 기간이 지났고 같은 학번의 계정이 없는 지원서. 탈퇴로 익명이 된 지원서는 뺀다
+    @Query("SELECT a.id FROM Application a WHERE a.createdAt < :before " +
+            "AND a.studentNo NOT LIKE CONCAT('" + Application.ANONYMIZED_STUDENT_NO_PREFIX + "', '%') " +
+            "AND NOT EXISTS (SELECT 1 FROM User u WHERE u.studentNo = a.studentNo) ORDER BY a.id")
+    List<Long> findExpiredWithoutAccount(@Param("before") LocalDateTime before);
 
 
     // 지원서를 쓰는 요청의 첫 조회. 겹친 요청은 앞 요청이 끝난 뒤의 값을 읽는다 (먼저 읽고 나중에 바꾸면 MariaDB가 1020 오류를 낸다)

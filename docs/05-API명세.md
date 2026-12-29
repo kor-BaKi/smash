@@ -196,6 +196,8 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | DELETE | /admin/applications/memos/{memoId} | ADMIN | 메모 삭제 |
 | GET | /admin/applications/export | ADMIN | 지원서 엑셀 내보내기 |
 
+계정이 만들어지지 않은 지원서는 제출한 날의 6개월 뒤 날짜가 지나면 매일 04:00(Asia/Seoul)에 답변, 메모와 함께 지운다.
+
 ## K. 회비
 
 | Method | Path | 설명 |

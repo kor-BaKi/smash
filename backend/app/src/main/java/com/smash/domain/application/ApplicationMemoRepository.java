@@ -22,4 +22,7 @@ public interface ApplicationMemoRepository extends JpaRepository<ApplicationMemo
     void deleteById(@Param("id") Long id);
     void deleteByApplication(Application application);
 
+    @Modifying
+    @Query("DELETE FROM ApplicationMemo x WHERE x.application.id = :applicationId")
+    void deleteAllOfApplication(@Param("applicationId") Long applicationId);
 }

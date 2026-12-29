@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.firebase.FirebaseApp;
+import com.smash.api.application.ExpiredApplicationCleaner;
 import com.smash.auth.JwtProvider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +74,7 @@ class OverlappingRequestsTest {
     @Autowired private JwtProvider jwt;
     @Autowired private PasswordEncoder encoder;
     @Autowired private PlatformTransactionManager transactionManager;
+    @Autowired private ExpiredApplicationCleaner cleaner;
 
     private final HttpClient http = HttpClient.newHttpClient();
     private long admin;
@@ -460,6 +462,34 @@ class OverlappingRequestsTest {
         repeat(this::newApplication,
                 i -> admin("PATCH", "/api/v1/admin/applications/" + application + (i % 2 == 0 ? "/accept" : "/reject"), null),
                 2, List.of("200", "409 CONCURRENT_REQUEST"), this::assertAcceptedOnce);
+    }
+
+    @Test
+    @DisplayName("오래된 지원서 삭제와 합격 처리가 겹치면, 합격해서 지원서가 남거나 지워져서 계정이 없다")
+    void cleanupAndAccept() throws Exception {
+        Map<String, Integer> seen = new TreeMap<>();
+        for (int round = 0; round < ROUNDS; round++) {
+            newApplication();
+            db.update("UPDATE application SET created_at = '2020-01-01'");
+            Request accept = admin("PATCH", "/api/v1/admin/applications/" + application + "/accept", null);
+            int delay = round % 6;
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                Future<Reply> reply = pool.submit(() -> send(accept));
+                Future<?> cleaning = pool.submit(() -> {
+                    sleep(delay);
+                    cleaner.runDaily();
+                });
+                cleaning.get();
+                seen.merge(reply.get().summary(), 1, Integer::sum);
+                boolean accepted = reply.get().status() == 200;
+                assertThat(db.queryForObject("SELECT COUNT(*) FROM application WHERE id = ?", Integer.class, application))
+                        .isEqualTo(accepted ? 1 : 0);
+                assertThat(db.queryForObject("SELECT COUNT(*) FROM users WHERE student_no = 'overlap-new'", Integer.class))
+                        .isEqualTo(accepted ? 1 : 0);
+            }
+        }
+        System.out.println("[겹침] 오래된 지원서 삭제와 합격 " + seen);
+        assertThat(seen.keySet()).isSubsetOf("200", "404 RESOURCE_NOT_FOUND");
     }
 
     @Test
