@@ -1,498 +1,244 @@
-# 🏸 SMASH
-**배드민턴 동아리 운영진의 반복 업무를 자동화하고, 흩어진 데이터를 중앙화하는 올인원 운영 관리 플랫폼**
+# SMASH
 
----
+**조 편성, 매일 참여 투표, 출석, 회비, 택시비 정산을 한곳에서 처리하는 배드민턴 동아리 운영 앱**
 
-<p align="center">
-<img src="https://img.shields.io/badge/Java-007396?style=flat-square&logo=java&logoColor=white"/>
-<img src="https://img.shields.io/badge/Spring Boot-6DB33F?style=flat-square&logo=springboot&logoColor=white"/>
-<img src="https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white"/>
-<img src="https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white"/>
-<img src="https://img.shields.io/badge/AWS EC2-FF9900?style=flat-square&logo=amazonec2&logoColor=white"/>
-<img src="https://img.shields.io/badge/Nginx-009639?style=flat-square&logo=nginx&logoColor=white"/>
-<img src="https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black"/>
-<img src="https://img.shields.io/badge/GitHub Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white"/>
-</p>
+![Java](https://img.shields.io/badge/Java_21-007396?style=flat-square)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)
+![AWS EC2](https://img.shields.io/badge/AWS_EC2-FF9900?style=flat-square)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 
-## 📌 Project Overview
+<!-- 스크린샷 자리: 부원 홈, 부원 일정, 임원 출석 현황, 회비 회차 (가로 4장, 가짜 데이터로 찍은 것만) -->
 
-SMASH는 대학교 배드민턴 동아리 운영 과정에서 겪은 비효율적인 수작업을 해결하기 위해 기획된 운영 관리 서비스입니다. 기존의 분산된 도구(카카오톡, 엑셀, 구글 폼)를 통합하여 운영자는 효율적인 관리를, 부원은 편리한 참여를 할 수 있는 환경을 구축합니다.
+## 프로젝트 소개
 
-> 동아리 부회장으로 2년간 직접 운영하며 느낀 불편함을 기반으로 기획 · 설계 · 개발 · 배포 · 운영까지 전 과정을 혼자 진행한 개인 포트폴리오 프로젝트입니다.
+동아리 부회장으로 일하면서 조 배정, 참여 투표, 출석 계산, 회비 확인을 카카오톡과 엑셀로 했습니다. 규칙이 서로 얽혀 있어 손으로 계산하면 실수가 생겼습니다. 이 규칙을 서버가 대신 계산하도록 만든 앱입니다.
 
-### 🔄 AS-IS vs TO-BE
+- **혼자 했습니다.** 기획, 화면과 DB 설계, 서버와 앱 개발, 배포까지 맡았습니다. 2026년 6월에 시작했습니다.
+- **규모:** API 130개, 테이블 33개, 자동 테스트는 서버 1,065개와 앱 14,574개입니다.
+- **현재 상태 (2026-12-29):** 서버는 AWS에 배포돼 있습니다. 앱은 TestFlight와 Google Play 내부 테스트까지 올려 봤고, 화면을 새로 만들어 출시를 준비하고 있습니다. **정식 출시 전이라 실제 사용자는 아직 없습니다.**
 
-| 구분 | 도입 전 (AS-IS) | SMASH 도입 후 (TO-BE) |
-| --- | --- | --- |
-| **운영 데이터** | 카카오톡, 엑셀, 구글 폼 분산 | **중앙 데이터베이스 통합 관리** |
-| **조 배정** | 수동 작성 및 수작업 공유 | **가능 요일 기반 자동 배정 알고리즘** |
-| **출석 집계** | 엑셀 수기 관리 및 누락 위험 | **이월 시스템 자동 계산 및 시각화** |
-| **공지/투표** | 단체 채팅방 텍스트 공지 | **앱 내 실시간 투표 + 푸시 알림** |
-| **이동 조율** | 카카오톡으로 수동 파악 | **같이/따로 선택 + 택시 그룹 자동 배정** |
-| **신입 모집** | 구글 폼 + 수동 등록 | **웹 지원 폼 + 합격 시 자동 등록** |
-| **활동 사진** | 단체 채팅방에 산재 | **활동별 업로드, 모아보기, 원본 갤러리 저장** |
-| **정보 접근성** | 운영진만 확인 가능 | **부원 본인의 활동 내역 직접 확인** |
+알아 두면 읽기 쉬운 말 세 가지입니다.
 
----
+| 말 | 뜻 |
+|---|---|
+| 조 | 요일과 시간대가 정해진 활동 모임. 부원은 한 조에 속합니다 |
+| 보장 횟수 | 한 기간에 내 조의 활동에 나올 수 있는 횟수. 출석 현황의 분모입니다 |
+| 이월 | 내 조 활동에 빠지는 대신 같은 기간의 다른 조 활동에 나가 채우는 것 |
 
-## 🎯 Core Features
+## 해결한 문제
 
-### ✅ v1 — 핵심 운영 기능
+### 1. 알림을 다 보낼 때까지 응답이 오지 않던 문제
 
-#### 🗳️ 일일 활동 투표 시스템
-- 평일 자정(0시) 스케줄러가 당일 활동을 자동 생성 (Spring Scheduler)
-- 부원은 정규참여 / 이월 / 타조참여 / 불참 중 선택
-- 시간대별 투표 마감 자동 처리
-- 서버 시작 시 당일 활동 누락 방지 (`@PostConstruct`)
-- 선택 즉시 화면에 반영되는 낙관적 업데이트 (실패 시 롤백)
+- **상황:** 임원이 회비 회차를 만들면 부원에게 푸시가 갑니다. 아직 사용자가 없는 단계에서 코드를 검토하다가, 부원이 많을수록 응답이 늦어지는 구조를 찾았고 로컬 실험으로 확인했습니다.
+- **원인:** 요청을 처리하는 스레드가 Firebase에 한 명씩 보낸 뒤에야 응답했습니다.
+- **선택:** 발송 기록을 먼저 저장하고, 커밋된 뒤 별도 스레드가 보냅니다. 기록에 유니크 제약이 있어 동시에 눌러도 한 번만 갑니다. 서버를 끌 때는 보내던 알림을 정해진 시간까지 마칩니다.
+- **버린 방법:** `@EnableAsync`와 실행기 빈은 스프링 부트의 기본 실행기를 바꿔 다른 기능에 영향을 줍니다. 대기열이 찼을 때 알림을 버리는 방식도 쓰지 않고, 그 요청이 직접 보내게 했습니다.
+- **결과:** 회차 만들기 응답이 **12.2초에서 0.06초**가 됐습니다. 부원 12명, 한 건 발송을 1초로 맞춘 가짜 발송기로 잰 로컬 실험 값입니다. 강제 종료로 끊긴 알림을 다시 보내지는 않습니다.
 
-#### 🔄 출석 이월(Carry-over) 시스템
-- 동아리 고유 운영 규칙 반영: 월 보장 활동 횟수 내에서 다른 날짜로 이월 가능
-- 이월 대상 후보 자동 계산 및 충족 여부 집계
-- 이월 취소 시 기록 삭제 및 자동 복구
+```mermaid
+sequenceDiagram
+    actor A as 임원
+    participant S as 서버
+    participant D as DB
+    participant P as 발송 스레드
+    participant F as Firebase
+    A->>S: 회비 회차 만들기
+    S->>D: 회차 저장
+    S->>D: 발송 기록 저장 (유니크 제약)
+    S->>P: 커밋 뒤 id만 넘김
+    S-->>A: 바로 응답
+    P->>D: 받을 사람을 다시 조회
+    loop 부원마다
+        P->>F: 푸시 발송 (실패해도 다음 사람 계속)
+    end
+```
 
-#### 👥 조 편성 및 자동 배정
-- 부원의 가능 요일을 수집해 그리디 알고리즘으로 조 자동 배정
-- 배정 미리보기 → 개별 수동 조정 → 확정의 3단계 프로세스
-- 미배정자 개별 수동 배정 지원
-- 새 학기 초기화: 조 배정·가용 시간·조장/부조장을 한 번에 해제
+코드: [PushDispatcher](backend/app/src/main/java/com/smash/api/fcm/PushDispatcher.java), [DuesPushService](backend/app/src/main/java/com/smash/api/duesround/DuesPushService.java)
 
-#### 🏖️ 자유활동 기간 관리
-- 시험기간 등 자유활동 기간을 다건 등록/삭제 가능
-- 겹치는 기간 등록 시 서버에서 자동 거부
-- 스케줄러가 자유활동 기간 여부를 확인해 `FREE` 타입으로 활동 자동 생성
+### 2. 같은 날짜를 두 번 이월하지 못하게 하기
 
-#### 🎟️ 가입 코드 시스템
-- 임원이 사전 등록(PENDING) → 부원이 가입코드로 직접 가입(ACTIVE) 전환
-- 학기당 1개 코드 관리, 활성/비활성 토글, 재발급 지원
-- 클립보드 복사 버튼으로 카카오톡 공유 편의성 제공
-- 불합격(REJECTED) 처리된 학번은 가입코드가 있어도 가입 불가
+- **상황:** 하루는 한 번만 이월에 쓸 수 있습니다. 그런데 아직 활동이 만들어지지 않은 미래 날짜도 쓸 수 있어야 했습니다.
+- **원인:** 기존 유니크 제약은 활동 id 기준이라 활동이 없는 날짜는 막지 못합니다. 조회로 먼저 확인해도 동시에 온 두 요청은 함께 통과할 수 있습니다.
+- **선택:** 쓴 날짜를 따로 저장하고 부원과 날짜에 유니크 제약을 걸었습니다. 활동이 취소되면 다른 이월에 다시 쓸 수 있고, 복구하면 그 사이에 쓰지 않은 부원의 이월만 되살아납니다.
+- **버린 방법:** 미래 활동을 미리 만들면 단순하지만, 나중에 바뀐 시간표나 자유활동 기간이 반영되지 않습니다.
+- **결과:** MariaDB에 동시 요청 5종류(복구, 다른 이월, 정규 참여, 취소를 섞음)를 15번씩 보냈고, 한 날짜가 두 번 쓰인 적이 없었습니다.
 
-#### 📊 출석 현황 대시보드
-- 조별 참여 현황, 미달자, 타조 참여 현황 3가지 탭으로 시각화
+```java
+@UniqueConstraint(
+        name = "uk_participation_user_carryover_date",
+        columnNames = {"user_id", "carryover_target_date"})
+```
 
----
+코드: [Participation](backend/app/src/main/java/com/smash/domain/participation/Participation.java), [CarryoverConcurrencyTest](backend/app/src/test/java/com/smash/api/activity/CarryoverConcurrencyTest.java)
 
-### ✅ v2 — 운영 편의 기능 확장
+### 3. 출석 현황의 분모가 날마다 커지던 문제
 
-#### 🚕 이동 조율 시스템
-- 활동 참여 시 이동 방법 선택 (같이/따로)
-- 임원 전용 택시 그룹 배정 화면
-  - 상단 호차 카드 선택 → 하단 명단에서 탭하여 즉시 배정
-  - 정원 4명 제한, 호차 변경 시 확인 다이얼로그
-- 부원 홈 화면에서 내 호차 및 동승자 확인
-- 택시비 정산 (결제자가 금액 입력 → N빵 자동 계산, 토스 딥링크 송금)
+- **상황:** 활동이 다섯 번 있는 달인데, 10일에는 분모가 2이고 16일에는 3이었습니다. 남은 횟수를 알 수 없었습니다.
+- **원인:** 활동은 매일 자정에 그날 것만 만들어지는데, 만들어진 활동만 셌습니다.
+- **선택:** 이미 만들어진 활동과 앞으로 열릴 날의 예측을 더해 기간 단위로 셉니다. 예측은 활동을 실제로 만드는 코드와 같은 판정(`ActiveSlots`)을 씁니다.
+- **버린 방법:** 처음에는 예측이 요일만 봤습니다. 같은 요일의 한 시간대만 끄면 실제와 어긋나서 요일과 시간대를 함께 보도록 고쳤습니다.
+- **결과:** 날이 지나도 분모가 그대로입니다. 활동이 취소되거나 일정이 바뀔 때만 달라집니다.
 
-#### 🗳️ 일반 투표 시스템
-- 임원이 회식/MT/자체대회 등 자유 주제로 투표 생성
-- 익명/기명, 마감 시간 설정 또는 수동 종료 선택 가능
-- 진행 중 / 종료된 투표 탭 구분, 투표 취소 후 재투표 지원
-- 투표 등록일 및 마감일 표시
+코드: [GuaranteeCounter](backend/app/src/main/java/com/smash/api/guarantee/GuaranteeCounter.java), [ActiveSlots](backend/app/src/main/java/com/smash/api/activity/ActiveSlots.java)
 
-#### 💰 회비 관리
-- 조별 탭으로 부원 납부 현황 확인
-- 체크박스로 납부/취소 처리 (낙관적 업데이트, 부원별 중복 탭 방지)
-- 전체 납부 진행률 시각화, 학기 종료 시 전체 초기화
+### 4. 배포된 서버의 DB와 API를 안전하게 바꾸기
 
-#### 📋 동아리 지원 폼 시스템
-- 임원이 앱에서 질문 추가/삭제/순서 변경 (TEXT/MULTILINE/SELECT 타입)
-- 지원 기간 설정 (시작일시 ~ 마감일시), 폼 활성/비활성 토글
-- 웹 지원 폼 (`apply.html`, 인증 불필요)
-  - 고정 항목: 이름, 학번, 학과, 전화번호
-  - 커스텀 질문: 임원이 추가한 질문들
-  - 희망 활동 시간 선택 (요일/시간대)
-  - QR코드로 접근 가능
-- 중복 지원 방지 (학번 기준)
-- 합격 처리 시 users 테이블 자동 등록 + member_availability 자동 등록
-- 전체 합격 처리 (미처리 지원자 일괄 합격)
-- 불합격 처리 / 불합격 취소
-- 지원서 메모 타임라인 (임원 공유 메모)
-- 엑셀 내보내기 (Apache POI)
+- **상황:** 서버를 먼저 배포하면 앱은 한동안 옛 버전입니다. DB 변경이 잘못되면 되돌릴 수도 있어야 합니다.
+- **선택:** 새 열은 비워 둘 수 있게 더하고, **옛 서버 → SQL → 새 서버** 순서로 바꿉니다. 새 기능은 새 필드와 선택 파라미터로 더해서 옛 앱의 요청도 계속 받습니다.
+- **버린 방법:** 기존 기록의 새 열을 배포 전에 채우지 않았습니다. 옛 서버는 그 열을 몰라서, 응답을 바꿔도 날짜가 계속 막히기 때문입니다.
+- **결과:** 이월 날짜를 더할 때 임시 MariaDB에서 이 순서와 되돌리기를 실제 요청으로 확인했습니다. 옛 서버와 새 서버의 응답도 비교했습니다. 옛 앱을 직접 실행한 확인은 아닙니다.
 
-#### 👤 부원 관리 강화
-- 부원 상세 다이얼로그 (이름/학과/학번/전화번호/조/권한)
-- 학과/전화번호 수정, 복사 기능
-- 조 변경, MEMBER ↔ ADMIN 권한 변경
-- 임원별 개인 메모 타임라인 (공유 X)
-- 부원 탈퇴 처리
-- 조 편성 테이블 UI (조장/부조장/부원 한눈에 확인)
-- 부조장 지정/해제 기능
-- 자동 배정 대상에 PENDING 부원 포함
+### 5. 탈퇴해도 다른 부원의 기록이 깨지지 않게 하기
 
-#### 📸 활동 사진 관리
-- 임원이 활동별 사진 업로드 (원본 그대로 저장)
-- 2열 그리드 형태로 사진 목록 표시
-- 사진 탭 → 전체화면 보기 (핀치 줌 지원)
-- 전체화면에서 **원본 사진을 갤러리(SMASH 앨범)에 저장**
-- 사진 길게 누르기 → 삭제
-- 과거 활동 사진도 조회 가능
-- 사진 파일 접근은 임원 로그인 토큰이 있어야만 가능
+- **상황:** 사용자를 참조하는 테이블이 14개입니다. 행을 지우면 외래 키에 걸리고, 억지로 지우면 다른 부원의 정산과 활동 기록이 깨집니다.
+- **선택:** 이름, 학번, 연락처, 비밀번호는 지우거나 알아볼 수 없는 값으로 바꿉니다. 기기 토큰, 메모, 정산 계좌, 지원서 내용도 정리합니다. 참여와 정산 기록은 익명으로 남깁니다.
+- **버린 방법:** 행을 지우는 방식입니다. 활동 기록이 있는 부원은 지울 수 없었습니다.
+- **결과:** 본인 탈퇴와 임원의 부원 삭제가 같은 코드를 씁니다. 같은 학번을 다시 등록할 수 있고, 마지막 임원은 탈퇴할 수 없습니다.
 
-#### ⚙️ 설정 페이지
-- 내 정보 확인, 비밀번호 변경 (영문/숫자/특수문자 8자 이상)
-- 앱 버전 정보, 로그아웃, 회원 탈퇴
+코드: [WithdrawalService](backend/app/src/main/java/com/smash/api/auth/WithdrawalService.java)
 
----
+### 6. 앱을 켜고 첫 화면까지 4.5초 걸리던 문제
 
-### ✅ v3 — 운영·안정화
+- **상황:** 자동 로그인 뒤 홈 화면이 뜨기까지 오래 걸렸습니다.
+- **원인:** 단계별로 재 보니 앱 초기화는 9ms였고, 서버와 암호화 연결을 맺는 데 약 2.8초(중앙값)가 걸렸습니다. 서버를 외부에 공개하던 중계 경로가 원인이었습니다. 개발 PC는 내부망으로 연결돼 이 지연이 보이지 않았습니다.
+- **선택:** 중계 경로를 없애고 Nginx와 Let's Encrypt로 직접 HTTPS를 연결했습니다.
+- **결과:** 암호화 연결은 약 0.02초, 홈에 들어가기 전 로그인 확인은 **4,565ms에서 275ms**가 됐습니다. 2026년 11월에 잰 값입니다.
 
-#### 🔔 푸시 알림 (Firebase FCM)
-- 활동 시작 1시간 전, 아직 참여 여부를 선택하지 않은 부원에게 마감 임박 알림 (매 정각 스케줄러)
-- 새 투표 생성 알림, 택시비 정산 알림
-- 사용자별 알림 수신 설정(켜기/끄기)
-- iOS(APNs) / Android 토큰 등록 및 갱신 처리
+## 주요 기능
 
-#### 📅 캘린더
-- 월별 활동·일정 조회, 임원이 일정 등록/삭제
+| 부원 | 임원 |
+|---|---|
+| 오늘 활동 응답: 참여, 불참, 이월, 다른 조 참여 | 활동 자동 생성, 취소와 복구, 자유활동 기간 |
+| 내 일정, 보장 횟수와 이월 가능한 날 확인 | 기간별 출석 현황과 부족한 부원 확인 |
+| 가능 요일 제출, 조 편성표 보기 | 자동 조 배정: 미리보기, 수정, 확정 |
+| 회비 금액과 계좌 확인, 납부 알리기 | 회비 회차 만들기, 납부 확인, 미납 알림 |
+| 내 호차 확인, 택시비 나누기와 토스 송금 연결 | 호차 배정 |
+| 투표 참여 (익명, 기명) | 투표 만들기, 동아리 일정과 학기 관리 |
+| 알림 종류별 켜고 끄기, 회원 탈퇴 | 웹 지원서 양식과 QR, 합격 처리, 엑셀 내보내기 |
+| | 부원, 가입코드, 활동 사진 관리 |
 
-#### ⚡ 시작 성능 개선
-- 자동 로그인 후 홈 화면 진입까지 약 4.5초 → **275ms**
-- 단계별 계측으로 원인이 앱 초기화가 아닌 서버 접속 경로(TLS 핸드셰이크)임을 확인
-- 자세한 과정은 아래 트러블슈팅 참고
-
-#### 🙋 회원 탈퇴 (앱 안)
-- 설정 → 회원 탈퇴, 비밀번호 재확인 후 즉시 처리
-- 개인 정보는 삭제하거나 식별할 수 없는 값으로 대체하고, 참여·회비·정산 기록은 익명 상태로 보관 (다른 부원의 기록 유지)
-- 마지막 임원은 탈퇴 불가, 비밀번호 오류에는 로그인과 같은 횟수 제한 적용
-- 삭제 요청 안내 페이지: `https://cju-smash.duckdns.org/delete-account.html`
-
-#### 🛡️ 사용 편의·안정성 개선
-- 임원 홈 화면에 운영 메뉴 버튼 추가 (Android 제스처 내비게이션에서 가장자리 스와이프가 뒤로가기와 겹치는 문제 대응)
-- 로그인·탈퇴·정산 생성 시 네트워크 오류를 구분해 안내
-- 정산 생성 중복 탭 방지, 이미 생성된 정산이면 기존 정산을 불러와 표시
-
----
-
-## 🔐 Security
-
-| 항목 | 내용 |
-| --- | --- |
-| **인증** | JWT Access(30분) / Refresh(180일) 토큰, `typ` 클레임으로 종류 구분, Refresh Token은 SHA-256 해시로 저장 |
-| **인가** | MEMBER / ADMIN 역할 분리, Spring Security로 경로별 접근 제어. 미인증 요청은 401로 응답해 클라이언트가 자동 갱신 가능 |
-| **IDOR** | 정산 API에서 소유권·멤버십 검증 |
-| **파일 업로드** | 확장자가 아닌 매직 바이트로 이미지 형식 검증 (JPG/PNG/GIF/WEBP) |
-| **사진 접근 제어** | `/files/photos/**`는 ADMIN 토큰 필요 |
-| **무차별 대입 방어** | 학번별 로그인 실패 5회 시 10분 잠금(Spring) + IP별 요청 제한(Nginx) |
-| **가입 우회 차단** | 불합격(REJECTED) 학번의 재가입 거부 |
-| **참여 응답 검증** | 서버가 내려준 허용 버튼 목록을 참여 응답 API에서도 강제 (타 조 활동에 정규 출석 응답, 취소된 활동 응답 거부) |
-| **민감 정보 암호화** | 정산 계좌번호를 AES-256-GCM으로 암호화 저장 (JPA 변환기), 키는 코드 밖 서버 설정에 보관, 기존 평문 데이터는 서버 시작 시 자동 이전 |
-| **개인정보 삭제** | 앱 안 회원 탈퇴 시 비밀번호 재확인 → 개인정보 삭제·익명화, 결제자 계좌 정보 삭제, 지원서 개인정보 정리 |
-| **배포 시크릿** | 서비스 계정 키는 GitHub Secrets에서 주입하고 배포 로그에는 출력하지 않음 |
-| **전송 구간** | HTTPS(TLS), HTTP는 HTTPS로 리다이렉트 |
-| **공개 범위 축소** | 운영 환경에서 Swagger 비활성화, 8080 직접 접근 차단, SSH 비밀번호 로그인 차단 |
-
----
-
-## 🛠 Tech Stack
-
-| 분류 | 기술 |
-| --- | --- |
-| **Frontend** | Flutter 3, Riverpod, Dio, go_router, flutter_secure_storage, qr_flutter, flutter_file_saver, image_picker, gal, firebase_messaging |
-| **Backend** | Java 21, Spring Boot 3.5, Gradle, Spring Security, JWT, Spring Scheduler, Apache POI, Firebase Admin SDK |
-| **Database** | MariaDB (MySQL 호환) |
-| **Infra** | AWS EC2 (Ubuntu, 서울), Nginx 리버스 프록시, Let's Encrypt(HTTPS), DuckDNS, systemd 자동 시작 |
-| **CI/CD** | GitHub Actions (main push → 빌드 → 배포) |
-| **Test** | JUnit5, Mockito, AssertJ, H2 (인메모리) |
-| **Design** | Pretendard 폰트, 자체 디자인 시스템 (AppColors, AppTheme) |
-
----
-
-## 🧰 Development Tools
-- Claude AI (기획 · 설계 · 개발 전반)
-- IntelliJ IDEA (백엔드)
-- Android Studio / Xcode (Flutter 빌드·배포)
-- Git / GitHub (모노레포)
-
----
-
-## 🏗 Architecture
+## 구조
 
 ```mermaid
 flowchart LR
-    APP[Flutter App\niOS / Android]
-    WEB[웹 지원 폼\nHTML]
-    NGINX[Nginx\nHTTPS · 요청 제한]
-    API[Spring Boot API\nAWS EC2]
-    SEC[Spring Security\nJWT]
-    DB[(MariaDB)]
-    FS[파일 시스템\n활동 사진 저장]
-    SCHED[Spring Scheduler\n활동 생성 · 알림]
-    FCM[Firebase FCM\n푸시 알림]
-    GH[GitHub Actions\n빌드 · 배포]
-
-    APP -->|REST API| NGINX
-    WEB -->|REST API| NGINX
-    NGINX --> API
-    API --> SEC
-    API --> DB
-    API --> FS
-    SCHED --> API
-    API --> FCM
-    FCM -.->|푸시| APP
-    GH -.->|배포| API
+    APP["Flutter 앱<br/>iOS, Android"] --> NGINX["Nginx<br/>HTTPS, 요청 제한"]
+    WEB["웹 지원서"] --> NGINX
+    subgraph EC2["AWS EC2"]
+        NGINX --> API["Spring Boot API"]
+        SCH["스케줄러<br/>활동 생성, 정기 알림"] --- API
+        API --> DB[("MariaDB")]
+        API --> FS["사진 파일"]
+    end
+    API --> FCM["Firebase 푸시"]
+    FCM -.-> APP
+    GH["GitHub Actions"] -.->|"main에 머지하면 배포"| API
 ```
 
----
+핵심 테이블만 그렸습니다. 선은 논리적인 관계이고, 일부는 외래 키 없이 id로 연결합니다.
 
-## 📁 Project Structure
-
-```
-smash/
-├── backend/app/
-│   └── src/main/java/com/smash/
-│       ├── api/
-│       │   ├── auth/          (로그인·가입·탈퇴: AuthService, WithdrawalService)
-│       │   ├── activity/      (ActivityPhotoController, ActivityPhotoService)
-│       │   ├── attendent/
-│       │   ├── group/
-│       │   ├── invite/
-│       │   ├── schedule/      (정규 일정, 캘린더)
-│       │   ├── assignment/
-│       │   ├── poll/
-│       │   ├── dues/
-│       │   ├── transport/     (이동 조율, 택시비 정산)
-│       │   ├── application/
-│       │   ├── fcm/           (푸시 토큰, 알림 설정)
-│       │   └── admin/
-│       ├── domain/
-│       │   ├── user/          (User, MemberNote, UserNotificationSetting)
-│       │   ├── activity/      (Activity, ActivityPhoto)
-│       │   ├── group/
-│       │   ├── invite/
-│       │   ├── participation/
-│       │   ├── availability/
-│       │   ├── poll/
-│       │   ├── dues/
-│       │   ├── transport/
-│       │   ├── application/
-│       │   ├── schedule/
-│       │   └── token/
-│       ├── common/
-│       │   ├── crypto/        (FieldCrypto, AccountNumberConverter)
-│       │   ├── exception/
-│       │   └── response/
-│       ├── scheduler/
-│       ├── auth/              (JwtProvider, LoginAttemptService)
-│       └── config/
-│
-├── frontend/app/
-│   └── lib/
-│       ├── core/
-│       │   ├── api/
-│       │   ├── storage/
-│       │   ├── theme/
-│       │   └── constants/
-│       └── features/
-│           ├── auth/
-│           └── home/
-│
-├── .github/workflows/         (deploy.yml)
-└── docs/
+```mermaid
+erDiagram
+    club_groups |o--o{ users : "소속"
+    club_groups ||--o{ activity : "날짜마다 하나"
+    users ||--o{ participation : "응답"
+    activity ||--o{ participation : "참여 기록"
+    users ||--o{ member_availability : "가능 요일"
+    club_groups ||--o{ member_availability : "후보 조"
+    activity ||--o{ transport_group : "호차"
+    transport_group ||--o{ transport_member : "탑승"
+    users ||--o{ transport_member : "탑승자"
+    transport_group ||--o| taxi_settlement : "정산"
+    dues_round ||--o{ dues_round_payment : "납부 상태"
+    users ||--o{ dues_round_payment : "부원별"
+    dues_round ||--o{ dues_reminder_log : "발송 기록"
 ```
 
----
-
-## 🗄 ERD (27개 테이블)
-
-```
-users ──── participation ──── activity ──── club_groups
-   │                            │              │
-   ├── member_availability      ├── activity_photo
-   ├── member_note              └── activity_schedule
-   ├── refresh_token
-   ├── fcm_token
-   └── user_notification_setting
-
-polls ──── poll_options ──── poll_votes
-
-transport_group ──── transport_member
-taxi_settlement ──── taxi_settlement_payment
-
-application_form ──── form_question
-application ──── application_answer
-            └── application_memo
-
-schedule(캘린더) / dues_payment / invite_code / free_period
+```text
+backend/app/src/main/java/com/smash
+├── api/        기능별 컨트롤러와 서비스 (activity, duesround, guarantee, transport ...)
+├── domain/     엔티티와 리포지토리
+├── auth/       토큰 검사, 시도 제한
+├── common/     암호화, 예외 처리, 공통 응답
+└── scheduler/  활동 자동 생성, 마감 알림
+frontend/app/lib
+├── core/       API 통신, 디자인 부품
+├── features/   기능별 화면과 상태
+└── dev/        서버 없이 화면을 보는 개발용 갤러리
 ```
 
----
+## 테스트와 품질
 
-## 📱 화면 구성
+2026-12-29에 확인했습니다.
 
-### 공통 (하단 바)
-| 탭 | 내용 |
-| --- | --- |
-| 홈 | 오늘 활동 카드 (이동방법 선택/내 호차 확인) + 진행 중인 투표 카드 |
-| 투표 | 진행 중 / 종료된 투표 탭 구분, 등록일/마감일 표시 |
-| 캘린더 | 월별 활동·일정 |
-| 더보기 | 설정 페이지 연결 (비밀번호 변경, 알림 설정, 로그아웃, 회원 탈퇴) |
+| | 테스트 | 결과 | 주로 확인하는 것 |
+|---|---|---|---|
+| 서버 | 1,065개 | 1,064개 통과 | 운영 규칙, 동시 요청, 롤백, 권한과 오류 응답, 알림 중복과 실패 |
+| 앱 | 14,574개 | 모두 통과 | 화면 상태, 큰 글자, 오류 안내, 중복 누름 방지 |
 
-### 임원 전용 Drawer (8개 메뉴)
-홈 화면 왼쪽 위 메뉴 버튼 또는 왼쪽 가장자리 스와이프로 열 수 있습니다.
+- 앱 테스트 수에는 같은 화면을 폭과 글자 크기를 바꿔 가며 반복한 검사가 약 1만 개 들어 있습니다.
+- 서버에서 실패하는 1개는 실제 DB와 설정값이 있어야 하는 기동 테스트(`contextLoads`)입니다. 아래 로컬 설정을 넣으면 통과합니다.
+- **변이 테스트:** 규칙을 일부러 한 곳씩 틀리게 바꾸고 테스트가 잡아내는지 봅니다. 최근 서버 PR 6개(#19~#24)에서 112개를 확인했습니다. 처음 놓친 동시 이월 2개는 테스트를 보강해 모두 잡았습니다. 사용한 스크립트는 저장소에 넣지 않았습니다.
 
-| 메뉴 | 기능 |
-| --- | --- |
-| 지원 폼 관리 | 질문 추가/삭제/순서 변경, 기간 설정, QR코드 |
-| 지원서 관리 | 지원서 목록/상세, 메모, 합격/불합격/전체합격, 엑셀 내보내기 |
-| 회비 관리 | 조별 납부 현황, 체크박스 처리, 초기화 |
-| 가입코드 관리 | 발급, 재발급, 활성/비활성 토글, 복사 |
-| 부원 관리 | 부원 목록/상세/수정/탈퇴, 조변경/권한변경/개인메모, 조 편성 테이블, 자동 배정, 새 학기 초기화 |
-| 정규활동 일정 | 요일별 활성/비활성 스위치 |
-| 날짜별 활동 관리 | 활동 취소/복구, 자유활동 전환, 활동 사진 관리 |
-| 자유활동 기간 설정 | 기간 다건 등록/삭제, 겹침 검증 |
+## 보안
 
----
+- **비밀번호와 토큰:** 비밀번호는 BCrypt로, 갱신 토큰은 해시로만 저장합니다. 로그인과 가입은 실패가 반복되면 잠시 막습니다.
+- **권한:** 임원 기능은 서버가 역할을 확인합니다. 사용자는 요청 본문이 아니라 토큰으로 구분하고, 정산은 같은 호차에 탄 사람만 볼 수 있습니다.
+- **계좌번호:** 택시비 정산의 결제자 계좌번호와 조 회비 계좌번호는 AES-256-GCM으로 암호화해 저장합니다. 키가 없으면 서버가 시작되지 않습니다.
+- **사진:** 파일 내용으로 이미지인지 검사하고, 임원만 볼 수 있습니다.
+- **비밀 값:** 운영 설정과 키는 저장소 밖에 둡니다.
 
-## 🚀 Infra & Deployment
+## 기술 스택
 
-- **서버**: AWS EC2 (Ubuntu, 서울 리전), Spring Boot JAR을 systemd 서비스로 실행
-- **DB**: MariaDB (MySQL 호환)
-- **HTTPS**: Nginx 리버스 프록시 + Let's Encrypt 인증서(자동 갱신), DuckDNS 도메인
-- **배포**: GitHub Actions — main 브랜치 push 시 빌드 후 EC2에 배포하고 서비스 재시작
-- **설정 분리**: 운영 설정(DB 접속 정보, JWT 시크릿, 암호화 키, 업로드 경로 등)은 코드 저장소 밖의 서버 설정 파일에서 읽음
-- **웹 지원 폼**: `https://cju-smash.duckdns.org/apply.html`
-- **개인정보 문서**: `https://cju-smash.duckdns.org/privacy.html` (처리방침), `.../delete-account.html` (삭제 안내)
-- **요청 제한**: Nginx에서 로그인·가입 요청을 IP당 분당 10회로 제한
-- **사진 저장 경로**: `/home/ubuntu/smash-files/photos/{activity_id}/`
-- **앱 배포**: iOS는 TestFlight, Android는 Play 스토어 내부 테스트 트랙 (업로드 키 서명, Firebase 연동)
+| 분류 | 기술 |
+|---|---|
+| 서버 | Java 21, Spring Boot 3.5, Spring Security, Spring Data JPA, JWT, Firebase Admin SDK, Apache POI |
+| 앱 | Flutter, Riverpod, go_router, Dio, Firebase Messaging |
+| DB와 배포 | MariaDB, AWS EC2, Nginx, Let's Encrypt, systemd, GitHub Actions |
+| 테스트 | JUnit 5, Mockito, AssertJ, H2, flutter_test |
 
----
+## 로컬 실행
 
-## 🐛 주요 트러블슈팅
+**서버:** Java 21, 빈 MariaDB 데이터베이스 `smash`, 본인 Firebase 프로젝트의 서비스 계정 키가 필요합니다. 키는 `backend/app/src/main/resources/firebase-service-account.json`에 둡니다(git에서 제외됨). 테이블은 첫 실행 때 만들어집니다.
 
-### 앱 시작 지연 — 추측 대신 측정으로 원인 찾기
-**문제**: 자동 로그인 후 홈 화면이 뜨기까지 약 4.5초 소요
-**분석**: 시작 단계별로 시간을 측정하고 요청별 소요 시간을 기록. Firebase 초기화 등 앱 초기화는 합계 9ms로 병목이 아니었고, 지연은 서버 요청(TLS 핸드셰이크 중앙값 약 2.8초)에서 발생
-**원인**: 서버를 Tailscale Funnel로 공개하던 접속 경로의 연결 수립 지연. 내부망에 연결된 PC에서 재면 이 지연이 보이지 않아(약 50ms) 처음에 잘못 판단했고, 공개 DNS를 직접 조회해 외부 사용자와 같은 조건으로 재측정해 확인
-**해결**: Nginx 리버스 프록시 + Let's Encrypt로 직접 HTTPS 전환 (앱 코드는 주소 상수 한 줄만 변경)
-**결과**: TLS 약 2.8초 → 약 0.02초, 홈 진입 전 인증 확인 4,565ms → 275ms (94% 감소)
+```bash
+cd backend/app
+export SPRING_DATASOURCE_URL=jdbc:mariadb://localhost:3306/smash
+export SPRING_DATASOURCE_DRIVER_CLASS_NAME=org.mariadb.jdbc.Driver
+export DB_USERNAME=smash_user DB_PASSWORD=local-pass
+export JWT_SECRET=$(openssl rand -base64 48)
+export APP_CRYPTO_KEY=$(openssl rand -base64 32)   # 같은 DB를 계속 쓰려면 값을 보관
+export APP_UPLOAD_DIR=$HOME/smash-photos
+./gradlew bootRun      # API 문서: http://localhost:8080/swagger-ui.html
+./gradlew test
+```
 
-### 서버 시간대(UTC) — 투표 마감이 어긋나는 문제
-**문제**: 오후 2시가 지나면 마감되어야 하는 활동 투표가 마감되지 않음
-**원인**: EC2 서버 시간대가 UTC여서 `LocalTime.now()`가 9시간 어긋남
-**해결**: 애플리케이션 시작 시 `TimeZone.setDefault(Asia/Seoul)` 지정
+첫 임원은 DB에 직접 넣고, API 문서의 `/auth/signup`에서 이 학번과 가입코드로 가입합니다.
 
-### 외부 설정 파일 미반영 — 사진 업로드 실패
-**문제**: 사진 업로드가 "업로드 실패"로만 응답, 서버 로그에는 원인이 보이지 않음
-**원인**: 서버가 `--spring.config.location`으로 외부 설정 파일만 읽어 저장소의 `application.yaml`(업로드 용량 설정)이 적용되지 않았고, Spring 기본값 1MB 제한에 걸림. 업로드 폴더도 서버에 없었음
-**해결**: 서버 설정 파일에 용량 제한 추가, 폴더 생성. 업로드 용량 초과 등 프레임워크 예외가 500으로 응답되던 전역 예외 처리도 405/404/413/400으로 정리
+```sql
+INSERT INTO users (student_no, name, role, status, is_leader, created_at)
+VALUES ('20260001', '홍길동', 'ADMIN', 'PENDING', 0, NOW());
+INSERT INTO invite_code (code, is_active, created_at) VALUES ('LOCAL1', 1, NOW());
+```
 
-### 만료 토큰 재발급이 동작하지 않던 문제
-**문제**: Access Token 만료 후 자동 갱신이 되지 않고 로그아웃됨
-**원인**: 미인증 요청에 Spring Security 기본 응답이 403이어서 클라이언트의 401 기반 갱신 로직이 실행되지 않음. 동시에 여러 요청이 갱신을 중복 호출하는 문제도 있었음
-**해결**: 인증 진입점을 401로 설정, 클라이언트에서 갱신 요청을 하나로 합치고(single-flight) 4xx일 때만 토큰을 삭제하도록 수정
+**앱:** 화면 갤러리는 서버와 Firebase 설정 없이 가짜 데이터로 화면을 보여 줍니다.
 
-### 동시 중복 요청 — 정산 생성이 성공했는데 실패로 표시됨
-**문제**: 정산 시작 버튼을 빠르게 두 번 누르면 정산은 만들어졌는데 앱에는 "생성 실패"가 표시됨
-**원인**: 서버의 중복 검사를 두 요청이 동시에 통과한 뒤, 두 번째 요청이 DB 유니크 제약(호차당 정산 1건)에 걸려 500 오류로 응답
-**해결**: 제약 위반을 `ALREADY_EXISTS`(409)로 변환하는 서버 처리 + 앱에서 요청 중 버튼 비활성화, 409면 기존 정산을 불러와 표시. 단위 테스트로 검증
+```bash
+cd frontend/app
+flutter pub get
+flutter run -t lib/dev/screen_gallery_main.dart
+flutter test
+```
 
-### 민감 정보 평문 저장 — 정산 계좌번호 암호화
-**문제**: 계좌번호가 DB에 평문으로 저장되어 DB 백업 유출 시 그대로 노출
-**해결**: JPA `AttributeConverter`로 AES-256-GCM 암호화(저장)/복호화(조회)를 투명하게 적용해 서비스 코드는 변경하지 않음. `enc:` 접두사로 암호문과 기존 평문을 구분해, 서버 시작 시 평문 행만 골라 암호화하는 멱등 이전 작업을 추가. 키가 없으면 서버가 시작되지 않게 해 평문 저장 사고를 방지. 백업 후 배포하고 DB에서 암호문 저장 확인
+앱 전체를 실행하려면 `flutterfire configure`로 `lib/firebase_options.dart`를 만들고, `lib/core/constants/app_constants.dart`의 `baseUrl`을 본인 서버로 바꿉니다.
 
-### 회원 탈퇴 설계 — 물리 삭제 대신 익명화
-**문제**: 사용자를 참조하는 테이블이 14개라 사용자를 삭제하면 외래 키 제약으로 실패하고, 삭제하더라도 다른 부원의 출석·정산 기록이 깨짐 (기존 임원용 삭제 기능도 활동 이력이 있는 부원에서는 실패)
-**해결**: 개인정보(이름·학번·전화번호·비밀번호·토큰·알림 설정·메모·결제 계좌)는 삭제하거나 대체 값으로 익명화하고, 활동·정산 기록은 익명 사용자에 연결해 보존. 학번은 `withdrawn-{id}`로 바꿔 같은 학번을 다시 등록할 수 있게 함. 비밀번호 재확인, 마지막 임원 보호, 횟수 제한을 적용하고 시나리오별 단위 테스트로 검증
+**문서:** [기획서](docs/01-기획서.md), [기능 정의](docs/02-MVP기능정의.md), [ERD](docs/03-ERD.md), [핵심 로직](docs/04-핵심로직.md), [API 명세](docs/05-API명세.md)
 
-### JPA N+1 문제 해결
-**문제**: 오늘 활동 목록 조회 시 활동 수에 비례해 쿼리가 2N+1번 발생
-**해결**: `@EntityGraph`로 group을 JOIN 조회, Participation은 IN 쿼리로 일괄 조회 후 Map으로 변환
-**결과**: 쿼리 수 2N+1 → 3번(고정)으로 개선
+## AI 도구를 쓴 방식
 
-### boolean vs Boolean — Jackson 역직렬화 버그
-**문제**: 가입코드 활성화/비활성화 토글이 항상 `false`로만 처리되는 버그
-**원인**: `boolean` primitive 타입에서 Lombok이 생성하는 getter 이름이 `setActive()`가 되어 Jackson이 `setIsActive()`를 찾지 못함
-**해결**: `boolean` → `Boolean` 래퍼 클래스로 변경
+구현과 테스트 작성에 Claude Code를 활용했습니다. 어떤 문제를 어떤 규칙으로 풀지 정하고, 결과를 검토하고, 머지와 운영 배포를 하는 일은 직접 했습니다.
 
-### isActive 직렬화 — Jackson boolean getter 네이밍 버그
-**문제**: 서버 응답에서 `isActive`가 `active`로 내려와 Flutter에서 파싱 실패
-**해결**: `@JsonProperty("isActive")`를 명시한 getter를 직접 작성
+## 만든 사람
 
-### Enum 충돌 — java.time.DayOfWeek vs 커스텀 DayOfWeek
-**문제**: 지원 폼 제출 시 `"MON"` 값이 Java 표준 `DayOfWeek`로 역직렬화되어 파싱 실패
-**해결**: import를 `com.smash.domain.group.DayOfWeek`로 변경
-
-### 외래 키 제약 — 지원자 삭제
-**문제**: users 삭제 시 member_availability 외래 키 제약으로 실패
-**해결**: 연관 테이블 순서대로 삭제 후 users 삭제
-
-### @Transactional 누락 — 회원가입 DB 미반영
-**문제**: 가입코드로 회원가입 시 성공 응답은 오지만 DB에 반영되지 않음
-**원인**: `signup()` 메서드에 `@Transactional` 누락으로 JPA 더티 체킹 미작동
-**해결**: `@Transactional` 추가
-
-### 회비 체크박스 중복 탭 문제
-**문제**: 체크박스를 빠르게 두 번 탭하면 상태가 꼬이는 문제
-**원인**: 낙관적 업데이트 중 중복 API 요청 발생
-**해결**: 부원별 `_processingIds` Set으로 처리 중인 부원만 선택적으로 비활성화
-
----
-
-## 🔮 추후 계획
-
-### 배포 및 인프라
-- Google Play 정식 출시 (내부 테스트 배포 완료)
-- 활동 사진 **AWS S3 마이그레이션** 및 썸네일 생성
-- DB 분리 (RDS) 검토
-
-### 보안·품질
-- 임원용 부원 삭제 기능을 탈퇴 로직(익명화)으로 통일
-- 탈퇴 시 당일·미래 활동의 참여 기록과 호차 배정 정리
-- 에러 코드 문자열을 상수로 관리 (오타를 컴파일 단계에서 방지)
-- 로그인 잠금 해제 시간 검증을 위한 `Clock` 주입 및 테스트 확대
-
----
-
-## 🚀 Development Status
-
-**v1 (완료)**
-- [x] 서비스 기획 및 요구사항 정의
-- [x] ERD 설계 및 API 설계, 개발 (Spring Boot)
-- [x] Flutter 앱 개발
-- [x] 디자인 시스템 적용 (Pretendard, AppTheme)
-- [x] JUnit5 + Mockito 단위/통합 테스트
-- [x] N+1 문제 해결 (@EntityGraph + IN 쿼리)
-
-**v2 (완료)**
-- [x] 일반 투표 기능, 회비 관리, 이동 조율, 택시비 정산
-- [x] 동아리 지원 폼 시스템 (웹 폼 + QR코드 + 엑셀 내보내기), 지원서 메모
-- [x] 부원 상세·조 편성 테이블·부조장 지정
-- [x] 활동 사진 업로드/조회/삭제 (원본 저장)
-- [x] 설정 페이지, Drawer 메뉴 정리
-
-**v3 (완료)**
-- [x] Raspberry Pi → **AWS EC2 이전**
-- [x] **CI/CD 파이프라인** (GitHub Actions)
-- [x] **Push Notification** (FCM, 마감 임박·새 투표·정산 알림, 수신 설정)
-- [x] **TestFlight 배포**, Android Play 내부 테스트 배포
-- [x] 직접 HTTPS 전환 및 **시작 성능 개선** (4.5초 → 275ms)
-- [x] 보안 강화 (사진 접근 제어, 로그인 시도 제한, Swagger 비공개, 재가입 우회 차단)
-- [x] 캘린더, 새 학기 초기화, 활동 사진 원본 갤러리 저장
-- [x] 낙관적 업데이트 (투표·이동 방법)
-- [x] 정산 계좌번호 암호화(AES-256-GCM), 참여 응답 서버 검증
-- [x] 앱 안 회원 탈퇴, 삭제 안내 페이지, 개인정보처리방침 갱신
-- [x] 정산 생성 중복 방지, 네트워크 오류 안내, 임원 메뉴 버튼
-
-**현재 규모**: 테이블 27개 · API 101개 · 테스트 96개
-
-**진행 예정**
-- [ ] Google Play 정식 출시
-- [ ] 사진 S3 이전 및 썸네일
-- [ ] 실제 동아리 배포 후 피드백 기반 개선
-
----
-
-## 👨‍💻 Developer
-
-**김동현** · GitHub: [@kor-BaKi](https://github.com/kor-BaKi)
-
-> 배드민턴 동아리 운영 경험을 바탕으로 문제 정의부터 서비스 설계, 개발, 배포, 운영까지 전 과정을 진행한 개인 프로젝트입니다.
-
-**담당 영역**
-- 서비스 기획 및 사용자 흐름 설계
-- ERD 및 API 설계
-- 백엔드 개발 (Spring Boot)
-- 프론트엔드 개발 (Flutter)
-- 디자인 시스템 구축
-- 인프라 구성·배포·운영 (AWS EC2, Nginx, GitHub Actions)
+김동현, [@kor-BaKi](https://github.com/kor-BaKi)
