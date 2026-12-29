@@ -58,7 +58,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | PATCH | /admin/members/{userId}/info | `{department, phone}` 수정 |
 | PUT | /admin/members/{userId}/distinct-name | 구분 이름 정하기 `{distinctName}` 1~10자. 같은 이름의 활동 중 부원과 같으면 409 DUPLICATE_DISTINCT_NAME |
 | DELETE | /admin/members/{userId}/distinct-name | 구분 이름 지우기 |
-| PATCH | /admin/members/{userId}/role | 임원 지정/해제 (마지막 임원 보호) |
+| PATCH | /admin/members/{userId}/role | 임원 지정/해제 (마지막 임원 보호). 해제하면 모든 조에서 맡은 조장, 부조장 자리를 비운다 |
 | PATCH | /admin/members/{userId}/reject | 가입 거절(REJECTED) |
 | PATCH | /admin/members/{userId}/restore | 거절 복구 |
 | DELETE | /admin/members/{userId} | 부원 삭제(익명화, 마지막 임원 불가) |
@@ -92,7 +92,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | GET | /me/availability | 인증 | `{availabilities, assigned, assignedGroupId}` |
 | POST | /admin/assignment/preview | ADMIN | 자동 배정 미리보기(DB 저장 X) → `{previewToken, basedOnMemberIds, assignments, unassigned, groupDistribution}` |
 | POST | /admin/assignment/confirm | ADMIN | `{previewToken, basedOnMemberIds, assignments:[{userId,groupId}]}` 확정. 대상 변경 시 ASSIGNMENT_CONFLICT, 이미 배정된 건 skipped |
-| PATCH | /admin/members/{userId}/group | ADMIN | 개별 조 변경 `{groupId}` |
+| PATCH | /admin/members/{userId}/group | ADMIN | 개별 조 변경 `{groupId}`. 다른 조로 옮기면 떠나는 조에서 맡은 조장, 부조장 자리만 비운다 (옮겨 가는 조와 그 밖의 조에서 맡은 자리는 그대로) |
 | GET | /admin/members/unassigned | ADMIN | 미배정 ACTIVE 부원 + 가능 조 |
 | POST | /admin/semester/reset | ADMIN | 학기 초기화(배정 해제 등 학기 단위 데이터 정리) |
 | DELETE | /admin/availability | ADMIN | 전체 가능 요일 삭제 |
