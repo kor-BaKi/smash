@@ -2,6 +2,9 @@ package com.smash.api.application;
 
 import com.smash.common.exception.BusinessException;
 import com.smash.common.response.ApiResponse;
+import com.smash.common.validation.MemoRequest;
+import com.smash.common.validation.MemoText;
+import io.swagger.v3.oas.annotations.Parameter;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
 import jakarta.validation.Valid;
@@ -154,8 +157,11 @@ public class ApplicationController {
     @PatchMapping("/api/v1/admin/applications/{applicationId}/memo")
     public ResponseEntity<ApiResponse<Void>> updateMemo(
             @PathVariable Long applicationId,
-            @RequestParam String memo) {
-        applicationService.updateMemo(applicationId, memo);
+            // 옛 앱용. 개인정보가 주소에 남으므로 앱이 모두 바뀌면 지운다
+            @Parameter(deprecated = true) @RequestParam(required = false) String memo,
+            @RequestBody(required = false) ApplicationMemoUpdateRequest request) {
+        applicationService.updateMemo(applicationId,
+                MemoText.forApplication(ApplicationMemoUpdateRequest.valueOf(request, memo)));
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -163,12 +169,15 @@ public class ApplicationController {
     @PostMapping("/api/v1/admin/applications/{applicationId}/memos")
     public ResponseEntity<ApiResponse<Void>> addMemo(
             @PathVariable Long applicationId,
-            @RequestParam String content,
+            // 옛 앱용. 개인정보가 주소에 남으므로 앱이 모두 바뀌면 지운다
+            @Parameter(deprecated = true) @RequestParam(required = false) String content,
+            @RequestBody(required = false) MemoRequest request,
             @AuthenticationPrincipal Long userId) {
         User admin = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 유저입니다."));
-        applicationService.addMemo(applicationId, content, admin);
+        applicationService.addMemo(applicationId,
+                MemoText.forNewMemo(MemoRequest.valueOf(request, content)), admin);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
