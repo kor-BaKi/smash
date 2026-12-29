@@ -6,121 +6,162 @@
 <title>SMASH 개인정보 처리방침</title>
 <style>
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
     max-width: 720px;
     margin: 0 auto;
-    padding: 40px 20px;
+    padding: 32px 20px 48px;
     line-height: 1.7;
     color: #222;
     background: #fff;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
-  h1 {
-    font-size: 22px;
-    margin-bottom: 8px;
-  }
-  .updated {
-    color: #888;
-    font-size: 13px;
-    margin-bottom: 32px;
-  }
-  h2 {
-    font-size: 17px;
-    margin-top: 32px;
-    margin-bottom: 8px;
-    border-left: 4px solid #CDD04F;
-    padding-left: 10px;
-  }
-  p, li {
-    font-size: 14.5px;
-  }
-  ul {
-    padding-left: 20px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 8px;
-    font-size: 13.5px;
-  }
-  th, td {
-    border: 1px solid #ddd;
-    padding: 8px 10px;
-    text-align: left;
-  }
-  th {
-    background: #f7f7f7;
-  }
-  footer {
-    margin-top: 48px;
-    font-size: 13px;
-    color: #999;
-    border-top: 1px solid #eee;
-    padding-top: 16px;
-  }
+  h1 { font-size: 22px; margin-bottom: 8px; }
+  h2 { font-size: 18px; margin-top: 36px; margin-bottom: 8px; border-left: 4px solid #CDD04F; padding-left: 10px; }
+  h3 { font-size: 16px; margin-top: 24px; margin-bottom: 4px; }
+  p, li { font-size: 15px; }
+  ul { padding-left: 20px; }
+  .updated { color: #666; font-size: 14px; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; table-layout: fixed; }
+  th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f7f7f7; }
+  th:first-child, td:first-child { width: 30%; }
+  footer { margin-top: 48px; font-size: 14px; color: #666; border-top: 1px solid #eee; padding-top: 16px; }
 </style>
 </head>
 <body>
 
 <h1>SMASH 개인정보 처리방침</h1>
-<p class="updated">최종 수정일: 2026년 9월 29일</p>
+<p class="updated">시행일: 2026년 12월 29일<br>최종 수정일: 2026년 12월 29일</p>
 
 <p>
-SMASH(이하 "앱")는 청주대학교 배드민턴 동아리의 운영 관리를 위한 앱으로,
-이용자의 개인정보를 소중히 다루며 아래와 같은 방침에 따라 정보를 처리합니다.
+SMASH(이하 "앱")는 청주대학교 배드민턴 동아리의 운영을 돕는 앱입니다.
+이 방침은 앱과 웹 지원서가 어떤 개인정보를 왜 다루고, 언제 지우는지 설명합니다.
 </p>
 
-<h2>1. 수집하는 개인정보 항목</h2>
+<h2>1. 다루는 개인정보</h2>
 <table>
-  <tr><th>구분</th><th>수집 항목</th></tr>
-  <tr><td>회원가입/지원 시</td><td>이름, 학번, 학과, 전화번호</td></tr>
-  <tr><td>앱 이용 시</td><td>활동 참여 기록, 투표 응답, 정산 내역</td></tr>
-  <tr><td>사진 업로드 시</td><td>활동 사진(선택적으로 업로드한 이미지)</td></tr>
-  <tr><td>알림 발송을 위한 정보</td><td>기기 푸시 토큰(FCM 토큰)</td></tr>
+  <tr><th>언제</th><th>항목</th></tr>
+  <tr><td>지원서를 낼 때</td><td>이름, 학번, 학과, 전화번호, 참여할 수 있는 요일과 시간, 질문에 적은 답변</td></tr>
+  <tr><td>부원으로 등록하고 가입할 때</td><td>이름, 학번, 학과, 전화번호, 가입 학기, 비밀번호. 지원서에 합격하면 지원서의 정보로 등록하고, 임원이 직접 등록할 수도 있습니다.</td></tr>
+  <tr><td>임원이 적는 정보</td><td>지원자와 부원에 대한 메모, 이름이 같은 부원을 구분하는 이름, 소속 조와 역할(조장, 부조장, 임원)</td></tr>
+  <tr><td>활동에 응답할 때</td><td>참여와 불참, 이월, 다른 조 참여, 이동 방법, 택시 호차 배정</td></tr>
+  <tr><td>투표할 때</td><td>고른 항목. 익명 투표도 한 사람이 한 번만 투표하도록 누가 골랐는지 서버에 저장합니다. 앱에서는 임원을 포함해 누구에게도 보여 주지 않습니다.</td></tr>
+  <tr><td>택시비를 정산할 때</td><td>결제한 사람, 은행과 계좌번호, 금액, 송금 확인 여부와 시각</td></tr>
+  <tr><td>회비를 관리할 때</td><td>납부 상태(송금 화면을 열었는지, 냈다고 확인했는지)와 바뀐 시각, 조 회비 계좌의 은행, 계좌번호, 예금주</td></tr>
+  <tr><td>임원이 활동 사진을 올릴 때</td><td>사진, 올린 사람, 올린 시각. 사진 파일에 촬영 시각이나 위치가 들어 있으면 함께 저장될 수 있습니다.</td></tr>
+  <tr><td>앱을 쓸 때</td><td>알림을 보내기 위한 기기 토큰, 기기 종류(아이폰, 안드로이드), 알림 설정, 로그인 유지 정보</td></tr>
+  <tr><td>서버가 자동으로 다루는 정보</td><td>가입을 반복해서 실패하는 것을 막기 위한 학번과 IP 주소(서버 메모리에만 두고 파일이나 데이터베이스에 저장하지 않음), 로그인 실패 횟수, 서버 오류 기록에 남는 이용자 번호</td></tr>
 </table>
 
-<h2>2. 개인정보의 수집 및 이용 목적</h2>
+<h2>2. 쓰는 목적</h2>
 <ul>
-  <li>동아리 회원 관리 및 본인 확인</li>
-  <li>활동 참여 여부 확인 및 조 편성 운영</li>
-  <li>회비·정산 내역 관리</li>
-  <li>공지, 투표, 활동 알림 등 푸시 알림 발송</li>
-  <li>활동 사진 기록 및 공유</li>
+  <li>지원서를 심사하고 부원을 등록하기 위해</li>
+  <li>로그인과 본인 확인, 계정 보호를 위해</li>
+  <li>조를 편성하고 활동 참여와 출석을 확인하기 위해</li>
+  <li>택시 호차를 나누고 택시비와 회비를 정산하기 위해</li>
+  <li>투표를 진행하고 활동 사진을 기록하기 위해</li>
+  <li>활동, 투표, 정산, 회비 알림을 보내기 위해</li>
+</ul>
+<p>광고나 이용자 추적에 쓰지 않으며, 이용 행태를 분석하는 도구를 앱에 넣지 않았습니다.</p>
+
+<h2>3. 볼 수 있는 사람</h2>
+<table>
+  <tr><th>사람</th><th>볼 수 있는 정보</th></tr>
+  <tr><td>로그인한 부원</td><td>부원의 이름과 조, 조장과 부조장, 활동 응답과 이동 방법, 호차 배정, 기명 투표의 결과</td></tr>
+  <tr><td>같은 호차 부원</td><td>그 호차의 택시비 정산 내용(계좌번호와 송금 확인 여부 포함)</td></tr>
+  <tr><td>같은 조 부원</td><td>자기 조의 회비 계좌</td></tr>
+  <tr><td>임원</td><td>위의 정보 가운데 부원에게 공개되는 것과 학번, 학과, 전화번호, 지원서와 답변, 메모, 출석 현황, 회비 납부 상태, 모든 조의 회비 계좌, 활동 사진. 택시비 정산은 임원도 자기 호차의 것만 볼 수 있습니다.</td></tr>
+</table>
+<p>임원은 지원서를 엑셀 파일로 내려받을 수 있습니다. 내려받은 파일은 앱에서 지워지지 않으므로 임원이 직접 지워야 합니다.</p>
+
+<h2>4. 보관 기간</h2>
+<ul>
+  <li><strong>계정 정보</strong>는 탈퇴하거나 임원이 계정을 삭제할 때까지 보관합니다.</li>
+  <li><strong>지원서</strong>는 같은 학번의 계정이 탈퇴하거나 삭제될 때 개인정보를 지웁니다. 계정이 만들어지지 않은 지원서는 자동으로 지워지지 않으므로, 삭제를 원하면 아래 이메일로 요청해 주세요.</li>
+  <li><strong>기기 토큰</strong>은 로그아웃하거나 탈퇴할 때 지웁니다. 앱을 지운 기기의 토큰은 알림을 보낼 수 없다는 것이 확인되면 지웁니다.</li>
+  <li><strong>활동, 투표, 정산, 회비 기록</strong>은 탈퇴한 뒤에도 이름과 학번 없이 남습니다.</li>
+  <li><strong>활동 사진</strong>은 임원이 지울 때까지 보관합니다.</li>
+  <li><strong>조 회비 계좌</strong>는 임원이 다른 계좌로 바꿀 때까지 보관합니다.</li>
 </ul>
 
-<h2>3. 개인정보의 보유 및 이용 기간</h2>
+<h2>5. 지우는 절차와 방법</h2>
 <p>
-회원 탈퇴 또는 동아리 활동 종료 시 지체 없이 파기합니다.
-단, 관련 법령에 따라 보존이 필요한 경우 해당 기간 동안 보관합니다.
+앱에서 탈퇴하거나 임원이 계정을 삭제하면 서버의 데이터베이스에서 바로 처리되며 되돌릴 수 없습니다.
+</p>
+<table>
+  <tr><th>처리</th><th>정보</th></tr>
+  <tr><td>지웁니다</td><td>비밀번호, 로그인 유지 정보, 학과, 전화번호, 가입 학기, 구분 이름, 소속 조, 조장과 부조장 자리, 기기 토큰, 알림 설정, 참여할 수 있는 요일과 시간, 나에 대한 메모와 내가 임원으로서 쓴 부원 메모, 지원서 답변과 지원서 메모, 내가 결제자로 올린 택시비 정산의 은행과 계좌번호</td></tr>
+  <tr><td>다른 값으로 바꿉니다</td><td>계정의 이름은 "탈퇴한 회원"으로, 학번은 알아볼 수 없는 번호로 바꿉니다. 지원서의 이름, 학번, 학과, 전화번호도 다른 값으로 바꿉니다.</td></tr>
+  <tr><td>이름과 학번 없이 남깁니다</td><td>활동 응답과 이월, 호차 배정, 투표, 택시비 정산과 송금 확인, 회비 납부 상태, 지원서의 희망 시간과 합격 여부. 다른 부원의 출석과 정산 기록이 어긋나지 않게 하기 위해서입니다.</td></tr>
+  <tr><td>자동으로 지우지 않습니다</td><td>활동 사진, 조 회비 계좌(예금주 이름 포함), 투표 제목이나 일정처럼 임원이 직접 쓴 글에 들어 있는 이름. 삭제를 원하면 아래 이메일로 요청해 주세요.</td></tr>
+</table>
+<p>자세한 방법은 <a href="https://cju-smash.duckdns.org/delete-account.html">계정 및 데이터 삭제 안내</a>에 있습니다.</p>
+
+<h2>6. 외부 서비스와 국외 이전</h2>
+<p>개인정보를 팔거나 광고 회사에 주지 않습니다. 앱을 운영하는 데 아래 서비스를 씁니다.</p>
+
+<h3>서버: Amazon Web Services</h3>
+<p>앱의 정보는 Amazon Web Services 서울 리전의 서버에 저장합니다.</p>
+
+<h3>알림: Google Firebase Cloud Messaging</h3>
+<table>
+  <tr><th>구분</th><th>내용</th></tr>
+  <tr><td>받는 곳</td><td>Google LLC (<a href="https://firebase.google.com/support/privacy">Firebase 개인정보 안내</a>)</td></tr>
+  <tr><td>보내는 정보</td><td>앱 설치 식별자와 기기 토큰, 기기 모델, 운영체제와 앱 버전, 언어와 시간대, 알림의 제목과 내용. 택시비 정산 알림에는 결제한 사람의 이름과 금액이, 회비 알림에는 금액과 기한이 들어갈 수 있습니다.</td></tr>
+  <tr><td>목적</td><td>휴대폰으로 알림 보내기</td></tr>
+  <tr><td>국가</td><td>Google과 그 협력사의 시설이 있는 국가. Google은 이 서비스의 처리 국가를 한 곳으로 정해 두지 않습니다.</td></tr>
+  <tr><td>시기와 방법</td><td>앱을 실행할 때와 알림을 보낼 때 암호화된 통신(HTTPS)으로 보냅니다.</td></tr>
+  <tr><td>보관 기간</td><td>Google은 앱 설치 식별자를 삭제 요청을 받을 때까지 보관하고, 요청을 받으면 180일 안에 지운다고 안내합니다.</td></tr>
+  <tr><td>원하지 않을 때</td><td>휴대폰 설정에서 알림을 끄면 알림이 표시되지 않지만 기기 토큰은 만들어집니다. 정보가 전송되는 것을 원하지 않으면 탈퇴한 뒤 앱을 지워 주세요.</td></tr>
+</table>
+<p>아이폰의 알림은 Apple의 알림 서비스를 거쳐 전달됩니다.</p>
+
+<h3>송금: 토스</h3>
+<p>
+앱에서 토스로 송금하기를 누를 때만 은행, 계좌번호, 금액을 같은 휴대폰의 토스 앱에 넘깁니다.
+서버가 토스로 보내는 정보는 없습니다.
 </p>
 
-<h2>4. 개인정보의 제3자 제공</h2>
-<p>
-앱은 원칙적으로 이용자의 개인정보를 외부에 제공하지 않습니다.
-다만 푸시 알림 발송을 위해 Google Firebase(FCM)를 이용하며,
-이 과정에서 기기 토큰이 Firebase 서버로 전송될 수 있습니다.
-</p>
+<h2>7. 안전하게 지키는 방법</h2>
+<ul>
+  <li>앱과 서버 사이의 통신을 암호화(HTTPS)합니다.</li>
+  <li>비밀번호는 원래 값을 알 수 없는 형태로 저장합니다.</li>
+  <li>계좌번호는 암호화해서 저장합니다.</li>
+  <li>학번, 전화번호, 지원서, 메모, 활동 사진은 임원만 볼 수 있게 서버에서 막습니다.</li>
+  <li>로그인이나 가입을 여러 번 실패하면 잠시 막습니다.</li>
+  <li>휴대폰에는 로그인 유지 정보와 임원이 마지막에 고른 조만 안전한 저장소에 두고, 로그아웃하면 지웁니다.</li>
+</ul>
 
-<h2>5. 개인정보의 보관 위치</h2>
+<h2>8. 이용자의 권리와 행사 방법</h2>
 <p>
-수집된 개인정보는 AWS(Amazon Web Services) 서울 리전 서버에 저장 및 관리됩니다.
+이용자는 언제든지 자기 개인정보를 보거나 고치거나 지우거나 처리를 멈춰 달라고 요청할 수 있습니다.
 </p>
+<ul>
+  <li>이름과 학번은 앱의 내 정보 화면에서 볼 수 있습니다.</li>
+  <li>비밀번호와 알림 설정은 앱에서 직접 바꿀 수 있습니다. 다른 정보를 고치려면 임원이나 아래 이메일로 요청해 주세요.</li>
+  <li>탈퇴는 앱에서 직접 할 수 있고, 앱을 쓸 수 없으면 아래 이메일로 요청할 수 있습니다.</li>
+</ul>
 
-<h2>6. 이용자의 권리</h2>
+<h2>9. 문의처</h2>
 <p>
-이용자는 언제든지 본인의 개인정보 조회, 수정, 삭제를 요청할 수 있으며,
-아래 문의처를 통해 요청할 수 있습니다.
+개인정보에 관한 문의와 요청은 아래 이메일로 보내 주세요.<br>
+이메일: <a href="mailto:rlaehd112830@gmail.com">rlaehd112830@gmail.com</a>
 </p>
+<p>개인정보 침해에 대한 상담이나 도움이 필요하면 아래 기관에 문의할 수 있습니다.</p>
+<ul>
+  <li>개인정보 분쟁조정위원회: 1833-6972 (www.kopico.go.kr)</li>
+  <li>개인정보침해 신고센터: 118 (privacy.kisa.or.kr)</li>
+</ul>
 
-<h2>7. 문의처</h2>
-<p>
-개인정보 관련 문의사항은 아래 이메일로 연락해 주세요.<br>
-이메일: rlaehd112830@gmail.com
-</p>
+<h2>10. 바뀐 내용</h2>
+<table>
+  <tr><th>날짜</th><th>내용</th></tr>
+  <tr><td>2026년 12월 29일</td><td>계좌번호, 회비 납부 상태, 메모, 지원서 답변 등 빠져 있던 항목을 넣고, 볼 수 있는 사람과 탈퇴한 뒤 남는 기록, 외부 서비스를 실제 동작에 맞게 고쳤습니다.</td></tr>
+  <tr><td>2026년 9월 29일</td><td>처음 만들었습니다.</td></tr>
+</table>
 
-<footer>
-  본 방침은 서비스 운영 상황에 따라 변경될 수 있으며,
-  변경 시 앱 내 공지를 통해 안내합니다.
-</footer>
+<footer>이 방침이 바뀌면 이 페이지에 바뀐 내용과 날짜를 적습니다.</footer>
 
 </body>
 </html>

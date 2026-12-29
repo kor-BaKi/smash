@@ -81,4 +81,6 @@ tasks.register('downloadDependencies') {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// PublicPagesTest가 비교하는 문서. 이 파일만 바뀌어도 테스트를 다시 돌린다
+	inputs.file(rootProject.file('../../docs/privacy.html'))
 }
