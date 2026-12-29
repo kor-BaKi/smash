@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 
 /// 조 관리 목록: 요약과 카드, 로딩/오류/빈 상태, 조 만들기 시트
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   MemberSummary m(int id, String name, {int? group, bool admin = false}) =>
       MemberSummary(

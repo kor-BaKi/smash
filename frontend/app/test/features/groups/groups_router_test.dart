@@ -35,7 +35,7 @@ import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 실제 `routerProvider`로 운영 탭 → 조 관리 → 조 상세 → 뒤로
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   setUp(() {

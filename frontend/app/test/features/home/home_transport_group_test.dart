@@ -26,7 +26,7 @@ import '../../support/screen_pump.dart';
 
 /// 활동 카드 안의 호차 영역(S3b-2): 대기, 배정됨, 불러오는 중, 불러오기 실패.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter originalAdapter;
   setUp(() {

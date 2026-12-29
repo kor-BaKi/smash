@@ -94,7 +94,7 @@ Future<void> _jump(WidgetTester tester, double to) async {
 }
 
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   group('내용과 함께 스크롤하는 방식', () {
     testWidgets('처음에는 큰 제목(34, 700)이 보이고 상단 바는 비어 있다', (tester) async {

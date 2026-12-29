@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 /// 스크롤로 닿아 보이는 영역(앱바 아래, 키보드/홈 막대 위) 안에 온전히 들어옴, 조작 요소 48 이상,
 /// 입력창을 눌러 포커스를 주면 키보드 위에 남음, 끌어서 스크롤됨.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = signupScreenEntry.states.take(5).toList();
   test('행렬이 검증하는 상태 5가지가 계획한 것이다', () {

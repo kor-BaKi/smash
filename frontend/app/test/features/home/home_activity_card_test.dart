@@ -12,7 +12,7 @@ import '../../support/screen_pump.dart';
 /// 홈 활동 카드의 상태: 응답 전, 응답함, 마감, 자유활동, 이월해서 쓴 날, 이동 방법, 처리 중.
 /// 카드는 서버와 시계를 모른다: 보이는 모든 것은 서버가 준 활동(TodayActivity) 값에서 나온다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final actions = <SmashParticipationAction>[];
   var cancels = 0;

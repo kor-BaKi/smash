@@ -38,7 +38,7 @@ DateTime d(int y, int m, int day) => DateTime(y, m, day);
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   /// 첫 화면을 바닥에 두고 (있으면) [push]를 그 위에 쌓는다

@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 
 /// 부원 목록: 활동 중인 사람만, 검색과 필터 조합, 요약, 로딩/오류/빈 상태, 새로고침, 상세로 이동
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   const groups = [
     MemberGroup(id: 1, label: '월요일 오후 조'),

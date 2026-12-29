@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 Future<void> main() async {
   // 갤러리 상태 만들 때 날짜 문구를 쓰므로 로케일을 먼저 준비한다 (앱은 main()에서 한다)
   await initializeDateFormatting('ko_KR', null);
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   /// (화면, 상태) 쌍: 학기 일정은 모든 상태, 홈과 새 학기 조 편성은 이번에 더한 상태만
   final cases = <(ScreenEntry, ScreenState)>[

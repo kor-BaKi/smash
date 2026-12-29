@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 
 /// 이월 시트: 후보를 고르고 "이월하기"를 눌러야 확정한다 (두 단계). 서버 호출과 보내는 값은 예전과 같다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   CarryoverCandidate future(int id, String date) =>
       CarryoverCandidate(targetActivityId: id, date: date, status: 'FUTURE');

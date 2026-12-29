@@ -59,7 +59,7 @@ class _ProbeState extends State<_Probe> {
 
 /// 홈 셸: 탭 구성(부원 2, 운영진 3), 앱바와 프로필 버튼, 탭 전환(현재 탭만 새로 만듦), 역할 변경, 키보드, 옛 화면 바탕
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   // 진짜 홈 탭이 서버를 부를 때 저장된 토큰을 읽는다. 앞선 시험에 기대지 않고 혼자 돌려도 되게 매번 비운다
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));

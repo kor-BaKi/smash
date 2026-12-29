@@ -14,7 +14,7 @@ import '../../../support/screen_pump.dart';
 /// 시간과 곡선은 모션 토큰(`SmashMotion.base`, `easeInOut`), 동작 줄이기에서는 바로 바뀐다.
 /// 칸 위치와 크기, 터치 영역, 스크린리더 "선택됨"은 애니메이션과 상관없다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   const all = [
     SmashNavDestination(

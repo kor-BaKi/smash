@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../format/hour12.dart';
 import '../../format/ko_date_format.dart';
-import '../../rules/deadline_preset.dart';
 import '../../rules/time_slots.dart';
 import '../colors.dart';
 import '../spacing.dart';
 import '../typography.dart';
 import 'smash_button.dart';
 import 'smash_calendar.dart';
-import 'smash_chip.dart';
 import 'smash_date_picker.dart';
 import 'smash_label.dart';
 import 'smash_sheet.dart';
@@ -38,7 +36,6 @@ class SmashDateTimeConstraints {
     required this.lastDate,
     required this.isSelectable,
     this.initialValue,
-    this.presets = const [],
   });
 
   /// 고를 수 있는 날짜의 범위 (양 끝 포함)
@@ -50,18 +47,14 @@ class SmashDateTimeConstraints {
 
   /// 시트를 처음 열 때 골라져 있는 값. 없거나 고를 수 없으면 처음으로 고를 수 있는 날의 오전 9시(그날 9시가 지났으면 첫 시각)
   final DateTime? initialValue;
-
-  /// 위쪽 칩. 없으면 칩 줄이 없다
-  final List<DeadlinePreset> presets;
 }
 
 /// 날짜와 시간을 함께 고르는 시트를 연다. 닫으면 null이고, 고르면 [SmashDateTimeChoice]다.
-/// 시트 구성: 프리셋 칩 → 달력 → 시간(오전/오후, 시, 분) → 고른 시각 요약 → "수동으로 종료"(선택) / 확인
+/// 시트 구성: 달력 → 시간(오전/오후, 시, 분) → 고른 시각 요약 → "수동으로 종료"(선택) / 확인
 ///
 /// - 바깥을 눌러도, 아래로 끌어도 닫히지 않는다 (입력 중인 값이 실수로 사라지지 않게. 끌기는 안쪽 시간 목록의 드래그와도 겹친다). 시간 목록은 시트 안에서 늘어나지 않고 칸에 붙은 팝업으로 열리므로 시트 높이는 변하지 않는다. 팝업은 바깥 누르기로 닫혀도 되는데, 그때도 값은 그대로이고 시트는 닫히지 않는다
 ///   닫기 버튼과 뒤로 가기로 닫는다
 /// - 날짜를 바꿨을 때 고른 시간이 그날 고를 수 없는 시각이 되면 고를 수 있는 가까운 시각으로 맞추고 그 사실을 알린다
-/// - 값을 직접 바꾸면 프리셋 칩 선택이 풀린다 (칩과 시각이 정확히 같을 때만 칩이 선택돼 보인다)
 /// - 제출 직전 재검증은 호출하는 화면이 한다 (시트를 연 동안 시간이 흐르므로)
 Future<SmashDateTimeChoice?> showSmashDateTimePicker({
   required BuildContext context,
@@ -179,14 +172,6 @@ class _DateTimeSheetBodyState extends State<_DateTimeSheetBody> {
     _notice = null;
   });
 
-  void _pickPreset(DeadlinePreset preset) => setState(() {
-    _value = preset.value;
-    _notice = null;
-  });
-
-  bool _isPresetSelected(DeadlinePreset preset) =>
-      preset.value.isAtSameMomentAs(_value);
-
   @override
   Widget build(BuildContext context) {
     final c = widget.constraints;
@@ -194,21 +179,6 @@ class _DateTimeSheetBodyState extends State<_DateTimeSheetBody> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (c.presets.isNotEmpty) ...[
-          Wrap(
-            spacing: SmashSpacing.sm,
-            runSpacing: SmashSpacing.xs,
-            children: [
-              for (final preset in c.presets)
-                SmashChip(
-                  label: preset.label,
-                  selected: _isPresetSelected(preset),
-                  onPressed: () => _pickPreset(preset),
-                ),
-            ],
-          ),
-          const SizedBox(height: SmashSpacing.sm),
-        ],
         SmashDayPicker(
           firstDate: c.firstDate,
           lastDate: c.lastDate,

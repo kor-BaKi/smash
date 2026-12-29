@@ -18,7 +18,7 @@ import '../../support/screen_pump.dart';
 
 /// 지난 날짜 활동은 참여 현황과 사진만 (서버가 준 오늘 기준). 오늘과 앞날은 그대로
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   setUp(() {

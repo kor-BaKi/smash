@@ -16,7 +16,7 @@ import 'package:app/core/api/api_client.dart';
 
 /// 정규활동 요일 화면: 상태, 5x2 칸, 조가 없는 칸, 저장 바와 저장 값, 끄기 확인 시트, 코드별 오류(토스트 + 화면/시트 안 문구), 이탈 확인
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   DioException http(int status, String code) => DioException(
     requestOptions: RequestOptions(path: '/x'),

@@ -24,7 +24,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`로 운영 탭 → 부원 관리 → 부원 상세 → 뒤로
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   setUp(() {

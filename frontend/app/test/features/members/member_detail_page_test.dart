@@ -16,7 +16,7 @@ import '../../support/screen_pump.dart';
 
 /// 부원 상세: 헤더 카드와 기본 정보 구조, 전화 걸기(복사 없음), 정보 수정, 조 바꾸기, 권한 바꾸기, 메모, 삭제, 본인 보호, 오류 상태
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   const groups = [
     MemberGroup(id: 1, label: '월요일 오후 조'),

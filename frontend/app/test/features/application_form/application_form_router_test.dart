@@ -22,7 +22,7 @@ import '../../support/screen_pump.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   testWidgets('운영 탭 → 지원서 양식 관리 → 뒤로', (tester) async {

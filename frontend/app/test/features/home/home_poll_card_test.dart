@@ -74,7 +74,7 @@ class _RecordingPolls extends FakePollNotifier {
 }
 
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   PollInfo expired(int id) => PollInfo(
     id: id,

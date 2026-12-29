@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 
 /// 가입코드 화면: 상태, 코드 표시, 복사, 켜고 끄기, 다시 만들기 확인 시트, 코드별 오류(토스트 + 화면/시트 안 문구)
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   DioException http(int status, String code) => DioException(
     requestOptions: RequestOptions(path: '/x'),

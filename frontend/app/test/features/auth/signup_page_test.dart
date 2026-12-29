@@ -19,7 +19,7 @@ import '../../support/signup_flow.dart';
 
 /// S1b 가입 3단계: 단계 이동, 입력 검사, 서버 호출(한 번), 뒤로 가기, 실패 복구, 자동완성, 메모리 보관
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   bool onStub() =>
       find.byKey(const ValueKey('login-stub')).evaluate().isNotEmpty;

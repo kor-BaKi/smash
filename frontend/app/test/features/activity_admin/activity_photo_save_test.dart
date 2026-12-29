@@ -21,7 +21,7 @@ import '../../support/screen_pump.dart';
 
 /// 크게 보기의 사진 저장: 현재 사진의 원본 바이트로 한 번만, 권한 거부와 실패 구분, 사진 받기 경로 불변
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   ActivityPhotoInfo ph(int id) => ActivityPhotoInfo(
     id: id,

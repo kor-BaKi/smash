@@ -23,7 +23,7 @@ import 'package:app/features/dues_member/dues_member_remote.dart';
 /// 실제 `routerProvider` + 실제 `AuthNotifier` + 실제 `ApiClient`(네트워크만 가짜)로, 세션이 만료되면
 /// 어디에 있든(Navigator.push로 쌓은 화면, 대화상자, 시트 위) /login으로 돌아오는지 본다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter originalAdapter;
   late FakeHttpAdapter main;

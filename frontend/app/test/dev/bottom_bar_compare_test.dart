@@ -16,7 +16,7 @@ import '../support/screen_pump.dart';
 /// 하단 막대 모양 비교(개발 전용 갤러리 항목): 상태 8개, 기계 확인 행렬(폭 320/360/390 × 글자 1.0/2.0 × 키보드 없음/올라옴),
 /// 그리고 안 3(떠 있는 막대)이 SmashScaffold의 아래 처리(S2b-fix에서 고친 이중 비우기)와 겹치지 않는지.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = bottomBarCompareScreenEntry.states;
 

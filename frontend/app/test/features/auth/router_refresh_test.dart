@@ -18,7 +18,7 @@ import '../../support/screen_pump.dart';
 /// 라우터는 한 번만 만들어지고(refreshListenable), 로그인 여부가 바뀔 때 redirect만 다시 돈다.
 /// 앱이 시작할 때 이미 로그인한 상태면 로그인 화면이 한 프레임도 그려지지 않는다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier fake;
   late WidgetRef ref;

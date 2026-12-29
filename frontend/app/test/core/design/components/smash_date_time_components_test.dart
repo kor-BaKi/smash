@@ -1,6 +1,4 @@
 import 'package:app/dev/catalog/sample_deadline.dart';
-import 'dart:ui' show Tristate;
-
 import 'package:app/core/design/colors.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
@@ -51,7 +49,6 @@ SmashDateTimeConstraints constraintsAt(
     lastDate: _last,
     isSelectable: rules.isSelectable,
     initialValue: withInitial ? (initial ?? rules.initialValue) : null,
-    presets: rules.presets,
   );
 }
 
@@ -65,7 +62,6 @@ void main() {
   SemanticsData semanticsOf(WidgetTester tester, Finder f) =>
       tester.getSemantics(f).getSemanticsData();
   Finder day(String n) => find.widgetWithText(SmashPressable, n);
-  Finder chip(String label) => find.widgetWithText(SmashChip, label);
   Finder confirm() => find.widgetWithText(SmashButton, '확인');
   Finder summary(DateTime v) => find.text('선택한 시각: ${fmt(v)}');
   Finder hourCell() => find.byWidgetPredicate(
@@ -106,7 +102,7 @@ void main() {
       today: _today,
     );
 
-    testWidgets('열리면 제목, 프리셋 칩, 달력, 시간, 요약이 보이고 처음 값은 지금을 5분 올린 14:55다', (
+    testWidgets('열리면 제목, 달력, 시간, 요약이 보이고 처음 값은 지금을 5분 올린 14:55다', (
       tester,
     ) async {
       await pump(tester);
@@ -114,10 +110,6 @@ void main() {
       await settle(tester);
 
       expect(find.text('마감 시각'), findsOneWidget);
-      expect(chip('오늘 밤'), findsOneWidget);
-      expect(chip('내일 오후'), findsOneWidget);
-      expect(chip('3일 뒤'), findsOneWidget);
-      expect(chip('1주일 뒤'), findsOneWidget);
       expect(find.text('2026년 11월'), findsOneWidget);
       expect(find.text('2시'), findsOneWidget);
       expect(find.text('55분'), findsOneWidget);
@@ -131,94 +123,6 @@ void main() {
         isTrue,
       );
       expect(confirm(), findsOneWidget);
-    });
-
-    testWidgets('프리셋 칩을 누르면 날짜와 시간과 요약이 그 값으로 바뀌고 그 칩만 선택돼 보인다', (
-      tester,
-    ) async {
-      await pump(tester);
-      open(constraintsAt(_now));
-      await settle(tester);
-
-      await tester.tap(chip('내일 오후'));
-      await tester.pump();
-
-      expect(summary(d(11, 12, 18, 0)), findsOneWidget);
-      expect(find.text('6시'), findsOneWidget);
-      expect(find.text('00분'), findsOneWidget);
-      expect(tester.widget<SmashChip>(chip('내일 오후')).selected, isTrue);
-      expect(tester.widget<SmashChip>(chip('오늘 밤')).selected, isFalse);
-      expect(tester.widget<SmashChip>(chip('3일 뒤')).selected, isFalse);
-
-      await tester.tap(chip('3일 뒤'));
-      await tester.pump();
-      expect(summary(d(11, 14, 18, 0)), findsOneWidget);
-      expect(tester.widget<SmashChip>(chip('3일 뒤')).selected, isTrue);
-      expect(tester.widget<SmashChip>(chip('내일 오후')).selected, isFalse);
-    });
-
-    testWidgets('직접 바꾸면 칩 선택이 풀린다: 내일 오후 6:00에서 분을 1분만 바꿔도 칩은 선택되지 않는다', (
-      tester,
-    ) async {
-      await pump(tester);
-      open(constraintsAt(_now));
-      await settle(tester);
-      await tester.tap(chip('내일 오후'));
-      await tester.pump();
-
-      await tester.tap(minuteCell());
-      await tester.pump();
-      await tester.scrollUntilVisible(
-        hourRow('1분'),
-        100,
-        scrollable: find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ),
-      );
-      await tester.tap(hourRow('1분'));
-      await tester.pump();
-
-      expect(summary(d(11, 12, 18, 1)), findsOneWidget);
-      expect(tester.widget<SmashChip>(chip('내일 오후')).selected, isFalse);
-    });
-
-    testWidgets('초기값이 프리셋과 같으면 처음부터 그 칩이 선택돼 있다', (tester) async {
-      await pump(tester);
-      open(constraintsAt(_now, initial: d(11, 12, 18, 0)));
-      await settle(tester);
-
-      expect(tester.widget<SmashChip>(chip('내일 오후')).selected, isTrue);
-    });
-
-    testWidgets('오늘 밤 칩은 21:30 이후에는 보이지 않는다 (경계)', (tester) async {
-      await pump(tester);
-      open(constraintsAt(DateTime(2026, 11, 11, 21, 29, 59, 999)));
-      await settle(tester);
-      expect(chip('오늘 밤'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.close));
-      await settle(tester);
-
-      open(constraintsAt(DateTime(2026, 11, 11, 21, 30)));
-      await settle(tester);
-      expect(chip('오늘 밤'), findsNothing);
-      expect(chip('내일 오후'), findsOneWidget);
-    });
-
-    testWidgets('프리셋이 없으면 칩 줄이 없다', (tester) async {
-      await pump(tester);
-      final c = constraintsAt(_now);
-      open(
-        SmashDateTimeConstraints(
-          firstDate: c.firstDate,
-          lastDate: c.lastDate,
-          isSelectable: c.isSelectable,
-          initialValue: c.initialValue,
-        ),
-      );
-      await settle(tester);
-
-      expect(find.byType(SmashChip), findsNothing);
     });
 
     testWidgets('날짜를 바꾸면 시간은 그대로이고 보정 안내가 없다 (내일 14:55)', (tester) async {
@@ -571,44 +475,7 @@ void main() {
       });
     }
 
-    for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets(
-        '프리셋 칩 4개: 폭 320 + 글자 $scale배에서 넘치지 않고 모두 화면 안에 있으며 서로 겹치지 않고 눌린다',
-        (tester) async {
-          await pump(tester, textScale: scale, size: const Size(320, 1400));
-          open(constraintsAt(_now));
-          await settle(tester);
-
-          expect(tester.takeException(), isNull);
-          final labels = ['오늘 밤', '내일 오후', '3일 뒤', '1주일 뒤'];
-          final rects = [for (final l in labels) tester.getRect(chip(l))];
-          for (var k = 0; k < rects.length; k++) {
-            expect(rects[k].left, greaterThanOrEqualTo(0), reason: labels[k]);
-            expect(rects[k].right, lessThanOrEqualTo(320), reason: labels[k]);
-            expect(
-              rects[k].height,
-              greaterThanOrEqualTo(40),
-              reason: '터치 높이 ${labels[k]}',
-            );
-            for (var m = k + 1; m < rects.length; m++) {
-              expect(
-                rects[k].overlaps(rects[m]),
-                isFalse,
-                reason: '${labels[k]} / ${labels[m]}',
-              );
-            }
-          }
-          await tester.tap(chip('1주일 뒤'));
-          await tester.pump();
-          expect(summary(d(11, 18, 18, 0)), findsOneWidget);
-          expect(tester.widget<SmashChip>(chip('1주일 뒤')).selected, isTrue);
-        },
-      );
-    }
-
-    testWidgets('스크린리더: 선택한 시각 요약은 바로 읽히고(liveRegion), 칩은 선택 여부를 알린다', (
-      tester,
-    ) async {
+    testWidgets('스크린리더: 선택한 시각 요약은 바로 읽힌다(liveRegion)', (tester) async {
       final handle = tester.ensureSemantics();
       await pump(tester);
       open(
@@ -625,20 +492,6 @@ void main() {
           find.bySemanticsLabel('선택한 시각: ${fmt(d(11, 12, 18, 0))}'),
         ).flagsCollection.isLiveRegion,
         isTrue,
-      );
-      expect(
-        semanticsOf(
-          tester,
-          find.bySemanticsLabel('내일 오후'),
-        ).flagsCollection.isSelected,
-        Tristate.isTrue,
-      );
-      expect(
-        semanticsOf(
-          tester,
-          find.bySemanticsLabel('3일 뒤'),
-        ).flagsCollection.isSelected,
-        Tristate.isFalse,
       );
 
       handle.dispose();

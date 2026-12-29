@@ -22,7 +22,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`(app.dart)로 본 홈: 이월 시트(두 단계)와 이동 방법 시트, 호차 영역이 카드와 이어지는 흐름.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeActivityNotifier fake;
 

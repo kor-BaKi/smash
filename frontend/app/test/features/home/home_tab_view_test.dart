@@ -37,7 +37,7 @@ import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 홈 탭 내용: 머리말, 활동 카드 흐름, 마감은 서버 값으로만, 앱 복귀와 당겨서 새로고침, 실패 알림, 시간대 순서와 모두 보임, 조 미배정, 진행 중인 투표.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter originalAdapter;
   setUp(() {

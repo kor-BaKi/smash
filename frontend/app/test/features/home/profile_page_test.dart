@@ -23,7 +23,7 @@ import '../../support/screen_pump.dart';
 
 /// 내 정보 화면(S6): 모양은 새 디자인이고 기능, 서버 호출, 확인 절차는 옛 설정 화면과 같다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier auth;
   late FakeProfileDataSource data;

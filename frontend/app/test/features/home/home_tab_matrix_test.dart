@@ -13,7 +13,7 @@ import '../../support/screen_pump.dart';
 /// 칸마다: 오류(넘침) 없음, 화면 제목 "홈"(큰 제목은 인사말), 새 디자인 글자는 폭 안, 카드와 버튼은 폭 안이고 터치 높이를 지킴,
 /// 키보드가 없을 때만 탭 막대가 보임, 목록은 끝까지 스크롤된다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = homeTabScreenEntry.states;
 

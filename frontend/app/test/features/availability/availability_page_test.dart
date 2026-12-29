@@ -18,7 +18,7 @@ import '../../support/screen_pump.dart';
 
 /// 가능 요일 제출 화면: 로딩, 오류, 빈 상태, 이미 조가 있음, 5x2 선택판, 제출 규칙, 코드별 오류(토스트 + 화면 안 문구), 이탈 확인, 성공 뒤 닫힘
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   DioException http(int status, String code) => DioException(
     requestOptions: RequestOptions(path: '/x'),

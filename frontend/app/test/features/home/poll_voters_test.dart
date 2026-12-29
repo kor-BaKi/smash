@@ -23,7 +23,7 @@ import '../../support/screen_pump.dart';
 /// 투표자 시트("투표자 보기"): 선택지 칩, 선택한 선택지의 투표자 목록(지연 생성), 내 이름 표시, 열고 닫기.
 /// 이미 받은 응답의 이름 데이터만 쓰고 서버를 부르지 않는다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final member = galleryMemberWithGroup; // 이름 "테스트"
 

@@ -22,7 +22,7 @@ import '../../support/screen_pump.dart';
 /// 다시 만들어지면 GoRouter가 시작 경로(/login)로 돌아가 지금 화면이 새로 만들어지고 입력이 사라진다.
 /// (화면 갤러리의 가짜 라우터는 이것을 잡지 못하므로 실제 라우터로 본다)
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier fake;
   late WidgetRef ref;

@@ -38,7 +38,7 @@ typedef M = DuesAdminMessages;
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   late HttpClientAdapter originalAdapter;

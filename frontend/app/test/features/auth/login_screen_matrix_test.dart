@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 /// 닿았을 때 보이는 영역(상태 표시줄 아래, 키보드/홈 막대 위) 안에 온전히 들어오며, 조작 요소가 48 이상이고,
 /// 입력창을 눌러 포커스를 주면 키보드 위에 남는다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   // 인터랙션 상태(직접 눌러 보기)를 뺀 5가지
   final states = loginScreenEntry.states.take(5).toList();

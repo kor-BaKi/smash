@@ -26,7 +26,7 @@ import '../../support/screen_pump.dart';
 /// 실제 `routerProvider`(app.dart)와 진짜 `PollNotifier`로 본 홈의 투표 영역 (가짜 서버).
 /// 열린 투표 조회, 투표와 다시 투표, 불러오는 중과 실패, 복귀와 당겨서 새로고침.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   late FakeHttpAdapter http;

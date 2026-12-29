@@ -22,7 +22,7 @@ import '../../support/screen_pump.dart';
 /// 실제 `routerProvider`로 홈 안내 카드 → 가능 요일 화면 → 제출 → 홈 복귀, 409 처리, 결과를 알 수 없는 오류의 재확인,
 /// 조가 정해졌다는 것을 알게 될 때 홈 카드가 사라지는 흐름
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier auth;
   late FakeAvailabilityRemote remote;

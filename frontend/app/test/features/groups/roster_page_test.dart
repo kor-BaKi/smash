@@ -20,7 +20,7 @@ import '../../support/screen_pump.dart';
 
 /// 조 편성표: 로딩/오류/빈 상태, 열과 행(조장, 부조장, 조원), 총원, 가로·세로 스크롤과 고정 머리글, 부원 상세로 이동(조 관리용)과 읽기 전용(미리보기용)
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   MemberSummary m(
     int id,

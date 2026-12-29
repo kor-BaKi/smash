@@ -21,7 +21,7 @@ import '../support/screen_pump.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   group('등록 목록 점검 (화면이 늘어나도 계속 지켜져야 하는 규칙)', () {

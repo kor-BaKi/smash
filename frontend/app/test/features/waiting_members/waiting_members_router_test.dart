@@ -21,7 +21,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`로 운영 탭 → 지원서 관리 → 가입 대기 관리를 열고 돌아온다
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   testWidgets('운영 탭 → 지원서 관리 → 가입 대기 관리 → 뒤로 → 뒤로', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`(app.dart)로 본 운영 탭: 임원에게만 보이고, 타일은 14개이며 큰 제목 "운영"이다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier auth;
 

@@ -15,7 +15,7 @@ import '../../support/screen_pump.dart';
 /// 배치 규칙(칸 폭 150 이상이고 글자 1.3배 미만이면 2열, 남는 타일은 가로 타일, 아니면 1열 가로 타일),
 /// 모든 타일이 스크롤로 닿아 하단 막대 위에서 끝남, 큰 제목은 올리면 작은 상단 바 "운영"이 됨, 하단 막대는 운영 탭 선택.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = adminTabScreenEntry.states;
 

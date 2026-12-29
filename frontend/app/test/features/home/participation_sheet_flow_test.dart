@@ -30,7 +30,7 @@ import 'package:app/features/dues_member/dues_member_remote.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   late HttpClientAdapter original;

@@ -14,7 +14,7 @@ import 'support/screen_pump.dart';
 
 /// 앱에는 라이트 테마 하나뿐이다: 기기가 다크 모드여도 색이 바뀌지 않는다
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   for (final device in Brightness.values) {
     testWidgets('기기가 $device여도 앱은 밝은 화면이다', (tester) async {

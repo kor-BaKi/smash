@@ -11,7 +11,7 @@ import '../../../support/screen_pump.dart';
 /// D3 부품 모양(테두리 없는 카드, 알약 버튼, 연한 주색 보조 버튼, 배지, 선택 줄, 입력창)을 한 화면에 모아
 /// 폭 320/360/390 × 글자 1.0/2.0 에서 넘침, 잘림, 터치 크기를 확인한다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   Widget content() => SingleChildScrollView(
     child: Padding(

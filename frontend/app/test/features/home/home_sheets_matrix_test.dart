@@ -12,7 +12,7 @@ import '../../support/screen_pump.dart';
 /// 칸마다: 오류(넘침) 없음, 새 디자인 글자는 폭 안, 시트는 폭 안에서 화면 위로 넘치지 않고 아래에서 끝나며 시트 안의
 /// 버튼과 선택 줄은 높이 48 이상이고 스크롤로 닿는다, 호차 영역은 이름과 버튼이 폭 안에 있고 정산 버튼이 높이 48 이상이다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = homeSheetsScreenEntry.states;
 

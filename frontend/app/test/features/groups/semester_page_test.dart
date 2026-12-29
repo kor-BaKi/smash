@@ -39,7 +39,7 @@ const _onlyUnassigned = AssignmentPreview(
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   const groups = [

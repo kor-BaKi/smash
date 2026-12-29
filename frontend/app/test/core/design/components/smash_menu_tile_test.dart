@@ -9,7 +9,7 @@ import '../../../support/pump.dart';
 import '../../../support/screen_pump.dart';
 
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   Widget tile({
     SmashMenuTileLayout layout = SmashMenuTileLayout.compact,

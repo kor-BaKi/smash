@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 /// 상태마다: 오류(넘침) 없음, 글자는 화면 폭 안이고 잘리지 않음(달력 격자 제외), 누르는 것은 높이 44 이상이고 폭 안
 Future<void> main() async {
   await initializeDateFormatting('ko_KR', null);
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final cases = <(ScreenEntry, ScreenState)>[
     for (final s in scheduleCalendarScreenEntry.states)

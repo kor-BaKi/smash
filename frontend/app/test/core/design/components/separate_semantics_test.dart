@@ -9,7 +9,7 @@ import '../../../support/screen_pump.dart';
 
 /// 스크린리더: 글자 옆의 단추가 글자와 한 덩어리로 합쳐져 사라지지 않는다. 누르는 카드는 이름 없는 단추가 되지 않는다
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   Future<void> show(WidgetTester tester, Widget child) => tester.pumpWidget(
     MaterialApp(

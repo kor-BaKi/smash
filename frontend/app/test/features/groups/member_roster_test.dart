@@ -27,7 +27,7 @@ import '../../support/screen_pump.dart';
 /// 부원용 조 편성표: 서버 응답으로 표 만들기, 실제 `routerProvider`로 내 정보 → 조 편성표, 읽기 전용, 내 조가 보이는 처음 위치,
 /// 조 없음과 빈 상태와 오류와 새로고침
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   late FakeHttpAdapter http;

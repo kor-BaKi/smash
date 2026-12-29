@@ -32,7 +32,7 @@ import '../../support/screen_pump.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   late HttpClientAdapter original;

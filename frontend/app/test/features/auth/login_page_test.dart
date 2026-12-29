@@ -21,7 +21,7 @@ import '../../support/screen_pump.dart';
 
 /// S1a 로그인 화면: 동작 보존(login 호출 인자, 이동), 입력 검사, 자동완성, 상태 표시줄, 상태별 모습
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   // 입력창은 SmashTextField 안의 TextField다: 순서대로 학번, 비밀번호
   Finder textField(int index) => find.byType(TextField).at(index);

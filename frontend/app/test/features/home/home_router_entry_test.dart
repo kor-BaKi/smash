@@ -21,7 +21,7 @@ import '../../support/screen_pump.dart';
 /// 실제 `routerProvider`(app.dart)로 로그인한 사용자가 홈에 들어갔을 때의 모습.
 /// 화면 갤러리의 가짜 라우터가 아니라 앱이 쓰는 라우터로 본다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   Future<void> start(
     WidgetTester tester, {

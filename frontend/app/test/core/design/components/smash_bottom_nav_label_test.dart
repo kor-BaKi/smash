@@ -9,7 +9,7 @@ import '../../../support/screen_pump.dart';
 
 /// 하단 탭 라벨은 13sp(caption 토큰)이고, 탭 5개 × 폭 320/360/390 × 글자 1.0/1.3/2.0배(1.3으로 제한)에서 한 줄에 들어간다
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   const tabs = [
     SmashNavDestination(

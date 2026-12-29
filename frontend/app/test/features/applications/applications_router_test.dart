@@ -20,7 +20,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`로 운영 탭에서 지원서 관리와 지원서 상세를 열고 돌아온다
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   ApplicationRecord rec(int id, String name) => ApplicationRecord(
     id: id,

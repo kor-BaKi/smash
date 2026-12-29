@@ -20,7 +20,7 @@ import '../../support/screen_pump.dart';
 
 /// 실제 `routerProvider`(app.dart)로 본 내 정보: 로그아웃과 탈퇴 뒤의 흐름, 탭을 오간 뒤의 상태.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier auth;
   late FakeProfileDataSource data;

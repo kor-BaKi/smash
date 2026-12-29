@@ -16,7 +16,7 @@ import '../../support/screen_pump.dart';
 
 /// 조 상세: 조장/부조장 지정과 해제, 조원 목록과 조에서 빼기, 코드별 오류 문구
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   MemberSummary m(int id, String name, {int? group, bool admin = false}) =>
       MemberSummary(

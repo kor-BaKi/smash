@@ -17,7 +17,7 @@ import '../../support/text_lines.dart';
 /// 화면 제목(큰 제목)이 폭 안에 있고 제목 영역에 뒤로 가기나 프로필 버튼 같은 버튼이 없음, 옛 화면 흉내의 자기 앱바는 많아야 하나(투표),
 /// 운영 탭은 14개 항목이 모두 스크롤로 닿음, 일정 탭은 달력만 있음, 홈 탭은 투표 아이콘과 인사말, 내 정보 탭은 옛 설정 흉내가 보이고 뒤로 가기가 없음.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = homeShellScreenEntry.states.take(5).toList();
   test('행렬이 검증하는 상태 5가지가 계획한 것이다', () {

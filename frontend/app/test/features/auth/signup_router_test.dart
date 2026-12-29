@@ -21,7 +21,7 @@ import '../../support/screen_pump.dart';
 /// 실제 `routerProvider`에서 가입 3단계: 로그인 화면에서 들어가기, 단계 이동, 제출 중/실패에도 3단계 유지,
 /// 성공하면 /home, 비로그인 redirect 규칙(가입 하위 경로 포함)
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeAuthNotifier fake;
 

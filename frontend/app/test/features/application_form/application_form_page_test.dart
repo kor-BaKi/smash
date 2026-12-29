@@ -20,7 +20,7 @@ import '../../support/screen_pump.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   FormQuestionItem q(int id, String c, {QuestionKind k = QuestionKind.text}) =>

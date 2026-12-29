@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 
 /// 가입 대기 관리: 확인 없이는 호출이 가지 않음, 처리 메뉴, 직접 등록과 나가기 보호, 오류 안내
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   WaitingMember m(
     int id,

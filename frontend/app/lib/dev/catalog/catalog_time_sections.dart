@@ -8,7 +8,7 @@ import 'catalog_entry.dart';
 import 'catalog_state_host.dart';
 import 'sample_deadline.dart';
 
-/// 카탈로그에서 "지금"을 고정해야 모양이 매번 같다 (프리셋 칩, 비활성 시각이 그 시각 기준으로 나온다)
+/// 카탈로그에서 "지금"을 고정해야 모양이 매번 같다 (비활성 시각이 그 시각 기준으로 나온다)
 final _fixedNow = DateTime(2026, 11, 11, 14, 52, 10);
 final _fixedToday = DateTime(2026, 11, 11);
 final _lastDate = DateTime(2030, 12, 31);
@@ -28,7 +28,6 @@ SmashDateTimeConstraints _deadline(
     lastDate: _lastDate,
     isSelectable: rules.isSelectable,
     initialValue: withInitial ? (initial ?? rules.initialValue) : null,
-    presets: rules.presets,
   );
 }
 
@@ -185,7 +184,7 @@ final dateTimeFieldEntry = CatalogEntry(
       (_) => _field(enabled: false, value: DateTime(2026, 11, 11, 15, 30)),
     ),
     CatalogState(
-      '투표 마감 (실제 지금 기준: 프리셋 칩, 수동 종료까지) — 눌러 보세요',
+      '투표 마감 (실제 지금 기준: 수동 종료까지) — 눌러 보세요',
       (_) => CatalogStateHost<SmashDateTimeChoice?>(
         initial: null,
         describe: (v) => v == null
@@ -240,7 +239,7 @@ final dateTimeFieldEntry = CatalogEntry(
 final dateTimePickerEntry = CatalogEntry(
   name: 'showSmashDateTimePicker',
   description:
-      '날짜+시간 시트. 프리셋 칩, 달력, 시간, 요약, (수동 종료), 확인. 바깥을 눌러도 끌어도 닫히지 않고 ✕나 뒤로 가기로 닫는다. 눌러서 열어 보세요.',
+      '날짜+시간 시트. 달력, 시간, 요약, (수동 종료), 확인. 바깥을 눌러도 끌어도 닫히지 않고 ✕나 뒤로 가기로 닫는다. 눌러서 열어 보세요.',
   states: [
     for (final s
         in <
@@ -258,7 +257,7 @@ final dateTimePickerEntry = CatalogEntry(
             manual: true,
           ),
           (
-            label: '저녁 늦게 (지금 21:40: 오늘 밤 칩이 숨음)',
+            label: '저녁 늦게 (지금 21:40)',
             button: '21:40 시트 열기',
             constraints: () => _deadline(DateTime(2026, 11, 11, 21, 40)),
             manual: true,

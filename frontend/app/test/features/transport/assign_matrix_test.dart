@@ -14,7 +14,7 @@ import '../../support/screen_pump.dart';
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('ko_KR', null);
-    await loadPretendard();
+    await loadAppFonts();
   });
 
   test('갤러리 상태 개수와 이름 규칙', () {

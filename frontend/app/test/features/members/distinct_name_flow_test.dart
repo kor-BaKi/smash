@@ -25,7 +25,7 @@ import '../../support/screen_pump.dart';
 /// 구분 이름을 정하는 흐름 (실제 `routerProvider`, 진짜 부원 notifier, 상태를 가진 가짜 서버):
 /// 부원 관리의 안내 → 그 부원들만 보기 → 상세에서 정하기(겹치면 안내) → 목록과 조 편성표에 반영 → 고치기와 지우기
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   late FakeHttpAdapter http;

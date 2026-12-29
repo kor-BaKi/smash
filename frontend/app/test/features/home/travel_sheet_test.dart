@@ -15,7 +15,7 @@ import '../../support/screen_pump.dart';
 
 /// 이동 방법 시트: 값(TOGETHER, ALONE)과 호출은 예전과 같고, 고르는 동안 열려 있으며, "나중에 정할게요"로 닫을 수 있다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late FakeActivityNotifier fake;
 

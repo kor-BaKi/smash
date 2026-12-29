@@ -17,7 +17,7 @@ import '../../support/screen_pump.dart';
 /// 이월 시트와 이동 방법 시트가 보내는 서버 호출이 예전 화면과 같다 (진짜 `ActivityNotifier` + 가짜 서버).
 /// 경로, 방식, 보내는 값, 실패 때의 동작을 고정한다.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   setUp(() {

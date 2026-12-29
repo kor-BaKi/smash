@@ -13,7 +13,7 @@ import '../../support/screen_pump.dart';
 /// 하단 막대(키보드가 올라오면 키보드) 위에서 끝남, 하단 막대는 키보드가 없을 때만 보임,
 /// 대화상자 상태는 대화상자가 폭 안에 있고 키보드 위에서 끝나며 버튼이 높이 48 이상이고 눌러지는 위치에 있음.
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final states = profileTabScreenEntry.states;
 

@@ -25,7 +25,7 @@ import '../../support/screen_pump.dart';
 
 /// 확인 시트를 거쳐야만 서버 호출이 나가는지, 실제 라우터에서 운영 탭으로 들어가고 돌아오는지
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   ActivitySummaryItem act(
     int id, {

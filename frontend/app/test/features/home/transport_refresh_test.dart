@@ -18,7 +18,7 @@ import '../../support/screen_pump.dart';
 
 /// 홈의 호차 다시 받기: 당겨서 새로고침, 앱 복귀(30초 간격), 깜빡임 없음, 실패와 늦은 응답
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   late FakeHttpAdapter http;

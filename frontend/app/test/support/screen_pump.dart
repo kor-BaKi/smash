@@ -7,10 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
-import 'fonts.dart';
-
-/// 화면의 글자 폭이 실제와 같도록 앱 글꼴(SUITE)을 불러온다. 함수 이름만 예전 글꼴 이름 그대로다
-Future<void> loadPretendard() => loadAppFonts();
+export 'fonts.dart' show loadAppFonts;
 
 /// 화면을 [conditions]의 기기 크기(폭×높이, 배율 1.0)로 띄운다. 화면 크기는 테스트가 끝나면 되돌린다.
 /// 로고 같은 그림이 그려지도록 화면 안의 그림을 미리 불러 둔다.

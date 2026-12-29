@@ -13,7 +13,7 @@ import '../../support/screen_pump.dart';
 /// 폭 320/360/390 × 글자 1.0/2.0 × 아래 안전 영역 0/34로 검증한다 (시트는 키보드가 올라온 경우도).
 Future<void> main() async {
   await initializeDateFormatting('ko_KR', null);
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   final cases = <(ScreenEntry, ScreenState)>[
     for (final s in myDuesCardScreenEntry.states) (myDuesCardScreenEntry, s),

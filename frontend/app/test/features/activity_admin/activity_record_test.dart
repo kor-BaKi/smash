@@ -31,7 +31,7 @@ import 'package:app/features/dues_member/dues_member_remote.dart';
 
 /// 날짜별 활동 관리의 "참여 현황": 모든 활동 카드에 버튼, 누를 때만 상세 한 번, 호차 배정과 미응답 없음. 홈에서 여는 시트는 그대로
 void main() {
-  setUpAll(loadPretendard);
+  setUpAll(loadAppFonts);
 
   late HttpClientAdapter original;
   setUp(() {
