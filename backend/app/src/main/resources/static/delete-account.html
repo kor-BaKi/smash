@@ -5,15 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SMASH 계정 및 데이터 삭제 안내</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; max-width: 720px; margin: 0 auto; padding: 40px 20px; line-height: 1.7; color: #222; background: #fff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; max-width: 720px; margin: 0 auto; padding: 32px 20px 48px; line-height: 1.7; color: #222; background: #fff; word-break: keep-all; overflow-wrap: anywhere; }
         h1 { font-size: 22px; margin-bottom: 8px; }
-        h2 { font-size: 17px; margin-top: 32px; margin-bottom: 8px; border-left: 4px solid #CDD04F; padding-left: 10px; }
-        p, li { font-size: 14.5px; }
+        h2 { font-size: 18px; margin-top: 36px; margin-bottom: 8px; border-left: 4px solid #CDD04F; padding-left: 10px; }
+        p, li { font-size: 15px; }
         ul, ol { padding-left: 20px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; table-layout: fixed; }
         th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: top; }
         th { background: #f7f7f7; }
-        footer { margin-top: 48px; font-size: 13px; color: #999; border-top: 1px solid #eee; padding-top: 16px; }
+        th:first-child, td:first-child { width: 30%; }
+        footer { margin-top: 48px; font-size: 14px; color: #666; border-top: 1px solid #eee; padding-top: 16px; }
     </style>
 </head>
 <body>
@@ -23,36 +24,54 @@
 <h2>방법 1. 앱에서 직접 탈퇴</h2>
 <ol>
     <li>SMASH 앱에 로그인합니다.</li>
-    <li><strong>하단 메뉴의 설정 → 회원 탈퇴</strong>를 누릅니다.</li>
-    <li>안내 문구를 확인하고 <strong>비밀번호를 입력</strong>한 뒤 탈퇴를 누르면 즉시 처리됩니다.</li>
+    <li><strong>내 정보</strong> 화면 아래쪽의 <strong>탈퇴하기</strong>를 누릅니다. 이전 버전의 앱에서는 <strong>설정 → 회원 탈퇴</strong>입니다.</li>
+    <li>안내를 확인하고 <strong>비밀번호를 입력</strong>한 뒤 탈퇴를 누르면 바로 처리됩니다. 되돌릴 수 없습니다.</li>
 </ol>
-<p>임원이 유일한 임원인 경우에는 다른 임원을 먼저 지정한 뒤에 탈퇴할 수 있습니다.</p>
+<p>임원이 한 명뿐이면 그 임원은 다른 임원을 먼저 지정해야 탈퇴할 수 있습니다.</p>
 
-<h2>방법 2. 이메일로 삭제 요청 (앱을 사용할 수 없는 경우)</h2>
+<h2>방법 2. 이메일로 삭제 요청</h2>
+<p>앱을 지웠거나 로그인할 수 없을 때, 계정 없이 지원서만 냈을 때 이용해 주세요. 앱을 다시 설치하지 않아도 됩니다.</p>
 <ol>
     <li>아래 이메일로 요청 메일을 보내 주세요.<br>
         이메일: <a href="mailto:rlaehd112830@gmail.com">rlaehd112830@gmail.com</a></li>
     <li>메일 제목: <strong>[SMASH] 계정 삭제 요청</strong></li>
-    <li>본문에 <strong>이름, 학번</strong>을 적어 주세요. 본인 확인에 사용합니다.</li>
+    <li>본문에 <strong>이름, 학번</strong>을 적어 주세요. 본인 확인에 사용합니다. 사진이나 조 회비 계좌처럼 일부만 지우고 싶으면 무엇을 지울지 함께 적어 주세요.</li>
     <li>확인 후 <strong>7일 이내</strong>에 처리하고 결과를 회신합니다.</li>
 </ol>
 
-<h2>삭제되는 정보와 보관되는 정보</h2>
+<h2>탈퇴하면 지우는 정보</h2>
 <table>
-    <tr><th>구분</th><th>내용</th><th>처리</th></tr>
-    <tr><td>로그인 정보</td><td>비밀번호, 로그인 인증 정보</td><td>삭제</td></tr>
-    <tr><td>개인 식별 정보</td><td>이름, 학번, 학과, 전화번호</td><td>삭제 또는 식별할 수 없는 값(예: "탈퇴한 회원")으로 대체</td></tr>
-    <tr><td>기기·알림 정보</td><td>푸시 알림 토큰, 알림 설정</td><td>삭제</td></tr>
-    <tr><td>입력 정보</td><td>참여 가능 요일(가용 시간), 임원이 작성한 부원 메모</td><td>삭제</td></tr>
-    <tr><td>지원서</td><td>지원서에 적은 이름·학번·학과·전화번호, 지원서 답변과 메모</td><td>삭제 또는 식별할 수 없는 값으로 대체</td></tr>
-    <tr><td>정산 계좌</td><td>본인이 결제자로 등록한 택시비 정산의 은행명·계좌번호</td><td>삭제</td></tr>
-    <tr><td>활동 기록</td><td>참여·출석 기록, 투표 응답, 회비 납부 및 정산 내역</td><td>개인을 식별할 수 없는 익명 상태로 보관 (동아리의 다른 부원 기록을 유지하기 위함)</td></tr>
-    <tr><td>활동 사진</td><td>업로드한 사진</td><td>동아리 활동 기록으로 보관되며, 삭제를 원하면 이메일로 요청해 주세요</td></tr>
+    <tr><th>구분</th><th>내용</th></tr>
+    <tr><td>로그인 정보</td><td>비밀번호, 로그인 유지 정보</td></tr>
+    <tr><td>개인 정보</td><td>학과, 전화번호, 가입 학기, 구분 이름, 소속 조, 조장과 부조장 자리. 이름은 "탈퇴한 회원"으로, 학번은 알아볼 수 없는 번호로 바꿉니다.</td></tr>
+    <tr><td>알림 정보</td><td>기기 토큰, 알림 설정</td></tr>
+    <tr><td>참여 가능 시간과 메모</td><td>참여할 수 있는 요일과 시간, 임원이 나에 대해 쓴 메모, 내가 임원으로서 쓴 부원 메모</td></tr>
+    <tr><td>지원서</td><td>질문에 적은 답변과 임원의 메모를 지우고, 이름, 학번, 학과, 전화번호를 다른 값으로 바꿉니다.</td></tr>
+    <tr><td>택시비 정산 계좌</td><td>내가 결제자로 올린 정산의 은행과 계좌번호</td></tr>
 </table>
 
-<h2>법령에 따른 보관</h2>
-<p>관련 법령에 따라 보관해야 하는 정보가 있는 경우에는 해당 기간 동안만 보관한 뒤 파기합니다.</p>
+<p>지운 정보도 백업에는 약 2주, 서버 기록에는 약 30일까지 남을 수 있습니다. 그 기간이 지나면 지워집니다.</p>
 
-<footer>SMASH · 최종 수정일: 2026년 11월</footer>
+<h2>이름과 학번 없이 남기는 정보</h2>
+<p>다른 부원의 출석과 정산 기록이 어긋나지 않도록 아래 기록은 누구의 것인지 표시하지 않고 남깁니다.</p>
+<ul>
+    <li>활동 응답과 이월, 이동 방법, 호차 배정</li>
+    <li>투표에서 고른 항목</li>
+    <li>택시비 정산 금액과 송금 확인, 회비 납부 상태</li>
+    <li>지원서의 희망 시간과 합격 여부</li>
+</ul>
+
+<h2>탈퇴해도 자동으로 지워지지 않는 정보</h2>
+<p>아래 정보는 탈퇴만으로 지워지지 않습니다. 삭제를 원하면 이메일로 요청해 주세요.</p>
+<ul>
+    <li>활동 사진</li>
+    <li>조 회비 계좌의 은행, 계좌번호, 예금주</li>
+    <li>투표 제목이나 일정처럼 임원이 직접 쓴 글에 들어 있는 이름</li>
+    <li>가입하지 않은 지원자의 지원서</li>
+    <li>임원이 엑셀로 내려받은 지원서 파일</li>
+</ul>
+<p>앱을 지우는 것만으로는 계정이 삭제되지 않습니다. 개인정보를 다루는 방법은 <a href="https://kor-baki.github.io/smash/privacy.html">개인정보 처리방침</a>에 있습니다.</p>
+
+<footer>SMASH · 시행일: 2026년 12월 30일 · 최종 수정일: 2026년 12월 30일</footer>
 </body>
 </html>
