@@ -5,6 +5,9 @@ import 'free_period_models.dart';
 
 /// 자유활동 기간 쓰기가 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum FreePeriodErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 400: 종료일이 시작일보다 앞이거나 오늘보다 이전이다
   invalid,
 
@@ -25,6 +28,7 @@ FreePeriodErrorKind freePeriodErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return FreePeriodErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return FreePeriodErrorKind.concurrent;
   final status = error is DioException ? error.response?.statusCode : null;
   final code = ErrorMessages.codeOf(error);
   if (code == 'OVERLAPPING_PERIOD') return FreePeriodErrorKind.overlap;
@@ -117,6 +121,7 @@ class FreePeriodMessages {
       switch (kind) {
         FreePeriodErrorKind.invalid => invalid,
         FreePeriodErrorKind.overlap => overlap,
+        FreePeriodErrorKind.concurrent => ErrorMessages.concurrent,
         FreePeriodErrorKind.notFound => notFound,
         FreePeriodErrorKind.failed =>
           op == FreePeriodOp.save ? saveFailed : deleteFailed,

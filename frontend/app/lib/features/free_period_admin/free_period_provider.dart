@@ -169,7 +169,8 @@ class FreePeriodNotifier extends StateNotifier<FreePeriodState> {
         } catch (_) {
           // 다시 받지도 못했다: "확인하지 못했어요" 그대로
         }
-      } else if (kind == FreePeriodErrorKind.notFound) {
+      } else if (kind == FreePeriodErrorKind.notFound ||
+          kind == FreePeriodErrorKind.concurrent) {
         await _fetch(silent: true);
       }
       return FreePeriodResult.failed(kind);

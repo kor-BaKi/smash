@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
+import '../../../core/error/error_messages.dart';
 import '../schedule_calendar_text.dart';
 
 /// 갤러리와 테스트가 행사 추가 시트의 입력과 확인창을 서버 없이 보려고 미리 넣는 값 (달력 화면이 열자마자 시트를 연다)
@@ -28,6 +29,7 @@ Future<void> showAddEventSheet(
   BuildContext context, {
   required DateTime day,
   required Future<bool> Function(String title, String? memo) onSubmit,
+  Object? Function()? lastError,
   String initialTitle = '',
   String initialMemo = '',
   bool askLeaveOnOpen = false,
@@ -40,6 +42,7 @@ Future<void> showAddEventSheet(
     showCloseButton: false,
     builder: (_) => _AddEventSheet(
       onSubmit: onSubmit,
+      lastError: lastError,
       initialTitle: initialTitle,
       initialMemo: initialMemo,
       askLeaveOnOpen: askLeaveOnOpen,
@@ -50,12 +53,16 @@ Future<void> showAddEventSheet(
 class _AddEventSheet extends StatefulWidget {
   const _AddEventSheet({
     required this.onSubmit,
+    this.lastError,
     this.initialTitle = '',
     this.initialMemo = '',
     this.askLeaveOnOpen = false,
   });
 
   final Future<bool> Function(String title, String? memo) onSubmit;
+
+  /// [onSubmit]이 실패한 이유
+  final Object? Function()? lastError;
   final String initialTitle;
   final String initialMemo;
   final bool askLeaveOnOpen;
@@ -106,7 +113,10 @@ class _AddEventSheetState extends State<_AddEventSheet> {
     } else {
       setState(() {
         _submitting = false;
-        _error = '행사를 추가하지 못했어요. 잠시 후 다시 시도해 주세요.';
+        _error = ErrorMessages.concurrentOr(
+          widget.lastError?.call(),
+          '행사를 추가하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        );
       });
     }
   }

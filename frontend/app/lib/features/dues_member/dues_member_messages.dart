@@ -6,6 +6,9 @@ import 'dues_member_models.dart';
 
 /// 쓰기가 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum MyDuesErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 404 RESOURCE_NOT_FOUND: 회비 대상이 아니다 (회차가 없어졌거나 조가 바뀜)
   notTarget,
 
@@ -20,6 +23,7 @@ MyDuesErrorKind myDuesErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return MyDuesErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return MyDuesErrorKind.concurrent;
   final status = error is DioException ? error.response?.statusCode : null;
   if (status == 404 || ErrorMessages.codeOf(error) == 'RESOURCE_NOT_FOUND') {
     return MyDuesErrorKind.notTarget;

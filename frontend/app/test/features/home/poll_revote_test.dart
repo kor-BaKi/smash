@@ -373,6 +373,36 @@ void main() {
       expect(find.textContaining('투표하지 않은 상태예요'), findsNothing);
     });
 
+    testWidgets('바꾸다가 다른 요청과 겹치면: 지우기 전이면 겹쳤다고, 지운 뒤면 투표하지 않은 상태도 알린다', (
+      tester,
+    ) async {
+      var result = PollChangeResult.deleteConcurrent;
+      await pump(
+        tester,
+        open(voted: 0),
+        tweak: (p) => p.onChangeVote = (self, id, option) async {
+          if (result == PollChangeResult.voteConcurrent) {
+            self.replacePoll(open());
+          }
+          return result;
+        },
+      );
+      await startRevote(tester);
+      await tester.tap(row('일요일'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('투표 바꾸기'));
+      await tester.pumpAndSettle();
+      expect(text('다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(button('투표 바꾸기'), findsOneWidget, reason: '고른 것이 남아 있다');
+      result = PollChangeResult.voteConcurrent;
+      await tester.tap(button('투표 바꾸기'));
+      await tester.pumpAndSettle();
+      expect(
+        text('다른 요청과 겹쳐서 투표를 바꾸지 못했어요. 지금은 투표하지 않은 상태예요. 잠시 후 다시 투표해 주세요.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('바꾸는 중 마감되어 지운 뒤 거절되면: 마감 안내와 결과만 보인다', (tester) async {
       await pump(
         tester,

@@ -64,6 +64,9 @@ enum WaitingRegisterKind {
   /// 요청은 실패했지만 서버 목록에 그 학번이 생겨 있었다 (응답만 놓쳤다)
   doneAfterError,
 
+  /// 다른 요청과 겹쳐서 등록되지 않았다 (409 CONCURRENT_REQUEST). 다시 보내면 된다
+  concurrent,
+
   /// 같은 학번의 계정이 이미 있다 (409 ALREADY_REGISTERED)
   alreadyRegistered,
 
@@ -240,6 +243,9 @@ class WaitingMembersNotifier extends StateNotifier<WaitingMembersState> {
     _setBusy(id, false);
     if (error == null) return WaitingActionResult.done;
     state = state.copyWith(lastError: error);
+    if (ErrorMessages.isConcurrent(error)) {
+      return WaitingActionResult.failedRechecked;
+    }
     final status = _statusOf(error);
     if (status == 404) return WaitingActionResult.gone;
     if (status == 400 && ErrorMessages.codeOf(error) == 'INVALID_STATUS') {
@@ -288,7 +294,7 @@ class WaitingMembersNotifier extends StateNotifier<WaitingMembersState> {
       if (reloaded && state.byId(id) == null) {
         return WaitingDeleteResult.doneAfterError;
       }
-      return reloaded
+      return reloaded || ErrorMessages.isConcurrent(error)
           ? WaitingDeleteResult.failedRechecked
           : WaitingDeleteResult.failedUnverified;
     } finally {
@@ -317,6 +323,12 @@ class WaitingMembersNotifier extends StateNotifier<WaitingMembersState> {
       final reloaded = await _reload();
       if (error == null) {
         return const WaitingRegisterOutcome(WaitingRegisterKind.done);
+      }
+      if (ErrorMessages.isConcurrent(error)) {
+        return WaitingRegisterOutcome(
+          WaitingRegisterKind.concurrent,
+          error: error,
+        );
       }
       final status = _statusOf(error);
       if (status == 409) {

@@ -540,6 +540,39 @@ void main() {
       expect(tester.widget<TextField>(fields.at(0)).controller!.text, '홍길동');
     });
 
+    testWidgets('다른 요청과 겹치면 학번 오류가 아니라 겹쳤다고 알리고 입력은 그대로이다', (tester) async {
+      await open(
+        tester,
+        ready(items()),
+        onRegister: (_) async =>
+            const WaitingRegisterOutcome(WaitingRegisterKind.concurrent),
+      );
+      await openSheet(tester);
+      final fields = find.descendant(
+        of: find.byType(SmashSheetFrame),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.at(0), '홍길동');
+      await tester.enterText(fields.at(1), '2026012345');
+      await tester.pump();
+      await tester.tap(inSheet(button('등록')));
+      await tester.pumpAndSettle();
+      expect(
+        inSheet(
+          find.text(
+            '등록하지 못했어요. 다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요. 입력한 내용은 그대로 두었어요.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inSheet(find.textContaining('이미 등록된 학번')), findsNothing);
+      expect(tester.widget<TextField>(fields.at(0)).controller!.text, '홍길동');
+      expect(
+        tester.widget<TextField>(fields.at(1)).controller!.text,
+        '2026012345',
+      );
+    });
+
     testWidgets('실패 종류별 안내: 등록되지 않음, 등록됐는지 모름', (tester) async {
       await open(
         tester,

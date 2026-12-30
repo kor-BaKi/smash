@@ -94,11 +94,15 @@ class CalendarEventsNotifier extends StateNotifier<CalendarEventsState> {
     }
   }
 
+  /// 마지막 추가나 삭제가 실패한 이유 (안내 문구를 고르는 데 쓴다)
+  Object? lastError;
+
   /// 행사 추가 (임원). 성공하면 true이고 그 달을 다시 받는다
   Future<bool> create(String title, DateTime day, String? memo) async {
     try {
       await CalendarApi.create(title, serverDate(day), memo);
-    } catch (_) {
+    } catch (e) {
+      lastError = e;
       return false;
     }
     await loadMonth(DateTime(day.year, day.month, 1), refresh: true);
@@ -109,7 +113,8 @@ class CalendarEventsNotifier extends StateNotifier<CalendarEventsState> {
   Future<bool> delete(CalendarEvent event) async {
     try {
       await CalendarApi.delete(event.id);
-    } catch (_) {
+    } catch (e) {
+      lastError = e;
       return false;
     }
     await loadMonth(

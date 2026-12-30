@@ -99,6 +99,8 @@ class _SettlementPageState extends ConsumerState<SettlementPage>
         _toast(input.notify ? '정산을 등록하고 탑승자에게 알림을 보냈어요.' : '정산을 등록했어요.');
       case SettlementCreateResult.alreadyExisted:
         _toast('이미 정산이 등록됐어요. 등록된 정산을 보여 드려요.');
+      case SettlementCreateResult.concurrent:
+        _toast(ErrorMessages.concurrent, tone: SmashSnackTone.error);
       case SettlementCreateResult.forbidden:
         break; // 화면이 "탑승자만 볼 수 있어요"로 바뀐다
       case SettlementCreateResult.groupGone:
@@ -128,6 +130,8 @@ class _SettlementPageState extends ConsumerState<SettlementPage>
       case SettlementToggleResult.appliedDespiteError:
         // 처리는 됐고 응답만 놓쳤다: 오류처럼 보이지 않게 알린다
         _toast('서버 상태를 다시 확인했어요. 확인 상태가 바뀌었어요.');
+      case SettlementToggleResult.concurrent:
+        _toast(ErrorMessages.concurrent, tone: SmashSnackTone.error);
       case SettlementToggleResult.notApplied:
         _toast(
           '확인 상태를 바꾸지 못했어요. 서버 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.',
@@ -179,6 +183,8 @@ class _SettlementPageState extends ConsumerState<SettlementPage>
         _toast('정산을 삭제했어요.');
       case SettlementDeleteResult.forbidden:
         _toast('결제자만 정산을 삭제할 수 있어요.', tone: SmashSnackTone.error);
+      case SettlementDeleteResult.concurrent:
+        _toast(ErrorMessages.concurrent, tone: SmashSnackTone.error);
       case SettlementDeleteResult.failed:
         _toast('정산을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.', tone: SmashSnackTone.error);
       case SettlementDeleteResult.busy:

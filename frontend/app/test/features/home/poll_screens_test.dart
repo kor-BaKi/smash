@@ -8,6 +8,7 @@ import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/home/model/poll_model.dart';
+import 'package:app/core/error/error_messages.dart';
 import 'package:app/features/home/page/poll_create_page.dart';
 import 'package:app/features/home/page/poll_detail_page.dart';
 import 'package:app/features/home/page/poll_list_page.dart';
@@ -925,6 +926,17 @@ void main() {
         state: const PollState(errorMessage: '투표 생성에 실패했습니다.'),
       );
       expect(text('투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    });
+
+    testWidgets('다른 요청과 겹치면 그렇게 알리고 쓴 내용은 그대로이다', (tester) async {
+      await openCreate(
+        tester,
+        preset: const PollCreatePreset(title: 'MT', options: ['가', '나']),
+        state: const PollState(errorMessage: ErrorMessages.concurrent),
+      );
+      expect(text('다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      expect(text('MT'), findsOneWidget);
+      expect(text('투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'), findsNothing);
     });
 
     testWidgets('등록 중에는 버튼에 처리 중 표시가 뜨고 눌러지지 않는다', (tester) async {

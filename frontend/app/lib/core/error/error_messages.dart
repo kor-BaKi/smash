@@ -24,6 +24,9 @@ class ErrorMessages {
   static const fileTooLarge = '파일 용량이 너무 커요.';
   static const invalidInput = '입력한 내용을 확인해 주세요.';
 
+  /// 다른 요청과 동시에 처리되다가 서버가 거절했다 (아무것도 바뀌지 않았고, 다시 보내면 된다)
+  static const concurrent = '다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.';
+
   /// 서버 내부 사정이라 서버의 문구를 사용자에게 보여주지 않는 코드
   static const _internalCodes = {'SERVER_ERROR', 'FILE_ERROR', 'METHOD_NOT_ALLOWED'};
 
@@ -66,6 +69,17 @@ class ErrorMessages {
     };
   }
 
+  /// 다른 요청과 겹쳐서 서버가 거절했는가 (409 `CONCURRENT_REQUEST`).
+  /// 어느 쓰기에서든 올 수 있다. **같은 409를 화면마다 다른 뜻으로 읽으므로 다른 오류보다 먼저 확인한다**
+  static bool isConcurrent(Object? error) =>
+      error is DioException &&
+      error.response?.statusCode == 409 &&
+      codeOf(error) == 'CONCURRENT_REQUEST';
+
+  /// 겹친 요청이면 [concurrent], 아니면 화면의 문구 [other]
+  static String concurrentOr(Object? error, String other) =>
+      isConcurrent(error) ? concurrent : other;
+
   /// 서버가 준 오류 코드 (`{ error: { code } }`). 서버 응답이 아니거나 코드가 없으면 null.
   /// 화면이 코드별로 문구를 나눌 때 쓴다. 코드에 없는 경우는 [of]의 문구를 그대로 쓴다
   static String? codeOf(Object? error) {
@@ -79,6 +93,7 @@ class ErrorMessages {
     final status = response?.statusCode;
     final (code, message) = _readError(response?.data);
 
+    if (status == 409 && code == 'CONCURRENT_REQUEST') return concurrent;
     if (code == 'TOO_MANY_ATTEMPTS') return tooManyRequests;
     if (code == 'FILE_TOO_LARGE') return fileTooLarge;
     if (code == 'INVALID_REFRESH_TOKEN') return unauthorized;

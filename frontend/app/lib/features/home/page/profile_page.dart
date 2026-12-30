@@ -6,6 +6,7 @@ import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/error/error_messages.dart';
 import '../../dues_member/dues_history_page.dart';
 import '../../dues_member/dues_member_messages.dart';
 import '../../groups/member_roster_page.dart';
@@ -117,12 +118,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     setState(() => _settings = next);
     try {
       await ref.read(profileDataSourceProvider).saveNotificationSettings(next);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _settings = previous);
       showSmashSnackBar(
         context,
-        '알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        ErrorMessages.concurrentOr(e, '알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         tone: SmashSnackTone.error,
       );
     }
@@ -131,16 +132,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _changePassword() async {
     final input = await showChangePasswordSheet(context);
     if (input == null || !mounted) return;
-    final ok = await ref
-        .read(authProvider.notifier)
-        .changePassword(
-          currentPassword: input.current,
-          newPassword: input.next,
-        );
+    final auth = ref.read(authProvider.notifier);
+    final ok = await auth.changePassword(
+      currentPassword: input.current,
+      newPassword: input.next,
+    );
     if (!mounted) return;
     showSmashSnackBar(
       context,
-      ok ? '비밀번호를 변경했어요.' : '비밀번호를 변경하지 못했어요.',
+      ok
+          ? '비밀번호를 변경했어요.'
+          : auth.passwordOverlapped
+          ? ErrorMessages.concurrent
+          : '비밀번호를 변경하지 못했어요.',
       tone: ok ? SmashSnackTone.success : SmashSnackTone.error,
     );
   }

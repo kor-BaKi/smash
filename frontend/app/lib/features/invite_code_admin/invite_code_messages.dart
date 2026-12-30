@@ -4,6 +4,9 @@ import '../../core/error/error_messages.dart';
 
 /// 가입코드 쓰기가 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum InviteErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 대상 가입코드가 없다 (404)
   notFound,
 
@@ -18,6 +21,7 @@ InviteErrorKind inviteErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return InviteErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return InviteErrorKind.concurrent;
   final status = error is DioException ? error.response?.statusCode : null;
   if (status == 404 || ErrorMessages.codeOf(error) == 'RESOURCE_NOT_FOUND') {
     return InviteErrorKind.notFound;
@@ -84,6 +88,7 @@ class InviteMessages {
   static const unknown = '저장됐는지 확인하지 못했어요.';
 
   static String forError(InviteErrorKind kind, InviteOp op) => switch (kind) {
+    InviteErrorKind.concurrent => ErrorMessages.concurrent,
     InviteErrorKind.notFound => notFound,
     InviteErrorKind.failed =>
       op == InviteOp.create ? createFailed : toggleFailed,

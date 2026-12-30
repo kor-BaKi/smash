@@ -144,7 +144,8 @@ class InviteCodeNotifier extends StateNotifier<InviteCodeState> {
           }
           kind = InviteErrorKind.failed;
         }
-      } else if (kind == InviteErrorKind.notFound) {
+      } else if (kind == InviteErrorKind.notFound ||
+          kind == InviteErrorKind.concurrent) {
         await _fetch(silent: true);
       }
       final error = InviteError(kind, InviteOp.create);
@@ -191,7 +192,8 @@ class InviteCodeNotifier extends StateNotifier<InviteCodeState> {
           }
           kind = InviteErrorKind.failed;
         }
-      } else if (kind == InviteErrorKind.notFound) {
+      } else if (kind == InviteErrorKind.notFound ||
+          kind == InviteErrorKind.concurrent) {
         await _fetch(silent: true);
       }
       final error = InviteError(kind, InviteOp.toggle);

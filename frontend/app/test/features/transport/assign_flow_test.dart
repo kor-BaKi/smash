@@ -283,6 +283,30 @@ void main() {
     );
   });
 
+  testWidgets('저장이 다른 요청과 겹치면 정산 안내가 아니라 겹쳤다고 알리고 내가 나눈 배정은 남는다', (
+    tester,
+  ) async {
+    await start(
+      tester,
+      onPost: (o) async => err(409, 'CONCURRENT_REQUEST', '서버 문구'),
+    );
+    await tester.ensureVisible(tile('임원'));
+    await tester.tap(tile('임원'));
+    await tester.pump();
+    await tester.tap(button('저장하기'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SmashSheetFrame),
+        matching: button('저장하기'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.textContaining('정산이 있어서'), findsNothing);
+    expect(find.byType(AssignMemberChip), findsOneWidget);
+  });
+
   testWidgets('저장이 시간 초과로 실패하면 서버를 다시 받아 실제 상태를 맞춘다 (서버에는 저장돼 있었음)', (
     tester,
   ) async {

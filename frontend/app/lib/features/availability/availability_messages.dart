@@ -4,6 +4,9 @@ import '../../core/error/error_messages.dart';
 
 /// 가능 요일 제출이 실패한 종류 (서버 오류 코드로 가른다. 서버 문구는 쓰지 않는다)
 enum AvailabilityErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 조가 이미 정해졌다 (409 ALREADY_ASSIGNED)
   alreadyAssigned,
 
@@ -23,6 +26,9 @@ enum AvailabilityErrorKind {
 AvailabilityErrorKind availabilityErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return AvailabilityErrorKind.unknownOutcome;
+  }
+  if (ErrorMessages.isConcurrent(error)) {
+    return AvailabilityErrorKind.concurrent;
   }
   final status = error is DioException ? error.response?.statusCode : null;
   final code = ErrorMessages.codeOf(error);
@@ -44,6 +50,7 @@ class AvailabilityMessages {
   static const unknownOutcome = '제출됐는지 확인하지 못했어요.';
 
   static String forError(AvailabilityErrorKind kind) => switch (kind) {
+    AvailabilityErrorKind.concurrent => ErrorMessages.concurrent,
     AvailabilityErrorKind.alreadyAssigned => alreadyAssigned,
     AvailabilityErrorKind.notActive => notActive,
     AvailabilityErrorKind.notFound => notFound,

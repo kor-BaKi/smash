@@ -161,8 +161,9 @@ class SemesterAdminNotifier extends StateNotifier<SemesterAdminState> {
           // 다시 받지도 못했다: "확인하지 못했어요" 그대로
         }
       } else if (kind == SemesterErrorKind.notFound ||
-          kind == SemesterErrorKind.overlap) {
-        // 이미 지워졌거나, 화면이 모르는 학기와 겹친다: 서버의 지금 목록으로 맞춘다 (겹치는 학기를 알려 줄 수 있다)
+          kind == SemesterErrorKind.overlap ||
+          kind == SemesterErrorKind.concurrent) {
+        // 이미 지워졌거나, 화면이 모르는 학기와 겹치거나, 다른 임원이 함께 바꿨다: 서버의 지금 목록으로 맞춘다 (겹치는 학기를 알려 줄 수 있다)
         await _fetch(silent: true);
       }
       return SemesterAdminResult.failed(kind);

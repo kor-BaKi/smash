@@ -85,7 +85,7 @@ class ApplicationDetailState {
 int? _statusOf(Object e) => e is DioException ? e.response?.statusCode : null;
 
 /// 지원서 하나. 서버 호출은 [ApplicationApi]와 같다 (`GET /admin/applications/{id}`, `PATCH .../accept`, `/reject`, `/cancel-reject`,
-/// 메모 `POST .../memos?content=`, `DELETE /admin/applications/memos/{id}`).
+/// 메모 `POST .../memos`, `DELETE /admin/applications/memos/{id}`).
 /// 합격, 불합격, 불합격 취소는 상태를 바꾸는 동작이라, 끝나면(성공이든 실패든) 서버 값을 다시 받아 화면과 서버가 어긋나지 않게 한다
 class ApplicationDetailNotifier extends StateNotifier<ApplicationDetailState> {
   ApplicationDetailNotifier(this.id, {this.onChanged})
@@ -183,6 +183,10 @@ class ApplicationDetailNotifier extends StateNotifier<ApplicationDetailState> {
     state = state.copyWith(acting: false, lastError: error);
     onChanged?.call();
     if (error == null) return ApplicationActionResult.done;
+    // 서버가 처리하지 않았다고 분명히 답했다: 다시 받지 못했어도 이유를 그대로 알린다
+    if (ErrorMessages.isConcurrent(error)) {
+      return ApplicationActionResult.failedRechecked;
+    }
     final status = _statusOf(error);
     if (status == 409) {
       if (ErrorMessages.codeOf(error) == 'APPLICATION_ANONYMIZED') {
@@ -199,7 +203,7 @@ class ApplicationDetailNotifier extends StateNotifier<ApplicationDetailState> {
         : ApplicationActionResult.failedUnverified;
   }
 
-  /// 임원 메모 추가 (`content`는 서버 계약대로 쿼리로 보낸다). 빈 내용은 보내지 않는다
+  /// 임원 메모 추가 (내용은 요청 본문으로 보낸다. 주소에 넣으면 서버 접속 기록에 남는다). 빈 내용은 보내지 않는다
   Future<MemoResult> addMemo(String content) async {
     final text = content.trim();
     if (text.isEmpty || state.addingMemo || state.record == null) {

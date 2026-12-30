@@ -288,8 +288,10 @@ class DuesCheckNotifier extends StateNotifier<DuesCheckState> {
         return landed
             ? const DuesWriteResult.ok()
             : const DuesWriteResult.failed(DuesErrorKind.failed);
-      case DuesErrorKind.notFound || DuesErrorKind.notActive:
-        // 부원이 활동 중이 아니거나 조에서 빠졌다: 최신 목록으로 바꾼다
+      case DuesErrorKind.notFound ||
+          DuesErrorKind.notActive ||
+          DuesErrorKind.concurrent:
+        // 부원이 활동 중이 아니거나 조에서 빠졌거나, 다른 임원이 함께 바꿨다: 최신 목록으로 바꾼다
         if (mounted) await refresh();
         return DuesWriteResult.failed(kind);
       default:

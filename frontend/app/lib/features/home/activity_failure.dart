@@ -52,9 +52,7 @@ class ActivityFailure {
       case 'RESOURCE_NOT_FOUND':
         return ActivityFailure(
           code: code,
-          message: action == ActivityAction.cancel
-              ? '응답한 기록이 없어요. 화면을 새로 불러왔어요.'
-              : '활동을 찾을 수 없어요. 화면을 새로 불러왔어요.',
+          message: '활동을 찾을 수 없어요. 화면을 새로 불러왔어요.',
           reload: true,
         );
     }

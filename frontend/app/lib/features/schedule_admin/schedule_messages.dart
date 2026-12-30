@@ -4,6 +4,9 @@ import '../../core/error/error_messages.dart';
 
 /// 정규활동 요일 저장이 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum ScheduleErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 서버가 요청이 올바르지 않다고 했다 (400 INVALID_REQUEST, INVALID_INPUT)
   invalid,
 
@@ -18,6 +21,7 @@ ScheduleErrorKind scheduleErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return ScheduleErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return ScheduleErrorKind.concurrent;
   final code = ErrorMessages.codeOf(error);
   if (code == 'INVALID_REQUEST' || code == 'INVALID_INPUT') {
     return ScheduleErrorKind.invalid;
@@ -70,6 +74,7 @@ class ScheduleMessages {
   static const unknownOutcome = '저장됐는지 확인하지 못했어요.';
 
   static String forError(ScheduleErrorKind kind) => switch (kind) {
+    ScheduleErrorKind.concurrent => ErrorMessages.concurrent,
     ScheduleErrorKind.invalid => invalid,
     ScheduleErrorKind.failed => failed,
     ScheduleErrorKind.unknownOutcome => unknownOutcome,

@@ -492,6 +492,11 @@ void main() {
         http(409, 'OVERLAPPING_PERIOD'),
         '이미 있는 학기와 겹쳐요.',
       ),
+      (
+        '409 CONCURRENT_REQUEST',
+        http(409, 'CONCURRENT_REQUEST'),
+        '다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.',
+      ),
       ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
       ('연결 끊김 (서버에 없음)', network, '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {

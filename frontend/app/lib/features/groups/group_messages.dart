@@ -4,6 +4,9 @@ import '../../core/error/error_messages.dart';
 
 /// 조 관리와 새 학기 조 편성의 오류 종류 (서버 오류 코드로 가른다. 서버 문구는 쓰지 않는다)
 enum GroupErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 활동 중이 아닌 계정 (409 MEMBER_NOT_ACTIVE)
   notActive,
 
@@ -27,6 +30,7 @@ GroupErrorKind groupErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return GroupErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return GroupErrorKind.concurrent;
   final status = error is DioException ? error.response?.statusCode : null;
   final code = ErrorMessages.codeOf(error);
   if (code == 'MEMBER_NOT_ACTIVE') return GroupErrorKind.notActive;
@@ -72,6 +76,7 @@ class GroupMessages {
 
   /// 조장/부조장 지정, 조에서 빼기 같은 쓰기 오류 문구
   static String forWrite(GroupErrorKind kind) => switch (kind) {
+    GroupErrorKind.concurrent => ErrorMessages.concurrent,
     GroupErrorKind.notActive => notActiveLeader,
     GroupErrorKind.invalid => invalidLeader,
     GroupErrorKind.notFound => notFound,
@@ -91,14 +96,22 @@ class GroupMessages {
     bool assigned = false,
     bool moved = false,
   }) {
-    if (assigned) return '$role으로 지정했지만 이 조로 옮기지 못했어요. 소속은 그대로예요.';
-    if (moved) return '이 조로 옮겼지만 $role으로 지정하지 못했어요. 다시 지정해 주세요.';
+    // 하나만 됐으면 무엇이 됐는지가 먼저이고, 그 뒤에 이유를 붙인다
+    final why = kind == GroupErrorKind.concurrent
+        ? ' ${ErrorMessages.concurrent}'
+        : '';
+    if (assigned) return '$role으로 지정했지만 이 조로 옮기지 못했어요. 소속은 그대로예요.$why';
+    if (moved) return '이 조로 옮겼지만 $role으로 지정하지 못했어요. 다시 지정해 주세요.$why';
+    if (kind == GroupErrorKind.concurrent) {
+      return '$role으로 지정하지 못했고 조도 옮기지 않았어요.$why';
+    }
     if (kind == GroupErrorKind.unknownOutcome) return moveUnknown;
     return '${forWrite(kind)} 조도 옮기지 않았어요.';
   }
 
   /// 자동 배정 확정 오류 문구
   static String forConfirm(GroupErrorKind kind) => switch (kind) {
+    GroupErrorKind.concurrent => ErrorMessages.concurrent,
     GroupErrorKind.conflict => confirmConflict,
     GroupErrorKind.invalid => confirmInvalid,
     GroupErrorKind.notFound => confirmNotFound,
@@ -109,6 +122,7 @@ class GroupMessages {
 
   /// 확정 전후 직접 배정(조 정하기) 오류 문구
   static String forManualAssign(GroupErrorKind kind) => switch (kind) {
+    GroupErrorKind.concurrent => ErrorMessages.concurrent,
     GroupErrorKind.notActive => notActiveAssign,
     GroupErrorKind.notFound => notFound,
     GroupErrorKind.unknownOutcome => manualUnknown,
@@ -119,6 +133,7 @@ class GroupMessages {
 
   /// 새 학기 초기화 오류 문구
   static String forReset(GroupErrorKind kind) => switch (kind) {
+    GroupErrorKind.concurrent => ErrorMessages.concurrent,
     GroupErrorKind.unknownOutcome => resetUnknown,
     _ => resetFailed,
   };

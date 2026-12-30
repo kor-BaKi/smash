@@ -59,10 +59,11 @@ class _PollResultSheetState extends ConsumerState<_PollResultSheet> {
     if (!confirmed || !mounted) return;
     await ref.read(pollProvider.notifier).close(widget.pollId);
     if (!mounted) return;
-    if (ref.read(pollProvider).errorMessage != null) {
+    final after = ref.read(pollProvider);
+    if (after.errorMessage != null) {
       showSmashSnackBar(
         context,
-        '투표를 종료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        after.failureText('투표를 종료하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         tone: SmashSnackTone.error,
       );
       return;

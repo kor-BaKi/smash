@@ -123,7 +123,10 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
       case AcceptAllKind.failedRechecked:
         final pending = ref.read(applicationsProvider).preview.pending;
         _toast(
-          '전체 합격이 끝났는지 알 수 없었어요. 서버의 현재 목록을 다시 받았어요. 처리 대기는 $pending명이에요. 확인한 뒤에 다시 시도해 주세요.',
+          ErrorMessages.concurrentOr(
+            outcome.error,
+            '전체 합격이 끝났는지 알 수 없었어요. 서버의 현재 목록을 다시 받았어요. 처리 대기는 $pending명이에요. 확인한 뒤에 다시 시도해 주세요.',
+          ),
           tone: SmashSnackTone.error,
         );
       case AcceptAllKind.failedUnverified:

@@ -38,7 +38,7 @@ class MyDuesState {
 }
 
 /// "송금했어요" 결과
-enum MyDuesConfirmResult { done, notTarget, failed, unknown, busy }
+enum MyDuesConfirmResult { done, notTarget, concurrent, failed, unknown, busy }
 
 /// 너무 자주 받지 않는 간격 (홈 진입, 앱 복귀가 이어질 때). 당겨서 새로고침, opened와 confirm 직후는 건너뛴다
 const myDuesMinInterval = Duration(seconds: 5);
@@ -117,6 +117,8 @@ class MyDuesNotifier extends StateNotifier<MyDuesState> {
           // 대상이 아니라서 빠진 것이다: "송금 확인이 끝났어요"는 알리지 않는다
           await _fetch(markRemoved: false);
           result = MyDuesConfirmResult.notTarget;
+        case MyDuesErrorKind.concurrent:
+          result = MyDuesConfirmResult.concurrent;
         case MyDuesErrorKind.failed:
           result = MyDuesConfirmResult.failed;
         case MyDuesErrorKind.unknownOutcome:

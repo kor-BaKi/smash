@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/taxi_settlement_api.dart';
+import '../../core/error/error_messages.dart';
 import '../home/provider/auth_provider.dart';
 import 'settlement_model.dart';
 
@@ -54,6 +55,9 @@ enum SettlementCreateResult {
   /// 이미 정산이 있었다 (409, 또는 실패한 줄 알았는데 서버에는 등록돼 있었다): 서버 값을 보인다
   alreadyExisted,
 
+  /// 다른 요청과 겹쳐서 등록되지 않았다 (409 CONCURRENT_REQUEST). 입력은 그대로 두고, 다시 등록하기 전에 먼저 조회한다
+  concurrent,
+
   /// 탑승자가 아니다 (403)
   forbidden,
 
@@ -70,9 +74,9 @@ enum SettlementCreateResult {
   busy,
 }
 
-enum SettlementDeleteResult { deleted, failed, forbidden, busy }
+enum SettlementDeleteResult { deleted, failed, concurrent, forbidden, busy }
 
-/// 납부 확인(PATCH 토글) 결과. 서버는 토글이라 요청이 실패해도 처리됐을 수 있어서,
+/// 납부 확인(PATCH) 결과. 응답을 놓쳤을 뿐 처리됐을 수 있어서,
 /// 실패하면 서버에서 다시 받아 실제 상태를 확인한다
 enum SettlementToggleResult {
   /// 이미 같은 사람의 요청이 진행 중이거나 대상이 없어 아무것도 하지 않았다
@@ -83,6 +87,9 @@ enum SettlementToggleResult {
 
   /// 요청은 실패했지만 서버를 다시 받아 보니 눌렀던 결과대로 처리돼 있었다 (응답만 놓쳤다)
   appliedDespiteError,
+
+  /// 다른 요청과 겹쳐서 처리되지 않았다 (409 CONCURRENT_REQUEST): 서버 상태로 맞추거나 눌렀던 것을 되돌렸다
+  concurrent,
 
   /// 요청이 실패했고 서버를 다시 받아 보니 처리되지 않았다: 서버 상태로 맞췄다
   notApplied,
@@ -256,6 +263,10 @@ class SettlementNotifier extends StateNotifier<SettlementState> {
     } catch (e) {
       final status = _statusOf(e);
       state = state.copyWith(submitting: false);
+      if (ErrorMessages.isConcurrent(e)) {
+        _createUncertain = true;
+        return SettlementCreateResult.concurrent;
+      }
       switch (status) {
         case 409:
           await load();
@@ -275,10 +286,10 @@ class SettlementNotifier extends StateNotifier<SettlementState> {
     }
   }
 
-  /// 결제자가 탑승자 한 명의 납부 확인을 바꾼다 (PATCH 토글). 화면은 바로 바꿔 보이고(낙관적),
+  /// 결제자가 탑승자 한 명의 납부 확인을 지금 보이는 것의 반대로 바꾼다. 서버에는 바꿀 값을 보낸다. 화면은 바로 바꿔 보이고(낙관적),
   /// 끝나면 서버에서 다시 받아 맞춘다. 같은 사람의 요청이 진행 중이면 무시한다 ([SettlementToggleResult.ignored]).
   ///
-  /// 서버는 토글이라 시간 초과나 네트워크 오류로 실패해도 처리됐을 수 있다. 그래서 실패하면 되돌리기 전에
+  /// 시간 초과나 네트워크 오류로 실패해도 처리됐을 수 있다. 그래서 실패하면 되돌리기 전에
   /// 서버의 실제 상태를 먼저 받아 맞추고, 그것마저 실패했을 때만 눌렀던 것을 되돌린다.
   Future<SettlementToggleResult> togglePayment(int userId) async {
     final info = state.info;
@@ -300,16 +311,16 @@ class SettlementNotifier extends StateNotifier<SettlementState> {
             p,
       ]),
     );
-    var requestFailed = false;
+    Object? error;
     try {
-      await TaxiSettlementApi.togglePayment(info.id, userId);
-    } catch (_) {
-      requestFailed = true;
+      await TaxiSettlementApi.setPayment(info.id, userId, expectedPaid);
+    } catch (e) {
+      error = e;
     }
-    // 요청 중 잠금은 서버 상태를 받는 동안에도 유지한다 (그 사이 다시 누르면 토글이 뒤집힌다)
+    // 요청 중 잠금은 서버 상태를 받는 동안에도 유지한다 (그 사이 다시 누를 수 없다)
     final verified = await load(silent: true);
     state = state.copyWith(busyUserIds: {...state.busyUserIds}..remove(userId));
-    if (!requestFailed) return SettlementToggleResult.done;
+    if (error == null) return SettlementToggleResult.done;
     if (!verified) {
       final current = state.info;
       state = state.copyWith(
@@ -318,15 +329,20 @@ class SettlementNotifier extends StateNotifier<SettlementState> {
             if (p.userId == userId) before else p,
         ]),
       );
-      return SettlementToggleResult.revertedUnverified;
+      return ErrorMessages.isConcurrent(error)
+          ? SettlementToggleResult.concurrent
+          : SettlementToggleResult.revertedUnverified;
     }
     final now = state.info?.paymentOf(userId);
     if (now == null) {
       // 정산이 사라졌거나 권한이 바뀌었다: 화면이 그 상태를 보인다
       return SettlementToggleResult.ignored;
     }
-    return now.isPaid == expectedPaid
-        ? SettlementToggleResult.appliedDespiteError
+    if (now.isPaid == expectedPaid) {
+      return SettlementToggleResult.appliedDespiteError;
+    }
+    return ErrorMessages.isConcurrent(error)
+        ? SettlementToggleResult.concurrent
         : SettlementToggleResult.notApplied;
   }
 
@@ -356,6 +372,8 @@ class SettlementNotifier extends StateNotifier<SettlementState> {
       await load(silent: true);
       return state.info == null && state.phase == SettlementPhase.none
           ? SettlementDeleteResult.deleted
+          : ErrorMessages.isConcurrent(e)
+          ? SettlementDeleteResult.concurrent
           : SettlementDeleteResult.failed;
     }
   }

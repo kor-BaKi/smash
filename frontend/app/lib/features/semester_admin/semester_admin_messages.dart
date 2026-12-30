@@ -6,6 +6,9 @@ import 'semester_admin_models.dart';
 
 /// 학기 쓰기가 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum SemesterErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 400 INVALID_INPUT: 종강일이 시작일보다 앞이거나 오늘 이전이다, 이미 끝난 학기이다, 날짜 모양이 틀렸다
   invalid,
 
@@ -26,6 +29,7 @@ SemesterErrorKind semesterErrorKindOf(Object? error) {
   if (error is DioException && error.type != DioExceptionType.badResponse) {
     return SemesterErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return SemesterErrorKind.concurrent;
   final status = error is DioException ? error.response?.statusCode : null;
   final code = ErrorMessages.codeOf(error);
   if (code == 'OVERLAPPING_PERIOD' || status == 409) {
@@ -140,6 +144,7 @@ class SemesterAdminMessages {
       overlapping != null && today != null
           ? overlapsWith(overlapping, today)
           : overlapsGeneric,
+    SemesterErrorKind.concurrent => ErrorMessages.concurrent,
     SemesterErrorKind.notFound => notFound,
     SemesterErrorKind.failed =>
       op == SemesterOp.save ? saveFailed : deleteFailed,

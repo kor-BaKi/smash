@@ -187,6 +187,7 @@ class DuesAdminNotifier extends StateNotifier<DuesAdminState> {
               : const DuesWriteResult.failed(DuesErrorKind.failed);
         case DuesErrorKind.invalid:
           return DuesWriteResult.failed(fresh ? refused?.call() ?? kind : kind);
+        case DuesErrorKind.concurrent:
         case DuesErrorKind.started:
         case DuesErrorKind.payStarted:
         case DuesErrorKind.notActive:

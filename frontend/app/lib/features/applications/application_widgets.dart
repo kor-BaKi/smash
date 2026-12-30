@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/error/error_messages.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/tokens.dart';
 import '../activity_admin/activity_confirm_sheet.dart';
@@ -185,14 +186,18 @@ ActivityConfirmData closeFormConfirm({
 /// 지원 접수 열기와 닫기 결과 안내. 지원서 관리와 지원서 양식 관리가 같은 문구를 쓴다. 안내가 없으면 null
 ({String text, bool error})? formToggleMessage(
   FormToggleResult result,
-  bool open,
-) {
+  bool open, {
+  Object? error,
+}) {
   switch (result) {
     case FormToggleResult.done:
       return (text: open ? '지원을 다시 받아요.' : '접수를 멈췄어요.', error: false);
     case FormToggleResult.failedRechecked:
       return (
-        text: '바꾸지 못했어요. 서버의 접수 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.',
+        text: ErrorMessages.concurrentOr(
+          error,
+          '바꾸지 못했어요. 서버의 접수 상태를 다시 확인했어요. 잠시 후 다시 시도해 주세요.',
+        ),
         error: true,
       );
     case FormToggleResult.failedUnverified:

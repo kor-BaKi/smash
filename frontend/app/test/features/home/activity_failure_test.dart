@@ -93,7 +93,7 @@ void main() {
         _server(404, 'RESOURCE_NOT_FOUND'),
         ActivityAction.cancel,
       );
-      expect(cancel.message, '응답한 기록이 없어요. 화면을 새로 불러왔어요.');
+      expect(cancel.message, '활동을 찾을 수 없어요. 화면을 새로 불러왔어요.');
       expect(cancel.reload, isTrue);
       final other = ActivityFailure.from(
         _server(404, 'RESOURCE_NOT_FOUND'),

@@ -85,7 +85,8 @@ void main() {
       isTrue,
     );
     final delete = http.requests.firstWhere((r) => r.path == '/fcm/token');
-    expect(delete.queryParameters, {'token': 'fake-token'});
+    expect(delete.data, {'token': 'fake-token'});
+    expect(delete.uri.query, isEmpty, reason: '토큰은 주소에 넣지 않는다');
     expect(http.count('/auth/logout'), 1);
   });
 
@@ -157,7 +158,7 @@ void main() {
     final delete = http.requests.lastWhere(
       (r) => r.path == '/fcm/token' && r.method == 'DELETE',
     );
-    expect(delete.queryParameters, {'token': 'fake-token-1'});
+    expect(delete.data, {'token': 'fake-token-1'});
 
     // 다음 로그아웃에는 앞사람의 토큰을 쓰지 않는다
     n.state = AuthState(user: FakeAuthNotifier.fakeUser);
@@ -166,10 +167,20 @@ void main() {
     expect(
       http.requests
           .lastWhere((r) => r.path == '/fcm/token' && r.method == 'DELETE')
-          .queryParameters,
+          .data,
       {'token': 'fake-token-2'},
     );
   });
+
+  for (final (name, token) in [('null', null), ('빈 글자', '')]) {
+    test('토큰을 알 수 없으면($name) 지우기 요청을 보내지 않는다 (보내면 다른 기기의 알림까지 끊긴다)', () async {
+      final n = auth(token: () async => token);
+      await n.logout();
+      expect(http.count('/fcm/token'), 0);
+      expect(http.count('/auth/logout'), 1);
+      expect(n.state.isLoggedIn, isFalse);
+    });
+  }
 
   test('처리 중에 또 부르면 새로 요청하지 않고, 처리 중인지 상태로 알린다', () async {
     final token = Completer<String?>();

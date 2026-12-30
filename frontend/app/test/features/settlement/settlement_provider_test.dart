@@ -308,7 +308,7 @@ void main() {
   group('납부 확인 PATCH', () {
     SettlementNotifier loaded() => notifier;
 
-    test('경로는 정산 id와 탑승자 id이고, 본문이 없으며, 뒤에 GET으로 다시 받는다', () async {
+    test('경로는 정산 id와 탑승자 id이고, 본문은 바꿀 값이며, 뒤에 GET으로 다시 받는다', () async {
       final http = serve((o) async {
         if (o.method == 'PATCH') return ok(null);
         return ok(json());
@@ -321,7 +321,12 @@ void main() {
         'PATCH /settlements/7/payments/1',
         'GET /activities/1/transport-groups/3/settlement',
       ]);
-      expect(http.requests.first.data, isNull);
+      expect(http.requests.first.data, {'paid': true});
+
+      http.requests.clear();
+      await notifier.togglePayment(2); // 이미 확인된 사람은 되돌린다
+      expect(calls(http).first, 'PATCH /settlements/7/payments/2');
+      expect(http.requests.first.data, {'paid': false});
     });
 
     test('요청 중에는 화면이 바로 바뀌고(낙관적), 서버 응답이 오면 서버 값으로 맞춘다', () async {
@@ -395,7 +400,16 @@ void main() {
       expect(notifier.state.busyUserIds, {1, 2});
       gate.complete();
       await Future.wait([a, b]);
-      expect(http.requests.where((r) => r.method == 'PATCH'), hasLength(2));
+      expect(
+        {
+          for (final r in http.requests)
+            if (r.method == 'PATCH') r.path.split('/').last: r.data,
+        },
+        {
+          '1': {'paid': true},
+          '2': {'paid': false},
+        },
+      );
     });
 
     // 서버가 처리했는지 모르는 실패 (시간 초과, 연결 끊김, 서버 오류)
@@ -431,6 +445,7 @@ void main() {
             'PATCH /settlements/7/payments/1',
             'GET /activities/1/transport-groups/3/settlement',
           ]);
+          expect(http.requests.first.data, {'paid': true});
         },
       );
     }

@@ -432,6 +432,11 @@ void main() {
         http(409, 'OVERLAPPING_PERIOD'),
         '이미 있는 자유활동 기간과 겹쳐요.',
       ),
+      (
+        '409 CONCURRENT_REQUEST',
+        http(409, 'CONCURRENT_REQUEST'),
+        '다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.',
+      ),
       ('500', http(500, 'SERVER_ERROR'), '저장하지 못했어요. 잠시 후 다시 시도해 주세요.'),
     ]) {
       testWidgets('추가 $name: 시트 안 문구와 토스트가 함께 보이고 시트가 열려 있다', (tester) async {

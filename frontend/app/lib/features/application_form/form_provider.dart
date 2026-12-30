@@ -197,7 +197,7 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
     if (reloaded && after != null && verify(before, after)) {
       return FormWriteResult.doneAfterError;
     }
-    return reloaded
+    return reloaded || ErrorMessages.isConcurrent(error)
         ? FormWriteResult.failedRechecked
         : FormWriteResult.failedUnverified;
   }
@@ -313,7 +313,7 @@ class FormManagementNotifier extends StateNotifier<FormManagementState> {
     state = state.copyWith(lastError: error);
     if (_statusOf(error) == 400) return FormWriteResult.invalid;
     if (reloaded && state.form != null) return FormWriteResult.doneAfterError;
-    return reloaded
+    return reloaded || ErrorMessages.isConcurrent(error)
         ? FormWriteResult.failedRechecked
         : FormWriteResult.failedUnverified;
   }

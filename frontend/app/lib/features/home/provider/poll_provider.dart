@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/api/poll_api.dart';
+import '../../../core/error/error_messages.dart';
 import '../model/poll_model.dart';
 
 class PollState {
@@ -45,6 +46,10 @@ class PollState {
     this.createErrorCode,
     this.detailNotFound = false,
   });
+
+  /// 실패를 알리는 글: 다른 요청과 겹친 것이면 그 안내, 아니면 화면의 문구 [other]
+  String failureText(String other) =>
+      errorMessage == ErrorMessages.concurrent ? errorMessage! : other;
 
   PollState copyWith({
     List<PollInfo>? polls,
@@ -98,11 +103,17 @@ enum PollChangeResult {
   /// 내 투표를 지우지 못했다: 아무것도 바뀌지 않았고 내 기존 투표가 그대로이다
   deleteFailed,
 
+  /// 지우기가 다른 요청과 겹쳐 거절됐다 (409 CONCURRENT_REQUEST): 서버에서 다시 받아 맞췄다
+  deleteConcurrent,
+
   /// 지우기를 서버가 마감, 종료로 거절했다: 내 기존 투표가 그대로이다 (화면은 마감 상태로 바꿔 보인다)
   closed,
 
   /// 지우기는 됐는데 새 투표가 실패했다: 서버에는 내 투표가 없다 (앱은 그 상태로 바꿔 보인다)
   voteFailed,
+
+  /// 지우기는 됐는데 새 투표가 다른 요청과 겹쳐 거절됐다: 서버에는 내 투표가 없다
+  voteConcurrent,
 
   /// 지우기는 됐는데 새 투표를 서버가 마감, 종료로 거절했다 (그 사이에 마감됐다): 서버에는 내 투표가 없다
   voteFailedClosed,
@@ -205,7 +216,10 @@ class PollNotifier extends StateNotifier<PollState> {
         isSubmitting: false,
       );
     } catch (e) {
-      state = state.copyWith(isSubmitting: false, errorMessage: '투표에 실패했습니다.');
+      state = state.copyWith(
+        isSubmitting: false,
+        errorMessage: ErrorMessages.concurrentOr(e, '투표에 실패했습니다.'),
+      );
     }
   }
 
@@ -241,9 +255,11 @@ class PollNotifier extends StateNotifier<PollState> {
     try {
       afterDelete = PollInfo.fromJson(await PollApi.cancelVote(pollId));
     } catch (e) {
+      final concurrent = ErrorMessages.isConcurrent(e);
       final closed = serverErrorCodeOf(e) == 'POLL_CLOSED';
-      if (closed) await _refreshQuietly(pollId);
+      if (closed || concurrent) await _refreshQuietly(pollId);
       state = state.copyWith(isSubmitting: false, errorMessage: null);
+      if (concurrent) return PollChangeResult.deleteConcurrent;
       return closed ? PollChangeResult.closed : PollChangeResult.deleteFailed;
     }
     try {
@@ -256,6 +272,7 @@ class PollNotifier extends StateNotifier<PollState> {
       _apply(afterDelete);
       await _refreshQuietly(pollId);
       state = state.copyWith(isSubmitting: false, errorMessage: null);
+      if (ErrorMessages.isConcurrent(e)) return PollChangeResult.voteConcurrent;
       return serverErrorCodeOf(e) == 'POLL_CLOSED'
           ? PollChangeResult.voteFailedClosed
           : PollChangeResult.voteFailed;
@@ -293,7 +310,7 @@ class PollNotifier extends StateNotifier<PollState> {
     } catch (e) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: '투표 생성에 실패했습니다.',
+        errorMessage: ErrorMessages.concurrentOr(e, '투표 생성에 실패했습니다.'),
         createErrorCode: serverErrorCodeOf(e),
       );
       return false;
@@ -317,7 +334,7 @@ class PollNotifier extends StateNotifier<PollState> {
     } catch (e) {
       state = state.copyWith(
         isSubmitting: false,
-        errorMessage: '투표 취소에 실패했습니다.',
+        errorMessage: ErrorMessages.concurrentOr(e, '투표 취소에 실패했습니다.'),
       );
     }
   }
@@ -333,7 +350,9 @@ class PollNotifier extends StateNotifier<PollState> {
         await loadDetail(pollId);
       }
     } catch (e) {
-      state = state.copyWith(errorMessage: '투표 종료에 실패했습니다.');
+      state = state.copyWith(
+        errorMessage: ErrorMessages.concurrentOr(e, '투표 종료에 실패했습니다.'),
+      );
     }
   }
 }

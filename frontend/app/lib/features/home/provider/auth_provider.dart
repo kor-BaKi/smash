@@ -138,6 +138,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   // FCM 토큰 갱신 감시 구독 (로그인 상태에서 한 번만 등록)
   StreamSubscription<String>? _tokenRefreshSub;
 
+  /// 마지막 비밀번호 변경이 다른 요청과 겹쳐서 실패했는가 (오류를 통째로 두면 비밀번호가 든 요청이 메모리에 남는다)
+  bool passwordOverlapped = false;
+
   // 비밀번호 변경
   Future<bool> changePassword({
     required String currentPassword,
@@ -150,6 +153,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       return true;
     } catch (e) {
+      passwordOverlapped = ErrorMessages.isConcurrent(e);
       return false;
     }
   }
@@ -254,6 +258,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         _ => AuthMessages.signupRejected,
       };
     }
+    if (ErrorMessages.isConcurrent(e)) return ErrorMessages.concurrent;
     final status = response.statusCode ?? 0;
     if (status == 429) return AuthMessages.signupTooMany;
     if (status >= 500) return AuthMessages.signupServer;
@@ -301,6 +306,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         _ => AuthMessages.loginUnknown,
       };
     }
+    if (ErrorMessages.isConcurrent(e)) return ErrorMessages.concurrent;
     final status = response.statusCode ?? 0;
     if (status == 429) return AuthMessages.loginTooMany;
     if (status >= 500) return AuthMessages.loginServer;
@@ -333,7 +339,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
         // 등록할 때 쓴 토큰을 알면 그것을 지운다 (알림 서비스가 응답하지 않아도 서버에 토큰이 남지 않는다)
         final token =
             _registeredPushToken ?? await _limitOnAndroid(_pushToken());
-        await FcmApi.deleteToken(token);
+        // 토큰을 모르면 보내지 않는다: 토큰 없이 보내면 이 계정의 다른 기기 알림까지 끊긴다
+        if (token != null && token.isNotEmpty) await FcmApi.deleteToken(token);
       } catch (_) {}
       await AuthApi.logout();
     } finally {

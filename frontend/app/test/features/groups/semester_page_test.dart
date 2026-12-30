@@ -912,6 +912,28 @@ void main() {
       expect(find.text('6명 배정 확정하기'), findsOneWidget);
     });
 
+    testWidgets('확정이 다른 요청과 겹치면 정한 것이 남고, 미리보기를 다시 만들라고 하지 않는다', (
+      tester,
+    ) async {
+      await open(tester);
+      await makePreview(tester);
+      await pick(tester, '수 1-3시');
+      remote.confirmError = http(409, 'CONCURRENT_REQUEST');
+      await confirmAll(tester, '6명 배정 확정하기');
+      expect(toast('다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+      final notice = find.widgetWithText(
+        SmashInlineNotice,
+        '다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.',
+      );
+      expect(notice, findsOneWidget);
+      expect(
+        find.descendant(of: notice, matching: find.text('미리보기 다시 만들기')),
+        findsNothing,
+      );
+      expect(find.text('직접 정한 부원 1명'), findsOneWidget);
+      expect(find.text('6명 배정 확정하기'), findsOneWidget);
+    });
+
     testWidgets('PATCH가 일부 실패하면 완료 화면에 알리고 실패한 부원은 목록에 남으며 토스트도 보인다', (
       tester,
     ) async {

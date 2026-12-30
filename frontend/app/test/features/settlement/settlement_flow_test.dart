@@ -214,7 +214,7 @@ void main() {
     expect(find.byType(HomeTabView), findsOneWidget);
   });
 
-  testWidgets('결제자: 확인했어요 → PATCH 다음 GET으로 서버 값에 맞추고, 정산 삭제 → DELETE', (
+  testWidgets('결제자: 확인했어요와 되돌리기 → PATCH로 값을 보내고 GET으로 맞추고, 정산 삭제 → DELETE', (
     tester,
   ) async {
     stored = settlement(
@@ -226,11 +226,14 @@ void main() {
     );
     await start(tester, (o) async {
       if (o.method == 'PATCH') {
+        // 서버는 뒤집지 않고 보낸 값으로 바꾼다. 값이 없으면 400이다
+        final paid = (o.data as Map)['paid'];
+        if (paid is! bool) return err(400, 'INVALID_INPUT');
         (stored!['payments'] as List).firstWhere(
             (p) => (p as Map)['userId'] == 5,
           )
-          ..['isPaid'] = true
-          ..['paidAt'] = '2026-12-09T14:30';
+          ..['isPaid'] = paid
+          ..['paidAt'] = paid ? '2026-12-09T14:30' : null;
         return ok(null);
       }
       if (o.method == 'DELETE') {
@@ -247,8 +250,17 @@ void main() {
     await tester.tap(find.widgetWithText(SmashButton, '확인했어요').first);
     await tester.pumpAndSettle();
     expect(calls(), ['PATCH /settlements/7/payments/5', 'GET $settlementPath']);
+    expect(http.requests.first.data, {'paid': true});
     expect(find.text('2명 중 1명 확인'), findsOneWidget);
     expect(find.text('확인했어요 · 12월 9일 14:30'), findsOneWidget);
+
+    // 되돌리면 false를 보낸다
+    http.requests.clear();
+    await tester.tap(button('되돌리기'));
+    await tester.pumpAndSettle();
+    expect(calls(), ['PATCH /settlements/7/payments/5', 'GET $settlementPath']);
+    expect(http.requests.first.data, {'paid': false});
+    expect(find.text('2명 중 0명 확인'), findsOneWidget);
 
     http.requests.clear();
     await tester.ensureVisible(button('정산 삭제'));
@@ -272,11 +284,14 @@ void main() {
     );
     await start(tester, (o) async {
       if (o.method == 'PATCH') {
+        // 서버는 뒤집지 않고 보낸 값으로 바꾼다. 값이 없으면 400이다
+        final paid = (o.data as Map)['paid'];
+        if (paid is! bool) return err(400, 'INVALID_INPUT');
         (stored!['payments'] as List).firstWhere(
             (p) => (p as Map)['userId'] == 5,
           )
-          ..['isPaid'] = true
-          ..['paidAt'] = '2026-12-09T14:30';
+          ..['isPaid'] = paid
+          ..['paidAt'] = paid ? '2026-12-09T14:30' : null;
         throw DioException(
           requestOptions: o,
           type: DioExceptionType.receiveTimeout,
@@ -288,6 +303,7 @@ void main() {
     await tester.tap(find.widgetWithText(SmashButton, '확인했어요').first);
     await tester.pumpAndSettle();
     expect(calls(), ['PATCH /settlements/7/payments/5', 'GET $settlementPath']);
+    expect(http.requests.first.data, {'paid': true});
     expect(find.text('2명 중 1명 확인'), findsOneWidget);
     expect(find.text('서버 상태를 다시 확인했어요. 확인 상태가 바뀌었어요.'), findsOneWidget);
   });
@@ -351,6 +367,24 @@ void main() {
     expect(posts, 1);
     expect(find.text('이미 정산이 등록됐어요. 등록된 정산을 보여 드려요.'), findsOneWidget);
     expect(find.text('김하늘님께 3,000원을 보내 주세요'), findsOneWidget);
+  });
+
+  testWidgets('등록이 다른 요청과 겹치면(409 CONCURRENT_REQUEST) 알리고 입력은 그대로 남는다', (
+    tester,
+  ) async {
+    await start(tester, (o) async {
+      if (o.method == 'POST') return err(409, 'CONCURRENT_REQUEST');
+      return err(404, 'RESOURCE_NOT_FOUND');
+    });
+    await fillAndRegister(tester);
+    expect(find.text('다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'), findsOneWidget);
+    expect(find.textContaining('이미 정산이'), findsNothing);
+    expect([
+      for (final e in tester.widgetList<EditableText>(
+        find.byType(EditableText),
+      ))
+        e.controller.text,
+    ], everyElement(isNotEmpty));
   });
 
   testWidgets('네트워크 실패 뒤 다시 등록하면 먼저 GET으로 확인하고, 이미 등록돼 있으면 POST하지 않는다', (

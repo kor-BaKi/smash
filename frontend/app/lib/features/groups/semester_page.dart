@@ -466,8 +466,9 @@ class _SemesterPageState extends ConsumerState<SemesterPage> {
       child: SmashInlineNotice(
         message: GroupMessages.forConfirm(kind),
         tone: SmashNoticeTone.danger,
-        actionLabel: '미리보기 다시 만들기',
-        onAction: _loadPreview,
+        // 겹친 것은 같은 배정을 그대로 다시 확정하면 된다. 다시 만들면 바꿔 둔 조가 사라진다
+        actionLabel: kind == GroupErrorKind.concurrent ? null : '미리보기 다시 만들기',
+        onAction: kind == GroupErrorKind.concurrent ? null : _loadPreview,
       ),
     );
   }

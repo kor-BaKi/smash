@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/error/error_messages.dart';
 import '../../core/design/components/components.dart';
 import '../../core/design/spacing.dart';
 import '../settlement/settlement_toss.dart';
@@ -88,6 +89,7 @@ class _HomeDuesSectionState extends ConsumerState<HomeDuesSection> {
           MyDuesConfirmResult.done ||
           MyDuesConfirmResult.notTarget ||
           MyDuesConfirmResult.busy => null,
+          MyDuesConfirmResult.concurrent => ErrorMessages.concurrent,
           MyDuesConfirmResult.failed => DuesMemberMessages.confirmFailed,
           MyDuesConfirmResult.unknown => DuesMemberMessages.confirmUnknown,
         };

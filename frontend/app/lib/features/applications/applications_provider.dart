@@ -4,6 +4,7 @@ import 'package:flutter_file_saver/flutter_file_saver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/application_api.dart';
+import '../../core/error/error_messages.dart';
 import 'application_models.dart';
 import '../activity_admin/activity_day_provider.dart' show serverDayFromHeader;
 import 'form_accept_status.dart';
@@ -269,7 +270,7 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
         previewAccept: preview.willAccept,
       );
     }
-    if (!reloaded) {
+    if (!reloaded && !ErrorMessages.isConcurrent(error)) {
       // 처리됐는지 모른다: 서버 목록을 받을 때까지 다시 실행하지 못한다
       state = state.copyWith(acceptingAll: false, needsRecheck: true);
       return AcceptAllOutcome(AcceptAllKind.failedUnverified, error: error);
@@ -319,6 +320,9 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
       return failed ? FormToggleResult.failedRechecked : FormToggleResult.done;
     }
     state = state.copyWith(toggling: false);
+    if (failed && ErrorMessages.isConcurrent(lastFormError)) {
+      return FormToggleResult.failedRechecked;
+    }
     return failed ? FormToggleResult.failedUnverified : FormToggleResult.done;
   }
 

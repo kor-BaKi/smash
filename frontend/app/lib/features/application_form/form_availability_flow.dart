@@ -65,7 +65,7 @@ class FormAvailabilityFlow {
   bool get _hasPeriod => ops.start != null || ops.end != null;
 
   void _toastToggle(FormToggleResult r, bool open) {
-    final message = formToggleMessage(r, open);
+    final message = formToggleMessage(r, open, error: ops.lastError);
     if (message != null) toast(message.text, error: message.error);
   }
 

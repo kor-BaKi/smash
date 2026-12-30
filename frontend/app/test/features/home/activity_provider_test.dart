@@ -66,7 +66,11 @@ void main() {
           'success': true,
           'data': round == 1
               ? [
-                  {'targetActivityId': 7, 'date': '2026-11-19', 'status': 'PAST_ABSENT'},
+                  {
+                    'targetActivityId': 7,
+                    'date': '2026-11-19',
+                    'status': 'PAST_ABSENT',
+                  },
                 ]
               : [],
         });
@@ -77,7 +81,11 @@ void main() {
       final second = notifier.loadCarryoverCandidates(1);
       await Future<void>.delayed(Duration.zero);
       expect(notifier.state.isLoadingCandidates, isTrue);
-      expect(notifier.state.carryoverCandidates, isEmpty, reason: '이전 후보는 비워졌다');
+      expect(
+        notifier.state.carryoverCandidates,
+        isEmpty,
+        reason: '이전 후보는 비워졌다',
+      );
       expect(notifier.state.candidatesFailed, isFalse);
       gate.complete();
       await second;
@@ -87,9 +95,11 @@ void main() {
 
     test('불러오기가 실패하면 candidatesFailed가 켜지고 다시 불러오면 꺼진다', () async {
       var fail = true;
-      serve((o) async => fail
-          ? _error(500, 'SERVER_ERROR')
-          : jsonResponse(200, {'success': true, 'data': []}));
+      serve(
+        (o) async => fail
+            ? _error(500, 'SERVER_ERROR')
+            : jsonResponse(200, {'success': true, 'data': []}),
+      );
       await notifier.loadCarryoverCandidates(1);
       expect(notifier.state.candidatesFailed, isTrue);
       expect(notifier.state.isLoadingCandidates, isFalse);
@@ -461,7 +471,7 @@ void main() {
             : _list([_activity(1)]),
       );
       final failure = await notifier.cancelParticipation(1);
-      expect(failure?.message, '응답한 기록이 없어요. 화면을 새로 불러왔어요.');
+      expect(failure?.message, '활동을 찾을 수 없어요. 화면을 새로 불러왔어요.');
       expect(notifier.state.activities.single.myParticipation, isNull);
     });
   });

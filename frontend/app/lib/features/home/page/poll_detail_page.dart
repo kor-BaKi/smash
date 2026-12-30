@@ -5,6 +5,7 @@ import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/error/error_messages.dart';
 import '../model/poll_model.dart';
 import '../../push/push_state.dart';
 import '../provider/auth_provider.dart';
@@ -86,6 +87,9 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
   /// 내 투표를 지우지 못했다는 안내 (다시 고르는 상태 안에 보인다)
   late bool _deleteFailed = widget.preset?.deleteFailedNotice ?? false;
 
+  /// 바꾸지 못한 이유가 다른 요청과 겹친 것인가 (위의 안내와 아래 안내의 글이 달라진다)
+  bool _concurrent = false;
+
   /// 바꾸다 투표가 없는 상태가 되었다는 안내: null이면 없음, true이면 마감 때문, false이면 실패 때문
   late bool? _lostVote = widget.preset?.lostVoteNotice;
 
@@ -113,12 +117,13 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
     });
     await ref.read(pollProvider.notifier).vote(poll.id, optionId);
     if (!mounted) return;
-    final failed = ref.read(pollProvider).errorMessage != null;
+    final after = ref.read(pollProvider);
+    final failed = after.errorMessage != null;
     setState(() => _pendingOptionId = null);
     if (failed) {
       showSmashSnackBar(
         context,
-        '투표를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        after.failureText('투표를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         tone: SmashSnackTone.error,
       );
     }
@@ -167,10 +172,12 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
         });
         showSmashSnackBar(context, '투표를 바꿨어요.', tone: SmashSnackTone.success);
       case PollChangeResult.deleteFailed:
+      case PollChangeResult.deleteConcurrent:
         // 아무것도 바뀌지 않았다: 내 투표는 그대로이고 다시 고르는 상태에 남는다
         setState(() {
           _changing = false;
           _deleteFailed = true;
+          _concurrent = result == PollChangeResult.deleteConcurrent;
         });
       case PollChangeResult.closed:
         setState(() {
@@ -184,6 +191,7 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           tone: SmashSnackTone.error,
         );
       case PollChangeResult.voteFailed:
+      case PollChangeResult.voteConcurrent:
       case PollChangeResult.voteFailedClosed:
         // 서버에는 내 투표가 없다: 서버에서 받은 투표하지 않은 상태를 보이고 안내한다
         setState(() {
@@ -191,6 +199,7 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
           _revoting = false;
           _choice = null;
           _lostVote = result == PollChangeResult.voteFailedClosed;
+          _concurrent = result == PollChangeResult.voteConcurrent;
         });
     }
   }
@@ -206,10 +215,11 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
     if (!confirmed || !mounted) return;
     await ref.read(pollProvider.notifier).close(widget.pollId);
     if (!mounted) return;
-    if (ref.read(pollProvider).errorMessage != null) {
+    final after = ref.read(pollProvider);
+    if (after.errorMessage != null) {
       showSmashSnackBar(
         context,
-        '투표를 종료하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        after.failureText('투표를 종료하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         tone: SmashSnackTone.error,
       );
     }
@@ -326,7 +336,9 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
         ] else if (_lostVote != null && !hasVoted) ...[
           SmashInlineNotice(
             tone: SmashNoticeTone.danger,
-            message: '투표를 바꾸지 못했어요. 지금은 투표하지 않은 상태예요. 다시 투표해 주세요.',
+            message: _concurrent
+                ? '다른 요청과 겹쳐서 투표를 바꾸지 못했어요. 지금은 투표하지 않은 상태예요. 잠시 후 다시 투표해 주세요.'
+                : '투표를 바꾸지 못했어요. 지금은 투표하지 않은 상태예요. 다시 투표해 주세요.',
           ),
           const SizedBox(height: SmashSpacing.md),
         ],
@@ -410,9 +422,11 @@ class _PollDetailPageState extends ConsumerState<PollDetailPage> {
         if (revoting) ...[
           if (_deleteFailed) ...[
             const SizedBox(height: SmashSpacing.sm),
-            const SmashInlineNotice(
+            SmashInlineNotice(
               tone: SmashNoticeTone.danger,
-              message: '투표를 바꾸지 못했어요. 내 투표는 그대로예요. 잠시 후 다시 시도해 주세요.',
+              message: _concurrent
+                  ? ErrorMessages.concurrent
+                  : '투표를 바꾸지 못했어요. 내 투표는 그대로예요. 잠시 후 다시 시도해 주세요.',
             ),
           ],
           const SizedBox(height: SmashSpacing.sm + SmashSpacing.xs),

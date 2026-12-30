@@ -149,6 +149,12 @@ class _RegisterSheetState extends State<_RegisterSheet> {
       case WaitingRegisterKind.doneAfterError:
         Navigator.of(context).pop(true); // 확인 없이 닫는다
         return;
+      case WaitingRegisterKind.concurrent:
+        setState(() {
+          _submitting = false;
+          _formError =
+              '등록하지 못했어요. ${ErrorMessages.concurrent} 입력한 내용은 그대로 두었어요.';
+        });
       case WaitingRegisterKind.alreadyRegistered:
         setState(() {
           _submitting = false;

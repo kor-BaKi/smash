@@ -38,7 +38,7 @@ enum AssignSaveResult {
   /// 정산이 있는 호차가 있어서 서버가 거절했다 (409). 배정은 그대로 남는다
   conflict,
 
-  /// 서버가 값을 거절했다 (400, 404 등). [AssignState.lastMessage]에 서버 문구가 있다
+  /// 서버가 값을 거절했다 (400, 404, 다른 요청과 겹친 409 등). [AssignState.lastMessage]에 서버 문구가 있다
   rejected,
 
   /// 저장하지 못했고 서버를 다시 받아 보니 서버의 배정은 그대로이다. 배정은 화면에 남는다
@@ -540,7 +540,8 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
       return AssignSaveResult.saved;
     } catch (e) {
       final status = _statusOf(e);
-      if (status == 409) {
+      final concurrent = ErrorMessages.isConcurrent(e);
+      if (status == 409 && !concurrent) {
         state = state.copyWith(
           saving: false,
           conflict: true,
@@ -548,8 +549,8 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
         );
         return AssignSaveResult.conflict;
       }
-      if (status == 400 || status == 404) {
-        // 부원이나 활동이 바뀌었을 수 있다: 후보를 다시 받아 맞춘다 (화면의 배정은 지우지 않는다)
+      if (concurrent || status == 400 || status == 404) {
+        // 부원이나 활동이 바뀌었거나 다른 임원이 함께 저장했을 수 있다: 후보를 다시 받아 맞춘다 (화면의 배정은 지우지 않는다)
         state = state.copyWith(saving: false, lastMessage: _messageOf(e));
         await refresh();
         return AssignSaveResult.rejected;
@@ -612,7 +613,7 @@ class TransportAssignNotifier extends StateNotifier<AssignState> {
       );
       return AssignResetResult.done;
     } catch (e) {
-      if (_statusOf(e) == 409) {
+      if (_statusOf(e) == 409 && !ErrorMessages.isConcurrent(e)) {
         state = state.copyWith(
           resetting: false,
           conflict: true,

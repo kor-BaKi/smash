@@ -73,7 +73,8 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
     });
     await job();
     if (!mounted) return;
-    final failed = ref.read(pollProvider).errorMessage != null;
+    final after = ref.read(pollProvider);
+    final failed = after.errorMessage != null;
     setState(() {
       _busyPollId = null;
       _pendingOptionId = null;
@@ -81,7 +82,7 @@ class _HomePollSectionState extends ConsumerState<HomePollSection> {
     if (failed) {
       showSmashSnackBar(
         context,
-        '투표를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        after.failureText('투표를 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'),
         tone: SmashSnackTone.error,
       );
     }

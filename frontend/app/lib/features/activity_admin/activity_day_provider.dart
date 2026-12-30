@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/error/error_messages.dart';
 import '../../core/api/activity_admin_api.dart';
 import '../../core/api/api_client.dart';
 import '../home/model/activity_admin_model.dart';
@@ -238,6 +239,10 @@ class ActivityDayNotifier extends StateNotifier<ActivityDayState> {
     state = state.copyWith(busyIds: {...state.busyIds}..remove(id));
     if (!requestFailed) return DayActionResult.done;
     final status = _statusOf(error!);
+    if (ErrorMessages.isConcurrent(error)) {
+      state = state.copyWith(lastMessage: ErrorMessages.concurrent);
+      return DayActionResult.failed;
+    }
     if (!reloaded) return DayActionResult.unverified;
     final now = state.activityById(id);
     if (now != null && matches(now)) return DayActionResult.doneAfterError;

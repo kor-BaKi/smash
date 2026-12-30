@@ -8,6 +8,9 @@ import 'dues_admin_models.dart';
 
 /// 회비 관리의 쓰기가 실패한 종류 (서버 오류 코드와 연결 상태로 가른다. 서버 문구는 쓰지 않는다)
 enum DuesErrorKind {
+  /// 409 CONCURRENT_REQUEST: 다른 요청과 겹쳤다. 아무것도 바뀌지 않았고 다시 보내면 된다
+  concurrent,
+
   /// 400 INVALID_INPUT: 기간, 기한, 금액, 학기 규칙에 맞지 않는다
   invalid,
 
@@ -41,6 +44,7 @@ DuesErrorKind duesErrorKindOf(Object? error) {
   if (error.type != DioExceptionType.badResponse) {
     return DuesErrorKind.unknownOutcome;
   }
+  if (ErrorMessages.isConcurrent(error)) return DuesErrorKind.concurrent;
   final status = error.response?.statusCode;
   final code = ErrorMessages.codeOf(error);
   if (code == 'MEMBER_NOT_ACTIVE') return DuesErrorKind.notActive;
@@ -233,6 +237,7 @@ class DuesAdminMessages {
 
   // ---------------------------------------------------------- 오류
   static String forError(DuesErrorKind kind, DuesOp op) => switch (kind) {
+    DuesErrorKind.concurrent => ErrorMessages.concurrent,
     DuesErrorKind.overlap => '다른 회차와 기간이 겹쳐요. 날짜를 바꿔 주세요.',
     DuesErrorKind.notFound => '없어진 회차예요. 목록에서 다시 확인해 주세요.',
     DuesErrorKind.payStarted => '납부가 이미 시작해서 납부 시작일을 바꿀 수 없어요. 최신 내용으로 바꿨어요.',
@@ -298,6 +303,8 @@ class DuesAdminMessages {
   static const keep = '그대로 두기';
 
   static String payError(DuesErrorKind kind, String name) => switch (kind) {
+    DuesErrorKind.concurrent =>
+      '$name 부원을 원래대로 돌렸어요. ${ErrorMessages.concurrent}',
     DuesErrorKind.notActive => '$name 부원은 활동 중이 아니에요. 목록을 다시 받았어요.',
     DuesErrorKind.notFound => '$name 부원은 회비 대상이 아니에요. 목록을 다시 받았어요.',
     DuesErrorKind.unknownOutcome =>
@@ -318,6 +325,7 @@ class DuesAdminMessages {
   static const remindNotStarted = '납부가 시작된 뒤에 미납 알림을 보낼 수 있어요.';
   static const remindSentToday = '오늘은 이미 알림을 보냈어요. 내일 다시 보낼 수 있어요.';
   static String remindError(DuesErrorKind kind) => switch (kind) {
+    DuesErrorKind.concurrent => ErrorMessages.concurrent,
     DuesErrorKind.alreadySent => remindSentToday,
     DuesErrorKind.invalid => remindNotStarted,
     DuesErrorKind.notFound => '회차나 조가 없어졌어요. 목록을 다시 받았어요.',
@@ -358,6 +366,7 @@ class DuesAdminMessages {
   static const accountBack = '다시 고치기';
   static const accountSaved = '조 계좌를 저장했어요.';
   static String accountError(DuesErrorKind kind) => switch (kind) {
+    DuesErrorKind.concurrent => ErrorMessages.concurrent,
     DuesErrorKind.notFound => '없어진 조예요. 목록을 다시 확인해 주세요.',
     DuesErrorKind.invalid => '은행, 계좌번호, 예금주를 다시 확인해 주세요.',
     DuesErrorKind.unknownOutcome => '저장됐는지 확인하지 못했어요. 목록을 먼저 확인해 주세요.',

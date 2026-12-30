@@ -386,9 +386,9 @@ class _PollCreatePageState extends ConsumerState<PollCreatePage> {
             if (serverError != null &&
                 !(state.createErrorCode == pollInvalidCloseTimeCode &&
                     _closeRejectedShown)) ...[
-              const SmashInlineNotice(
+              SmashInlineNotice(
                 tone: SmashNoticeTone.danger,
-                message: '투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.',
+                message: state.failureText('투표를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'),
               ),
               const SizedBox(height: SmashSpacing.md),
             ],

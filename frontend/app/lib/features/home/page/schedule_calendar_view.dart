@@ -196,6 +196,7 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
       askLeaveOnOpen: preset?.askLeaveOnOpen ?? false,
       onSubmit: (title, memo) =>
           ref.read(calendarEventsProvider.notifier).create(title, day, memo),
+      lastError: () => ref.read(calendarEventsProvider.notifier).lastError,
     );
   }
 
@@ -208,11 +209,15 @@ class _ScheduleCalendarViewState extends ConsumerState<ScheduleCalendarView>
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    final ok = await ref.read(calendarEventsProvider.notifier).delete(event);
+    final events = ref.read(calendarEventsProvider.notifier);
+    final ok = await events.delete(event);
     if (!ok && mounted) {
       showSmashSnackBar(
         context,
-        '행사를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        ErrorMessages.concurrentOr(
+          events.lastError,
+          '행사를 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        ),
         tone: SmashSnackTone.error,
       );
     }
