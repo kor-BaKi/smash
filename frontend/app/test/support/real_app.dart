@@ -32,6 +32,7 @@ class RealApp {
     bool loggedIn = true,
     Size size = const Size(390, 844),
     double textScale = 1,
+    Map<String, Object?>? initialPush,
   }) async {
     FlutterSecureStorage.setMockInitialValues({});
     final before = ApiClient.instance.httpClientAdapter;
@@ -50,7 +51,7 @@ class RealApp {
       return jsonResponse(200, {'success': true, 'data': data});
     });
     ApiClient.instance.httpClientAdapter = http;
-    final push = FakePushSource();
+    final push = FakePushSource(initial: initialPush);
     addTearDown(() {
       ApiClient.instance.httpClientAdapter = before;
       return push.close();

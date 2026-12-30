@@ -18,7 +18,8 @@ class PushNotice {
 
 final pushNoticeProvider = StateProvider<PushNotice?>((ref) => null);
 
-/// 앱을 보는 중에 온 알림 하나 (Android. iPhone은 시스템이 직접 보여 준다)
+/// 화면 위에 보이는 알림 하나: 앱을 보는 중에 온 알림(Android. iPhone은 시스템이 직접 보여 준다)이나,
+/// 시스템 알림을 눌렀을 때 이동할지 묻는 글(둘 다)
 class PushBanner {
   const PushBanner({
     required this.title,

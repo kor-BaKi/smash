@@ -300,6 +300,111 @@ void main() {
     });
   });
 
+  // 시스템 알림(잠금 화면, 알림 목록, iPhone에서 앱을 보는 중에 뜬 배너)을 눌렀을 때
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    group('시스템 알림을 누르면 (${platform.name})', () {
+      final titleField = find.byType(EditableText).first;
+
+      /// 테스트가 끝날 때 플랫폼이 남아 있으면 안 되어서 본문 안에서 되돌린다
+      void check(String name, Future<void> Function(WidgetTester) run) =>
+          testWidgets(name, (tester) async {
+            debugDefaultTargetPlatformOverride = platform;
+            try {
+              await run(tester);
+            } finally {
+              debugDefaultTargetPlatformOverride = null;
+            }
+          });
+
+      Future<void> tapSystem(WidgetTester tester, RealApp app) async {
+        app.push.tapOpened(FakePushSource.poll(1));
+        await tester.pumpAndSettle();
+      }
+
+      Future<RealApp> createPage(WidgetTester tester) async {
+        final app = await RealApp.start(tester, user: galleryAdminWithGroup);
+        await tester.tap(find.bySemanticsLabel('투표 전체 보기'));
+        await tester.pumpAndSettle();
+        await tester.tap(button('투표 만들기'));
+        await tester.pumpAndSettle();
+        return app;
+      }
+
+      check('작성 중이면 먼저 묻고, "그대로 있기"면 입력이 남는다', (tester) async {
+        final app = await createPage(tester);
+        await tester.enterText(titleField, 'MT 날짜');
+        await tapSystem(tester, app);
+        expect(find.text('이동할까요?'), findsOneWidget);
+        expect(find.byType(PollDetailPage), findsNothing);
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pumpAndSettle();
+        expect(find.text('이동할까요?'), findsOneWidget, reason: '답할 때까지 둔다');
+        await tester.tap(button('그대로 있기'));
+        await tester.pumpAndSettle();
+        expect(card, findsNothing);
+        expect(find.text('MT 날짜'), findsOneWidget);
+        expect(find.byType(PollDetailPage), findsNothing);
+      });
+
+      check('작성 중에 "이동하기"를 고르면 작성 화면을 닫고 이동한다', (tester) async {
+        final app = await createPage(tester);
+        await tester.enterText(titleField, 'MT 날짜');
+        await tapSystem(tester, app);
+        await tester.tap(button('이동하기'));
+        await tester.pumpAndSettle();
+        expect(card, findsNothing);
+        expect(find.byType(PollDetailPage), findsOneWidget);
+        expect(find.byType(PollCreatePage), findsNothing);
+      });
+
+      check('시트가 열려 있으면 묻는다', (tester) async {
+        final app = await RealApp.start(tester, size: const Size(390, 1600));
+        await goTab(tester, '내 정보');
+        await tester.tap(find.text('비밀번호 변경'));
+        await tester.pumpAndSettle();
+        await tapSystem(tester, app);
+        expect(find.text('이동할까요?'), findsOneWidget);
+        await tester.tap(button('그대로 있기'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SmashSheetFrame), findsOneWidget);
+      });
+
+      check('작성 중이 아니면 묻지 않고 바로 간다 (쌓인 화면이 있어도)', (tester) async {
+        final app = await createPage(tester);
+        await tapSystem(tester, app);
+        expect(card, findsNothing);
+        expect(find.byType(PollDetailPage), findsOneWidget);
+      });
+
+      check('갈 곳을 모르는 알림은 작성 중에 눌러도 묻지 않는다', (tester) async {
+        final app = await createPage(tester);
+        await tester.enterText(titleField, 'MT 날짜');
+        app.push.tapOpened({'type': 'NEW'});
+        await tester.pumpAndSettle();
+        expect(card, findsNothing);
+        expect(find.text('MT 날짜'), findsOneWidget);
+      });
+
+      check('꺼져 있다가 알림으로 켜지면 묻지 않고 바로 간다', (tester) async {
+        await RealApp.start(tester, initialPush: FakePushSource.poll(1));
+        expect(card, findsNothing);
+        expect(find.byType(PollDetailPage), findsOneWidget);
+      });
+    });
+  }
+
+  testWidgets('로그인하지 않은 채 가입을 쓰던 중이면 묻지 않고, 로그인한 뒤에 간다', (tester) async {
+    final app = await RealApp.start(tester, loggedIn: false);
+    await tester.enterText(find.byType(EditableText).first, '20260001');
+    app.push.tapOpened(FakePushSource.poll(1));
+    await tester.pumpAndSettle();
+    expect(card, findsNothing);
+    expect(find.text('20260001'), findsOneWidget);
+    app.auth.setUser(galleryMemberWithGroup);
+    await tester.pumpAndSettle();
+    expect(find.byType(PollDetailPage), findsOneWidget);
+  });
+
   group('연달아 올 때', () {
     testWidgets('새 알림이 바로 대신하고, 시간을 처음부터 다시 센다', (tester) async {
       final app = await RealApp.start(tester);

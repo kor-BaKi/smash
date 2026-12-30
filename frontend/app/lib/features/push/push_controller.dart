@@ -18,7 +18,7 @@ import 'push_target.dart';
 /// | 앱 상태 | 받는 곳 | 하는 일 |
 /// |---|---|---|
 /// | 꺼져 있다가 알림을 눌러 시작 | [PushSource.initialMessage] | 로그인이 확인된 뒤 대상 화면으로 이동 |
-/// | 백그라운드에서 알림을 눌러 복귀 | [PushSource.opened] | 대상 화면으로 이동 |
+/// | 앱이 켜져 있을 때 시스템 알림을 누름 | [PushSource.opened] | 대상 화면으로 이동. 하던 일이 사라질 수 있으면 먼저 묻는다 |
 /// | 앱을 보는 중에 알림 도착 | [PushSource.foreground] | 화면을 바꾸지 않고 해당 데이터만 조용히 갱신. Android는 화면 위에 잠깐 보여 준다 (iPhone은 시스템이 보여 준다) |
 ///
 /// - **이동은 항상 "홈 탭 위에 대상 화면을 쌓는" 모양**이다: 뒤로 가면 홈 탭이다. 열려 있던 다른 화면(시트, 쌓인 화면)은 먼저 닫는다
@@ -47,7 +47,7 @@ class PushController {
     _source
         .initialMessage()
         .then((data) {
-          if (!_disposed && data != null) handleOpened(data);
+          if (!_disposed && data != null) _open(PushTarget.fromData(data));
         })
         .catchError((Object _) {});
     // 로그인되면 기다리던 이동을 한다
@@ -69,9 +69,26 @@ class PushController {
     _foregroundSub?.cancel();
   }
 
-  /// 알림을 눌러서 들어왔다 (시작이나 백그라운드 복귀)
+  /// 앱이 켜져 있는데 시스템 알림을 눌렀다 (백그라운드에서 돌아왔거나, iPhone에서 앱을 보는 중에 뜬 배너를 눌렀다).
+  /// 하던 일이 사라질 수 있으면 화면 위에서 먼저 묻고, 아니면 바로 간다
   void handleOpened(Map<String, Object?> data) {
     final target = PushTarget.fromData(data);
+    if (target != null &&
+        _ref.read(authProvider).isLoggedIn &&
+        _ref.read(openRoutesProvider).hasUnfinishedWork) {
+      _banner = PushBanner(
+        title: '', // 방금 누른 알림이라 내용은 다시 보이지 않고 묻기만 한다
+        body: '',
+        target: target,
+        seq: ++_bannerSeq,
+        asking: true,
+      );
+      return;
+    }
+    _open(target);
+  }
+
+  void _open(PushTarget? target) {
     if (target == null) return;
     _pending = target;
     _dispatchPending();
@@ -132,9 +149,7 @@ class PushController {
   void openBanner() {
     final target = _ref.read(pushBannerProvider)?.target;
     _banner = null;
-    if (target == null) return;
-    _pending = target;
-    _dispatchPending();
+    _open(target);
   }
 
   /// 홈 카드가 이미 보여 주고 있는 호차를 다시 받는다 (호차 배정도 활동 알림으로 온다. 카드는 처음 뜰 때만 호차를 받는다).
