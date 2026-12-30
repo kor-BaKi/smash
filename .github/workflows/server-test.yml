@@ -11,6 +11,23 @@ permissions:
   contents: read
 
 jobs:
+  # 배포 스크립트를 가짜 systemctl과 가짜 서버로 돌려 본다. 운영 서버에는 접속하지 않는다
+  deploy-script:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Check shell syntax
+        run: |
+          bash -n backend/deploy/deploy.sh
+          bash -n backend/deploy/test-deploy.sh
+          shellcheck --severity=warning backend/deploy/*.sh
+
+      - name: Run deploy script tests
+        run: bash backend/deploy/test-deploy.sh
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
