@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:ui';
 
+import 'package:app/core/design/colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Android 설정 파일이 앱 기능에 필요한 것만 갖고 있는지 (화면 시험으로는 드러나지 않는다)
@@ -81,5 +83,77 @@ void main() {
       2,
     );
     expect(styles, isNot(contains('Theme.Black')));
+  });
+
+  group('알림의 모양과 채널', () {
+    String meta(String name) =>
+        tag('android:name="com.google.firebase.messaging.$name"');
+
+    test('작은 아이콘, 강조색, 기본 채널이 매니페스트에 있다', () {
+      expect(
+        meta('default_notification_icon'),
+        contains('@drawable/ic_notification'),
+      );
+      expect(
+        meta('default_notification_color'),
+        contains('@color/notification'),
+      );
+      expect(
+        meta('default_notification_channel_id'),
+        contains('@string/notification_channel_id'),
+      );
+      expect(tag('<application'), contains('android:name=".SmashApplication"'));
+    });
+
+    test('채널 이름은 "SMASH 알림"이고, 앱이 시작될 때 높은 중요도로 만든다', () {
+      final strings = File('$main/res/values/strings.xml').readAsStringSync();
+      expect(strings, contains('>SMASH 알림</string>'));
+      final code = File(
+        '$main/kotlin/com/example/app/SmashApplication.kt',
+      ).readAsStringSync();
+      expect(code, contains('R.string.notification_channel_id'));
+      expect(code, contains('R.string.notification_channel_name'));
+      expect(code, contains('NotificationManager.IMPORTANCE_HIGH'));
+    });
+
+    test('강조색은 앱 주색이다', () {
+      final hex = SmashColors.brand.toARGB32().toRadixString(16).substring(2);
+      expect(
+        File('$main/res/values/colors.xml').readAsStringSync().toLowerCase(),
+        contains('<color name="notification">#$hex</color>'),
+      );
+    });
+
+    for (final (density, size) in [
+      ('mdpi', 24),
+      ('hdpi', 36),
+      ('xhdpi', 48),
+      ('xxhdpi', 72),
+      ('xxxhdpi', 96),
+    ]) {
+      test('$density 아이콘: $size칸, 배경은 투명하고 보이는 곳은 모두 흰색이다', () async {
+        final bytes = File(
+          '$main/res/drawable-$density/ic_notification.png',
+        ).readAsBytesSync();
+        final codec = await instantiateImageCodec(bytes);
+        final image = (await codec.getNextFrame()).image;
+        expect((image.width, image.height), (size, size));
+        final data = (await image.toByteData(
+          format: ImageByteFormat.rawStraightRgba,
+        ))!;
+        var clear = 0, solid = 0;
+        for (var i = 0; i < data.lengthInBytes; i += 4) {
+          final alpha = data.getUint8(i + 3);
+          if (alpha == 0) clear++;
+          if (alpha > 200) solid++;
+          if (alpha < 32) continue; // 거의 투명한 칸은 반올림으로 색이 어긋난다
+          for (var c = 0; c < 3; c++) {
+            expect(data.getUint8(i + c), greaterThan(245));
+          }
+        }
+        expect(clear, greaterThan(size * size ~/ 4), reason: '네모로 꽉 차지 않는다');
+        expect(solid, greaterThan(size * size ~/ 20));
+      });
+    }
   });
 }

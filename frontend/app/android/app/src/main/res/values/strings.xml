@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 알림 채널 (매니페스트의 기본 채널과 SmashApplication이 같은 값을 쓴다). 만든 채널의 중요도는 앱이 바꿀 수 없으므로, 바꾸려면 id를 새로 정한다 -->
+    <string name="notification_channel_id" translatable="false">smash_notifications</string>
+    <string name="notification_channel_name" translatable="false">SMASH 알림</string>
+</resources>

@@ -6,6 +6,7 @@ import 'login_screen_states.dart';
 import 'participation_sheet_states.dart';
 import 'poll_screen_states.dart';
 import 'profile_tab_states.dart';
+import 'push_banner_states.dart';
 import 'schedule_calendar_states.dart';
 import 'screen_entry.dart';
 import 'settlement_states.dart';
@@ -76,4 +77,5 @@ final List<ScreenEntry> screenGalleryEntries = [
   pollVotersScreenEntry,
   pollCreateScreenEntry,
   bottomBarCompareScreenEntry,
+  ...pushBannerScreenEntries,
 ];

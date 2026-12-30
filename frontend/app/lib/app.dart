@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 
 import 'core/design/smash_theme.dart';
 import 'features/home/page/poll_detail_page.dart';
+import 'features/push/open_routes.dart';
+import 'features/push/push_banner.dart';
 import 'features/push/push_controller.dart';
 import 'features/settlement/settlement_page.dart';
 import 'features/auth/page/signup_page.dart';
@@ -33,6 +35,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 
   final router = GoRouter(
+    observers: [ref.read(openRoutesProvider)],
     initialLocation: '/login', // 앱 처음 실행 시 보여줄 경로
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -111,6 +114,8 @@ class SmashApp extends ConsumerWidget {
       ],
       debugShowCheckedModeBanner: false,
       routerConfig: router,
+      // 앱을 보는 중에 온 알림은 모든 화면과 시트 위에 보인다
+      builder: (context, child) => PushBannerHost(child: child!),
     );
   }
 }
