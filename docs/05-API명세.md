@@ -38,7 +38,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | Method | Path | 권한 | 설명 |
 |---|---|---|---|
 | POST | /auth/signup | 공개 | `{code, studentNo, password}` 가입코드·사전등록 학번 확인 후 가입(ACTIVE). REJECTED는 NOT_ALLOWED |
-| POST | /auth/login | 공개 | `{studentNo, password}` ACTIVE만 허용. 5회 실패 시 10분 잠금(429) |
+| POST | /auth/login | 공개 | `{studentNo, password}` ACTIVE만 허용. 5회 실패 시 10분 잠금(429). 성공하면 계정에 등록된 기기 토큰을 모두 지우므로 앱은 로그인 뒤 다시 등록해야 한다 |
 | POST | /auth/refresh | 공개 | `{refreshToken}` Rotation, 재사용·위조·만료는 INVALID_REFRESH_TOKEN. 60초 안에 같은 토큰이 다시 오면 처음과 같은 답을 준다(그 사이 로그아웃이나 새 로그인을 했으면 거절) |
 | POST | /auth/logout | 인증 | 저장된 refresh 삭제 |
 | PATCH | /auth/password | 인증 | `{currentPassword, newPassword}` 현재 비밀번호 확인 |
@@ -211,7 +211,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 | Method | Path | 설명 |
 |---|---|---|
-| POST | /fcm/token | `{token, deviceType}` 기기 토큰 등록 |
+| POST | /fcm/token | `{token, deviceType}` 기기 토큰 등록. 같은 계정의 다른 기기 토큰은 지운다. 새 기기에서 로그인했거나 로그아웃한 뒤의 옛 액세스 토큰이면 401 UNAUTHORIZED(앱은 갱신하고 다시 보낸다) |
 | DELETE | /fcm/token | 토큰 해제(로그아웃 시) `{token}`. 토큰이 없으면 내 모든 기기의 토큰 삭제. 옛 앱의 `?token=`도 당분간 받음(지울 예정) |
 | GET / PUT | /notification/setting | `{pollNotification, settlementNotification, activityNotification}` 조회 / 수정 |
 

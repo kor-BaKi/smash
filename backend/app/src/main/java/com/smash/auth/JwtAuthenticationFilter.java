@@ -50,6 +50,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter { // OncePerRe
                             List.of(new SimpleGrantedAuthority("ROLE_" + role))
                     );
 
+            authentication.setDetails(jwtProvider.getSessionId(token)); // 기기 토큰을 저장할 때 지금 로그인인지 확인한다
+
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
 

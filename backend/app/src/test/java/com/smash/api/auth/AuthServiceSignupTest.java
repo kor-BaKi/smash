@@ -7,6 +7,7 @@ import com.smash.common.exception.BusinessException;
 import com.smash.domain.invite.InviteCode;
 import com.smash.domain.invite.InviteCodeRepository;
 import com.smash.domain.token.RefreshTokenRepository;
+import com.smash.domain.user.FcmTokenRepository;
 import com.smash.domain.user.Role;
 import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
@@ -81,13 +82,13 @@ class AuthServiceSignupTest {
         SignupAttemptService attempts = ctor.newInstance(clock);
 
         when(passwordEncoder.encode(any())).thenReturn("encoded");
-        when(jwtProvider.generateAccessToken(any(), any())).thenReturn("access");
+        when(jwtProvider.generateAccessToken(any(), any(), any())).thenReturn("access");
         when(jwtProvider.generateRefreshToken(any())).thenReturn("refresh");
         when(inviteCodeRepository.findByCodeAndIsActiveTrue(CODE))
                 .thenReturn(Optional.of(InviteCode.builder().code(CODE).build()));
 
         service = new AuthService(userRepository, passwordEncoder, jwtProvider, inviteCodeRepository,
-                refreshTokenRepository, new LoginAttemptService(), attempts, new RecentRefreshes());
+                refreshTokenRepository, mock(FcmTokenRepository.class), new LoginAttemptService(), attempts, new RecentRefreshes());
     }
 
     private static void set(Object target, String field, Object value) throws Exception {

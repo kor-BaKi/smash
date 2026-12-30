@@ -1,6 +1,8 @@
 package com.smash.api.fcm;
 
 import com.google.firebase.messaging.*;
+import com.smash.common.exception.BusinessException;
+import com.smash.domain.token.RefreshTokenRepository;
 import com.smash.domain.user.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,15 +20,33 @@ public class FcmService {
     private final FcmTokenRepository fcmTokenRepository;
     private final UserRepository userRepository;
     private final UserNotificationSettingRepository notificationSettingRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
-    // FCM 토큰 저장/업데이트. 같은 부원의 요청은 부원 잠금으로 차례로 처리된다
+    /**
+     * FCM 토큰 저장/업데이트. 같은 부원의 요청은 부원 잠금으로 차례로 처리된다.
+     *
+     * @param sessionId 요청한 액세스 토큰의 로그인. 지금 로그인이 아니면 401이다: 새 기기에서 로그인한 뒤에도 옛 기기의
+     *                  액세스 토큰은 30분까지 살아 있어, 그 사이 옛 기기가 앱을 켜면 다시 등록된다. 401을 받은 앱은 로그인을
+     *                  갱신해 다시 보내므로, 지금 기기의 요청이 갱신과 엇갈렸을 때도 등록된다.
+     *                  null은 이 값을 넣기 전에 발급한 토큰이다 (배포하고 30분이 지나면 없다)
+     */
     @Transactional
-    public void saveToken(Long userId, String token, String deviceType) {
+    public void saveToken(Long userId, String token, String deviceType, String sessionId) {
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
+        if (sessionId != null && refreshTokenRepository.findByUserIdForShare(userId)
+                .filter(login -> login.isSession(sessionId)).isEmpty()) {
+            throw new BusinessException("UNAUTHORIZED", "로그인이 만료됐어요. 다시 로그인해 주세요.");
+        }
+
         if (fcmTokenRepository.assign(token, user, deviceType) == 0) {
             fcmTokenRepository.save(FcmToken.builder().user(user).token(token).deviceType(deviceType).build());
+        }
+        // 계정의 로그인은 하나뿐이라, 지금 로그인한 기기가 등록하면 나머지는 옛 기기나 이 기기의 바뀌기 전 토큰이다.
+        // sessionId가 없으면 옛 기기일 수도 있어서 지우지 않는다
+        if (sessionId != null) {
+            fcmTokenRepository.deleteOthersOfUser(userId, token);
         }
 
         // 알림 설정 기본값 생성 (최초 로그인 시)
@@ -42,9 +62,7 @@ public class FcmService {
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
         List<FcmToken> tokens = fcmTokenRepository.findByUser(user);
-        for (FcmToken fcmToken : tokens) {
-            sendMessage(fcmToken.getToken(), title, body, data);
-        }
+        PushTally.count("userId=" + userId, () -> tokens.forEach(t -> sendMessage(t.getToken(), title, body, data)));
     }
 
     // 투표 알림 - 전체 유저 중 투표 알림 ON인 유저에게만 전송. 한 명이 실패해도 나머지에게는 계속 보낸다
@@ -97,9 +115,7 @@ public class FcmService {
     // 전체 유저에게 알림 전송 (설정 무관)
     public void sendToAll(String title, String body) {
         List<FcmToken> tokens = fcmTokenRepository.findAll();
-        for (FcmToken fcmToken : tokens) {
-            sendMessage(fcmToken.getToken(), title, body, Map.of());
-        }
+        PushTally.count("전체", () -> tokens.forEach(t -> sendMessage(t.getToken(), title, body, Map.of())));
     }
 
     // 제목과 본문(notification)은 그대로 두고, data가 있으면 함께 담는다
@@ -117,21 +133,24 @@ public class FcmService {
         return builder.build();
     }
 
-    // FCM 메시지 전송
+    // FCM 메시지 전송. 결과는 세기만 하고, 로그는 알림 한 건이 끝날 때 PushTally가 한 줄로 남긴다
     private void sendMessage(String token, String title, String body, Map<String, String> data) {
         try {
             Message message = buildMessage(token, title, body, data);
 
-            String response = FirebaseMessaging.getInstance().send(message);
-            log.info("FCM 전송 성공: {}", response);
+            FirebaseMessaging.getInstance().send(message);
+            PushTally.success();
         } catch (FirebaseMessagingException e) {
             MessagingErrorCode code = e.getMessagingErrorCode();
-            log.error("FCM 전송 실패 - code: {}, error: {}", code, e.getMessage());
+            PushTally.failure(String.valueOf(code == null ? e.getErrorCode() : code)); // 문구에는 토큰이 섞일 수 있어 종류만
 
             // 앱 삭제·재설치로 더 이상 유효하지 않은 토큰은 정리한다
             if (code == MessagingErrorCode.UNREGISTERED) {
                 fcmTokenRepository.deleteByToken(token);
             }
+        } catch (RuntimeException e) {
+            PushTally.failure(e.getClass().getSimpleName());
+            throw e;
         }
     }
 

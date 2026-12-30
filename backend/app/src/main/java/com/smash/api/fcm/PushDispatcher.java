@@ -120,7 +120,7 @@ public class PushDispatcher {
         @Override
         public void run() {
             try {
-                task.run();
+                PushTally.count(what, task);
             } catch (Exception e) {
                 // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
                 log.error("알림 처리 실패: {}, 오류={}", what, e.getClass().getSimpleName());

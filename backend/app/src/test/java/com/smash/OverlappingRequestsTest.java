@@ -55,7 +55,10 @@ class OverlappingRequestsTest {
     private static final int ROUNDS = Integer.getInteger("overlap.rounds", 12);
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    record Request(long userId, String role, String method, String path, String body) {
+    record Request(long userId, String role, String method, String path, String body, String session) {
+        Request(long userId, String role, String method, String path, String body) {
+            this(userId, role, method, path, body, null);
+        }
     }
 
     record Reply(int status, JsonNode body) {
@@ -478,6 +481,166 @@ class OverlappingRequestsTest {
                 () -> assertThat(count("fcm_token")).isEqualTo(1));
     }
 
+    // ---------------------------------------------------------------- 새 기기에서 로그인
+
+    private static final String WRONG_LOGIN = "{\"studentNo\":\"overlap-me\",\"password\":\"wrong-pass1\"}";
+
+    private Request loginRequest() {
+        return new Request(0, null, "POST", "/api/v1/auth/login", loginBody());
+    }
+
+    /** 앱이 받은 액세스 토큰을 그대로 써서 기기 토큰을 등록한다 */
+    private String register(String accessToken, String device) throws Exception {
+        HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/fcm/token"))
+                .header("Content-Type", "application/json").header("Authorization", "Bearer " + accessToken)
+                .POST(HttpRequest.BodyPublishers.ofString("{\"token\":\"" + device + "\",\"deviceType\":\"IOS\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        return new Reply(r.statusCode(), JSON.readTree(r.body())).summary();
+    }
+
+    private void device(long owner, String token) {
+        db.update("INSERT INTO fcm_token(user_id,token,device_type,created_at) VALUES(?,?,'IOS',NOW())", owner, token);
+    }
+
+    private List<String> devices() {
+        return db.queryForList("SELECT token FROM fcm_token ORDER BY token", String.class);
+    }
+
+    private static String issued(Reply reply, String name) {
+        assertThat(reply.summary()).isEqualTo("200");
+        return reply.body().path("data").path(name).asText();
+    }
+
+    @Test
+    @DisplayName("로그인에 성공하면 내 기기 토큰만 모두 지운다. 실패한 로그인, 로그인 유지 갱신, 비밀번호 변경은 지우지 않는다")
+    void loginClearsDevices() throws Exception {
+        readyToLogin();
+        device(me, "old-1");
+        device(me, "old-2");
+        device(other, "other-1");
+
+        assertThat(send(new Request(0, null, "POST", "/api/v1/auth/login", WRONG_LOGIN)).summary())
+                .isEqualTo("400 INVALID_PASSWORD");
+        db.update("UPDATE users SET status = 'PENDING' WHERE id = ?", me);
+        assertThat(send(loginRequest()).summary()).isEqualTo("403 NOT_ACTIVE");
+        db.update("UPDATE users SET status = 'ACTIVE' WHERE id = ?", me);
+        assertThat(devices()).containsExactly("old-1", "old-2", "other-1");
+
+        Reply login = send(loginRequest());
+        assertThat(devices()).containsExactly("other-1");
+
+        assertThat(register(issued(login, "accessToken"), "new-1")).isEqualTo("200");
+        issued(send(refreshWith(issued(login, "refreshToken"))), "accessToken");
+        assertThat(send(member(me, "PATCH", "/api/v1/auth/password",
+                "{\"currentPassword\":\"overlap-pass1\",\"newPassword\":\"overlap-pass2\"}")).summary()).isEqualTo("200");
+        assertThat(devices()).containsExactly("new-1", "other-1");
+    }
+
+    @Test
+    @DisplayName("옛 기기는 남은 액세스 토큰으로 기기 토큰을 다시 등록할 수 없고, 지금 기기는 갱신한 뒤에도 등록한다")
+    void oldLoginCannotRegister() throws Exception {
+        readyToLogin();
+        String oldPhone = issued(send(loginRequest()), "accessToken");
+        assertThat(register(oldPhone, "old")).isEqualTo("200");
+        Thread.sleep(1100); // 토큰의 발급 시각은 초 단위다
+        Reply login = send(loginRequest());
+        String newPhone = issued(login, "accessToken");
+
+        assertThat(register(oldPhone, "old")).isEqualTo("401 UNAUTHORIZED");
+        assertThat(register(newPhone, "new")).isEqualTo("200");
+        assertThat(devices()).containsExactly("new");
+
+        // 갱신하면 전의 액세스 토큰은 401이고 (앱이 갱신해서 다시 보낸다), 새 액세스 토큰은 된다
+        Thread.sleep(1100);
+        String refreshed = issued(send(refreshWith(issued(login, "refreshToken"))), "accessToken");
+        assertThat(register(newPhone, "new")).isEqualTo("401 UNAUTHORIZED");
+        assertThat(register(refreshed, "new-rotated")).isEqualTo("200");
+
+        // 이 확인이 생기기 전에 발급한 액세스 토큰은 만료될 때까지 받는다
+        assertThat(register(jwt.generateAccessToken(me, "MEMBER", null), "before-deploy")).isEqualTo("200");
+
+        assertThat(send(member(me, "POST", "/api/v1/auth/logout", null)).status()).isEqualTo(200);
+        assertThat(register(refreshed, "after-logout")).isEqualTo("401 UNAUTHORIZED");
+    }
+
+    @Test
+    @DisplayName("새 기기의 로그인과 옛 기기의 토큰 등록이 겹치면, 순서와 관계없이 옛 기기의 토큰은 남지 않는다")
+    void loginWhileOldDeviceRegisters() {
+        readyToLogin();
+        String session = "0123456789abcdef";
+        repeat(() -> {
+                    db.update("DELETE FROM fcm_token");
+                    db.update("DELETE FROM refresh_token");
+                    db.update("INSERT INTO refresh_token(user_id,token,expires_at,create_at) "
+                            + "VALUES(?,?,'2099-01-01','2020-01-01')", me, session.repeat(4));
+                    device(me, "old-0");
+                },
+                i -> i == 0 ? loginRequest() : new Request(me, "MEMBER", "POST", "/api/v1/fcm/token",
+                        "{\"token\":\"old-" + i + "\",\"deviceType\":\"IOS\"}", session),
+                4, List.of("200", "401 UNAUTHORIZED"),
+                () -> assertThat(devices()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("지금 로그인한 기기가 토큰을 등록하면 내 다른 토큰은 지운다. 로그인 표시가 없는 요청과 다른 계정의 토큰은 그대로다")
+    void registerClearsOtherDevices() throws Exception {
+        readyToLogin();
+        String phone = issued(send(loginRequest()), "accessToken");
+        assertThat(register(phone, "before-change")).isEqualTo("200");
+        assertThat(register(phone, "after-change")).isEqualTo("200");
+        assertThat(devices()).as("같은 기기의 토큰이 바뀌면 옛 토큰은 남지 않는다").containsExactly("after-change");
+
+        for (int i = 0; i < 20; i++) {
+            device(me, "piled-" + i);
+        }
+        device(other, "other-1");
+        assertThat(register(jwt.generateAccessToken(me, "MEMBER", null), "no-session")).isEqualTo("200");
+        assertThat(devices()).as("로그인 표시가 없으면 저장만 한다").hasSize(23);
+
+        assertThat(register(phone, "after-change")).isEqualTo("200");
+        assertThat(devices()).as("이미 등록된 토큰을 다시 등록해도 정리된다").containsExactly("after-change", "other-1");
+    }
+
+    @Test
+    @DisplayName("토큰 등록이 도중에 실패하면 다른 토큰도 지워지지 않는다")
+    void failedRegisterKeepsDevices() throws Exception {
+        readyToLogin();
+        String phone = issued(send(loginRequest()), "accessToken");
+        device(me, "old-1");
+        db.update("DELETE FROM user_notification_setting");
+        // 토큰을 저장하고 지운 뒤의 마지막 단계(알림 설정 만들기)가 실패하게 한다
+        db.execute("ALTER TABLE user_notification_setting ADD COLUMN broken INT NOT NULL");
+        try {
+            assertThat(register(phone, "new-1")).isNotEqualTo("200");
+        } finally {
+            db.execute("ALTER TABLE user_notification_setting DROP COLUMN broken");
+        }
+        assertThat(devices()).containsExactly("old-1");
+
+        assertThat(register(phone, "new-1")).isEqualTo("200");
+        assertThat(devices()).containsExactly("new-1");
+    }
+
+    @Test
+    @DisplayName("지금 기기의 등록이 서로 겹치거나 다른 계정의 등록과 겹쳐도 모두 성공하고 계정마다 한 줄만 남는다")
+    void registerTogether() {
+        String session = "0123456789abcdef";
+        repeat(() -> {
+                    db.update("DELETE FROM fcm_token");
+                    db.update("DELETE FROM refresh_token");
+                    for (long id : new long[]{me, other}) {
+                        db.update("INSERT INTO refresh_token(user_id,token,expires_at,create_at) VALUES(?,?,'2099-01-01','2020-01-01')",
+                                id, session + String.format("%048d", id));
+                        device(id, "old-" + id);
+                    }
+                },
+                i -> new Request(i % 2 == 0 ? me : other, "MEMBER", "POST", "/api/v1/fcm/token",
+                        "{\"token\":\"new-" + i + "\",\"deviceType\":\"IOS\"}", session),
+                4, List.of("200"),
+                () -> assertThat(db.queryForList("SELECT COUNT(*) FROM fcm_token WHERE token LIKE 'new-%' GROUP BY user_id",
+                        Integer.class)).containsExactly(1, 1));
+    }
+
     // ---------------------------------------------------------------- 지원서
 
     private long application;
@@ -752,7 +915,7 @@ class OverlappingRequestsTest {
                 .method(r.method(), r.body() == null ? HttpRequest.BodyPublishers.noBody()
                         : HttpRequest.BodyPublishers.ofString(r.body()));
         if (r.role() != null) {
-            b.header("Authorization", "Bearer " + jwt.generateAccessToken(r.userId(), r.role()));
+            b.header("Authorization", "Bearer " + jwt.generateAccessToken(r.userId(), r.role(), r.session()));
         }
         HttpResponse<String> response = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Reply(response.statusCode(), JSON.readTree(response.body().isEmpty() ? "{}" : response.body()));

@@ -6,6 +6,7 @@ import com.smash.common.exception.BusinessException;
 import com.smash.domain.invite.InviteCodeRepository;
 import com.smash.domain.token.RefreshToken;
 import com.smash.domain.token.RefreshTokenRepository;
+import com.smash.domain.user.FcmTokenRepository;
 import com.smash.domain.user.Role;
 import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
@@ -48,6 +49,7 @@ class AuthServiceTest {
     @Mock JwtProvider jwtProvider;
     @Mock InviteCodeRepository inviteCodeRepository;
     @Mock RefreshTokenRepository refreshTokenRepository;
+    @Mock FcmTokenRepository fcmTokenRepository;
     @Mock
     LoginAttemptService loginAttemptService;
     @org.mockito.Spy RecentRefreshes recentRefreshes = new RecentRefreshes();
@@ -77,7 +79,7 @@ class AuthServiceTest {
         given(loginRequest.getPassword()).willReturn("pw");
         given(passwordEncoder.matches("pw", "encoded-pw")).willReturn(true);
 
-        given(jwtProvider.generateAccessToken(anyLong(), anyString())).willReturn("access-token");
+        given(jwtProvider.generateAccessToken(anyLong(), anyString(), anyString())).willReturn("access-token");
         given(jwtProvider.generateRefreshToken(USER_ID)).willReturn(RAW_REFRESH);
         given(jwtProvider.getRefreshExpiration()).willReturn(15_552_000_000L);
     }

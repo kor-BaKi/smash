@@ -83,7 +83,7 @@ abstract class PushTestBase {
     @BeforeEach
     void wire() {
         firebase.start(FcmConfig.options(FakeFirebase.CREDENTIALS)); // 운영과 같은 설정
-        fcmService = new FcmService(tokenRepository, userRepository, settingRepository);
+        fcmService = new FcmService(tokenRepository, userRepository, settingRepository, null);
         dispatcher = new PushDispatcher(txManager);
         wireServices();
     }

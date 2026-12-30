@@ -3,6 +3,7 @@ package com.smash.api.duesround;
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
 import com.smash.api.fcm.PushDispatcher;
+import com.smash.api.fcm.PushTally;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.duesround.*;
 import com.smash.domain.group.Group;
@@ -215,16 +216,19 @@ public class DuesPushService {
         }
         List<Long> adminIds = userRepository.findActiveAdmins().stream().map(User::getId).toList();
         String body = String.format("개강이 7일 남았는데 아직 조에 배정되지 않은 부원이 %d명이에요.", unassigned);
-        int sent = 0;
-        for (Long adminId : withToken(adminIds)) {
-            try {
-                fcmService.sendActivityNotificationToUser(adminId, "개강 안내", body, PushData.semester());
-                sent++;
-            } catch (Exception e) {
-                log.warn("개강 알림 전송 실패: userId={}", adminId, e);
+        return PushTally.count("개강 알림", () -> {
+            int sent = 0;
+            for (Long adminId : withToken(adminIds)) {
+                try {
+                    fcmService.sendActivityNotificationToUser(adminId, "개강 안내", body, PushData.semester());
+                    sent++;
+                } catch (Exception e) {
+                    // 예외 메시지에는 이름이나 기기 토큰이 섞일 수 있어 종류만 남긴다
+                    log.warn("개강 알림 전송 실패: userId={}, 오류={}", adminId, e.getClass().getSimpleName());
+                }
             }
-        }
-        return sent;
+            return sent;
+        });
     }
 
     // ---------------------------------------------------------------- 내부
@@ -259,6 +263,10 @@ public class DuesPushService {
 
     /** 토큰이 있는 사용자에게만 보내고, 보낸 인원을 돌려준다 */
     private int sendDues(Collection<Long> userIds, Long roundId, String title, Function<Long, String> body) {
+        return PushTally.count(title + " roundId=" + roundId, () -> sendEach(userIds, roundId, title, body));
+    }
+
+    private int sendEach(Collection<Long> userIds, Long roundId, String title, Function<Long, String> body) {
         int sent = 0;
         for (Long userId : withToken(userIds)) {
             if (Thread.currentThread().isInterrupted()) {
