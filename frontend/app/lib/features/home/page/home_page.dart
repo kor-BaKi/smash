@@ -60,6 +60,7 @@ Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
 ///   모두 첫 화면이라 뒤로 가기 화살표가 없다
 /// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(임원 → 부원) 홈으로 돌아간다
 /// - 키보드가 올라오면 탭 막대를 숨긴다
+/// - Android 뒤로 가기: 홈이 아닌 탭이면 홈 탭으로 가고, 홈 탭이면 앱을 나간다
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({
     super.key,
@@ -145,12 +146,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (!tabs.contains(_selected)) _selected = HomeTab.home;
 
     // 제목은 각 탭 화면이 큰 제목으로 그린다 ([SmashLargeTitlePage]): 상태 표시줄 영역도 탭이 맡는다
-    return SmashTabShell(
-      bodyOwnsTopInset: true,
-      destinations: [for (final tab in tabs) tab.destination],
-      selectedIndex: tabs.indexOf(_selected),
-      onSelected: (index) => setState(() => _selected = tabs[index]),
-      body: _body(context, user),
+    return PopScope<Object?>(
+      // Android 뒤로 가기: 홈이 아닌 탭에서는 홈 탭으로 가고, 홈 탭에서는 앱을 나간다
+      // (이 위에 쌓인 화면, 시트, 확인 창은 각자 먼저 닫힌다)
+      canPop: _selected == HomeTab.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _selected = HomeTab.home);
+      },
+      child: SmashTabShell(
+        bodyOwnsTopInset: true,
+        destinations: [for (final tab in tabs) tab.destination],
+        selectedIndex: tabs.indexOf(_selected),
+        onSelected: (index) => setState(() => _selected = tabs[index]),
+        body: _body(context, user),
+      ),
     );
   }
 }
