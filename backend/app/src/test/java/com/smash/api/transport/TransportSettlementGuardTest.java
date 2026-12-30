@@ -39,6 +39,7 @@ class TransportSettlementGuardTest {
     @Mock UserRepository userRepository;
     @Mock TaxiSettlementRepository taxiSettlementRepository;
     @Mock TransportPushService pushService;
+    @Mock com.smash.domain.group.GroupRepository groupRepository;
 
     @InjectMocks TransportService transportService;
 
@@ -53,7 +54,9 @@ class TransportSettlementGuardTest {
         group1 = mock(TransportGroup.class);
         group2 = mock(TransportGroup.class);
         group3 = mock(TransportGroup.class);
-        given(activityRepository.findById(1L)).willReturn(Optional.of(activity));
+        given(activity.getGroup()).willReturn(mock(com.smash.domain.group.Group.class));
+        given(activityRepository.findByIdForShare(1L)).willReturn(Optional.of(activity));
+        org.mockito.Mockito.lenient().when(activityRepository.findById(1L)).thenReturn(Optional.of(activity));
         given(transportGroupRepository.findByActivityIdForUpdate(1L))
                 .willReturn(List.of(group1, group2, group3));
     }
@@ -182,7 +185,7 @@ class TransportSettlementGuardTest {
     @DisplayName("존재하지 않는 활동은 기존처럼 404(RESOURCE_NOT_FOUND)")
     void unknownActivity_notFound() {
         given(transportGroupRepository.findByActivityIdForUpdate(9L)).willReturn(List.of());
-        given(activityRepository.findById(9L)).willReturn(Optional.empty());
+        given(activityRepository.findByIdForShare(9L)).willReturn(Optional.empty());
 
         for (Runnable call : List.<Runnable>of(
                 () -> transportService.assign(9L, request()), () -> transportService.reset(9L))) {

@@ -58,17 +58,16 @@ public class DuesService {
         duesPaymentRepository.deleteByUser(user);
     }
 
-    // 전체 초기화: 지운 납부 기록 수를 돌려준다. 같은 트랜잭션에서 지우기 전에 센다. 로그에는 관리자 번호와 건수만 남긴다
+    // 전체 초기화: 지운 납부 기록 수를 돌려준다. 로그에는 관리자 번호와 건수만 남긴다
     @Transactional
     public int reset(Long adminId) {
-        int deleted = (int) duesPaymentRepository.count();
-        duesPaymentRepository.deleteAll();
+        int deleted = duesPaymentRepository.deleteEvery();
         log.info("회비 전체 초기화: adminId={}, deletedCount={}", adminId, deleted);
         return deleted;
     }
 
     private User getUser(Long userId) {
-        return userRepository.findById(userId)
+        return userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
     }
 }

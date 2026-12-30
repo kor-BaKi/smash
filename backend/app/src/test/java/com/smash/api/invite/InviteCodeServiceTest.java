@@ -32,7 +32,7 @@ class InviteCodeServiceTest {
     @DisplayName("기존 코드가 없으면 새 가입코드를 생성한다")
     void createInviteCode_noneExists_createsNew() {
         // given
-        when(inviteCodeRepository.findAll()).thenReturn(Collections.emptyList());
+        when(inviteCodeRepository.findAllForUpdate()).thenReturn(Collections.emptyList());
         when(inviteCodeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         // when
@@ -49,7 +49,7 @@ class InviteCodeServiceTest {
     void createInviteCode_alreadyExists_regenerates() {
         // given
         InviteCode existing = InviteCode.builder().code("OLDCODE1").build();
-        when(inviteCodeRepository.findAll()).thenReturn(List.of(existing));
+        when(inviteCodeRepository.findAllForUpdate()).thenReturn(List.of(existing));
 
         // when
         InviteCodeResponse result = inviteCodeService.createInviteCode();

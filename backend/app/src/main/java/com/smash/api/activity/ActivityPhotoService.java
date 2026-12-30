@@ -135,7 +135,7 @@ public class ActivityPhotoService {
     // 사진 삭제
     @Transactional
     public void delete(Long photoId) {
-        ActivityPhoto photo = photoRepository.findById(photoId)
+        ActivityPhoto photo = photoRepository.findByIdForUpdate(photoId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 사진입니다."));
 

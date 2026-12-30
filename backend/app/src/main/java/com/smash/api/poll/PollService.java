@@ -1,5 +1,6 @@
 package com.smash.api.poll;
 
+import com.smash.common.DoubleTap;
 import com.smash.domain.user.DistinctNames;
 import com.smash.api.fcm.FcmService;
 import com.smash.api.fcm.PushData;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,8 +39,15 @@ public class PollService {
     public PollResponse create(Long userId, PollRequest request) {
         validateClosedAt(request.getClosedAt());
 
-        User creator = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."));
+        User creator = getUserForUpdate(userId);
+
+        // 단추를 두 번 눌렀으면 먼저 만든 투표를 돌려준다. 알림도 한 번만 간다
+        Optional<Poll> tapped = pollRepository
+                .findByCreatedByAndTitleAndCreatedAtAfter(creator, request.getTitle(), DoubleTap.since()).stream()
+                .filter(p -> isSamePoll(p, request)).findFirst();
+        if (tapped.isPresent()) {
+            return getDetail(userId, tapped.get().getId());
+        }
 
         Poll poll = pollRepository.save(Poll.builder()
                 .title(request.getTitle())
@@ -62,6 +71,14 @@ public class PollService {
         }
 
         return getDetail(userId, poll.getId());
+    }
+
+    private boolean isSamePoll(Poll poll, PollRequest request) {
+        return Objects.equals(poll.getDescription(), request.getDescription())
+                && poll.isAnonymous() == request.isAnonymous()
+                && Objects.equals(poll.getClosedAt(), request.getClosedAt())
+                && pollOptionRepository.findByPollOrderByOrderIndex(poll).stream().map(PollOption::getContent).toList()
+                .equals(request.getOptions());
     }
 
     // 새 투표 알림. 커밋된 뒤에 요청과 따로 보낸다: 알림을 받은 앱이 바로 투표를 조회했을 때
@@ -142,16 +159,19 @@ public class PollService {
     // 투표 참여
     @Transactional
     public PollResponse vote(Long userId, Long pollId, PollVoteRequest request) {
+        User user = getUserForUpdate(userId);
         Poll poll = getPoll(pollId);
 
         if (poll.isExpired()) {
             throw new BusinessException("POLL_CLOSED", "종료된 투표입니다.");
         }
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."));
-
-        if (pollVoteRepository.findByPollAndUser(poll, user).isPresent()) {
+        Optional<PollVote> mine = pollVoteRepository.findByPollAndUser(poll, user);
+        if (mine.isPresent()) {
+            // 같은 선택지를 두 번 눌렀으면 이미 원하는 결과다
+            if (mine.get().getOption().getId().equals(request.getOptionId())) {
+                return getDetail(userId, pollId);
+            }
             throw new BusinessException("ALREADY_VOTED", "이미 투표했습니다.");
         }
 
@@ -166,19 +186,14 @@ public class PollService {
 
     @Transactional
     public PollResponse cancelVote(Long userId, Long pollId) {
+        User user = getUserForUpdate(userId);
         Poll poll = getPoll(pollId);
 
         if (poll.isExpired()) {
             throw new BusinessException("POLL_CLOSED", "종료된 투표는 취소할 수 없습니다.");
         }
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."));
-
-        if (pollVoteRepository.findByPollAndUser(poll, user).isEmpty()) {
-            throw new BusinessException("NOT_FOUND", "투표한 기록이 없습니다.");
-        }
-
+        // 이미 취소했으면 지울 것이 없고, 그대로 성공이다
         pollVoteRepository.deleteByPollAndUser(poll, user);
         return getDetail(userId, pollId);
     }
@@ -186,7 +201,11 @@ public class PollService {
     // 투표 수동 종료 (ADMIN)
     @Transactional
     public void close(Long pollId) {
-        Poll poll = getPoll(pollId);
+        Poll poll = pollRepository.findByIdForUpdate(pollId)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 투표입니다."));
+        if (poll.isClosed()) {
+            return; // 종료 단추를 두 번 눌렀다
+        }
         if (poll.isExpired()) {
             throw new BusinessException("POLL_CLOSED", "이미 종료된 투표입니다.");
         }
@@ -194,6 +213,12 @@ public class PollService {
     }
 
 
+
+    // 투표를 쓰는 요청의 첫 조회. 같은 사람의 요청이 차례로 처리된다
+    private User getUserForUpdate(Long userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "사용자를 찾을 수 없습니다."));
+    }
 
     private Poll getPoll(Long pollId) {
         return pollRepository.findById(pollId)

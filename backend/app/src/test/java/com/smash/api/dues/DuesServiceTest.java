@@ -35,7 +35,7 @@ class DuesServiceTest {
     void pay_success() {
         // given
         User user = mock(User.class);
-        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(user));
         given(duesPaymentRepository.findByUser(user)).willReturn(Optional.empty());
 
         // when
@@ -50,7 +50,7 @@ class DuesServiceTest {
     void pay_alreadyPaid_throwsException() {
         // given
         User user = mock(User.class);
-        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(user));
         given(duesPaymentRepository.existsByUser(user)).willReturn(true);
 
         // when & then
@@ -64,7 +64,7 @@ class DuesServiceTest {
     void cancel_success() {
         // given
         User user = mock(User.class);
-        given(userRepository.findById(1L)).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(user));
         given(duesPaymentRepository.existsByUser(user)).willReturn(true);
 
         // when
@@ -77,13 +77,13 @@ class DuesServiceTest {
     @Test
     @DisplayName("회비 전체 초기화 성공")
     void reset_success() {
-        given(duesPaymentRepository.count()).willReturn(3L);
+        given(duesPaymentRepository.deleteEvery()).willReturn(3);
 
         // when
         int deleted = duesService.reset(11L);
 
         // then
         assertThat(deleted).isEqualTo(3);
-        verify(duesPaymentRepository, times(1)).deleteAll();
+        verify(duesPaymentRepository, times(1)).deleteEvery();
     }
 }

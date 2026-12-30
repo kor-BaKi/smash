@@ -62,8 +62,7 @@ class ApplicationServiceTest {
     @DisplayName("지원서 제출 성공")
     void submit_success() {
         // given
-        given(formRepository.findTopByOrderByCreatedAtDesc())
-                .willReturn(Optional.of(form));
+        latestForm(form);
         given(applicationRepository.existsByFormAndStudentNo(any(), any()))
                 .willReturn(false);
         given(applicationRepository.save(any()))
@@ -87,8 +86,7 @@ class ApplicationServiceTest {
     @DisplayName("중복 학번으로 지원 시 예외 발생")
     void submit_duplicateStudentNo_throwsException() {
         // given
-        given(formRepository.findTopByOrderByCreatedAtDesc())
-                .willReturn(Optional.of(form));
+        latestForm(form);
         given(applicationRepository.existsByFormAndStudentNo(any(), any()))
                 .willReturn(true);
 
@@ -108,8 +106,7 @@ class ApplicationServiceTest {
         ApplicationForm inactiveForm = ApplicationForm.builder()
                 .isActive(false)
                 .build();
-        given(formRepository.findTopByOrderByCreatedAtDesc())
-                .willReturn(Optional.of(inactiveForm));
+        latestForm(inactiveForm);
 
         // when & then
         assertThatThrownBy(() ->
@@ -147,7 +144,7 @@ class ApplicationServiceTest {
                 .status(Status.PENDING)
                 .build();
 
-        given(applicationRepository.findById(1L))
+        given(applicationRepository.findByIdForUpdate(1L))
                 .willReturn(Optional.of(application));
         given(userRepository.existsByStudentNo("2020012060"))
                 .willReturn(false);
@@ -180,8 +177,7 @@ class ApplicationServiceTest {
         setId(application, 7L);
         setStatus(application, ApplicationStatus.PENDING);
 
-        given(formRepository.findTopByOrderByCreatedAtDesc())
-                .willReturn(Optional.of(form));
+        latestForm(form);
         given(applicationRepository.findByFormAndStatusForUpdate(form, ApplicationStatus.PENDING))
                 .willReturn(List.of(application));
         given(userRepository.findExistingStudentNos(any()))
@@ -213,7 +209,7 @@ class ApplicationServiceTest {
                 .build();
         application.reject();
 
-        given(applicationRepository.findById(1L))
+        given(applicationRepository.findByIdForUpdate(1L))
                 .willReturn(Optional.of(application));
 
         // when
@@ -276,5 +272,11 @@ class ApplicationServiceTest {
         var field = obj.getClass().getDeclaredField(fieldName);
         field.setAccessible(true);
         field.set(obj, value);
+    }
+
+    /** 가장 최근 양식. 읽는 요청과 쓰는 요청(잠금)이 다른 조회를 쓴다 */
+    private void latestForm(ApplicationForm form) {
+        org.mockito.Mockito.lenient().when(formRepository.findTopByOrderByCreatedAtDesc()).thenReturn(Optional.of(form));
+        org.mockito.Mockito.lenient().when(formRepository.findAllForUpdate()).thenReturn(List.of(form));
     }
 }

@@ -139,7 +139,7 @@ class ApplicationFormAcceptingTest {
     }
 
     void latest(ApplicationForm f) {
-        given(formRepository.findTopByOrderByCreatedAtDesc()).willReturn(Optional.of(f));
+        latestForm(f);
     }
 
     @Test
@@ -271,5 +271,11 @@ class ApplicationFormAcceptingTest {
 
         List<ApplicationResponse> list = serviceAt(END.plusDays(10)).getApplications();
         assertThat(list).hasSize(1);
+    }
+
+    /** 가장 최근 양식. 읽는 요청과 쓰는 요청(잠금)이 다른 조회를 쓴다 */
+    private void latestForm(ApplicationForm form) {
+        org.mockito.Mockito.lenient().when(formRepository.findTopByOrderByCreatedAtDesc()).thenReturn(Optional.of(form));
+        org.mockito.Mockito.lenient().when(formRepository.findAllForUpdate()).thenReturn(List.of(form));
     }
 }

@@ -1,5 +1,7 @@
 package com.smash.api.application;
 
+import com.smash.common.DoubleTap;
+import com.smash.common.exception.GlobalExceptionHandler;
 import com.smash.domain.user.DistinctNames;
 import com.smash.common.exception.BusinessException;
 import com.smash.domain.application.*;
@@ -92,7 +94,7 @@ public class ApplicationService {
     public ApplicationFormResponse createForm(ApplicationFormRequest request) {
         validatePeriod(request.getStartDate(), request.getEndDate());
 
-        Optional<ApplicationForm> previous = formRepository.findTopByOrderByCreatedAtDesc();
+        Optional<ApplicationForm> previous = formRepository.findAllForUpdate().stream().findFirst();
 
         // 이전 폼 마감 (접수 중인 폼이 둘이 되는 것 방지)
         previous.ifPresent(p -> p.toggle(false));
@@ -137,7 +139,7 @@ public class ApplicationService {
     // 폼 활성 / 비활성 토글
     @Transactional
     public void toggleForm(boolean isActive) {
-        ApplicationForm form = getLatestForm();
+        ApplicationForm form = lockLatestForm();
         form.toggle(isActive);
     }
 
@@ -146,7 +148,7 @@ public class ApplicationService {
     public void updateFormPeriod(ApplicationFormRequest request) {
         validatePeriod(request.getStartDate(), request.getEndDate());
 
-        ApplicationForm form = getLatestForm();
+        ApplicationForm form = lockLatestForm();
         form.updatePeriod(request.getStartDate(), request.getEndDate());
     }
 
@@ -163,7 +165,7 @@ public class ApplicationService {
     // 질문 추가
     @Transactional
     public ApplicationFormResponse addQuestion(FormQuestionRequest request) {
-        ApplicationForm form = getLatestForm();
+        ApplicationForm form = lockLatestForm();
         List<FormQuestion> existing = questionRepository.findByFormOrderByOrderIndex(form);
 
         questionRepository.save(
@@ -184,6 +186,7 @@ public class ApplicationService {
     // 질문 삭제
     @Transactional
     public ApplicationFormResponse deleteQuestion(Long questionId) {
+        formRepository.findAllForUpdate(); // 지원서 제출과 차례로 처리한다. 첫 조회여야 한다
         FormQuestion question = questionRepository.findById(questionId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 질문입니다."
@@ -214,6 +217,7 @@ public class ApplicationService {
     // 질문 순서 변경
     @Transactional
     public ApplicationFormResponse reorderQuestions(List<Long> questionIds) {
+        formRepository.findAllForUpdate();
         for (int i = 0; i < questionIds.size(); i++) {
             FormQuestion question = questionRepository.findById(questionIds.get(i))
                     .orElseThrow(() -> new BusinessException(
@@ -240,7 +244,7 @@ public class ApplicationService {
     // 지원서 제출
     @Transactional
     public void submit(ApplicationSubmitRequest request) {
-        ApplicationForm form = getLatestForm();
+        ApplicationForm form = lockLatestForm();
 
         requireAccepting(form);
 
@@ -312,7 +316,7 @@ public class ApplicationService {
     // 합격 처리
     @Transactional
     public void accept(Long applicationId) {
-        Application application = getApplicationById(applicationId);
+        Application application = lockApplication(applicationId);
 
         // 탈퇴한 지원자의 익명화된 지원서는 합격 처리하지 않는다 (가입할 수 없는 계정이 만들어진다)
         if (application.isAnonymized()) {
@@ -322,6 +326,9 @@ public class ApplicationService {
 
         // 중복 확인
         if (userRepository.existsByStudentNo(application.getStudentNo())) {
+            if (application.getStatus() == ApplicationStatus.ACCEPTED) {
+                return; // 합격을 두 번 눌렀거나 전체 합격이 먼저 처리했다. 계정은 이미 있다
+            }
             throw new BusinessException("ALREADY_EXISTS", "이미 등록된 학번입니다.");
         }
 
@@ -360,18 +367,40 @@ public class ApplicationService {
         }
     }
 
+    /** 요청이 들어왔을 때의 상태. 잠그는 트랜잭션 안에서 먼저 읽으면 MariaDB가 1020 오류를 내므로 밖에서 따로 읽는다 */
+    public ApplicationStatus getStatus(Long applicationId) {
+        return applicationRepository.findStatusNow(applicationId).orElse(null);
+    }
+
     // 불합격 처리
     @Transactional
-    public void reject(Long applicationId) {
-        Application application = getApplicationById(applicationId);
+    public void reject(Long applicationId, ApplicationStatus seen) {
+        Application application = lockApplication(applicationId);
+        // 이 요청이 기다리는 사이에 합격 처리되어 계정이 만들어졌다. 이미 합격인 지원서를 불합격으로 바꾸는 것(옛 앱에 있다)은 받는다
+        if (application.getStatus() == ApplicationStatus.ACCEPTED && seen == ApplicationStatus.PENDING) {
+            throw overlapped();
+        }
         application.reject();
     }
 
     // 메모 수정
     @Transactional
     public void updateMemo(Long applicationId, String memo) {
-        Application application = getApplicationById(applicationId);
+        Application application = lockApplication(applicationId);
         application.updateMemo(memo);
+    }
+
+    private static BusinessException overlapped() {
+        return new BusinessException(GlobalExceptionHandler.CONCURRENT_REQUEST,
+                GlobalExceptionHandler.CONCURRENT_REQUEST_MESSAGE);
+    }
+
+    // 지원서를 바꾸는 요청의 첫 조회. 오래된 지원서 삭제와도 차례로 처리된다
+    private Application lockApplication(Long applicationId) {
+        return applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "존재하지 않는 지원서입니다."
+                ));
     }
 
     private Application getApplicationById(Long applicationId) {
@@ -398,6 +427,14 @@ public class ApplicationService {
         }
     }
 
+    // 양식과 질문을 바꾸거나 지원서를 내는 요청의 첫 조회. 겹친 요청이 차례로 처리된다
+    private ApplicationForm lockLatestForm() {
+        return formRepository.findAllForUpdate().stream().findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        "RESOURCE_NOT_FOUND", "지원 폼이 존재하지 않습니다."
+                ));
+    }
+
     private ApplicationForm getLatestForm() {
         return formRepository.findTopByOrderByCreatedAtDesc()
                 .orElseThrow(() -> new BusinessException(
@@ -408,7 +445,11 @@ public class ApplicationService {
     // 메모 추가
     @Transactional
     public void addMemo(Long applicationId, String content, User admin) {
-        Application application = getApplicationById(applicationId);
+        Application application = lockApplication(applicationId);
+        if (memoRepository.existsByApplicationAndAdminAndContentAndCreatedAtAfter(
+                application, admin, content, DoubleTap.since())) {
+            return; // 단추를 두 번 눌렀다
+        }
         memoRepository.save(
                 ApplicationMemo.builder()
                         .application(application)
@@ -428,7 +469,7 @@ public class ApplicationService {
     // 이미 부원인 지원서(같은 학번의 계정이 있음)는 상태를 바꾸지 않고 건너뛴다
     @Transactional
     public AcceptAllResponse acceptAll() {
-        ApplicationForm form = getLatestForm();
+        ApplicationForm form = lockLatestForm();
         // 잠그고 읽어서 전체 합격이 동시에 두 번 돌아도 같은 지원서를 두 번 처리하지 않는다
         List<Application> pendingApplications = applicationRepository
                 .findByFormAndStatusForUpdate(form, ApplicationStatus.PENDING);
@@ -477,7 +518,11 @@ public class ApplicationService {
 
     @Transactional
     public void cancelReject(Long applicationId) {
-        Application application = getApplicationById(applicationId);
+        Application application = lockApplication(applicationId);
+        // 불합격 취소는 불합격인 지원서에만 있는 단추다. 합격이면 그 사이에 다른 임원이 합격 처리했다
+        if (application.getStatus() == ApplicationStatus.ACCEPTED) {
+            throw overlapped();
+        }
         application.cancelReject();
     }
 

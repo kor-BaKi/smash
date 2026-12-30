@@ -49,6 +49,7 @@ public class SemesterService {
     // 추가 (순서: 종강일이 시작일보다 앞서는가 → 이미 끝났는가 → 겹치는가)
     @Transactional
     public SemesterResponse add(SemesterRequest request) {
+        semesterRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         validate(request, null);
 
         Semester created = semesterRepository.save(
@@ -61,6 +62,7 @@ public class SemesterService {
     // 수정 (이미 끝난 학기는 거절. 검증은 추가와 같고, 겹침 검사에서 자기 자신은 뺀다)
     @Transactional
     public SemesterResponse update(Long id, SemesterRequest request) {
+        semesterRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         Semester semester = find(id);
         rejectIfEnded(semester, "이미 끝난 학기는 수정할 수 없습니다.");
 
@@ -73,6 +75,7 @@ public class SemesterService {
     // 삭제 (이미 끝난 학기는 거절)
     @Transactional
     public void delete(Long id) {
+        semesterRepository.findAllForUpdate(); // 겹치는 기간 검사가 차례로 돌게 한다. 첫 조회여야 한다
         Semester semester = find(id);
         rejectIfEnded(semester, "이미 끝난 학기는 삭제할 수 없습니다.");
         semesterRepository.delete(semester);

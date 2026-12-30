@@ -51,7 +51,8 @@ class TransportPushTest extends PushTestBase {
         Clock clock = Clock.fixed(date.atTime(10, 0).atZone(seoul).toInstant(), seoul);
         transport = tx(new TransportService(transportGroupRepository, transportMemberRepository, activityRepository,
                 userRepository, settlementRepository,
-                new TransportPushService(transportMemberRepository, activityRepository, fcmService, dispatcher, clock)));
+                new TransportPushService(transportMemberRepository, activityRepository, fcmService, dispatcher, clock),
+                groupRepository));
     }
 
     private void assign(User[]... cars) {

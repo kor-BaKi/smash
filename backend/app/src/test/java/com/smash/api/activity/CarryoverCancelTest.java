@@ -289,7 +289,10 @@ class CarryoverCancelTest extends GuaranteeTestBase {
         assertThat(service.getActivityDetail(me.getId(), wed.getId()).getSummary().getCarryover()).isZero();
         assertThat(service.getActivitiesByDate("2099-06-03").get(0).getSummary().getCarryover()).isZero();
         assertThat(participationRepository.existsByActivityAndUser(wed, me)).isFalse();
-        rejected(() -> service.cancelParticipation(me.getId(), wed.getId()), "RESOURCE_NOT_FOUND");
+        java.util.List<String> before = records(me);
+        service.cancelParticipation(me.getId(), wed.getId()); // 취소할 응답이 없으면 그대로 성공이고 아무것도 바뀌지 않는다
+        flushClear();
+        assertThat(records(me)).isEqualTo(before);
         rejected(() -> service.updateTravelType(me.getId(), wed.getId(),
                 json("{\"travelType\":\"ALONE\"}", TravelTypeRequest.class)), "NOT_PARTICIPATED");
 

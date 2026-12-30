@@ -1,5 +1,6 @@
 package com.smash.api.admin;
 
+import com.smash.common.DoubleTap;
 import com.smash.domain.user.DistinctNames;
 import com.smash.api.auth.MemberRegisterRequest;
 import com.smash.api.auth.MemberRegisterResponse;
@@ -10,6 +11,7 @@ import com.smash.domain.group.Group;
 import com.smash.domain.group.GroupRepository;
 import com.smash.domain.user.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +46,12 @@ public class AdminMemberService {
                 .status(Status.PENDING)
                 .build();
 
-        User saved = userRepository.save(user);
+        User saved;
+        try {
+            saved = userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) { // 검사한 뒤에 다른 요청이 먼저 등록했다
+            throw new BusinessException("ALREADY_REGISTERED", "이미 등록된 학번입니다.");
+        }
 
         return MemberRegisterResponse.builder()
                 .id(saved.getId())
@@ -123,10 +130,13 @@ public class AdminMemberService {
     // 불합격 처리
     @Transactional
     public void reject(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new com.smash.common.exception.BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 지원자입니다."));
 
+        if (user.getStatus() == Status.REJECTED) {
+            return; // 단추를 두 번 눌렀다
+        }
         if (user.getStatus() != Status.PENDING) {
             throw new com.smash.common.exception.BusinessException(
                     "INVALID_STATUS", "대기 상태인 지원자만 불합격 처리할 수 있습니다.");
@@ -138,10 +148,13 @@ public class AdminMemberService {
     // 불합격 취소 (다시 PENDING으로 복구)
     @Transactional
     public void restore(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new com.smash.common.exception.BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 지원자입니다."));
 
+        if (user.getStatus() == Status.PENDING) {
+            return; // 단추를 두 번 눌렀다
+        }
         if (user.getStatus() != Status.REJECTED) {
             throw new com.smash.common.exception.BusinessException(
                     "INVALID_STATUS", "불합격 상태인 지원자만 복구할 수 있습니다.");
@@ -192,7 +205,7 @@ public class AdminMemberService {
     @Transactional
     public void deleteMember(Long userId, Long adminId) {
         assertNotSelf(userId, adminId);
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."
                 ));
@@ -205,7 +218,7 @@ public class AdminMemberService {
     @Transactional
     public void deletePendingMember(Long userId, Long adminId) {
         assertNotSelf(userId, adminId);
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 지원자입니다."));
         if (user.getDeletedAt() != null) {
@@ -248,6 +261,7 @@ public class AdminMemberService {
     // 권한 변경
     @Transactional
     public void changeRole(Long userId, String role) {
+        userRepository.findAllForUpdate(); // 임원 둘이 서로를 바꿔도 마지막 임원 검사가 차례로 돌게 한다. 첫 조회여야 한다
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
@@ -275,12 +289,16 @@ public class AdminMemberService {
     // 개인 메모 추가
     @Transactional
     public void addNote(Long memberId, Long adminId, String content) {
-        User member = userRepository.findById(memberId)
+        User member = userRepository.findByIdForUpdate(memberId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
         User admin = userRepository.findById(adminId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 임원입니다."));
+        if (memberNoteRepository.existsByMemberAndAdminAndContentAndCreatedAtAfter(
+                member, admin, content, DoubleTap.since())) {
+            return; // 단추를 두 번 눌렀다
+        }
         memberNoteRepository.save(
                 MemberNote.builder()
                         .member(member)
@@ -299,7 +317,7 @@ public class AdminMemberService {
     // 부원 정보 수정
     @Transactional
     public void updateMemberInfo(Long userId, UpdateMemberInfoRequest request) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
         user.updateInfo(request.getDepartment(), request.getPhone());
@@ -336,7 +354,7 @@ public class AdminMemberService {
     }
 
     private User requireMember(Long userId) {
-        return userRepository.findById(userId)
+        return userRepository.findByIdForUpdate(userId)
                 .filter(u -> u.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException("RESOURCE_NOT_FOUND", "존재하지 않는 부원입니다."));
     }

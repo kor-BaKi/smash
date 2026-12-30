@@ -226,7 +226,7 @@ class TransportSettlementGuardIntegrationTest {
         when(blind.findByTransportGroupIn(any())).thenReturn(List.of());
         TransportService unguarded = new TransportService(
                 groupRepository, memberRepository, activityRepository, userRepository, blind,
-                org.mockito.Mockito.mock(TransportPushService.class));
+                org.mockito.Mockito.mock(TransportPushService.class), clubGroupRepository);
         // 프록시가 아닌 객체라 직접 트랜잭션으로 감싸 @Transactional과 같은 조건을 만든다
         Throwable thrown = catchThrowable(() -> tx.executeWithoutResult(s -> unguarded.reset(activity.getId())));
 

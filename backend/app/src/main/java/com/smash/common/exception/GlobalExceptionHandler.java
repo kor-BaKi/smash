@@ -10,11 +10,17 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import jakarta.servlet.http.HttpServletRequest;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    public static final String CONCURRENT_REQUEST = "CONCURRENT_REQUEST";
+    public static final String CONCURRENT_REQUEST_MESSAGE = "다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.";
+    private static final String REFRESH_PATH = "/api/v1/auth/refresh";
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException e) {
@@ -38,11 +44,27 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
+    public ResponseEntity<ApiResponse<Void>> handleException(Exception e, HttpServletRequest request) {
+        String conflict = DbConflict.reasonOf(e);
+        if (conflict != null) {
+            return handleConflict(conflict, request);
+        }
         log.error("[UnhandledException] {}", e.getMessage(), e);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.fail("SERVER_ERROR", "서버 오류가 발생했습니다."));
+    }
+
+    // 다른 요청과 겹쳐 DB가 거절한 것. 주소의 틀과 오류 번호만 남긴다 (예외 문구에는 학번이나 기기 토큰이 섞일 수 있다)
+    private ResponseEntity<ApiResponse<Void>> handleConflict(String reason, HttpServletRequest request) {
+        Object pattern = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+        log.warn("[ConcurrentRequest] {} {} 원인={}", request.getMethod(), pattern, reason);
+        // 갱신만 503이다: 앱은 갱신이 4xx면 세션이 끝난 것으로 보고 로그아웃한다
+        HttpStatus status = REFRESH_PATH.equals(String.valueOf(pattern))
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.CONFLICT;
+        return ResponseEntity
+                .status(status)
+                .body(ApiResponse.fail(CONCURRENT_REQUEST, CONCURRENT_REQUEST_MESSAGE));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -82,7 +104,8 @@ public class GlobalExceptionHandler {
                  "SETTLEMENT_NOT_FOUND"   -> HttpStatus.NOT_FOUND;
 
             // 409 — 충돌 (이미 존재하거나 상태 불일치)
-            case "OVERLAPPING_PERIOD",
+            case CONCURRENT_REQUEST,
+                 "OVERLAPPING_PERIOD",
                  "ALREADY_EXISTS",
                  "ALREADY_REGISTERED",
                  "ALREADY_ASSIGNED",

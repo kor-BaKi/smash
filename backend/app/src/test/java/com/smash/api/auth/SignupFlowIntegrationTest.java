@@ -50,7 +50,7 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.ANY)
 @Import({
     AuthService.class, ApplicationService.class, WithdrawalService.class, AdminMemberService.class,
-    LoginAttemptService.class, SignupAttemptService.class, SignupFlowIntegrationTest.Config.class
+    LoginAttemptService.class, SignupAttemptService.class, RecentRefreshes.class, SignupFlowIntegrationTest.Config.class
 })
 class SignupFlowIntegrationTest {
 

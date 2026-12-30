@@ -120,7 +120,7 @@ class ApplicationAcceptAllIntegrationTest {
         Application rejected = apply("2026012");
         Application pending = apply("2026013");
         service.accept(accepted.getId());
-        service.reject(rejected.getId());
+        service.reject(rejected.getId(), com.smash.domain.application.ApplicationStatus.PENDING);
         long usersBefore = userRepository.count();
 
         AcceptAllResponse result = service.acceptAll();
@@ -255,7 +255,7 @@ class ApplicationAcceptAllIntegrationTest {
         assertThat(statusOf(a)).isEqualTo(ApplicationStatus.ACCEPTED);
         assertThat(userRepository.findByStudentNo("2026071")).isPresent();
 
-        service.reject(b.getId());
+        service.reject(b.getId(), com.smash.domain.application.ApplicationStatus.PENDING);
         assertThat(statusOf(b)).isEqualTo(ApplicationStatus.REJECTED);
         service.cancelReject(b.getId());
         assertThat(statusOf(b)).isEqualTo(ApplicationStatus.PENDING);

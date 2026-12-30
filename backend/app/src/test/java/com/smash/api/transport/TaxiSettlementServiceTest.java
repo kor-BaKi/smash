@@ -65,6 +65,7 @@ class TaxiSettlementServiceTest {
         settlement = mock(TaxiSettlement.class);
         given(settlement.getPayer()).willReturn(payer);
         given(settlementRepository.findById(10L)).willReturn(Optional.of(settlement));
+        given(settlementRepository.findByIdForUpdate(10L)).willReturn(Optional.of(settlement));
     }
 
     private void assertForbidden(Throwable thrown) {
@@ -120,11 +121,13 @@ class TaxiSettlementServiceTest {
         given(paymentRepository.findBySettlementAndUser(settlement, member))
                 .willReturn(Optional.of(payment));
         given(payment.getIsPaid()).willReturn(false);
+        given(payment.getId()).willReturn(5L);
 
         settlementService.togglePayment(10L, 2L, PAYER_ID);
 
-        verify(payment).markAsPaid();
-        verify(payment, never()).markAsUnpaid();
+        // 읽은 값과 다를 때만 바꾸는 한 문장으로 저장한다
+        verify(paymentRepository).changePaid(org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.eq(true),
+                org.mockito.ArgumentMatchers.notNull());
     }
 
     @Test

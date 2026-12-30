@@ -68,6 +68,7 @@ class PollServiceTest {
         pollService = new PollService(pollRepository, pollOptionRepository, pollVoteRepository, userRepository,
                 fcmService, dispatcher);
         User user = mock(User.class);
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(user));
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
 
         // 저장된 투표를 그대로 돌려주고, 상세 조회(getDetail)에서도 찾을 수 있게 한다

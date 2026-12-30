@@ -20,7 +20,7 @@ public class InviteCodeService {
     public InviteCodeResponse createInviteCode() {
         String newCode = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
-        List<InviteCode> existing = inviteCodeRepository.findAll();
+        List<InviteCode> existing = inviteCodeRepository.findAllForUpdate();
 
         if (existing.isEmpty()) {
             // 없으면 새로 생성
@@ -54,6 +54,7 @@ public class InviteCodeService {
 
     @Transactional
     public void toggleInviteCode(Long id, InviteCodeToggleRequest request) {
+        inviteCodeRepository.findAllForUpdate();
         InviteCode inviteCode = inviteCodeRepository.findById(id)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "존재하지 않는 가입코드입니다."

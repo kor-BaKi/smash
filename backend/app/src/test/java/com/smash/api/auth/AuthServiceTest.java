@@ -50,6 +50,7 @@ class AuthServiceTest {
     @Mock RefreshTokenRepository refreshTokenRepository;
     @Mock
     LoginAttemptService loginAttemptService;
+    @org.mockito.Spy RecentRefreshes recentRefreshes = new RecentRefreshes();
 
     @InjectMocks AuthService authService;
 
@@ -67,7 +68,8 @@ class AuthServiceTest {
         given(user.getRole()).willReturn(Role.MEMBER);
         given(user.getStatus()).willReturn(Status.ACTIVE);
         given(user.getPassword()).willReturn("encoded-pw");
-        given(userRepository.findByStudentNo("20200001")).willReturn(Optional.of(user));
+        given(userRepository.findByStudentNoForUpdate("20200001")).willReturn(Optional.of(user));
+        given(userRepository.findByIdForUpdate(USER_ID)).willReturn(Optional.of(user));
         given(userRepository.findById(USER_ID)).willReturn(Optional.of(user));
 
         loginRequest = mock(LoginRequest.class);
@@ -152,6 +154,25 @@ class AuthServiceTest {
         assertThat(response.getRefreshToken()).isEqualTo(newRaw);
         // 평문으로는 조회하지 않아야 함
         verify(refreshTokenRepository, never()).findByToken(oldRaw);
+    }
+
+    @Test
+    @DisplayName("토큰 재발급: 방금 갱신한 옛 토큰이 다시 오면 같은 답을 주고, 그 답의 토큰이 없어졌으면 거절한다")
+    void refresh_repeated() {
+        given(jwtProvider.isValid("old")).willReturn(true);
+        given(jwtProvider.isRefreshToken("old")).willReturn(true);
+        given(jwtProvider.getUserId("old")).willReturn(USER_ID);
+        given(jwtProvider.generateRefreshToken(USER_ID)).willReturn("new");
+        RefreshToken stored = mock(RefreshToken.class);
+        given(refreshTokenRepository.findByToken(sha256("old"))).willReturn(Optional.of(stored), Optional.empty());
+        given(refreshTokenRepository.findByToken(sha256("new"))).willReturn(Optional.of(stored), Optional.empty());
+
+        AuthResponse first = authService.refresh("old");
+        assertThat(authService.refresh("old")).isSameAs(first);
+
+        // 로그아웃하거나 다시 로그인해서 저장된 토큰이 달라졌다
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> authService.refresh("old"))
+                .isInstanceOf(BusinessException.class).extracting("code").isEqualTo("INVALID_REFRESH_TOKEN");
     }
 
     @Test
