@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api/activity_photo_api.dart';
 import '../../core/error/error_messages.dart';
 import '../home/model/activity_photo_model.dart';
+import 'photo_converter.dart';
 
 /// 사진 고르기 (여러 장). 권한이 없으면 [PlatformException]을 던진다. 테스트와 갤러리는 이것을 바꿔 끼운다
 typedef PhotoPicker = Future<List<String>> Function();
@@ -71,11 +72,17 @@ enum UploadResult {
   /// 올렸다
   done,
 
+  /// 서버가 받지 않는 형식인데 JPG로 바꾸지도 못한 사진이 있어서 한 장도 올리지 않았다 (Android)
+  unsupported,
+
   /// JPG, PNG, GIF, WEBP가 아닌 파일이 있어서 서버가 모두 거절했다 (400 INVALID_FILE)
   invalidFile,
 
   /// 파일이 너무 크다 (413)
   tooLarge,
+
+  /// 다른 요청과 겹쳐서 올리지 못했다 (409 CONCURRENT_REQUEST)
+  concurrent,
 
   /// 올리지 못했다. 서버의 사진 목록을 다시 받아 맞췄다
   failed,
@@ -90,6 +97,9 @@ enum DeleteResult {
 
   /// 이미 없는 사진이다 (404): 지운 것과 같다
   alreadyGone,
+
+  /// 다른 요청과 겹쳐서 지우지 못했다 (409 CONCURRENT_REQUEST)
+  concurrent,
 
   /// 지우지 못했다. 서버의 사진 목록을 다시 받아 맞췄다
   failed,
@@ -145,9 +155,11 @@ int? _statusOf(Object e) => e is DioException ? e.response?.statusCode : null;
 /// 목록 `GET /admin/activities/{id}/photos`, 올리기 `POST` (여러 장을 한 요청으로), 지우기 `DELETE /admin/activities/photos/{id}`.
 /// 올리기와 지우기가 실패하면 서버의 사진 목록을 다시 받아 화면이 서버와 어긋나지 않게 한다
 class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
-  ActivityPhotosNotifier(this.activityId) : super(const ActivityPhotosState());
+  ActivityPhotosNotifier(this.activityId, {this.prepare = preparePhotos})
+    : super(const ActivityPhotosState());
 
   final int activityId;
+  final PhotoPreparer prepare;
   int _seq = 0;
 
   Future<void> load({bool silent = false}) async {
@@ -180,8 +192,15 @@ class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
   Future<UploadResult> upload(List<String> paths) async {
     if (paths.isEmpty || state.uploading) return UploadResult.ignored;
     state = state.copyWith(uploading: true, uploadingCount: paths.length);
+    PreparedPhotos? prepared;
     try {
-      final data = await ActivityPhotoApi.uploadPhotos(activityId, paths);
+      prepared = await prepare(paths);
+      final ready = prepared.paths;
+      if (ready == null) {
+        state = state.copyWith(uploading: false, uploadingCount: 0);
+        return UploadResult.unsupported;
+      }
+      final data = await ActivityPhotoApi.uploadPhotos(activityId, ready);
       state = state.copyWith(
         uploading: false,
         uploadingCount: 0,
@@ -197,11 +216,14 @@ class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
       final status = _statusOf(e);
       final code = ErrorMessages.codeOf(e);
       await load(silent: true); // 일부만 저장됐을 수 있어서 서버 목록으로 맞춘다
+      if (ErrorMessages.isConcurrent(e)) return UploadResult.concurrent;
       if (status == 413) return UploadResult.tooLarge;
       if (status == 400 && code == 'INVALID_FILE') {
         return UploadResult.invalidFile;
       }
       return UploadResult.failed;
+    } finally {
+      await prepared?.deleteConverted();
     }
   }
 
@@ -233,12 +255,17 @@ class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
         return DeleteResult.alreadyGone;
       }
       await load(silent: true);
-      return DeleteResult.failed;
+      return ErrorMessages.isConcurrent(e)
+          ? DeleteResult.concurrent
+          : DeleteResult.failed;
     }
   }
 }
 
 final activityPhotosProvider = StateNotifierProvider.autoDispose
     .family<ActivityPhotosNotifier, ActivityPhotosState, int>(
-      (ref, activityId) => ActivityPhotosNotifier(activityId),
+      (ref, activityId) => ActivityPhotosNotifier(
+        activityId,
+        prepare: ref.watch(photoPreparerProvider),
+      ),
     );

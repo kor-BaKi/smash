@@ -309,8 +309,9 @@ void main() {
     test('올리기는 여러 장을 files 필드 한 번의 POST로 보낸다', () async {
       final dir = Directory.systemTemp.createTempSync('s91');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final a = File('${dir.path}/a.jpg')..writeAsBytesSync([1, 2, 3]);
-      final b = File('${dir.path}/b.png')..writeAsBytesSync([4, 5]);
+      final a = File('${dir.path}/a.jpg')..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+      final b = File('${dir.path}/b.png')
+        ..writeAsBytesSync([0x89, 0x50, 0x4E, 0x47]);
       final http = FakeHttpAdapter((o) async => ok([photo(1), photo(2)]));
       ApiClient.instance.httpClientAdapter = http;
       final n = ActivityPhotosNotifier(7);
@@ -338,7 +339,8 @@ void main() {
       () async {
         final dir = Directory.systemTemp.createTempSync('s91');
         addTearDown(() => dir.deleteSync(recursive: true));
-        final a = File('${dir.path}/a.txt')..writeAsBytesSync([1]);
+        final a = File('${dir.path}/a.jpg')
+          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
         var status = 400;
         final http = FakeHttpAdapter((o) async {
           if (o.method == 'POST') {
@@ -366,7 +368,7 @@ void main() {
     test('그 밖의 실패는 failed', () async {
       final dir = Directory.systemTemp.createTempSync('s91');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final a = File('${dir.path}/a.jpg')..writeAsBytesSync([1]);
+      final a = File('${dir.path}/a.jpg')..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
       ApiClient.instance.httpClientAdapter = FakeHttpAdapter((o) async {
         if (o.method == 'POST') return err(500);
         return ok([]);

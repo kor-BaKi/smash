@@ -112,6 +112,11 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
     switch (result) {
       case UploadResult.done:
         _toast('사진 ${paths.length}장을 올렸어요.');
+      case UploadResult.unsupported:
+        _toast(
+          '이 형식의 사진은 올릴 수 없어요. JPG로 바꾸거나 그 사진을 빼고 다시 골라 주세요. 한 장도 올리지 않았어요.',
+          tone: SmashSnackTone.error,
+        );
       case UploadResult.invalidFile:
         _toast(
           'JPG, PNG, GIF, WEBP 이미지만 올릴 수 있어요. 다른 형식은 빼고 다시 골라 주세요.',
@@ -122,6 +127,8 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
           '사진이 너무 커요. 한 장은 20MB, 한 번에 올리는 전체는 100MB 이하여야 해요.',
           tone: SmashSnackTone.error,
         );
+      case UploadResult.concurrent:
+        _toast(ErrorMessages.concurrent, tone: SmashSnackTone.error);
       case UploadResult.failed:
         _toast(
           '사진을 올리지 못했어요. 서버의 사진 목록을 다시 확인했어요. 잠시 후 다시 올려 주세요.',
@@ -398,6 +405,12 @@ class _ActivityPhotoViewerPageState
         } else {
           setState(() => _currentId = left.first.id);
         }
+      case DeleteResult.concurrent:
+        showSmashSnackBar(
+          context,
+          ErrorMessages.concurrent,
+          tone: SmashSnackTone.error,
+        );
       case DeleteResult.failed:
         showSmashSnackBar(
           context,

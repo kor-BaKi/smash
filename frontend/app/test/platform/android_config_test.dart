@@ -156,4 +156,21 @@ void main() {
       });
     }
   });
+
+  test('사진을 JPG로 바꾸는 기능: 앱이 켜질 때 연결하고, 채널 이름이 Dart 쪽과 같다', () {
+    const kotlin = '$main/kotlin/com/example/app';
+    expect(
+      File('$kotlin/MainActivity.kt').readAsStringSync(),
+      contains('PhotoConverter.listen('),
+    );
+    for (final (file, name) in [
+      ('$kotlin/PhotoConverter.kt', '"smash/photo_converter"'),
+      (
+        'lib/features/activity_admin/photo_converter.dart',
+        "'smash/photo_converter'",
+      ),
+    ]) {
+      expect(File(file).readAsStringSync(), contains(name));
+    }
+  });
 }
