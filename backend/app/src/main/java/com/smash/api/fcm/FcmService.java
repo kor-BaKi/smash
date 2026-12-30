@@ -57,9 +57,7 @@ public class FcmService {
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
         List<FcmToken> tokens = fcmTokenRepository.findByUser(user);
-        for (FcmToken fcmToken : tokens) {
-            sendMessage(fcmToken.getToken(), title, body, data);
-        }
+        PushTally.count("userId=" + userId, () -> tokens.forEach(t -> sendMessage(t.getToken(), title, body, data)));
     }
 
     // 투표 알림 - 전체 유저 중 투표 알림 ON인 유저에게만 전송. 한 명이 실패해도 나머지에게는 계속 보낸다
@@ -112,9 +110,7 @@ public class FcmService {
     // 전체 유저에게 알림 전송 (설정 무관)
     public void sendToAll(String title, String body) {
         List<FcmToken> tokens = fcmTokenRepository.findAll();
-        for (FcmToken fcmToken : tokens) {
-            sendMessage(fcmToken.getToken(), title, body, Map.of());
-        }
+        PushTally.count("전체", () -> tokens.forEach(t -> sendMessage(t.getToken(), title, body, Map.of())));
     }
 
     // 제목과 본문(notification)은 그대로 두고, data가 있으면 함께 담는다
@@ -132,21 +128,24 @@ public class FcmService {
         return builder.build();
     }
 
-    // FCM 메시지 전송
+    // FCM 메시지 전송. 결과는 세기만 하고, 로그는 알림 한 건이 끝날 때 PushTally가 한 줄로 남긴다
     private void sendMessage(String token, String title, String body, Map<String, String> data) {
         try {
             Message message = buildMessage(token, title, body, data);
 
-            String response = FirebaseMessaging.getInstance().send(message);
-            log.info("FCM 전송 성공: {}", response);
+            FirebaseMessaging.getInstance().send(message);
+            PushTally.success();
         } catch (FirebaseMessagingException e) {
             MessagingErrorCode code = e.getMessagingErrorCode();
-            log.error("FCM 전송 실패 - code: {}, error: {}", code, e.getMessage());
+            PushTally.failure(String.valueOf(code == null ? e.getErrorCode() : code)); // 문구에는 토큰이 섞일 수 있어 종류만
 
             // 앱 삭제·재설치로 더 이상 유효하지 않은 토큰은 정리한다
             if (code == MessagingErrorCode.UNREGISTERED) {
                 fcmTokenRepository.deleteByToken(token);
             }
+        } catch (RuntimeException e) {
+            PushTally.failure(e.getClass().getSimpleName());
+            throw e;
         }
     }
 
