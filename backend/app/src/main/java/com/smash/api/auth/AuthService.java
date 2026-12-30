@@ -1,7 +1,7 @@
 
 package com.smash.api.auth;
 
-import java.util.Optional;import com.smash.auth.JwtProvider;
+import com.smash.auth.JwtProvider;
 import com.smash.auth.LoginAttemptService;
 import com.smash.auth.SignupAttemptService;
 import com.smash.common.exception.BusinessException;
@@ -21,6 +21,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor

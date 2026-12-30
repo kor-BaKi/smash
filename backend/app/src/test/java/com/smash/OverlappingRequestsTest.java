@@ -288,7 +288,7 @@ class OverlappingRequestsTest {
     }
 
     @Test
-    @DisplayName("택시비 송금 확인: 겹쳐 누르면 모두 성공하고 한 번만 바뀐다")
+    @DisplayName("택시비 송금 확인(옛 방식, 뒤집기): 겹쳐 누르면 모두 성공하고 한 번만 바뀐다")
     void settlementPayment() {
         Map<String, Integer> seen = new TreeMap<>();
         for (int round = 0; round < ROUNDS; round++) {
@@ -311,6 +311,71 @@ class OverlappingRequestsTest {
         }
         System.out.println("[겹침] 송금 확인 " + seen);
         assertThat(seen.keySet()).containsOnly("200");
+    }
+
+    private Request pay(long requester, String body) {
+        return member(requester, "PATCH", "/api/v1/settlements/" + settlement + "/payments/" + other, body);
+    }
+
+    private Map<String, Object> payment() {
+        return db.queryForMap("SELECT is_paid, paid_at FROM taxi_settlement_payment");
+    }
+
+    private void assertPaid(boolean paid) {
+        assertThat(payment().get("is_paid")).isEqualTo(paid);
+        assertThat(payment().get("paid_at") != null).isEqualTo(paid);
+    }
+
+    @Test
+    @DisplayName("택시비 송금 확인(값): 다시 보내도 되돌아가지 않고 송금한 시각도 처음 그대로다")
+    void settlementPaymentByValue() throws Exception {
+        newSettlement();
+        assertThat(send(pay(me, "{\"paid\":false}")).summary()).isEqualTo("200"); // 이미 안 보냄
+        assertPaid(false);
+
+        Reply first = send(pay(me, "{\"paid\":true}"));
+        assertThat(first.summary()).isEqualTo("200");
+        assertThat(first.body().path("data").isNull()).isTrue(); // 응답 모양은 옛 방식과 같다
+        assertPaid(true);
+        db.update("UPDATE taxi_settlement_payment SET paid_at = '2026-01-02 03:04:05'");
+        Map<String, Object> before = payment();
+        assertThat(send(pay(me, "{\"paid\":true}")).summary()).isEqualTo("200");
+        assertThat(payment()).isEqualTo(before);
+
+        assertThat(send(pay(me, "{\"paid\":false}")).summary()).isEqualTo("200");
+        assertPaid(false);
+    }
+
+    @Test
+    @DisplayName("택시비 송금 확인(옛 방식): 본문이 없으면 부를 때마다 뒤집힌다")
+    void settlementPaymentToggle() throws Exception {
+        newSettlement();
+        assertThat(send(pay(me, null)).summary()).isEqualTo("200");
+        assertPaid(true);
+        assertThat(send(pay(me, null)).summary()).isEqualTo("200");
+        assertPaid(false);
+    }
+
+    @Test
+    @DisplayName("택시비 송금 확인: 결제자가 아니면 403, 본문에 값이 없거나 잘못되면 400이고 아무것도 바뀌지 않는다")
+    void settlementPaymentRejected() throws Exception {
+        newSettlement();
+        assertThat(send(pay(other, "{\"paid\":true}")).summary()).isEqualTo("403 FORBIDDEN");
+        assertThat(send(pay(other, null)).summary()).isEqualTo("403 FORBIDDEN");
+        for (String body : List.of("{}", "{\"paid\":null}", "{\"paid\":\"yes\"}", "{")) {
+            assertThat(send(pay(me, body)).summary()).as(body).isEqualTo("400 INVALID_INPUT");
+        }
+        assertPaid(false);
+    }
+
+    @Test
+    @DisplayName("택시비 송금 확인: 같은 값, 다른 값, 옛 방식이 겹쳐도 모두 성공하고 값과 시각이 어긋나지 않는다")
+    void settlementPaymentOverlaps() {
+        repeat(this::newSettlement, i -> pay(me, "{\"paid\":true}"), 4, List.of("200"), () -> assertPaid(true));
+        repeat(this::newSettlement, i -> pay(me, "{\"paid\":" + (i % 2 == 0) + "}"), 4, List.of("200"),
+                () -> assertPaid((Boolean) payment().get("is_paid")));
+        repeat(this::newSettlement, i -> pay(me, i % 2 == 0 ? "{\"paid\":true}" : null), 4, List.of("200"),
+                () -> assertPaid((Boolean) payment().get("is_paid")));
     }
 
     private static void sleep(long millis) {

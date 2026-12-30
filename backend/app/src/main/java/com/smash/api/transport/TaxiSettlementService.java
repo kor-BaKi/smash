@@ -186,9 +186,11 @@ public class TaxiSettlementService {
         return TaxiSettlementResponse.of(settlement, payments, DistinctNames.load(userRepository));
     }
 
-    // 납부 확인 토글. 겹쳐 누르면 한 번만 바뀐다: 두 요청이 같은 값을 읽었으면 나중 요청은 바꿀 것이 없다.
+    // 송금 확인을 paid로 바꾼다. 이미 그 값이면 송금한 시각까지 그대로 두고 성공이다.
+    // paid가 null이면 옛 앱의 요청이라 지금 값을 뒤집는다 (앱이 모두 바뀌면 지운다).
+    // 뒤집기도 겹쳐 누르면 한 번만 바뀐다: 두 요청이 같은 값을 읽었으면 나중 요청은 바꿀 것이 없다.
     // @Transactional이 없다: 읽은 뒤 같은 트랜잭션에서 바꾸면 MariaDB가 1020 오류를 낸다. 바꾸는 것은 한 문장이다
-    public void togglePayment(Long settlementId, Long userId, Long requesterId) {
+    public void changePayment(Long settlementId, Long userId, Long requesterId, Boolean paid) {
         TaxiSettlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "정산 정보가 없습니다."));
@@ -207,8 +209,8 @@ public class TaxiSettlementService {
                 .orElseThrow(() -> new BusinessException(
                         "RESOURCE_NOT_FOUND", "납부 정보가 없습니다."));
 
-        boolean paid = !payment.getIsPaid();
-        paymentRepository.changePaid(payment.getId(), paid, paid ? LocalDateTime.now() : null);
+        boolean target = paid != null ? paid : !payment.getIsPaid();
+        paymentRepository.changePaid(payment.getId(), target, target ? LocalDateTime.now() : null);
     }
 
     // 정산 삭제
