@@ -10,11 +10,12 @@ import '../../dues_member/dues_history_page.dart';
 import '../../dues_member/dues_member_messages.dart';
 import '../../groups/member_roster_page.dart';
 import '../../members/member_models.dart';
+import '../../privacy/privacy_policy.dart';
 import '../provider/auth_provider.dart';
 import '../provider/profile_data_source.dart';
 import 'profile_sheets.dart';
 
-/// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 조 편성표, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(오픈소스 라이선스), 탈퇴, 앱 버전.
+/// "내 정보" 탭의 내용 (S6, S6b): 내 요약 카드, 조 편성표, 알림 설정, 계정(비밀번호 변경, 로그아웃), 앱 정보(개인정보 처리방침, 오픈소스 라이선스), 탈퇴, 앱 버전.
 ///
 /// 큰 제목 "내 정보"는 내용과 함께 스크롤되고,
 /// 탭의 첫 화면이라 뒤로 가기 화살표가 없다.
@@ -221,7 +222,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Widget _navRow({
     required IconData icon,
     required String title,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     bool divider = true,
   }) => SmashListRow(
     title: title,
@@ -301,6 +302,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider.select((s) => s.user));
+    // 로그아웃은 몇 초 걸릴 수 있다: 그동안 다시 누르거나 탈퇴를 시작하지 못하게 한다
+    final loggingOut = ref.watch(authProvider.select((s) => s.loggingOut));
     // 떠 있는 탭 막대가 마지막 내용을 가리지 않게 막대 높이를 더한다
     final barInset = MediaQuery.paddingOf(context).bottom;
     const side = EdgeInsets.fromLTRB(
@@ -364,8 +367,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
                 _navRow(
                   icon: Icons.logout,
-                  title: '로그아웃',
-                  onTap: _logout,
+                  title: loggingOut ? '로그아웃하는 중이에요' : '로그아웃',
+                  onTap: loggingOut ? null : _logout,
                   divider: false,
                 ),
               ]),
@@ -374,6 +377,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             Padding(
               padding: side,
               child: _card([
+                _navRow(
+                  icon: Icons.privacy_tip_outlined,
+                  title: PrivacyMessages.title,
+                  onTap: () => openPrivacyPolicy(context, ref),
+                ),
                 _navRow(
                   icon: Icons.description_outlined,
                   title: '오픈소스 라이선스',
@@ -386,7 +394,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             Padding(
               padding: side,
               child: SmashPanel(
-                onTap: _withdraw,
+                onTap: loggingOut ? null : _withdraw,
                 child: Row(
                   children: [
                     const ExcludeSemantics(

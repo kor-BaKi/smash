@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/core/constants/app_constants.dart';
+import 'package:app/features/privacy/privacy_policy.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/core/design/smash_theme.dart';
 import 'package:app/dev/screens/fake_activity.dart';
@@ -227,8 +229,8 @@ void main() {
       final rows = find.byType(SmashListRow);
       expect(
         rows,
-        findsNWidgets(5),
-        reason: '조 편성표, 회비 내역, 비밀번호 변경, 로그아웃, 오픈소스 라이선스',
+        findsNWidgets(6),
+        reason: '조 편성표, 회비 내역, 비밀번호 변경, 로그아웃, 개인정보 처리방침, 오픈소스 라이선스',
       );
       expect(
         tester.getTopLeft(text('비밀번호 변경')).dy,
@@ -256,8 +258,8 @@ void main() {
       }
       expect(
         find.byIcon(Icons.chevron_right),
-        findsNWidgets(6),
-        reason: '네 줄과 탈퇴',
+        findsNWidgets(7),
+        reason: '여섯 줄과 탈퇴',
       );
       expect(find.textContaining('›'), findsNothing);
     });
@@ -492,6 +494,61 @@ void main() {
       expect(auth.logoutCalls, 1);
       expect(auth.state.user, isNull);
     });
+  });
+
+  testWidgets('로그아웃하는 동안에는 로그아웃과 탈퇴를 다시 누를 수 없다', (tester) async {
+    await open(tester);
+    auth.showLoggingOut();
+    await tester.pumpAndSettle();
+    expect(text('로그아웃'), findsNothing);
+    await tester.tap(text('로그아웃하는 중이에요'));
+    await tester.pumpAndSettle();
+    expect(text('로그아웃 할까요?'), findsNothing);
+    await tester.tap(text('탈퇴하기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SmashSheetFrame), findsNothing);
+  });
+
+  group('개인정보 처리방침', () {
+    testWidgets('앱 정보에 있고, 누르면 정해진 주소를 바깥 브라우저로 연다', (tester) async {
+      final opened = <Uri>[];
+      await open(
+        tester,
+        extra: [
+          privacyPolicyLauncherProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return true;
+          }),
+        ],
+      );
+      expect(
+        tester.getTopLeft(text('개인정보 처리방침')).dy,
+        greaterThan(tester.getTopLeft(text('앱 정보')).dy),
+      );
+      await tester.tap(text('개인정보 처리방침'));
+      await tester.pumpAndSettle();
+      expect(opened.single.toString(), AppConstants.privacyPolicyUrl);
+      expect(
+        AppConstants.privacyPolicyUrl,
+        'https://kor-baki.github.io/smash/privacy.html',
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    for (final (how, open_) in <(String, PrivacyPolicyLauncher)>[
+      ('열지 못했다고 하면', (uri) async => false),
+      ('오류가 나면', (uri) async => throw 'x'),
+    ]) {
+      testWidgets('$how 안내한다', (tester) async {
+        await open(
+          tester,
+          extra: [privacyPolicyLauncherProvider.overrideWithValue(open_)],
+        );
+        await tester.tap(text('개인정보 처리방침'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('개인정보 처리방침을 열지 못했어요.'), findsOneWidget);
+      });
+    }
   });
 
   group('탈퇴', () {

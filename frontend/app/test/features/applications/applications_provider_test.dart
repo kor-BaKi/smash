@@ -9,6 +9,7 @@ import 'package:app/features/applications/applications_provider.dart';
 import 'package:app/features/applications/form_accept_status.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_file_saver/flutter_file_saver.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
@@ -515,6 +516,12 @@ void main() {
         (await n.exportExcel(() async => [1], (b) async => throw 'x')).$1,
         ExportResult.saveFailed,
       );
+      final cancelled = await n.exportExcel(
+        () async => [1],
+        (b) async => throw FileSaverCancelledException(),
+      );
+      expect(cancelled, (ExportResult.cancelled, null));
+      expect(n.state.exporting, isFalse, reason: '바로 다시 내보낼 수 있다');
       final gate = Completer<List<int>>();
       final first = n.exportExcel(() => gate.future, (b) async {});
       await Future<void>.delayed(Duration.zero);

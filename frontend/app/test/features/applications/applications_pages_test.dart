@@ -9,6 +9,7 @@ import 'package:app/features/applications/application_models.dart';
 import 'package:app/features/applications/applications_page.dart';
 import 'package:app/features/applications/applications_provider.dart';
 import 'package:app/features/applications/form_accept_status.dart';
+import 'package:flutter_file_saver/flutter_file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -519,6 +520,18 @@ void main() {
       expect(find.textContaining('엑셀 파일을 받지 못했어요.'), findsOneWidget);
       expect(find.textContaining('내부 오류'), findsNothing);
       expect(find.textContaining('2026101001'), findsNothing);
+    });
+
+    testWidgets('엑셀 저장을 취소하면 준비 안내가 사라지고 아무 안내도 하지 않는다', (tester) async {
+      await openList(
+        tester,
+        listState(items()),
+        save: (b) async => throw FileSaverCancelledException(),
+      );
+      await tester.tap(find.bySemanticsLabel('엑셀로 내보내기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('엑셀 파일을'), findsNothing);
     });
 
     testWidgets('엑셀 저장 실패는 받기 실패와 다르게 안내한다', (tester) async {

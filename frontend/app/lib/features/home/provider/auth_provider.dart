@@ -25,16 +25,30 @@ class AuthState {
   final bool isLoading;
   final String? errorMessage;
 
-  const AuthState({this.user, this.isLoading = false, this.errorMessage});
+  /// 로그아웃하는 중 (끝나면 로그인 정보가 사라진다)
+  final bool loggingOut;
+
+  const AuthState({
+    this.user,
+    this.isLoading = false,
+    this.errorMessage,
+    this.loggingOut = false,
+  });
 
   bool get isLoggedIn => user != null;
 
-  AuthState copyWith({UserInfo? user, bool? isLoading, String? errorMessage}) {
+  AuthState copyWith({
+    UserInfo? user,
+    bool? isLoading,
+    String? errorMessage,
+    bool? loggingOut,
+  }) {
     return AuthState(
       // ?? :  null 이면 오른쪽 값 사용
       user: user ?? this.user,
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
+      loggingOut: loggingOut ?? this.loggingOut,
     );
   }
 }
@@ -63,6 +77,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// 로그아웃할 때 이 기기의 알림 토큰을 얻는 함수와, 탈퇴한 뒤 지우는 함수 (테스트가 바꿔 끼운다)
   final Future<String?> Function() _pushToken;
   final Future<void> Function() _deletePushToken;
+
+  /// 이 기기의 것으로 서버에 등록한 알림 토큰. 로그아웃할 때 다시 받지 않고 이것을 지운다.
+  /// 메모리에만 둔다 (기기에 저장하거나 로그에 남기지 않는다). 앱을 켤 때마다 다시 등록하므로 저장할 필요가 없다
+  String? _registeredPushToken;
 
   static Future<String?> _firebaseToken() =>
       FirebaseMessaging.instance.getToken();
@@ -113,6 +131,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final sub = _tokenRefreshSub;
     _tokenRefreshSub = null;
     sub?.cancel();
+    _registeredPushToken = null;
     state = const AuthState(errorMessage: sessionExpiredMessage);
   }
 
@@ -155,6 +174,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       await _limitOnAndroid(_deletePushToken());
     } catch (_) {}
+    _registeredPushToken = null;
     await TokenStorage.deleteAll();
     state = const AuthState();
   }
@@ -297,18 +317,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
       ? request.timeout(pushTokenTimeout)
       : request;
 
-  // 로그아웃
-  Future<void> logout() async {
+  Future<void>? _logout;
+
+  /// 로그아웃. 처리 중에 또 부르면 새로 요청하지 않고 진행 중인 것을 함께 기다린다
+  Future<void> logout() =>
+      _logout ??= _doLogout().whenComplete(() => _logout = null);
+
+  Future<void> _doLogout() async {
+    state = state.copyWith(loggingOut: true);
     await _tokenRefreshSub?.cancel(); // 로그아웃 후 갱신 이벤트가 401을 내지 않도록
     _tokenRefreshSub = null;
     try {
       // FCM 삭제가 실패해도 서버 로그아웃(refresh token 폐기)은 반드시 진행
       try {
-        final token = await _limitOnAndroid(_pushToken());
+        // 등록할 때 쓴 토큰을 알면 그것을 지운다 (알림 서비스가 응답하지 않아도 서버에 토큰이 남지 않는다)
+        final token =
+            _registeredPushToken ?? await _limitOnAndroid(_pushToken());
         await FcmApi.deleteToken(token);
       } catch (_) {}
       await AuthApi.logout();
     } finally {
+      _registeredPushToken = null;
       await TokenStorage.deleteAll();
       state = const AuthState();
     }
@@ -317,20 +346,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
   // FCM 토큰 등록 + 갱신 감시. 로그인, 회원가입, 자동 로그인에서 공통 사용
   Future<void> _registerFcmToken() async {
     try {
-      final fcm = FirebaseMessaging.instance;
-
       if (Platform.isIOS) {
+        final fcm = FirebaseMessaging.instance;
         for (var i = 0; i < 10; i++) {
           if (await fcm.getAPNSToken() != null) break;
           await Future.delayed(const Duration(milliseconds: 500));
         }
       }
 
-      final token = await fcm.getToken();
+      final token = await _pushToken();
       if (token != null) await _sendFcmToken(token);
 
       // 토큰이 갱신되면 서버에 다시 등록 (리스너는 한 번만 등록)
-      _tokenRefreshSub ??= fcm.onTokenRefresh.listen((newToken) {
+      _tokenRefreshSub ??= FirebaseMessaging.instance.onTokenRefresh.listen((
+        newToken,
+      ) {
         _sendFcmToken(newToken).catchError((_) {});
       });
     } catch (_) {
@@ -339,6 +369,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> _sendFcmToken(String token) {
+    // 응답을 받지 못했어도 서버에는 저장됐을 수 있어서 보내기 전에 기억한다
+    _registeredPushToken = token;
     final deviceType = Platform.isIOS ? 'IOS' : 'ANDROID';
     return FcmApi.saveToken(token, deviceType);
   }

@@ -83,6 +83,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('목 1-3시 활동을 취소할까요?'), findsOneWidget);
       expect(find.textContaining('이미 한 응답은 지워지지 않고 그대로 남아요'), findsOneWidget);
+      expect(
+        find.text('언제든 복구할 수 있어요. 복구하면 응답이 돌아와요. 그사이 다시 쓴 이월 날짜는 빼고요.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('알림은 가지 않아요'), findsOneWidget);
       expect(find.textContaining('언제든 복구할 수 있어요'), findsOneWidget);
       expect(fake.calls, isEmpty, reason: '확인 전에는 호출하지 않는다');
@@ -126,10 +130,7 @@ void main() {
       final fake = await openDay(tester, [act(1)]);
       await tester.tap(button('자유 활동으로 바꾸기'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('이 활동이 든 기간의 보장 횟수가 줄어요'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('이 활동이 든 기간의 보장 횟수가 줄어요'), findsOneWidget);
       expect(find.textContaining('이미 한 응답과 충족 횟수는 바뀌지 않아요'), findsOneWidget);
       expect(fake.calls, isEmpty);
       await tester.tap(button('자유 활동으로 바꾸기').last);

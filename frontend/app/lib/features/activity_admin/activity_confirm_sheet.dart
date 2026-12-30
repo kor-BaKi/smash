@@ -84,7 +84,7 @@ Future<bool> showActivityConfirmSheet(
 }
 
 /// 활동 취소 확인 (서버 코드로 확인한 영향: 정규 활동 수와 충족, 타조참 기록에서 빠지고, 부원 홈에서 사라지고 응답할 수 없으며,
-/// 이미 한 응답은 남고, 알림은 가지 않고, 복구하면 되돌아온다)
+/// 이미 한 응답은 남고, 알림은 가지 않고, 복구하면 되돌아온다. 단 그사이 다른 날에 다시 쓴 이월 날짜는 되돌아오지 않는다)
 ActivityConfirmData cancelActivityConfirm(String activityTitle) =>
     ActivityConfirmData(
       title: '$activityTitle을 취소할까요?',
@@ -96,7 +96,7 @@ ActivityConfirmData cancelActivityConfirm(String activityTitle) =>
         (Icons.visibility_off_outlined, '부원 홈에서 사라지고, 부원은 더 이상 응답할 수 없어요.'),
         (Icons.how_to_reg_outlined, '이미 한 응답은 지워지지 않고 그대로 남아요.'),
         (Icons.notifications_off_outlined, '부원에게 알림은 가지 않아요.'),
-        (Icons.undo, '언제든 복구할 수 있어요. 복구하면 모두 다시 돌아와요.'),
+        (Icons.undo, '언제든 복구할 수 있어요. 복구하면 응답이 돌아와요. 그사이 다시 쓴 이월 날짜는 빼고요.'),
       ],
       confirmLabel: '활동 취소하기',
       destructive: true,

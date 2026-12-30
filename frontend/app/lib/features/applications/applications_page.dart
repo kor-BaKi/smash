@@ -149,7 +149,11 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
 
   Future<void> _export() async {
     if (ref.read(applicationsProvider).exporting) return;
-    _toast('엑셀 파일을 준비하고 있어요.', tone: SmashSnackTone.progress);
+    final progress = showSmashSnackBar(
+      context,
+      '엑셀 파일을 준비하고 있어요.',
+      tone: SmashSnackTone.progress,
+    );
     final (result, error) = await _n.exportExcel(
       ref.read(applicationExcelFetcherProvider),
       ref.read(applicationExcelSaverProvider),
@@ -168,6 +172,8 @@ class _ApplicationsPageState extends ConsumerState<ApplicationsPage>
           '엑셀 파일을 저장하지 못했어요. 저장 위치와 저장 권한을 확인한 뒤 다시 시도해 주세요.',
           tone: SmashSnackTone.error,
         );
+      case ExportResult.cancelled:
+        progress.dismiss(); // 스스로 그만둔 것이라 안내하지 않는다
       case ExportResult.ignored:
         break;
     }

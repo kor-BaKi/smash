@@ -126,4 +126,64 @@ void main() {
       isFalse,
     );
   });
+
+  test('등록할 때 쓴 토큰을 기억했다가, 로그아웃 때 다시 받지 않고 그것을 지운다', () async {
+    http = FakeHttpAdapter(
+      (o) async => jsonResponse(200, {
+        'success': true,
+        'data': o.path.endsWith('/auth/login')
+            ? {
+                'accessToken': 'a',
+                'refreshToken': 'r',
+                'user': {
+                  'id': 1,
+                  'name': '테스트',
+                  'role': 'MEMBER',
+                  'studentNo': '3',
+                },
+              }
+            : null,
+      }),
+    );
+    ApiClient.instance.httpClientAdapter = http;
+    var asked = 0;
+    final n = AuthNotifier(pushToken: () async => 'fake-token-${++asked}');
+    await n.login('3', 'fake-input');
+    expect(n.state.isLoggedIn, isTrue);
+    expect(asked, 1);
+    await n.logout();
+    expect(n.state.isLoggedIn, isFalse);
+    expect(asked, 1);
+    final delete = http.requests.lastWhere(
+      (r) => r.path == '/fcm/token' && r.method == 'DELETE',
+    );
+    expect(delete.queryParameters, {'token': 'fake-token-1'});
+
+    // 다음 로그아웃에는 앞사람의 토큰을 쓰지 않는다
+    n.state = AuthState(user: FakeAuthNotifier.fakeUser);
+    await n.logout();
+    expect(asked, 2, reason: '기억한 토큰이 없으니 다시 묻는다');
+    expect(
+      http.requests
+          .lastWhere((r) => r.path == '/fcm/token' && r.method == 'DELETE')
+          .queryParameters,
+      {'token': 'fake-token-2'},
+    );
+  });
+
+  test('처리 중에 또 부르면 새로 요청하지 않고, 처리 중인지 상태로 알린다', () async {
+    final token = Completer<String?>();
+    final n = auth(token: () => token.future);
+    expect(n.state.loggingOut, isFalse);
+    final first = n.logout();
+    final second = n.logout();
+    expect(n.state.loggingOut, isTrue);
+    expect(n.state.isLoggedIn, isTrue);
+    token.complete('fake-token');
+    await Future.wait([first, second]);
+    expect(n.state.isLoggedIn, isFalse);
+    expect(n.state.loggingOut, isFalse);
+    expect(http.count('/fcm/token'), 1);
+    expect(http.count('/auth/logout'), 1);
+  });
 }

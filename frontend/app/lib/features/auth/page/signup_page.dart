@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/tokens.dart';
 import '../../home/provider/auth_provider.dart';
+import '../../privacy/privacy_policy.dart';
 import '../auth_messages.dart';
 import '../password_rule.dart';
 import '../provider/signup_draft_provider.dart';
@@ -221,6 +222,17 @@ class _SignupIdPageState extends ConsumerState<SignupIdPage> {
         ),
         const SizedBox(height: SmashSpacing.lg),
         SmashButton(label: AuthMessages.next, onPressed: _next),
+        const SizedBox(height: SmashSpacing.sm),
+        // 바깥 브라우저로 연다. 이 화면은 그대로 있어서 돌아오면 입력한 값이 남아 있다
+        Center(
+          child: SmashButton(
+            label: PrivacyMessages.title,
+            variant: SmashButtonVariant.text,
+            size: SmashButtonSize.medium,
+            expanded: false,
+            onPressed: () => openPrivacyPolicy(context, ref),
+          ),
+        ),
       ],
     );
   }

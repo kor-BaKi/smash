@@ -83,6 +83,9 @@ class FakeAuthNotifier extends AuthNotifier {
     state = const AuthState();
   }
 
+  /// 로그아웃하는 중인 상태로 둔다
+  void showLoggingOut() => state = state.copyWith(loggingOut: true);
+
   /// 로그아웃 횟수 (실제처럼 로그인 정보가 사라진다)
   int logoutCalls = 0;
 

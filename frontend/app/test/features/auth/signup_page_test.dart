@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:app/features/auth/auth_messages.dart';
+import 'package:app/core/constants/app_constants.dart';
 import 'package:app/core/design/colors.dart';
+import 'package:app/features/privacy/privacy_policy.dart';
 import 'package:app/core/design/components/components.dart';
 import 'package:app/features/auth/page/signup_page.dart';
 import 'package:app/features/auth/provider/signup_draft_provider.dart';
@@ -56,6 +58,72 @@ void main() {
     await tapButton(tester, next);
     await tester.enterText(field(), pw);
   }
+
+  group('개인정보 처리방침 링크', () {
+    Finder link() => find.widgetWithText(SmashButton, '개인정보 처리방침');
+
+    testWidgets('학번 단계에만 있고, 동의를 받는 체크는 없다', (tester) async {
+      await openSignupFlow(tester);
+      expect(link(), findsNothing);
+      await tester.enterText(field(), 'CODE');
+      await tapButton(tester, next);
+      expect(link(), findsOneWidget);
+      expect(tester.getSize(link()).height, greaterThanOrEqualTo(48));
+      expect(find.byType(SmashCheckboxRow), findsNothing);
+      expect(find.byType(Checkbox), findsNothing);
+      await tester.enterText(field(), '2025');
+      await tapButton(tester, next);
+      expect(onPassword(), isTrue);
+      expect(link().hitTestable(), findsNothing);
+    });
+
+    testWidgets('브라우저를 열고 돌아와도 입력한 값이 남아 있다', (tester) async {
+      final opened = <Uri>[];
+      await openSignupFlow(
+        tester,
+        extra: [
+          privacyPolicyLauncherProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return true;
+          }),
+        ],
+      );
+      await tester.enterText(field(), 'CODE');
+      await tapButton(tester, next);
+      await tester.enterText(field(), '2025');
+      await tapButton(tester, link());
+      expect(opened.single.toString(), AppConstants.privacyPolicyUrl);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+      expect(onId(), isTrue);
+      expect(tester.widget<TextField>(field()).controller!.text, '2025');
+      await systemBack(tester);
+      expect(tester.widget<TextField>(field()).controller!.text, 'CODE');
+    });
+
+    testWidgets('열지 못하면 안내하고 입력은 그대로이다', (tester) async {
+      await openSignupFlow(
+        tester,
+        steps: const [signupCodePath, signupIdPath],
+        extra: [
+          privacyPolicyLauncherProvider.overrideWithValue((uri) async => false),
+        ],
+      );
+      await tester.enterText(field(), '2025');
+      await tapButton(tester, link());
+      expect(find.textContaining('개인정보 처리방침을 열지 못했어요.'), findsOneWidget);
+      expect(tester.widget<TextField>(field()).controller!.text, '2025');
+    });
+  });
 
   group('단계와 화면 구성', () {
     testWidgets('앱바 제목은 "가입"이고 1단계 제목은 "가입코드를 입력해 주세요"다 (회원가입이라는 말을 쓰지 않는다)', (

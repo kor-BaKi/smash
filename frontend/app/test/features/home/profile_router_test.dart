@@ -117,6 +117,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // 떠 있는 탭 막대에 가리지 않게 끝까지 올린다
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('탈퇴하기'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'my-pw');
@@ -136,6 +139,9 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    // 떠 있는 탭 막대에 가리지 않게 끝까지 올린다
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('탈퇴하기'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'pw');

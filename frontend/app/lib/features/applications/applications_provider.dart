@@ -40,6 +40,9 @@ final applicationExcelSaverProvider = Provider<ApplicationExcelSaver>(
 );
 
 enum ExportResult {
+  /// 저장할 곳을 고르다가 그만두었다 (실패가 아니다)
+  cancelled,
+
   /// 저장했다
   done,
 
@@ -420,6 +423,8 @@ class ApplicationsNotifier extends StateNotifier<ApplicationsState> {
       }
       try {
         await save(Uint8List.fromList(bytes));
+      } on FileSaverCancelledException {
+        return (ExportResult.cancelled, null);
       } catch (e) {
         return (ExportResult.saveFailed, e);
       }

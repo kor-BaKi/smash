@@ -4,6 +4,7 @@ import 'package:app/features/auth/page/signup_page.dart';
 import 'package:app/features/auth/provider/signup_draft_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
@@ -43,6 +44,7 @@ Future<SignupFlow> openSignupFlow(
   List<String> steps = const [signupCodePath],
   double width = 360,
   bool settle = true,
+  List<Override> extra = const [],
 }) async {
   final fake = FakeAuthNotifier(initial: initial, onSignup: onSignup);
   final router = await pumpScreen(
@@ -53,6 +55,7 @@ Future<SignupFlow> openSignupFlow(
       overrides: [
         authProvider.overrideWith((ref) => fake),
         signupDraftProvider.overrideWith((ref) => SignupDraftNotifier(draft)),
+        ...extra,
       ],
       pushes: steps,
     ),
