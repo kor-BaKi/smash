@@ -157,7 +157,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 | DELETE | /admin/activities/{activityId}/transport-groups | ADMIN | 호차 편성 삭제 |
 | POST | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | `{totalAmount, accountBank, accountNumber, sendNotification}` 정산 생성. 호차당 1건 |
 | GET | /activities/{activityId}/transport-groups/{groupId}/settlement | 인증(호차 탑승자) | 정산 조회 `{payerName, payerDistinctName, payerUserId, totalAmount, amountPerPerson, accountBank, accountNumber, payments:[{userId,userName,distinctName,isPaid,paidAt}]}` |
-| PATCH | /settlements/{settlementId}/payments/{userId} | 결제자 | 납부 확인/해제 (누를 때마다 바뀐다. 겹쳐 누르면 한 번만 바뀐다) |
+| PATCH | /settlements/{settlementId}/payments/{userId} | 결제자 | `{paid}` 송금 확인(true)/해제(false). 이미 그 값이면 송금한 시각까지 그대로 두고 성공. 본문이 없으면 지금 값을 뒤집는다(옛 앱용, 지울 예정) |
 | DELETE | /settlements/{settlementId} | 결제자 | 정산 삭제 |
 
 계좌번호는 DB에 AES-GCM으로 암호화되어 저장되고 응답 시 복호화된다.

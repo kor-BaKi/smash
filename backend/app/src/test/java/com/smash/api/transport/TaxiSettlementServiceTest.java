@@ -104,17 +104,17 @@ class TaxiSettlementServiceTest {
 
     @Test
     @DisplayName("납부 확인: 결제자가 아니면 FORBIDDEN, 납부 상태는 바뀌지 않음")
-    void togglePayment_notPayer_forbidden() {
+    void changePayment_notPayer_forbidden() {
         Throwable thrown = catchThrowable(
-                () -> settlementService.togglePayment(10L, 2L, OUTSIDER_ID));
+                () -> settlementService.changePayment(10L, 2L, OUTSIDER_ID, true));
 
         assertForbidden(thrown);
         verify(paymentRepository, never()).findBySettlementAndUser(any(), any());
     }
 
     @Test
-    @DisplayName("납부 확인: 결제자는 미납 -> 납부로 토글")
-    void togglePayment_payer_marksPaid() {
+    @DisplayName("납부 확인(옛 방식): 값을 보내지 않으면 미납 -> 납부로 뒤집는다")
+    void changePayment_payer_marksPaid() {
         User member = mock(User.class);
         TaxiSettlementPayment payment = mock(TaxiSettlementPayment.class);
         given(userRepository.findById(2L)).willReturn(Optional.of(member));
@@ -123,7 +123,7 @@ class TaxiSettlementServiceTest {
         given(payment.getIsPaid()).willReturn(false);
         given(payment.getId()).willReturn(5L);
 
-        settlementService.togglePayment(10L, 2L, PAYER_ID);
+        settlementService.changePayment(10L, 2L, PAYER_ID, null);
 
         // 읽은 값과 다를 때만 바꾸는 한 문장으로 저장한다
         verify(paymentRepository).changePaid(org.mockito.ArgumentMatchers.eq(5L), org.mockito.ArgumentMatchers.eq(true),
