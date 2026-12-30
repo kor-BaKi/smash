@@ -581,6 +581,66 @@ class OverlappingRequestsTest {
                 () -> assertThat(devices()).isEmpty());
     }
 
+    @Test
+    @DisplayName("지금 로그인한 기기가 토큰을 등록하면 내 다른 토큰은 지운다. 로그인 표시가 없는 요청과 다른 계정의 토큰은 그대로다")
+    void registerClearsOtherDevices() throws Exception {
+        readyToLogin();
+        String phone = issued(send(loginRequest()), "accessToken");
+        assertThat(register(phone, "before-change")).isEqualTo("200");
+        assertThat(register(phone, "after-change")).isEqualTo("200");
+        assertThat(devices()).as("같은 기기의 토큰이 바뀌면 옛 토큰은 남지 않는다").containsExactly("after-change");
+
+        for (int i = 0; i < 20; i++) {
+            device(me, "piled-" + i);
+        }
+        device(other, "other-1");
+        assertThat(register(jwt.generateAccessToken(me, "MEMBER", null), "no-session")).isEqualTo("200");
+        assertThat(devices()).as("로그인 표시가 없으면 저장만 한다").hasSize(23);
+
+        assertThat(register(phone, "after-change")).isEqualTo("200");
+        assertThat(devices()).as("이미 등록된 토큰을 다시 등록해도 정리된다").containsExactly("after-change", "other-1");
+    }
+
+    @Test
+    @DisplayName("토큰 등록이 도중에 실패하면 다른 토큰도 지워지지 않는다")
+    void failedRegisterKeepsDevices() throws Exception {
+        readyToLogin();
+        String phone = issued(send(loginRequest()), "accessToken");
+        device(me, "old-1");
+        db.update("DELETE FROM user_notification_setting");
+        // 토큰을 저장하고 지운 뒤의 마지막 단계(알림 설정 만들기)가 실패하게 한다
+        db.execute("ALTER TABLE user_notification_setting ADD COLUMN broken INT NOT NULL");
+        try {
+            assertThat(register(phone, "new-1")).isNotEqualTo("200");
+        } finally {
+            db.execute("ALTER TABLE user_notification_setting DROP COLUMN broken");
+        }
+        assertThat(devices()).containsExactly("old-1");
+
+        assertThat(register(phone, "new-1")).isEqualTo("200");
+        assertThat(devices()).containsExactly("new-1");
+    }
+
+    @Test
+    @DisplayName("지금 기기의 등록이 서로 겹치거나 다른 계정의 등록과 겹쳐도 모두 성공하고 계정마다 한 줄만 남는다")
+    void registerTogether() {
+        String session = "0123456789abcdef";
+        repeat(() -> {
+                    db.update("DELETE FROM fcm_token");
+                    db.update("DELETE FROM refresh_token");
+                    for (long id : new long[]{me, other}) {
+                        db.update("INSERT INTO refresh_token(user_id,token,expires_at,create_at) VALUES(?,?,'2099-01-01','2020-01-01')",
+                                id, session + String.format("%048d", id));
+                        device(id, "old-" + id);
+                    }
+                },
+                i -> new Request(i % 2 == 0 ? me : other, "MEMBER", "POST", "/api/v1/fcm/token",
+                        "{\"token\":\"new-" + i + "\",\"deviceType\":\"IOS\"}", session),
+                4, List.of("200"),
+                () -> assertThat(db.queryForList("SELECT COUNT(*) FROM fcm_token WHERE token LIKE 'new-%' GROUP BY user_id",
+                        Integer.class)).containsExactly(1, 1));
+    }
+
     // ---------------------------------------------------------------- 지원서
 
     private long application;

@@ -211,7 +211,7 @@ Base URL: `/api/v1` (정적 파일 `/files/photos/**` 제외) | 인증: `Authori
 
 | Method | Path | 설명 |
 |---|---|---|
-| POST | /fcm/token | `{token, deviceType}` 기기 토큰 등록. 새 기기에서 로그인했거나 로그아웃한 뒤의 옛 액세스 토큰이면 401 UNAUTHORIZED(앱은 갱신하고 다시 보낸다) |
+| POST | /fcm/token | `{token, deviceType}` 기기 토큰 등록. 같은 계정의 다른 기기 토큰은 지운다. 새 기기에서 로그인했거나 로그아웃한 뒤의 옛 액세스 토큰이면 401 UNAUTHORIZED(앱은 갱신하고 다시 보낸다) |
 | DELETE | /fcm/token | 토큰 해제(로그아웃 시) `{token}`. 토큰이 없으면 내 모든 기기의 토큰 삭제. 옛 앱의 `?token=`도 당분간 받음(지울 예정) |
 | GET / PUT | /notification/setting | `{pollNotification, settlementNotification, activityNotification}` 조회 / 수정 |
 

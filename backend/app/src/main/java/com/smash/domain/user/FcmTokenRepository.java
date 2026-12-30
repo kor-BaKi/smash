@@ -41,6 +41,11 @@ public interface FcmTokenRepository extends JpaRepository<FcmToken, Long> {
     @Query("DELETE FROM FcmToken t WHERE t.user.id = :userId AND t.token = :token")
     void deleteOneOfUser(@Param("userId") Long userId, @Param("token") String token);
 
+    // 방금 등록한 토큰만 남긴다
+    @Modifying
+    @Query("DELETE FROM FcmToken t WHERE t.user.id = :userId AND t.token <> :token")
+    void deleteOthersOfUser(@Param("userId") Long userId, @Param("token") String token);
+
     @Modifying
     @Transactional(propagation = Propagation.REQUIRES_NEW) // REQUIRES_NEW가 필요한 이유는 호출하는 스케줄러가 @Transactional(readOnly = true)라서, 같은 트랜잭션에 참여하면 삭제가 반영되지 않기 때문
     void deleteByToken(String token);

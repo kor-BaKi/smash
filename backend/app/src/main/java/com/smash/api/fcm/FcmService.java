@@ -43,6 +43,11 @@ public class FcmService {
         if (fcmTokenRepository.assign(token, user, deviceType) == 0) {
             fcmTokenRepository.save(FcmToken.builder().user(user).token(token).deviceType(deviceType).build());
         }
+        // 계정의 로그인은 하나뿐이라, 지금 로그인한 기기가 등록하면 나머지는 옛 기기나 이 기기의 바뀌기 전 토큰이다.
+        // sessionId가 없으면 옛 기기일 수도 있어서 지우지 않는다
+        if (sessionId != null) {
+            fcmTokenRepository.deleteOthersOfUser(userId, token);
+        }
 
         // 알림 설정 기본값 생성 (최초 로그인 시)
         if (notificationSettingRepository.findByUser(user).isEmpty()) {
