@@ -732,27 +732,31 @@ void main() {
       expect(notified, 1);
     });
 
-    test('메모 추가는 content를 쿼리로 보내고(서버 계약) 빈 메모는 보내지 않는다, 삭제는 DELETE', () async {
-      final http = serve();
-      final n = ApplicationDetailNotifier(1);
-      await n.load();
-      http.requests.clear();
-      expect(await n.addMemo('   '), MemoResult.ignored);
-      expect(http.requests, isEmpty);
-      expect(await n.addMemo('  면접 좋음 '), MemoResult.done);
-      final post = http.requests.firstWhere((r) => r.method == 'POST');
-      expect(path(post), '/admin/applications/1/memos');
-      expect(post.queryParameters, {'content': '면접 좋음'});
-      expect(
-        calls(http).last,
-        'GET /admin/applications/1',
-        reason: '끝나면 서버의 메모 목록을 다시 받는다',
-      );
-      http.requests.clear();
-      expect(await n.deleteMemo(7), MemoResult.done);
-      final del = http.requests.firstWhere((r) => r.method == 'DELETE');
-      expect(path(del), '/admin/applications/memos/7');
-    });
+    test(
+      '메모 추가는 content를 주소가 아니라 본문으로 보내고 빈 메모는 보내지 않는다, 삭제는 DELETE',
+      () async {
+        final http = serve();
+        final n = ApplicationDetailNotifier(1);
+        await n.load();
+        http.requests.clear();
+        expect(await n.addMemo('   '), MemoResult.ignored);
+        expect(http.requests, isEmpty);
+        expect(await n.addMemo('  면접 좋음 '), MemoResult.done);
+        final post = http.requests.firstWhere((r) => r.method == 'POST');
+        expect(path(post), '/admin/applications/1/memos');
+        expect(post.data, {'content': '면접 좋음'});
+        expect(post.uri.query, isEmpty);
+        expect(
+          calls(http).last,
+          'GET /admin/applications/1',
+          reason: '끝나면 서버의 메모 목록을 다시 받는다',
+        );
+        http.requests.clear();
+        expect(await n.deleteMemo(7), MemoResult.done);
+        final del = http.requests.firstWhere((r) => r.method == 'DELETE');
+        expect(path(del), '/admin/applications/memos/7');
+      },
+    );
 
     test('메모 추가와 삭제 실패는 failed이고 오류를 남긴다. 추가 중에는 다시 추가하지 않는다', () async {
       final gate = Completer<void>();

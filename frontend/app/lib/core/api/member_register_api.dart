@@ -82,10 +82,7 @@ class MemberRegisterApi {
 
   // 개인 메모 추가
   static Future<void> addNote(int userId, String content) async {
-    await _dio.post(
-      '/admin/members/$userId/notes',
-      queryParameters: {'content': content},
-    );
+    await _dio.post('/admin/members/$userId/notes', data: {'content': content});
   }
 
   // 개인 메모 삭제

@@ -457,7 +457,7 @@ void main() {
     });
 
     test(
-      '메모 추가: POST /admin/members/4/notes?content=, 빈 글은 보내지 않는다. 삭제: DELETE /admin/members/notes/7',
+      '메모 추가: POST /admin/members/4/notes 본문 {content}, 빈 글은 보내지 않는다. 삭제: DELETE /admin/members/notes/7',
       () async {
         final http = serve();
         final n = make();
@@ -468,7 +468,8 @@ void main() {
         expect(await n.addNote(' 안녕 '), MemberActionResult.done);
         final post = http.requests.firstWhere((r) => r.method == 'POST');
         expect(path(post), '/admin/members/4/notes');
-        expect(post.queryParameters, {'content': '안녕'});
+        expect(post.data, {'content': '안녕'});
+        expect(post.uri.query, isEmpty);
         http.requests.clear();
         expect(await n.deleteNote(7), MemberActionResult.done);
         final del = http.requests.firstWhere((r) => r.method == 'DELETE');

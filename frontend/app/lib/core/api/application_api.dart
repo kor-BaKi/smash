@@ -43,11 +43,11 @@ class ApplicationApi {
     await _dio.patch('/admin/applications/$id/cancel-reject');
   }
 
-  // 메모 추가
+  // 메모 추가. 내용이 서버 접속 기록에 남지 않게 주소가 아니라 본문으로 보낸다
   static Future<void> addMemo(int applicationId, String content) async {
     await _dio.post(
       '/admin/applications/$applicationId/memos',
-      queryParameters: {'content': content},
+      data: {'content': content},
     );
   }
 
