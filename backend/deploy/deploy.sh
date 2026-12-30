@@ -95,6 +95,8 @@ restart_and_check() {
 
 # $1을 $2 자리에 하나 더 둔다. $2는 언제나 옛 파일이거나 온전한 새 파일이다 (132MB를 복사하지 않고 이름만 하나 더 붙인다)
 place() {
+    # 되돌린 뒤에는 두 이름이 같은 파일이다. 이때 이름을 또 붙여 옮기면 Ubuntu의 mv는 "are the same file"로 실패한다 (macOS는 성공)
+    [ ! "$1" -ef "$2" ] || return 0
     rm -f "$2.tmp"
     { ln "$1" "$2.tmp" 2>/dev/null || cp -p "$1" "$2.tmp"; } && mv -f "$2.tmp" "$2"
     local result=$?
