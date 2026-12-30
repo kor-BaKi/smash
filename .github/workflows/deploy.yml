@@ -3,7 +3,7 @@ name: Deploy to EC2
 on:
   push:
     branches: [ main ]
-    # 서버 jar를 만드는 파일은 모두 backend/app 안에 있다. 문서와 앱만 바뀌면 배포하지 않는다.
+    # 서버 jar를 만드는 파일은 backend/app, 배포 스크립트는 backend/deploy에 있다. 문서와 앱만 바뀌면 배포하지 않는다.
     paths:
       - 'backend/**'
       - '!backend/**/*.md'
@@ -27,6 +27,7 @@ jobs:
   deploy:
     needs: test # 테스트가 실패하거나 건너뛰면 배포도 하지 않는다
     runs-on: ubuntu-latest
+    timeout-minutes: 50
 
     steps:
       - name: Checkout
@@ -53,23 +54,45 @@ jobs:
           chmod +x gradlew
           ./gradlew bootJar
 
-      - name: Deploy to EC2
+      # 새 jar, 배포 스크립트를 한 폴더에 모은다. 체크섬은 여기서 재고, 서버에 도착한 파일과 비교한다
+      - name: Prepare upload
+        id: prepare
+        run: |
+          mkdir upload
+          cp backend/app/build/libs/smash-0.0.1-SNAPSHOT.jar upload/smash.jar
+          cp backend/deploy/deploy.sh upload/deploy.sh
+          echo "sha256=$(sha256sum upload/smash.jar | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "job=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+      # 돌고 있는 jar가 아니라 임시 폴더에 올린다
+      - name: Upload to EC2
+        id: upload
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          source: "backend/app/build/libs/*.jar"
-          target: "/home/ubuntu/"
-          strip_components: 4
+          source: "upload/*"
+          target: "/home/ubuntu/smash-deploy/${{ steps.prepare.outputs.job }}"
+          strip_components: 1
+          tar_tmp_path: "/home/ubuntu/smash-upload-" # 폴더가 아니라 파일 이름의 앞부분. 남으면 다음 배포가 지운다
 
-      - name: Restart Spring Boot
+      # 확인, 교체, 응답 확인, 되돌리기는 모두 backend/deploy/deploy.sh가 한다.
+      # 이 단계가 연결이 끊겨 실패해도 서버에서는 끝까지 진행된다 (docs/06-배포.md)
+      - name: Deploy and check
         uses: appleboy/ssh-action@c4f70287fc37c43b14b30b407224bbbc8e8c6327 # v1.2.5 이후 커밋, 체크섬 확인 포함. 다음 정식 버전이 나오면 교체
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            sudo systemctl restart smash
-            sleep 5
-            sudo systemctl status smash
+          command_timeout: 30m # 앞 배포를 기다리고, 실패해서 되돌리는 것까지
+          script: bash /home/ubuntu/smash-deploy/${{ steps.prepare.outputs.job }}/deploy.sh run ${{ steps.prepare.outputs.job }} ${{ steps.prepare.outputs.sha256 }}
+
+      - name: Remove partial upload
+        if: ${{ !cancelled() && steps.upload.outcome == 'failure' }}
+        uses: appleboy/ssh-action@c4f70287fc37c43b14b30b407224bbbc8e8c6327 # 위와 같은 버전
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: rm -rf /home/ubuntu/smash-deploy/${{ steps.prepare.outputs.job }} /home/ubuntu/smash-upload-*.tar.gz
