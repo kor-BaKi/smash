@@ -8,6 +8,7 @@ import com.smash.common.exception.BusinessException;
 import com.smash.domain.invite.InviteCodeRepository;
 import com.smash.domain.token.RefreshToken;
 import com.smash.domain.token.RefreshTokenRepository;
+import com.smash.domain.user.FcmTokenRepository;
 import com.smash.domain.user.Status;
 import com.smash.domain.user.User;
 import com.smash.domain.user.UserRepository;
@@ -32,6 +33,7 @@ public class AuthService {
     private final JwtProvider jwtProvider;
     private final InviteCodeRepository inviteCodeRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final FcmTokenRepository fcmTokenRepository;
     private final LoginAttemptService loginAttemptService;
     private final SignupAttemptService signupAttemptService;
     private final RecentRefreshes recentRefreshes;
@@ -131,12 +133,14 @@ public class AuthService {
             );
         }
 
+        // 새로 로그인하면 옛 기기는 로그아웃되므로 알림도 끊는다. 이 기기의 토큰은 로그인한 앱이 바로 다시 등록한다.
+        // 아래에서 로그인 유지 정보를 읽기 전에 지운다: 먼저 읽으면 겹친 토큰 저장 때문에 MariaDB가 1020 오류를 낼 수 있다
+        fcmTokenRepository.deleteAllOfUser(user.getId());
+
         return buildAuthResponse(user);
     }
 
     private AuthResponse buildAuthResponse(User user) {
-        String accessToken = jwtProvider.generateAccessToken(
-                user.getId(), user.getRole().name());
         String refreshToken = jwtProvider.generateRefreshToken(user.getId());
 
         // Refresh Token 서버 저장 (있으면 교체, 없으면 새로 생성)
@@ -144,6 +148,8 @@ public class AuthService {
                 .plusSeconds(jwtProvider.getRefreshExpiration() / 1000);
 
         String hashedToken = hash(refreshToken);
+        String accessToken = jwtProvider.generateAccessToken(
+                user.getId(), user.getRole().name(), RefreshToken.sessionIdOf(hashedToken));
 
         refreshTokenRepository.findByUserId(user.getId())
                 .ifPresentOrElse(
@@ -217,16 +223,17 @@ public class AuthService {
                 "RESOURCE_NOT_FOUND", "유저를 찾을 수 없습니다."
         ));
 
-        String newAccessToken = jwtProvider.generateAccessToken(
-                user.getId(), user.getRole().name()
-        );
         String newRefreshToken = jwtProvider.generateRefreshToken(user.getId());
+        String newHash = hash(newRefreshToken);
+        String newAccessToken = jwtProvider.generateAccessToken(
+                user.getId(), user.getRole().name(), RefreshToken.sessionIdOf(newHash)
+        );
 
         LocalDateTime expiresAt = LocalDateTime.now()
                 .plusSeconds(jwtProvider.getRefreshExpiration() / 1000);
 
         // 기존 토큰 교체
-        stored.rotate(hash(newRefreshToken), expiresAt);
+        stored.rotate(newHash, expiresAt);
 
         AuthResponse response = AuthResponse.builder()
                 .accessToken(newAccessToken)

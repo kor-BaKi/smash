@@ -104,13 +104,13 @@ class AuthErrorResponseTest {
     void member_forbidden(String url) throws Exception {
         userInDb(Role.MEMBER);
 
-        assertError(call(url, jwt.generateAccessToken(1L, "MEMBER")), 403, "FORBIDDEN");
+        assertError(call(url, jwt.generateAccessToken(1L, "MEMBER", null)), 403, "FORBIDDEN");
     }
 
     @Test
     @DisplayName("임원은 통과하고 사용자 조회도 하지 않는다")
     void admin_passes() {
-        assertThat(call(ADMIN_URL, jwt.generateAccessToken(1L, "ADMIN")).getBody()).isEqualTo("ok");
+        assertThat(call(ADMIN_URL, jwt.generateAccessToken(1L, "ADMIN", null)).getBody()).isEqualTo("ok");
         verifyNoInteractions(userRepository);
     }
 
@@ -118,8 +118,8 @@ class AuthErrorResponseTest {
     @ValueSource(strings = {ADMIN_URL, PHOTO_URL, "/api/v1/probe/NOT_ACTIVE"})
     @DisplayName("토큰이 없거나, 만료됐거나, 망가졌거나, 갱신용 토큰이면 401 UNAUTHORIZED다 (앱이 이 401로 토큰을 갱신한다)")
     void notLoggedIn_unauthorized(String url) throws Exception {
-        String expired = new JwtProvider(SECRET, -1000, 1000).generateAccessToken(1L, "ADMIN");
-        String forged = new JwtProvider(SECRET.replace('0', 'x'), 60_000, 60_000).generateAccessToken(1L, "ADMIN");
+        String expired = new JwtProvider(SECRET, -1000, 1000).generateAccessToken(1L, "ADMIN", null);
+        String forged = new JwtProvider(SECRET.replace('0', 'x'), 60_000, 60_000).generateAccessToken(1L, "ADMIN", null);
         String refresh = new JwtProvider(SECRET, 60_000, 60_000).generateRefreshToken(1L);
 
         for (String token : new String[]{null, "abc", expired, forged, refresh}) {
@@ -132,15 +132,15 @@ class AuthErrorResponseTest {
     void promotedMember_oldToken_unauthorized() throws Exception {
         userInDb(Role.ADMIN);
 
-        assertError(call(ADMIN_URL, jwt.generateAccessToken(1L, "MEMBER")), 401, "UNAUTHORIZED");
-        assertThat(call(ADMIN_URL, jwt.generateAccessToken(1L, "ADMIN")).getStatusCode().value()).isEqualTo(200);
+        assertError(call(ADMIN_URL, jwt.generateAccessToken(1L, "MEMBER", null)), 401, "UNAUTHORIZED");
+        assertThat(call(ADMIN_URL, jwt.generateAccessToken(1L, "ADMIN", null)).getStatusCode().value()).isEqualTo(200);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"NOT_ACTIVE", "FORBIDDEN", "NOT_ALLOWED"})
     @DisplayName("서비스가 내는 기존 403은 코드와 문구가 그대로다")
     void businessForbidden_unchanged(String code) throws Exception {
-        var response = call("/api/v1/probe/" + code, jwt.generateAccessToken(1L, "MEMBER"));
+        var response = call("/api/v1/probe/" + code, jwt.generateAccessToken(1L, "MEMBER", null));
 
         assertError(response, 403, code);
         assertThat(response.getBody()).contains("서비스 문구");

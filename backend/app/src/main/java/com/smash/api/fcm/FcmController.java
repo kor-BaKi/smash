@@ -5,6 +5,7 @@ import com.smash.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,9 +22,10 @@ public class FcmController {
     @PostMapping("/token")
     public ResponseEntity<ApiResponse<Void>> saveToken(
             @AuthenticationPrincipal Long userId,
+            Authentication authentication,
             @RequestBody FcmTokenRequest request
     ) {
-        saveToken(userId, request, SAVE_ATTEMPTS);
+        saveToken(userId, request, (String) authentication.getDetails(), SAVE_ATTEMPTS);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -31,14 +33,14 @@ public class FcmController {
      * 서로 다른 부원이 같은 기기의 토큰을 함께 저장하면 부원 잠금으로는 막지 못해 교착이나 중복 키가 날 수 있다.
      * 다시 시도해도 되는 이유: 몇 번을 해도 결과가 같고, 실패한 시도는 모두 취소되며, 알림을 보내지 않는다.
      */
-    private void saveToken(Long userId, FcmTokenRequest request, int attemptsLeft) {
+    private void saveToken(Long userId, FcmTokenRequest request, String sessionId, int attemptsLeft) {
         try {
-            fcmService.saveToken(userId, request.getToken(), request.getDeviceType());
+            fcmService.saveToken(userId, request.getToken(), request.getDeviceType(), sessionId);
         } catch (RuntimeException e) {
             if (attemptsLeft <= 1 || !DbConflict.isConflict(e)) {
                 throw e;
             }
-            saveToken(userId, request, attemptsLeft - 1);
+            saveToken(userId, request, sessionId, attemptsLeft - 1);
         }
     }
 

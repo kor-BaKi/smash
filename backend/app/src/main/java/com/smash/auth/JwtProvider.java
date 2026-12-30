@@ -26,15 +26,16 @@ public class JwtProvider { // 토큰을 만들고 검증
         this.refreshExpiration = refreshExpiration;
     }
 
-    public String generateAccessToken(Long userId, String role) {
-        return generateToken(userId, role, accessExpiration, "access");
+    /** @param sessionId 어느 로그인의 토큰인지 (RefreshToken 참고). 새 기기에서 로그인하면 옛 토큰의 값은 맞지 않게 된다 */
+    public String generateAccessToken(Long userId, String role, String sessionId) {
+        return generateToken(userId, role, accessExpiration, "access", sessionId);
     }
 
     public String generateRefreshToken(Long userId) {
-        return generateToken(userId, null, refreshExpiration, "refresh");
+        return generateToken(userId, null, refreshExpiration, "refresh", null);
     }
 
-    private String generateToken(Long userId, String role, long expiration, String type) {
+    private String generateToken(Long userId, String role, long expiration, String type, String sessionId) {
         /*
         new Date() → 현재 시각
         now.getTime() → 현재 시각을 밀리초(ms)로 반환
@@ -54,6 +55,10 @@ public class JwtProvider { // 토큰을 만들고 검증
             builder.claim("role", role);
         }
 
+        if (sessionId != null) {
+            builder.claim("sid", sessionId);
+        }
+
         return builder.compact();
     }
 
@@ -71,6 +76,11 @@ public class JwtProvider { // 토큰을 만들고 검증
 
     public String getRole(String token) {
         return getClaims(token).get("role", String.class);
+    }
+
+    /** 어느 로그인의 토큰인지. 이 값을 넣기 전에 발급한 토큰이면 null */
+    public String getSessionId(String token) {
+        return getClaims(token).get("sid", String.class);
     }
 
     public boolean isValid(String token) {

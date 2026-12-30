@@ -122,7 +122,8 @@ public class GlobalExceptionHandler {
                  "NOT_PAID"              -> HttpStatus.CONFLICT;
 
             // 401 — 인증 실패
-            case "INVALID_REFRESH_TOKEN"  -> HttpStatus.UNAUTHORIZED;
+            case "INVALID_REFRESH_TOKEN",
+                 "UNAUTHORIZED"           -> HttpStatus.UNAUTHORIZED;
 
             // 429 - 요청이 너무 많음 (로그인 시도 제한)
             case "TOO_MANY_ATTEMPTS"      -> HttpStatus.TOO_MANY_REQUESTS;

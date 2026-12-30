@@ -85,7 +85,7 @@ class SignupFlowIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        when(jwtProvider.generateAccessToken(any(), any())).thenReturn("access");
+        when(jwtProvider.generateAccessToken(any(), any(), any())).thenReturn("access");
         when(jwtProvider.generateRefreshToken(any())).thenReturn("refresh");
         groupRepository.save(Group.builder().dayOfWeek(DayOfWeek.MON).timeSlot(TimeSlot.SLOT_13_15).build());
         inviteCodeRepository.save(InviteCode.builder().code(CODE).build());
