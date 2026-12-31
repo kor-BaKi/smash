@@ -82,6 +82,9 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
     }
   }
 
+  /// 손상된 사진. iPhone은 고르는 중에 `invalid_image`로 알리기도 한다
+  static const _unreadable = '사진을 읽을 수 없어요. 다른 사진을 골라 주세요.';
+
   void _toast(String message, {SmashSnackTone tone = SmashSnackTone.info}) {
     if (mounted) showSmashSnackBar(context, message, tone: tone);
   }
@@ -98,6 +101,8 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
       _toast(
         denied
             ? '사진 접근 권한이 없어요. 설정에서 사진 접근을 허용해 주세요.'
+            : e.code == 'invalid_image'
+            ? _unreadable
             : '사진을 고르지 못했어요. 잠시 후 다시 시도해 주세요.',
         tone: SmashSnackTone.error,
       );
@@ -117,6 +122,8 @@ class _ActivityPhotosPageState extends ConsumerState<ActivityPhotosPage>
           '이 형식의 사진은 올릴 수 없어요. JPG로 바꾸거나 그 사진을 빼고 다시 골라 주세요. 한 장도 올리지 않았어요.',
           tone: SmashSnackTone.error,
         );
+      case UploadResult.unreadable:
+        _toast(_unreadable, tone: SmashSnackTone.error);
       case UploadResult.invalidFile:
         _toast(
           'JPG, PNG, GIF, WEBP 이미지만 올릴 수 있어요. 다른 형식은 빼고 다시 골라 주세요.',

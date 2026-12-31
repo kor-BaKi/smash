@@ -84,9 +84,10 @@ void main() {
   });
 
   test('바꿀 수 없는 사진이 있으면 한 장도 올리지 않고, 앞에서 만든 파일을 지운다', () async {
+    // 형식을 모르는 파일은 기기가 못 읽는다고만 해도 읽을 수 없는 사진이다
     for (final failure in <Object? Function()>[
       () => null,
-      () => throw PlatformException(code: 'x'),
+      () => throw PlatformException(code: 'unreadable'),
     ]) {
       final made = file('made.jpg', jpg);
       native((path) => path.endsWith('a.heic') ? made.path : failure());
@@ -96,7 +97,89 @@ void main() {
         file('c.jpg', jpg).path,
       ]);
       expect(p.paths, isNull);
+      expect(p.problem, PhotoProblem.unreadable);
       expect(made.existsSync(), isFalse);
+    }
+  });
+
+  test('HEIC: 기기가 모르는 형식이면 unsupported, 읽을 줄 아는데 손상됐으면 unreadable이다', () async {
+    for (final (failure, problem) in <(Object? Function(), PhotoProblem)>[
+      (() => null, PhotoProblem.unsupported),
+      (
+        () => throw PlatformException(code: 'unreadable'),
+        PhotoProblem.unreadable,
+      ),
+    ]) {
+      native((_) => failure());
+      final p = await preparePhotos([file('a.heic', heic).path]);
+      expect(p.paths, isNull);
+      expect(p.problem, problem);
+    }
+  });
+
+  test('사진 탓이 아닌 실패(저장 공간 등)는 앞에서 만든 파일을 지우고 그대로 알린다', () async {
+    final made = file('made.jpg', jpg);
+    native(
+      (path) => path.endsWith('a.heic')
+          ? made.path
+          : throw PlatformException(code: 'save_failed'),
+    );
+    await expectLater(
+      preparePhotos([file('a.heic', heic).path, file('b.heic', heic).path]),
+      throwsA(isA<PlatformException>()),
+    );
+    expect(made.existsSync(), isFalse);
+  });
+
+  test('기기에 사진의 형식을 알려 준다', () async {
+    final mimes = <Object?>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      mimes.add((call.arguments as Map)['mime']);
+      return file('made.jpg', jpg).path;
+    });
+    await preparePhotos([
+      file('a', heic).path,
+      file('b', [0, 0, 0, 0x18, ...'ftypavif'.codeUnits]).path,
+      file('c', [0x49, 0x49, 0x2A, 0, 0, 0]).path,
+      file('d', [0x4D, 0x4D, 0, 0x2A, 0, 0]).path,
+      file('e', 'BM....'.codeUnits).path,
+      file('f', wav).path,
+    ]);
+    expect(mimes, [
+      'image/heic',
+      'image/avif',
+      'image/tiff',
+      'image/tiff',
+      'image/bmp',
+      null,
+    ]);
+  });
+
+  test('서버가 거절하면(400 INVALID_FILE) 두 기기 모두 실제 이유로 나눈다', () async {
+    final original = ApiClient.instance.httpClientAdapter;
+    addTearDown(() => ApiClient.instance.httpClientAdapter = original);
+    ApiClient.instance.httpClientAdapter = FakeHttpAdapter(
+      (o) async => o.method == 'GET'
+          ? jsonResponse(200, {'success': true, 'data': <Object?>[]})
+          : jsonResponse(400, {
+              'success': false,
+              'error': {'code': 'INVALID_FILE', 'message': '서버 문구'},
+            }),
+    );
+    final good = file('a.jpg', jpg).path;
+    // Android: 받는 형식인데 거절됐으면 손상된 것이다
+    expect(
+      await ActivityPhotosNotifier(7).upload([good]),
+      UploadResult.unreadable,
+    );
+    // iPhone: 앱이 미리 보지 않으므로 거절된 뒤에 나눈다
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    for (final (paths, result) in [
+      ([good], UploadResult.unreadable),
+      ([good, file('empty', []).path], UploadResult.unreadable),
+      ([good, file('b.heic', heic).path], UploadResult.invalidFile),
+    ]) {
+      expect(await ActivityPhotosNotifier(7).upload(paths), result);
     }
   });
 
@@ -118,13 +201,18 @@ void main() {
     expect(p.paths, ['/없는/파일.heic']);
   });
 
-  test('올리기: 바꾸지 못하면 서버에 보내지 않고 unsupported이다', () async {
-    final n = ActivityPhotosNotifier(
-      7,
-      prepare: (_) async => const PreparedPhotos(null),
-    );
-    expect(await n.upload(['/a']), UploadResult.unsupported);
-    expect(n.state.uploading, isFalse);
+  test('올리기: 바꾸지 못하면 서버에 보내지 않고 이유를 나눈다', () async {
+    for (final (problem, result) in [
+      (PhotoProblem.unsupported, UploadResult.unsupported),
+      (PhotoProblem.unreadable, UploadResult.unreadable),
+    ]) {
+      final n = ActivityPhotosNotifier(
+        7,
+        prepare: (_) async => PreparedPhotos.rejected(problem),
+      );
+      expect(await n.upload(['/a']), result);
+      expect(n.state.uploading, isFalse);
+    }
   });
 
   test('올리기가 실패해도 새로 만든 파일은 지운다', () async {
@@ -160,34 +248,56 @@ void main() {
     expect(n.state.busy, isFalse);
   });
 
-  testWidgets('바꾸지 못했을 때의 안내', (tester) async {
-    debugDefaultTargetPlatformOverride = null;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          activityPhotosProvider.overrideWith((r, id) => _Unsupported()),
-          photoPickerProvider.overrideWithValue(() async => ['/a.heic']),
-        ],
-        child: const MaterialApp(
-          home: ActivityPhotosPage(activityId: 1, activityTitle: '활동'),
+  for (final (name, result, picked, message) in [
+    (
+      '바꾸지 못했을 때',
+      UploadResult.unsupported,
+      () async => ['/a.heic'],
+      '이 형식의 사진은 올릴 수 없어요. JPG로 바꾸거나 그 사진을 빼고 다시 골라 주세요. 한 장도 올리지 않았어요.',
+    ),
+    (
+      '읽을 수 없는 사진',
+      UploadResult.unreadable,
+      () async => ['/a.jpg'],
+      '사진을 읽을 수 없어요. 다른 사진을 골라 주세요.',
+    ),
+    (
+      'iPhone이 고른 사진을 읽지 못했을 때',
+      UploadResult.done,
+      () async => throw PlatformException(code: 'invalid_image'),
+      '사진을 읽을 수 없어요. 다른 사진을 골라 주세요.',
+    ),
+  ]) {
+    testWidgets('안내: $name', (tester) async {
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activityPhotosProvider.overrideWith((r, id) => _Fixed(result)),
+            photoPickerProvider.overrideWithValue(picked),
+          ],
+          child: const MaterialApp(
+            home: ActivityPhotosPage(activityId: 1, activityTitle: '활동'),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(SmashButton, '사진 올리기'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('이 형식의 사진은 올릴 수 없어요'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SmashButton, '사진 올리기'));
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+    });
+  }
 }
 
-class _Unsupported extends FakeActivityPhotosNotifier {
-  _Unsupported()
+class _Fixed extends FakeActivityPhotosNotifier {
+  _Fixed(this.result)
     : super(1, initial: const ActivityPhotosState(phase: PhotosPhase.ready));
 
+  final UploadResult result;
+
   @override
-  Future<UploadResult> upload(List<String> paths) async =>
-      UploadResult.unsupported;
+  Future<UploadResult> upload(List<String> paths) async => result;
 }

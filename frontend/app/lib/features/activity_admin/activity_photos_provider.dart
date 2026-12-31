@@ -75,6 +75,9 @@ enum UploadResult {
   /// 서버가 받지 않는 형식인데 JPG로 바꾸지도 못한 사진이 있어서 한 장도 올리지 않았다 (Android)
   unsupported,
 
+  /// 손상돼서 읽을 수 없는 사진이 있어서 한 장도 올리지 않았다
+  unreadable,
+
   /// JPG, PNG, GIF, WEBP가 아닌 파일이 있어서 서버가 모두 거절했다 (400 INVALID_FILE)
   invalidFile,
 
@@ -198,7 +201,9 @@ class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
       final ready = prepared.paths;
       if (ready == null) {
         state = state.copyWith(uploading: false, uploadingCount: 0);
-        return UploadResult.unsupported;
+        return prepared.problem == PhotoProblem.unreadable
+            ? UploadResult.unreadable
+            : UploadResult.unsupported;
       }
       final data = await ActivityPhotoApi.uploadPhotos(activityId, ready);
       state = state.copyWith(
@@ -219,7 +224,10 @@ class ActivityPhotosNotifier extends StateNotifier<ActivityPhotosState> {
       if (ErrorMessages.isConcurrent(e)) return UploadResult.concurrent;
       if (status == 413) return UploadResult.tooLarge;
       if (status == 400 && code == 'INVALID_FILE') {
-        return UploadResult.invalidFile;
+        return await photoProblemOf(prepared?.paths ?? paths) ==
+                PhotoProblem.unreadable
+            ? UploadResult.unreadable
+            : UploadResult.invalidFile;
       }
       return UploadResult.failed;
     } finally {

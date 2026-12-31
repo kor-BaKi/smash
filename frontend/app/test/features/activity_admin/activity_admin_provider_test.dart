@@ -341,6 +341,7 @@ void main() {
         addTearDown(() => dir.deleteSync(recursive: true));
         final a = File('${dir.path}/a.jpg')
           ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+        // 서버가 받는 형식인데 INVALID_FILE이면 손상된 사진이다
         var status = 400;
         final http = FakeHttpAdapter((o) async {
           if (o.method == 'POST') {
@@ -350,7 +351,7 @@ void main() {
         });
         ApiClient.instance.httpClientAdapter = http;
         final n = ActivityPhotosNotifier(7);
-        expect(await n.upload([a.path]), UploadResult.invalidFile);
+        expect(await n.upload([a.path]), UploadResult.unreadable);
         expect(http.requests.last.method, 'GET', reason: '실패 뒤 서버 목록을 다시 받는다');
         expect(n.state.photos, hasLength(1));
         status = 413;
