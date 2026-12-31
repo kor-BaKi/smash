@@ -16,7 +16,9 @@ import 'smash_system_ui.dart';
 ///   가리지 않도록 이 값을 스크롤 여백에 더하거나(`EdgeInsets.only(bottom: 여백 + MediaQuery.paddingOf(context).bottom)`)
 ///   `SafeArea`로 비운다. 여백을 직접 정한 `ListView`는 자동으로 비워 주지 않는다. 스낵바는 막대 위에 뜬다.
 ///   키보드가 올라와 있으면 떠 있게 하지 않고 일반 막대처럼 다룬다
-class SmashScaffold extends StatelessWidget {
+/// - 키보드가 오르내리면 본문을 감싸는 틀이 바뀌지만 **본문의 상태는 그대로**이다. 본문이 새로 만들어지면 입력하던 칸의 포커스가
+///   사라지고, 본문에서 연 시트가 본문의 `ref`를 쓰지 못해 멈춘다
+class SmashScaffold extends StatefulWidget {
   const SmashScaffold({
     super.key,
     required this.body,
@@ -40,33 +42,41 @@ class SmashScaffold extends StatelessWidget {
   final bool topSafeArea;
 
   @override
+  State<SmashScaffold> createState() => _SmashScaffoldState();
+}
+
+class _SmashScaffoldState extends State<SmashScaffold> {
+  final _bodyKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final content = KeyedSubtree(key: _bodyKey, child: widget.body);
     // Scaffold 안쪽에서는 키보드 높이(viewInsets)가 이미 빠져 있어서 안쪽 위젯은 키보드가 올라온 줄 모른다.
     // 키보드 정보가 있는 이곳에서 판단한다
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final hasBottom = bottom != null;
-    final floating = floatingBottom && hasBottom && keyboard == 0;
+    final hasBottom = widget.bottom != null;
+    final floating = widget.floatingBottom && hasBottom && keyboard == 0;
 
     if (floating) {
       return SmashSystemUiRegion(
         child: Scaffold(
-          backgroundColor: backgroundColor,
-          appBar: appBar,
+          backgroundColor: widget.backgroundColor,
+          appBar: widget.appBar,
           extendBody: true,
-          bottomNavigationBar: bottom,
+          bottomNavigationBar: widget.bottom,
           // Scaffold 안쪽의 MediaQuery를 그대로 쓴다: padding.bottom이 막대 높이다 (바깥 것으로 다시 만들면 사라진다).
           // 앱바가 있으면 Scaffold가 위쪽 안전 영역을 이미 지운다
-          body: appBar != null || !topSafeArea
-              ? body
-              : SafeArea(bottom: false, child: body),
+          body: widget.appBar != null || !widget.topSafeArea
+              ? content
+              : SafeArea(bottom: false, child: content),
         ),
       );
     }
 
     return SmashSystemUiRegion(
       child: Scaffold(
-        backgroundColor: backgroundColor,
-        appBar: appBar,
+        backgroundColor: widget.backgroundColor,
+        appBar: widget.appBar,
         // 막대 쪽에 키보드 높이를 padding으로 얹어서 막대와 본문이 함께 키보드 위로 올라가게 한다.
         // (Scaffold.bottomNavigationBar 자리라서 스낵바도 막대 위에 뜬다. 본문은 Scaffold가
         // max(키보드 높이, 막대 높이)만큼만 줄이므로, 막대가 키보드 높이를 가진 경우에도 이중으로 줄지 않는다)
@@ -77,7 +87,7 @@ class SmashScaffold extends StatelessWidget {
                   context: context,
                   // 키보드가 올라와 있으면 홈 인디케이터 영역은 키보드가 덮고 있으므로 여백을 또 남기지 않는다
                   removeBottom: keyboard > 0,
-                  child: bottom!,
+                  child: widget.bottom!,
                 ),
               )
             : null,
@@ -86,21 +96,21 @@ class SmashScaffold extends StatelessWidget {
           // 막대가 키보드 높이를 이미 반영했으므로 본문은 같은 높이를 또 빼지 않는다
           removeBottom: hasBottom,
           child: SafeArea(
-            top: appBar == null && topSafeArea,
+            top: widget.appBar == null && widget.topSafeArea,
             bottom: !hasBottom,
             // 위쪽은 앱바가, 아래쪽은 막대가 안전 영역을 이미 맡고 있으므로 본문은 그 값을 받지 않는다.
             // (위의 removeViewInsets가 바깥 MediaQuery로 다시 만들기 때문에, Scaffold가 지워 둔 값이 되살아나 있다.)
             // 받으면 본문 안의 SafeArea나 ListView의 기본 여백이 같은 영역을 또 비운다
-            child: (appBar != null || hasBottom)
+            child: (widget.appBar != null || hasBottom)
                 ? Builder(
                     builder: (inner) => MediaQuery.removePadding(
                       context: inner,
-                      removeTop: appBar != null,
+                      removeTop: widget.appBar != null,
                       removeBottom: hasBottom,
-                      child: body,
+                      child: content,
                     ),
                   )
-                : body,
+                : content,
           ),
         ),
       ),

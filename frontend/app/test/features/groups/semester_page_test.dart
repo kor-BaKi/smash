@@ -177,6 +177,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('이름을 검색하려고 키보드가 올라와도 스크롤 위치와 입력하던 칸이 그대로이다', (tester) async {
+    await open(tester, height: 844);
+    await makePreview(tester);
+    final field = find.byType(TextField);
+    await tester.scrollUntilVisible(
+      field,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    final page = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final offset = page.position.pixels;
+    expect(offset, greaterThan(0));
+    await tester.tap(field);
+    await tester.pump();
+    final input = tester.state<EditableTextState>(find.byType(EditableText));
+    for (final keyboard in [300.0, 0.0, 300.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state(find.byType(Scrollable).first),
+        same(page),
+        reason: '키보드 $keyboard',
+      );
+      expect(tester.state(find.byType(EditableText)), same(input));
+      expect(input.widget.focusNode.hasFocus, isTrue);
+    }
+    // 칸이 보이게 조금 움직일 수는 있어도 맨 위로 돌아가지는 않는다
+    expect(page.position.pixels, closeTo(offset, 150));
+    tester.testTextInput.enterText('없는이름');
+    await tester.pumpAndSettle();
+    expect(find.text('찾는 부원이 없어요'), findsOneWidget);
+  });
+
   Future<void> openReset(WidgetTester tester) async {
     await tester.tap(button('새 학기 시작하기'));
     await tester.pumpAndSettle();
