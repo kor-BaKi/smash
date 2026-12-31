@@ -9,7 +9,8 @@ import 'smash_scaffold.dart';
 ///
 /// 탭 막대는 본문 위에 떠 있다: 본문은 막대 뒤까지 이어지고 `MediaQuery.padding.bottom`이 막대 높이다
 /// ([SmashScaffold.floatingBottom]). 키보드가 올라오면 탭 막대를 숨겨서 입력 공간을 지킨다.
-class SmashTabShell extends StatelessWidget {
+/// 그때 본문을 감싸는 틀이 바뀌어도 본문의 상태는 그대로이다 (키보드는 본문 위에 연 시트에서도 올라온다).
+class SmashTabShell extends StatefulWidget {
   const SmashTabShell({
     super.key,
     required this.destinations,
@@ -30,19 +31,26 @@ class SmashTabShell extends StatelessWidget {
   final bool bodyOwnsTopInset;
 
   @override
+  State<SmashTabShell> createState() => _SmashTabShellState();
+}
+
+class _SmashTabShellState extends State<SmashTabShell> {
+  final _bodyKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return SmashScaffold(
-      appBar: appBar,
-      body: body,
+      appBar: widget.appBar,
+      body: KeyedSubtree(key: _bodyKey, child: widget.body),
       floatingBottom: true,
-      topSafeArea: !bodyOwnsTopInset,
+      topSafeArea: !widget.bodyOwnsTopInset,
       bottom: keyboardOpen
           ? null
           : SmashBottomNav(
-              destinations: destinations,
-              selectedIndex: selectedIndex,
-              onSelected: onSelected,
+              destinations: widget.destinations,
+              selectedIndex: widget.selectedIndex,
+              onSelected: widget.onSelected,
             ),
     );
   }
