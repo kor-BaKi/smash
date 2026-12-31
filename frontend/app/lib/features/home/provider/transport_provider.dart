@@ -6,76 +6,72 @@ import '../model/transport_model.dart';
 class TransportState {
   final List<TransportGroupInfo> groups;
   final bool isLoading;
-  final bool isSubmitting;
   final String? errorMessage;
 
   const TransportState({
     this.groups = const [],
     this.isLoading = false,
-    this.isSubmitting = false,
     this.errorMessage,
   });
 
   TransportState copyWith({
     List<TransportGroupInfo>? groups,
     bool? isLoading,
-    bool? isSubmitting,
     String? errorMessage,
   }) {
     return TransportState(
       groups: groups ?? this.groups,
       isLoading: isLoading ?? this.isLoading,
-      isSubmitting: isSubmitting ?? this.isSubmitting,
       errorMessage: errorMessage,
     );
   }
 }
 
+/// 앱으로 돌아올 때 호차를 다시 받는 최소 간격
+const transportMinInterval = Duration(seconds: 30);
+
 class TransportNotifier extends StateNotifier<TransportState> {
-  TransportNotifier() : super(const TransportState());
+  TransportNotifier({DateTime Function()? now})
+    : _now = now ?? DateTime.now,
+      super(const TransportState());
+
+  /// 간격 계산에만 쓴다
+  final DateTime Function() _now;
+  DateTime? _lastDone;
+
+  /// 가장 최근에 시작한 요청만 결과를 반영한다 (늦게 온 옛 응답이 덮어쓰지 않게)
+  int _seq = 0;
 
   // 택시 그룹 조회
-  Future<void> loadGroups(int activityId) async {
-    state = state.copyWith(isLoading: true, errorMessage: null);
+  // silent이면 불러오는 중 표시를 켜지 않고, 실패해도 보이던 것을 그대로 둔다 (새로고침과 앱 복귀)
+  Future<void> loadGroups(int activityId, {bool silent = false}) async {
+    final seq = ++_seq;
+    if (!silent) state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final data = await TransportApi.getGroups(activityId);
+      if (!mounted || seq != _seq) return;
+      _lastDone = _now();
       final groups = data
           .map((json) => TransportGroupInfo.fromJson(json))
           .toList();
       state = state.copyWith(groups: groups, isLoading: false);
     } catch (e) {
+      if (!mounted || seq != _seq) return;
       state = state.copyWith(
         isLoading: false,
-        errorMessage: '그룹 정보를 불러오지 못했습니다.',
+        errorMessage: silent && !state.isLoading
+            ? state.errorMessage
+            : '그룹 정보를 불러오지 못했습니다.',
       );
     }
   }
 
-  // 택시 그룹 배정 (임원)
-  Future<void> assign(int activityId, List<List<int>> groups) async {
-    state = state.copyWith(isSubmitting: true, errorMessage: null);
-    try {
-      final data = await TransportApi.assign(activityId, groups);
-      final result = data
-          .map((json) => TransportGroupInfo.fromJson(json))
-          .toList();
-      state = state.copyWith(groups: result, isSubmitting: false);
-    } catch (e) {
-      state = state.copyWith(
-        isSubmitting: false,
-        errorMessage: '그룹 배정에 실패했습니다.',
-      );
-    }
-  }
-
-  // 택시 그룹 초기화 (임원)
-  Future<void> reset(int activityId) async {
-    try {
-      await TransportApi.reset(activityId);
-      state = state.copyWith(groups: []);
-    } catch (e) {
-      state = state.copyWith(errorMessage: '초기화에 실패했습니다.');
-    }
+  /// 앱으로 돌아왔을 때: 받는 중이거나 마지막으로 받은 지 [transportMinInterval]이 지나지 않았으면 받지 않는다
+  Future<void> refreshIfStale(int activityId) async {
+    if (state.isLoading) return;
+    final last = _lastDone;
+    if (last != null && _now().difference(last) < transportMinInterval) return;
+    await loadGroups(activityId, silent: true);
   }
 
   // 내가 속한 그룹 찾기 (부원)
@@ -88,11 +84,6 @@ class TransportNotifier extends StateNotifier<TransportState> {
     return null;
   }
 }
-
-final transportProvider =
-    StateNotifierProvider<TransportNotifier, TransportState>((ref) {
-      return TransportNotifier();
-    });
 
 final transportByActivityProvider =
     StateNotifierProvider.family<TransportNotifier, TransportState, int>((

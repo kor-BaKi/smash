@@ -11,6 +11,10 @@
 class AppConstants {
   static const String baseUrl = 'https://cju-smash.duckdns.org/api/v1';
 
+  /// 개인정보 처리방침 (바깥 브라우저로 연다)
+  static const String privacyPolicyUrl =
+      'https://kor-baki.github.io/smash/privacy.html';
+
   // Storage keys
   static const String accessTokenKey = 'access_token';
   static const String refreshTokenKey = 'refresh_token';

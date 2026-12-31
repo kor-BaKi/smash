@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+11
+version: 1.0.0+12
 
 environment:
   sdk: ^3.12.2
@@ -34,9 +34,6 @@ dependencies:
   # HTTP 클라이언트 
   dio: ^5.7.0
 
-  # 캘린더
-  table_calendar: ^3.1.2
-
   # 상태관리
   flutter_riverpod: ^2.6.1
 
@@ -46,8 +43,6 @@ dependencies:
   # 라우팅
   go_router: ^14.6.2
 
-  cupertino_icons: ^1.0.8
-
   package_info_plus: ^8.0.0
   qr_flutter: ^4.1.0
   url_launcher: ^6.3.2
@@ -56,6 +51,11 @@ dependencies:
   firebase_core: ^4.14.0
   firebase_messaging: ^16.6.0
   gal: ^2.3.3
+
+  # 한국어 로케일, 날짜 포맷 (버전은 Flutter SDK가 정함)
+  intl: any
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
@@ -69,24 +69,19 @@ flutter:
   assets:
     - assets/icon/app_icon.png  # 일반 로고
     - assets/icon/logo_transparent.png # 누끼 로고
+    - assets/licenses/SUIT_OFL.txt # SUITE 글꼴 라이선스 전문 (OFL 1.1)
 
   fonts:
-    - family: Pretendard
+    - family: SUITE
       fonts:
-        - asset: assets/fonts/Pretendard-Regular.otf
+        - asset: assets/fonts/SUITE-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Pretendard-Medium.otf
+        - asset: assets/fonts/SUITE-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Pretendard-SemiBold.otf
+        - asset: assets/fonts/SUITE-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Pretendard-Bold.otf
+        - asset: assets/fonts/SUITE-Bold.ttf
           weight: 700
-        - asset: assets/fonts/Pretendard-ExtraBold.otf
-          weight: 800
-    - family: BMJUA
-      fonts:
-        - asset: assets/fonts/BMJUA_otf.otf
-          weight: 400
 
 flutter_launcher_icons:
   android: true

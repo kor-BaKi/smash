@@ -1,419 +1,164 @@
-import 'package:app/features/home/page/poll_list_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/design/components/components.dart';
+import '../../auth/model/auth_model.dart';
 import '../provider/auth_provider.dart';
-import 'activity_admin_page.dart';
-import 'application_form_page.dart';
-import 'application_list_page.dart';
-import 'attendance_page.dart';
-import 'availability_page.dart';
-import 'calendar_tab_page.dart';
-import 'dues_page.dart';
-import 'free_period_page.dart';
-import 'group_management_page.dart';
-import 'invite_code_page.dart';
-import 'member_home_view.dart';
-import 'member_management_page.dart';
-import 'schedule_page.dart';
-import 'setting_page.dart';
+import 'admin_menu_page.dart';
+import 'home_tab_view.dart';
+import 'profile_page.dart';
+import '../../push/push_state.dart';
+import '../widget/home_tab_scope.dart';
+import 'schedule_tab.dart';
 
+/// 홈 하단 탭. 부원은 홈, 일정, 내 정보 3개이고 임원은 일정 다음에 "운영" 탭이 하나 더 있다 (4개, 내 정보는 항상 마지막).
+/// 투표 목록은 홈 머리말의 투표 아이콘과 운영 탭의 "투표 관리"로 닿는다.
+enum HomeTab {
+  home('홈', Icons.home_outlined, Icons.home),
+  schedule('일정', Icons.calendar_month_outlined, Icons.calendar_month),
+  admin('운영', Icons.shield_outlined, Icons.shield),
+  profile('내 정보', Icons.person_outline, Icons.person);
+
+  const HomeTab(this.label, this.icon, this.selectedIcon);
+
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+
+  SmashNavDestination get destination =>
+      SmashNavDestination(label: label, icon: icon, selectedIcon: selectedIcon);
+}
+
+/// 역할에 따른 탭 목록: 부원 3개(홈, 일정, 내 정보), 임원 4개(홈, 일정, 운영, 내 정보)
+List<HomeTab> homeTabsFor({required bool isAdmin}) => [
+  HomeTab.home,
+  HomeTab.schedule,
+  if (isAdmin) HomeTab.admin,
+  HomeTab.profile,
+];
+
+/// 탭 하나의 내용을 만든다 (기본은 [buildHomeTab])
+typedef HomeTabBuilder =
+    Widget Function(BuildContext context, HomeTab tab, UserInfo user);
+
+/// 탭 안쪽 화면. 홈(활동, 투표, 호차), 일정(달력), 운영, 내 정보
+Widget buildHomeTab(BuildContext context, HomeTab tab, UserInfo user) {
+  return switch (tab) {
+    HomeTab.home => const HomeTabView(),
+    HomeTab.schedule => const ScheduleTab(),
+    HomeTab.admin => const AdminMenuPage(),
+    HomeTab.profile => const ProfilePage(),
+  };
+}
+
+/// 로그인한 뒤의 첫 화면: 하단 탭이 있는 앱 셸.
+///
+/// - **일정 탭만 상태를 유지한다**: 한 번 열린 뒤에는 다른 탭으로 가도 살려 두어서 보고 있던 달, 고른 날, 스크롤
+///   위치가 그대로이다 (보이지 않는 동안은 그리지도 읽히지도 않는다). 다시 보이면 서버 값으로 조용히 맞춘다 ([HomeTabScope]).
+///   나머지 탭(홈, 운영, 내 정보)은 지금 탭의 내용만 만들고, 갔다 오면 처음부터 다시 불러온다
+/// - 상단 앱바는 없다. 각 탭 화면이 큰 제목을 그리고, 스크롤하면 작은 상단 바로 바뀐다 (홈은 인사말이 큰 제목이다).
+///   모두 첫 화면이라 뒤로 가기 화살표가 없다
+/// - 선택한 탭은 종류로 기억한다. 역할이 바뀌어 탭 목록에서 사라지면(임원 → 부원) 홈으로 돌아간다
+/// - 키보드가 올라오면 탭 막대를 숨긴다
+/// - Android 뒤로 가기: 홈이 아닌 탭이면 홈 탭으로 가고, 홈 탭이면 앱을 나간다
 class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
+  const HomePage({
+    super.key,
+    this.initialTab = HomeTab.home,
+    this.tabBuilder = buildHomeTab,
+  });
+
+  /// 처음에 선택된 탭 (갤러리와 테스트에서 정한다)
+  final HomeTab initialTab;
+
+  /// 탭 내용 만들기 (테스트와 갤러리에서 가짜 화면으로 바꿔 끼울 때만 넘긴다)
+  final HomeTabBuilder tabBuilder;
 
   @override
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
-  int _currentIndex = 0;
+  late HomeTab _selected = widget.initialTab;
+
+  @override
+  void initState() {
+    super.initState();
+    // 푸시 알림이 시킨 일: 홈 탭을 고르고, 대상을 찾지 못했다는 안내를 보인다.
+    // 알림으로 앱이 시작됐을 때는 홈 셸보다 먼저 값이 정해져 있을 수 있어서 처음 값도 읽는다
+    // (값을 되돌리는 일은 화면을 그리는 중에 할 수 없어서 그린 다음에 한다)
+    ref.listenManual<bool>(pushShowHomeTabProvider, (previous, next) {
+      if (!next) return;
+      setState(() => _selected = HomeTab.home);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(pushShowHomeTabProvider.notifier).state = false;
+      });
+    }, fireImmediately: true);
+    ref.listenManual<PushNotice?>(pushNoticeProvider, (previous, next) {
+      if (next == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(pushNoticeProvider.notifier).state = null;
+        if (mounted) showSmashSnackBar(context, next.message);
+      });
+    }, fireImmediately: true);
+  }
+
+  /// 일정 탭이 한 번이라도 열렸는가 (열린 뒤에는 계속 살려 둔다)
+  late bool _scheduleOpened = widget.initialTab == HomeTab.schedule;
+
+  /// 일정 탭은 살려 두고 숨기기만 한다. 다른 탭은 지금 탭 하나만 만든다
+  Widget _body(BuildContext context, UserInfo user) {
+    final scheduleActive = _selected == HomeTab.schedule;
+    if (scheduleActive) _scheduleOpened = true;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_scheduleOpened)
+          Offstage(
+            key: const ValueKey('tab-layer|schedule'),
+            offstage: !scheduleActive,
+            child: TickerMode(
+              enabled: scheduleActive,
+              child: HomeTabScope(
+                active: scheduleActive,
+                child: widget.tabBuilder(context, HomeTab.schedule, user),
+              ),
+            ),
+          ),
+        if (!scheduleActive)
+          KeyedSubtree(
+            key: ValueKey(_selected),
+            child: widget.tabBuilder(context, _selected, user),
+          ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authProvider).user;
+    final user = ref.watch(authProvider.select((state) => state.user));
     if (user == null) {
-      return const Scaffold(body: Center(child: Text('로그인이 필요합니다')));
+      return const SmashScaffold(body: Center(child: SmashLabel('로그인이 필요해요')));
     }
 
-    final pages = [
-      user.groupId == null
-          ? _NeedGroupNotice(isAdmin: user.isAdmin)
-          : const MemberHomeView(),
-      const PollListPage(),
-      const CalendarTabPage(),
-      const SettingPage(),
-    ];
+    final tabs = homeTabsFor(isAdmin: user.isAdmin);
+    // 선택한 탭이 목록에서 사라졌으면(임원 → 부원) 홈으로 돌아간다
+    if (!tabs.contains(_selected)) _selected = HomeTab.home;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      drawer: user.isAdmin ? const _AdminDrawer() : null,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (user.isAdmin && _currentIndex == 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Builder(
-                  builder: (context) => IconButton(
-                    icon: const Icon(Icons.menu, color: AppColors.white),
-                    tooltip: '운영 메뉴',
-                    onPressed: () => Scaffold.of(context).openDrawer(),
-                  ),
-                ),
-              ),
-            Expanded(child: pages[_currentIndex]),
-          ],
-        ),
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.card,
-          border: Border(
-            top: BorderSide(color: AppColors.border, width: 0.5),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _NavItem(
-                  icon: Icons.home_outlined,
-                  isSelected: _currentIndex == 0,
-                  onTap: () => setState(() => _currentIndex = 0),
-                ),
-                _NavItem(
-                  icon: Icons.how_to_vote_outlined,
-                  isSelected: _currentIndex == 1,
-                  onTap: () => setState(() => _currentIndex = 1),
-                ),
-                _NavItem(
-                  icon: Icons.calendar_month_outlined,
-                  isSelected: _currentIndex == 2,
-                  onTap: () => setState(() => _currentIndex = 2),
-                ),
-                _NavItem(
-                  icon: Icons.person_outline,
-                  isSelected: _currentIndex == 3,
-                  onTap: () => setState(() => _currentIndex = 3),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.white : Colors.transparent,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          icon,
-          size: 24,
-          color: isSelected ? AppColors.onPrimary : AppColors.darkGray,
-        ),
-      ),
-    );
-  }
-}
-
-class _NeedGroupNotice extends StatelessWidget {
-  const _NeedGroupNotice({required this.isAdmin});
-  final bool isAdmin;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Icon(
-                Icons.groups_outlined,
-                size: 32,
-                color: AppColors.gray,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              '아직 조가 배정되지 않았어요',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.white,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isAdmin
-                  ? '왼쪽 상단 메뉴에서 운영 기능을 이용할 수 있습니다.'
-                  : '참여 가능한 요일을 먼저 제출해주세요.',
-              style: const TextStyle(fontSize: 14, color: AppColors.gray),
-              textAlign: TextAlign.center,
-            ),
-            if (!isAdmin) ...[
-              const SizedBox(height: 24),
-              GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const AvailabilityPage(),
-                  ),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.lime,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Text(
-                    '가능 요일 제출하기',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AdminDrawer extends ConsumerWidget {
-  const _AdminDrawer();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider).user;
-
-    return Drawer(
-      backgroundColor: AppColors.card,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.lime,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      user?.name.substring(0, 1) ?? '',
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.onPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.name ?? '',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.white,
-                        ),
-                      ),
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.lime.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Text(
-                          '임원',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.lime,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Container(height: 0.5, color: AppColors.border),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  vertical: 12,
-                  horizontal: 10,
-                ),
-                children: [
-                  _sectionLabel('회원 운영'),
-                  _DrawerItem(
-                    icon: Icons.person_outline,
-                    label: '부원 관리',
-                    onTap: () =>
-                        _push(context, const MemberManagementPage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.groups_outlined,
-                    label: '조 편성 관리',
-                    onTap: () =>
-                        _push(context, const GroupManagementPage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.assignment_outlined,
-                    label: '지원서 관리',
-                    onTap: () =>
-                        _push(context, const ApplicationListPage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.edit_document,
-                    label: '지원 폼 관리',
-                    onTap: () =>
-                        _push(context, const ApplicationFormPage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.key_outlined,
-                    label: '가입코드 관리',
-                    onTap: () => _push(context, const InviteCodePage()),
-                  ),
-                  _sectionLabel('활동 운영'),
-                  _DrawerItem(
-                    icon: Icons.calendar_month_outlined,
-                    label: '정규활동 일정',
-                    onTap: () => _push(context, const SchedulePage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.event_note_outlined,
-                    label: '날짜별 활동 관리',
-                    onTap: () => _push(context, const ActivityAdminPage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.fact_check_outlined,
-                    label: '출석 현황',
-                    onTap: () => _push(context, const AttendancePage()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.sports_tennis_outlined,
-                    label: '자유활동 기간 설정',
-                    onTap: () => _push(context, const FreePeriodPage()),
-                  ),
-                  _sectionLabel('재정 운영'),
-                  _DrawerItem(
-                    icon: Icons.wallet_outlined,
-                    label: '회비 관리',
-                    onTap: () => _push(context, const DuesPage()),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _push(BuildContext context, Widget page) {
-    Navigator.pop(context);
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-  }
-
-  Widget _sectionLabel(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        color: AppColors.darkGray,
-        letterSpacing: 0.08,
-      ),
-    ),
-  );
-}
-
-class _DrawerItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  const _DrawerItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: AppColors.gray),
-            const SizedBox(width: 14),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.white,
-              ),
-            ),
-          ],
-        ),
+    // 제목은 각 탭 화면이 큰 제목으로 그린다 ([SmashLargeTitlePage]): 상태 표시줄 영역도 탭이 맡는다
+    return PopScope<Object?>(
+      // Android 뒤로 가기: 홈이 아닌 탭에서는 홈 탭으로 가고, 홈 탭에서는 앱을 나간다
+      // (이 위에 쌓인 화면, 시트, 확인 창은 각자 먼저 닫힌다)
+      canPop: _selected == HomeTab.home,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _selected = HomeTab.home);
+      },
+      child: SmashTabShell(
+        bodyOwnsTopInset: true,
+        destinations: [for (final tab in tabs) tab.destination],
+        selectedIndex: tabs.indexOf(_selected),
+        onSelected: (index) => setState(() => _selected = tabs[index]),
+        body: _body(context, user),
       ),
     );
   }

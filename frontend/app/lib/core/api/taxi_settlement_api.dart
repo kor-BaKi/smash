@@ -26,24 +26,16 @@ class TaxiSettlementApi {
     return response.data['data'];
   }
 
-  // 정산 조회
-  static Future<Map<String, dynamic>?> getSettlement(
-    int activityId,
-    int groupId,
+  // 납부 확인. 뒤집기가 아니라 바꿀 값을 보내서, 두 번 보내도 결과가 같다
+  static Future<void> setPayment(
+    int settlementId,
+    int userId,
+    bool paid,
   ) async {
-    try {
-      final response = await _dio.get(
-        '/activities/$activityId/transport-groups/$groupId/settlement',
-      );
-      return response.data['data'];
-    } catch (e) {
-      return null;
-    }
-  }
-
-  // 납부 확인 토글
-  static Future<void> togglePayment(int settlementId, int userId) async {
-    await _dio.patch('/settlements/$settlementId/payments/$userId');
+    await _dio.patch(
+      '/settlements/$settlementId/payments/$userId',
+      data: {'paid': paid},
+    );
   }
 
   // 정산 삭제

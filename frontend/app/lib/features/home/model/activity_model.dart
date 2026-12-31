@@ -3,12 +3,16 @@ class ParticipationInfo {
   final int participationId;
   final String type;
   final int? targetActivityId;
+
+  /// 이월이면 대신하는 날짜 (yyyy-MM-dd). 아직 활동이 만들어지지 않은 날이면 [targetActivityId]는 null이고 이것만 있다
+  final String? targetDate;
   final String? travelType;
 
   ParticipationInfo({
     required this.participationId,
     required this.type,
     this.targetActivityId,
+    this.targetDate,
     this.travelType,
   });
 
@@ -17,6 +21,7 @@ class ParticipationInfo {
       participationId: json['participationId'],
       type: json['type'],
       targetActivityId: json['targetActivityId'],
+      targetDate: json['targetDate'],
       travelType: json['travelType'],
     );
   }
@@ -25,12 +30,14 @@ class ParticipationInfo {
     int? participationId,
     String? type,
     int? targetActivityId,
+    String? targetDate,
     String? travelType,
   }) {
     return ParticipationInfo(
       participationId: participationId ?? this.participationId,
       type: type ?? this.type,
       targetActivityId: targetActivityId ?? this.targetActivityId,
+      targetDate: targetDate ?? this.targetDate,
       travelType: travelType ?? this.travelType,
     );
   }

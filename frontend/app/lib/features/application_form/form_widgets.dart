@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../../core/design/components/components.dart';
+import '../../core/design/tokens.dart';
+import 'form_models.dart';
+
+/// 지원자가 쓰는 공개 지원 화면 주소 (서버가 주는 웹 페이지 `apply.html`, 로그인이 필요 없다)
+const applyPageUrl = 'https://cju-smash.duckdns.org/apply.html';
+
+/// 질문 종류 아이콘
+IconData kindIcon(QuestionKind k) => switch (k) {
+  QuestionKind.text => Icons.short_text,
+  QuestionKind.multiline => Icons.notes,
+  QuestionKind.select => Icons.checklist,
+};
+
+/// 질문 한 줄 요약 (스크린리더가 읽는 말)
+String questionSemantics(FormQuestionItem q, int index, int total) {
+  final base =
+      '$total개 중 ${index + 1}번째 질문, ${q.content}, ${q.kind.label}, ${q.isRequired ? '꼭 답해야 해요' : '비워 둘 수 있어요'}';
+  return q.kind == QuestionKind.select && q.optionList.isNotEmpty
+      ? '$base, 선택지 ${q.optionList.join(', ')}'
+      : base;
+}
+
+/// 지원 주소 시트: 주소와 QR을 보이고 주소를 복사한다
+Future<void> showApplyLinkSheet(
+  BuildContext context, {
+  required Future<void> Function() onCopy,
+}) {
+  return showSmashSheet<void>(
+    context: context,
+    title: '지원 화면 주소',
+    builder: (sheetContext) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SmashLabel(
+          '지원하려는 사람은 이 주소로 들어와서 지원서를 내요. 로그인은 필요 없고, 접수 중일 때만 열려요.',
+          style: SmashText.caption.copyWith(color: SmashColors.textSecondary),
+        ),
+        const SizedBox(height: SmashSpacing.md),
+        Center(
+          child: Semantics(
+            label: '지원 화면 주소 QR 코드',
+            child: ExcludeSemantics(
+              child: QrImageView(
+                data: applyPageUrl,
+                size: 180,
+                backgroundColor: SmashColors.surface,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: SmashSpacing.sm),
+        Center(
+          child: SelectableText(
+            applyPageUrl,
+            textAlign: TextAlign.center,
+            style: SmashText.caption,
+          ),
+        ),
+        const SizedBox(height: SmashSpacing.md),
+        SmashButton(
+          label: '주소 복사',
+          icon: Icons.copy_outlined,
+          onPressed: () async {
+            await onCopy();
+            if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+          },
+        ),
+        const SizedBox(height: SmashSpacing.sm),
+        SmashButton(
+          label: '닫기',
+          variant: SmashButtonVariant.secondary,
+          onPressed: () => Navigator.of(sheetContext).pop(),
+        ),
+      ],
+    ),
+  );
+}

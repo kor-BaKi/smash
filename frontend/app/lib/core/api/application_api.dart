@@ -5,10 +5,9 @@ import 'api_client.dart';
 class ApplicationApi {
   static final Dio _dio = ApiClient.instance;
 
-  // 현재 폼 조회 (임원)
-  static Future<Map<String, dynamic>> getForm() async {
-    final response = await _dio.get('/admin/application-form');
-    return response.data['data'];
+  // 현재 폼 조회 (임원) + 응답 머리글(서버의 오늘을 알려고 쓴다)
+  static Future<Response<dynamic>> getFormResponse() async {
+    return _dio.get('/admin/application-form');
   }
 
   // 지원서 목록 조회
@@ -44,19 +43,11 @@ class ApplicationApi {
     await _dio.patch('/admin/applications/$id/cancel-reject');
   }
 
-  // 메모 수정
-  static Future<void> updateMemo(int id, String memo) async {
-    await _dio.patch(
-      '/admin/applications/$id/memo',
-      queryParameters: {'memo': memo},
-    );
-  }
-
-  // 메모 추가
+  // 메모 추가. 내용이 서버 접속 기록에 남지 않게 주소가 아니라 본문으로 보낸다
   static Future<void> addMemo(int applicationId, String content) async {
     await _dio.post(
       '/admin/applications/$applicationId/memos',
-      queryParameters: {'content': content},
+      data: {'content': content},
     );
   }
 
@@ -94,9 +85,7 @@ class ApplicationApi {
   }
 
   // 질문 삭제
-  static Future<Map<String, dynamic>> deleteQuestion(
-    int questionId,
-  ) async {
+  static Future<Map<String, dynamic>> deleteQuestion(int questionId) async {
     final response = await _dio.delete(
       '/admin/application-form/questions/$questionId',
     );
@@ -104,10 +93,7 @@ class ApplicationApi {
   }
 
   // 폼 기간 수정
-  static Future<void> updatePeriod(
-    String? startDate,
-    String? endDate,
-  ) async {
+  static Future<void> updatePeriod(String? startDate, String? endDate) async {
     await _dio.patch(
       '/admin/application-form/period',
       data: {'startDate': startDate, 'endDate': endDate},
