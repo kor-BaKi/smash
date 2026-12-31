@@ -6,11 +6,11 @@ import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
 import '../../../core/design/typography.dart';
 import '../../auth/auth_messages.dart';
+import '../../auth/password_change.dart';
 import '../../auth/password_rule.dart';
 import '../provider/auth_provider.dart';
 
-/// 비밀번호 변경 입력 (현재, 새, 새 확인). 확인을 누르면 [ChangePasswordInput]을 돌려주고 닫힌다.
-/// 취소하거나 바깥을 눌러 닫으면 null이다 (닫힌 뒤에 화면이 서버에 요청한다).
+/// 비밀번호 변경 입력 (현재, 새, 새 확인)
 class ChangePasswordInput {
   const ChangePasswordInput({
     required this.current,
@@ -20,9 +20,12 @@ class ChangePasswordInput {
   final String current;
   final String next;
 
-  /// 새 비밀번호 확인 (대화상자를 미리 채울 때만 쓴다. 닫힐 때 돌려주는 값에서는 항상 [next]와 같다)
+  /// 새 비밀번호 확인 (시트를 미리 채울 때만 쓴다)
   final String? confirm;
 }
+
+typedef ChangePasswordSubmit =
+    Future<PasswordChangeResult> Function(ChangePasswordInput input);
 
 /// 비밀번호 변경 시트 (아래에서 올라온다).
 ///
@@ -33,28 +36,39 @@ class ChangePasswordInput {
 /// - 입력 규칙(S6b): 새 비밀번호가 서버 규칙(8자 이상, 영문과 숫자 포함, 특수문자는 선택, [PasswordRule])을 지키는지, 확인과 같은지를
 ///   서버에 보내기 전에 본다. 어기면 새 비밀번호 입력창 아래에 어떤 규칙인지 알리고 닫히지 않는다. 현재 비밀번호는 검사하지 않는다
 ///   (예전 규칙으로 만든 비밀번호일 수 있다)
-/// - 키보드가 올라오면 대화상자가 키보드 위로 올라가고 내용은 안에서 스크롤된다
+/// - "변경"을 누르면 시트가 열린 채 [onSubmit]으로 서버에 요청한다. 처리하는 동안은 다시 누르거나 닫을 수 없고,
+///   바뀌었을 때만 닫히며 true를 돌려준다. 실패하면 입력을 그대로 두고 이유를 보인다 (틀린 현재 비밀번호는 그 입력창 아래에)
 ///
 /// [prefill]과 [submitOnOpen]은 갤러리와 테스트가 입력된 모습(오류 문구 등)을 서버 없이 보려는 것이다.
-Future<ChangePasswordInput?> showChangePasswordSheet(
+Future<bool> showChangePasswordSheet(
   BuildContext context, {
+  required ChangePasswordSubmit onSubmit,
   ChangePasswordInput? prefill,
   bool submitOnOpen = false,
-}) {
-  return showSmashSheet<ChangePasswordInput>(
+}) async {
+  final changed = await showSmashSheet<bool>(
     context: context,
     title: '비밀번호 변경',
     isDismissible: false,
     enableDrag: false,
     showCloseButton: false,
-    builder: (_) =>
-        _ChangePasswordSheet(prefill: prefill, submitOnOpen: submitOnOpen),
+    builder: (_) => _ChangePasswordSheet(
+      onSubmit: onSubmit,
+      prefill: prefill,
+      submitOnOpen: submitOnOpen,
+    ),
   );
+  return changed ?? false;
 }
 
 class _ChangePasswordSheet extends StatefulWidget {
-  const _ChangePasswordSheet({this.prefill, this.submitOnOpen = false});
+  const _ChangePasswordSheet({
+    required this.onSubmit,
+    this.prefill,
+    this.submitOnOpen = false,
+  });
 
+  final ChangePasswordSubmit onSubmit;
   final ChangePasswordInput? prefill;
   final bool submitOnOpen;
 
@@ -68,6 +82,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   late final _confirm = TextEditingController(text: widget.prefill?.confirm);
   String? _mismatch;
   String? _ruleError;
+  bool _submitting = false;
+  PasswordChangeResult? _failure;
 
   @override
   void initState() {
@@ -87,79 +103,125 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     final ruleError = PasswordRule.errorOf(_next.text);
     if (ruleError != null) {
       setState(() {
         _ruleError = ruleError;
         _mismatch = null;
+        _failure = null;
       });
       return;
     }
     if (_next.text != _confirm.text) {
-      setState(() => _mismatch = '새 비밀번호가 일치하지 않아요.');
+      setState(() {
+        _mismatch = '새 비밀번호가 일치하지 않아요.';
+        _failure = null;
+      });
       return;
     }
-    TextInput.finishAutofillContext();
-    Navigator.of(
-      context,
-    ).pop(ChangePasswordInput(current: _current.text, next: _next.text));
+    setState(() {
+      _submitting = true;
+      _failure = null;
+    });
+    final result = await widget.onSubmit(
+      ChangePasswordInput(current: _current.text, next: _next.text),
+    );
+    if (!mounted) return;
+    if (result != PasswordChangeResult.done) {
+      setState(() {
+        _submitting = false;
+        _failure = result;
+      });
+      return;
+    }
+    TextInput.finishAutofillContext(); // 바뀐 비밀번호만 저장할지 묻는다
+    Navigator.of(context).pop(true);
+  }
+
+  void _clearErrors() {
+    if (_mismatch != null || _ruleError != null || _failure != null) {
+      setState(() {
+        _mismatch = null;
+        _ruleError = null;
+        _failure = null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(
-        top: SmashSpacing.sm,
-        bottom: SmashSpacing.lg,
-      ),
-      child: AutofillGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SmashPasswordField(
-              label: '현재 비밀번호',
-              controller: _current,
-              textInputAction: TextInputAction.next,
-            ),
-            const SizedBox(height: 12),
-            SmashPasswordField(
-              label: '새 비밀번호',
-              helper: AuthMessages.passwordRuleHelp,
-              errorText: _ruleError,
-              controller: _next,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.next,
-              onChanged: (_) {
-                if (_mismatch != null || _ruleError != null) {
-                  setState(() {
-                    _mismatch = null;
-                    _ruleError = null;
-                  });
-                }
-              },
-            ),
-            const SizedBox(height: 12),
-            SmashPasswordField(
-              label: '새 비밀번호 확인',
-              controller: _confirm,
-              errorText: _mismatch,
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.done,
-              onChanged: (_) {
-                if (_mismatch != null) setState(() => _mismatch = null);
-              },
-              onSubmitted: (_) => _submit(),
-            ),
-            const SizedBox(height: SmashSpacing.lg),
-            SmashButton(label: '변경', onPressed: _submit),
-            const SizedBox(height: SmashSpacing.sm),
-            SmashButton(
-              label: '취소',
-              variant: SmashButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
+    final wrongPassword = _failure == PasswordChangeResult.wrongPassword;
+    return SmashLeaveGuard(
+      isDirty: () => false, // 처리하는 동안만 막는다
+      busy: _submitting,
+      busyMessage: '비밀번호를 변경하는 중이에요. 잠시만 기다려 주세요.',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
+        ),
+        child: AutofillGroup(
+          // 바꾸지 않고 닫으면 기기가 새 비밀번호를 저장하지 않게 한다
+          onDisposeAction: AutofillContextAction.cancel,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SmashPasswordField(
+                label: '현재 비밀번호',
+                controller: _current,
+                errorText: wrongPassword ? _failure!.message : null,
+                enabled: !_submitting,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _clearErrors(),
+              ),
+              const SizedBox(height: 12),
+              SmashPasswordField(
+                label: '새 비밀번호',
+                helper: AuthMessages.passwordRuleHelp,
+                errorText: _ruleError,
+                controller: _next,
+                enabled: !_submitting,
+                autofillHints: const [AutofillHints.newPassword],
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => _clearErrors(),
+              ),
+              const SizedBox(height: 12),
+              SmashPasswordField(
+                label: '새 비밀번호 확인',
+                controller: _confirm,
+                errorText: _mismatch,
+                enabled: !_submitting,
+                autofillHints: const [AutofillHints.newPassword],
+                textInputAction: TextInputAction.done,
+                onChanged: (_) => _clearErrors(),
+                onSubmitted: (_) => _submit(),
+              ),
+              if (_failure != null && !wrongPassword)
+                Padding(
+                  padding: const EdgeInsets.only(top: SmashSpacing.sm),
+                  child: SmashInlineNotice(
+                    message: _failure!.message!,
+                    tone: SmashNoticeTone.danger,
+                  ),
+                ),
+              const SizedBox(height: SmashSpacing.lg),
+              SmashButton(
+                label: '변경',
+                isLoading: _submitting,
+                onPressed: _submitting ? null : _submit,
+              ),
+              const SizedBox(height: SmashSpacing.sm),
+              SmashButton(
+                label: '취소',
+                variant: SmashButtonVariant.secondary,
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
         ),
       ),
     );

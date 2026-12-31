@@ -17,7 +17,7 @@ void main() {
 
   final states = profileTabScreenEntry.states;
 
-  test('행렬이 검증하는 상태가 계획한 17가지다', () {
+  test('행렬이 검증하는 상태가 계획한 20가지다', () {
     expect(states.map((s) => s.label), [
       '부원 (내 조 이름이 보임)',
       '부원 (조 이름을 받는 중: 조 배정됨)',
@@ -32,6 +32,9 @@ void main() {
       '비밀번호 변경 시트 (입력 전)',
       '비밀번호 변경 시트 (새 비밀번호가 서로 다름: 오류 문구)',
       '비밀번호 변경 시트 (새 비밀번호가 규칙에 안 맞음: 규칙 문구)',
+      '비밀번호 변경 시트 (현재 비밀번호가 틀림: 입력창 아래 문구)',
+      '비밀번호 변경 시트 (연결 끊김: 이유와 남은 입력)',
+      '비밀번호 변경 시트 (처리하는 중: 닫을 수 없음)',
       '오픈소스 라이선스 화면',
       '탈퇴 확인 시트 (위험 행동, 비밀번호 입력)',
       '탈퇴 확인 시트 (비밀번호가 틀림: 오류 문구)',
@@ -57,10 +60,19 @@ void main() {
               state,
               conditions: c,
               // 불러오는 중의 자리 표시는 계속 움직인다
-              settle: !state.label.contains('불러오는 중'),
+              settle:
+                  !state.label.contains('불러오는 중') &&
+                  !state.label.contains('처리하는 중'),
             );
             // 대화상자가 열릴 시간
-            if (isDialog) await tester.pumpAndSettle();
+            if (state.label.contains('처리하는 중')) {
+              // 버튼의 표시가 계속 돈다
+              for (var i = 0; i < 5; i++) {
+                await tester.pump(const Duration(milliseconds: 200));
+              }
+            } else if (isDialog) {
+              await tester.pumpAndSettle();
+            }
 
             expect(tester.takeException(), isNull);
 

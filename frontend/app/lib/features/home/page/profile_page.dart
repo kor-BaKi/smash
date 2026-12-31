@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/model/auth_model.dart';
+import '../../auth/password_change.dart';
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
@@ -130,23 +131,33 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _changePassword() async {
-    final input = await showChangePasswordSheet(context);
-    if (input == null || !mounted) return;
+    // 처리하는 동안 알림을 눌러 다른 화면으로 가면 시트도 이 화면도 사라진다. 그래도 결과는 알린다
     final auth = ref.read(authProvider.notifier);
-    final ok = await auth.changePassword(
-      currentPassword: input.current,
-      newPassword: input.next,
-    );
-    if (!mounted) return;
-    showSmashSnackBar(
+    final navigator = Navigator.of(context);
+    void show(PasswordChangeResult result) {
+      if (!navigator.mounted) return;
+      final failure = result.message;
+      showSmashSnackBar(
+        navigator.context,
+        failure ?? '비밀번호를 변경했어요.',
+        tone: failure == null ? SmashSnackTone.success : SmashSnackTone.error,
+      );
+    }
+
+    var open = true;
+    final changed = await showChangePasswordSheet(
       context,
-      ok
-          ? '비밀번호를 변경했어요.'
-          : auth.passwordOverlapped
-          ? ErrorMessages.concurrent
-          : '비밀번호를 변경하지 못했어요.',
-      tone: ok ? SmashSnackTone.success : SmashSnackTone.error,
+      onSubmit: (input) async {
+        final result = await auth.changePassword(
+          currentPassword: input.current,
+          newPassword: input.next,
+        );
+        if (!open) show(result);
+        return result;
+      },
     );
+    open = false;
+    if (changed) show(PasswordChangeResult.done);
   }
 
   Future<void> _logout() async {

@@ -1,4 +1,5 @@
 import '../../features/auth/model/auth_model.dart';
+import '../../features/auth/password_change.dart';
 import '../../features/home/provider/auth_provider.dart';
 
 /// 갤러리와 테스트가 쓰는 가짜 인증 상태. 서버, 토큰 저장소, Firebase를 건드리지 않는다.
@@ -53,15 +54,15 @@ class FakeAuthNotifier extends AuthNotifier {
 
   /// 비밀번호 변경 호출 기록과, 결과를 정하는 방법 (없으면 성공)
   final List<({String current, String next})> changePasswordCalls = [];
-  Future<bool> Function()? onChangePassword;
+  Future<PasswordChangeResult> Function()? onChangePassword;
 
   @override
-  Future<bool> changePassword({
+  Future<PasswordChangeResult> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
     changePasswordCalls.add((current: currentPassword, next: newPassword));
-    return await onChangePassword?.call() ?? true;
+    return await onChangePassword?.call() ?? PasswordChangeResult.done;
   }
 
   /// 탈퇴 호출 기록과, 결과(성공 null, 실패는 보여 줄 문구)를 정하는 방법 (없으면 성공)

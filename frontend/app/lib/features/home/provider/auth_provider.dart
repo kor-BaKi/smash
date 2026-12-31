@@ -8,12 +8,14 @@ import 'package:app/core/error/error_messages.dart';
 import 'package:app/core/storage/token_storage.dart';
 import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
+import 'package:app/features/auth/password_change.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/fcm_api.dart';
+import '../../push/push_registrar.dart';
 
 class AuthState {
   // 앱의 로그인 상태를 표현하는 데이터 클래스 (지금 누가 로그인했는지)
@@ -62,12 +64,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     Duration Function()? uptime,
     Future<String?> Function()? pushToken,
     Future<void> Function()? deletePushToken,
+    Stream<String> Function()? pushTokenChanges,
   }) : _uptime = uptime ?? _stopwatchUptime(),
        _pushToken = pushToken ?? _firebaseToken,
        _deletePushToken = deletePushToken ?? _deleteFirebaseToken,
+       _pushTokenChanges =
+           pushTokenChanges ??
+           (() => FirebaseMessaging.instance.onTokenRefresh),
        super(initial) {
     // 토큰 갱신을 서버가 거부하면 ApiClient가 알려 준다 (ApiClient가 이 파일을 알지 않도록 여기서 연결한다)
     ApiClient.onSessionExpired = expireSession;
+    ApiClient.onConnection = _push.connectionChanged;
   }
 
   /// 앱이 켜진 뒤 흐른 시간. 벽시계가 아니라 단조 시계(Stopwatch)라서 시각이 바뀌어도 간격이 틀어지지 않는다 (테스트가 바꿔 끼운다)
@@ -78,9 +85,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final Future<String?> Function() _pushToken;
   final Future<void> Function() _deletePushToken;
 
-  /// 이 기기의 것으로 서버에 등록한 알림 토큰. 로그아웃할 때 다시 받지 않고 이것을 지운다.
-  /// 메모리에만 둔다 (기기에 저장하거나 로그에 남기지 않는다). 앱을 켤 때마다 다시 등록하므로 저장할 필요가 없다
-  String? _registeredPushToken;
+  final Stream<String> Function() _pushTokenChanges;
+
+  /// 이 기기의 알림 토큰 등록과 재시도. 로그인, 가입, 자동 로그인에서 시작하고 로그인이 풀리면 멈춘다
+  late final _push = PushRegistrar(
+    token: _pushTokenForRegister,
+    tokenChanges: _pushTokenChanges,
+    save: (token, cancel) => FcmApi.saveToken(
+      token,
+      Platform.isIOS ? 'IOS' : 'ANDROID',
+      cancelToken: cancel,
+    ),
+    uptime: _uptime,
+  );
+
+  /// 알림 토큰을 아직 등록하지 못했으면 다시 시도한다 (앱이 화면으로 돌아왔을 때)
+  void retryPushRegistration() => _push.retry();
 
   static Future<String?> _firebaseToken() =>
       FirebaseMessaging.instance.getToken();
@@ -128,21 +148,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// (저장된 토큰은 ApiClient가 이미 지웠다. 동시에 여러 요청이 실패해도 처음 한 번만 처리한다)
   void expireSession() {
     if (!state.isLoggedIn) return;
-    final sub = _tokenRefreshSub;
-    _tokenRefreshSub = null;
-    sub?.cancel();
-    _registeredPushToken = null;
+    _push
+      ..stop()
+      ..forget();
     state = const AuthState(errorMessage: sessionExpiredMessage);
   }
 
-  // FCM 토큰 갱신 감시 구독 (로그인 상태에서 한 번만 등록)
-  StreamSubscription<String>? _tokenRefreshSub;
-
-  /// 마지막 비밀번호 변경이 다른 요청과 겹쳐서 실패했는가 (오류를 통째로 두면 비밀번호가 든 요청이 메모리에 남는다)
-  bool passwordOverlapped = false;
-
   // 비밀번호 변경
-  Future<bool> changePassword({
+  Future<PasswordChangeResult> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
@@ -151,10 +164,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
-      return true;
+      return PasswordChangeResult.done;
     } catch (e) {
-      passwordOverlapped = ErrorMessages.isConcurrent(e);
-      return false;
+      return passwordChangeFailure(e);
     }
   }
 
@@ -163,6 +175,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<String?> withdraw(String password) async {
     try {
       await AuthApi.withdraw(password: password);
+      _push.stop(); // 없어진 계정으로 등록을 다시 시도하지 않는다
       return null;
     } on DioException catch (e) {
       return _withdrawErrorMessage(e);
@@ -173,12 +186,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   // 탈퇴가 서버에서 끝난 뒤 이 기기의 로그인 정보를 정리한다.
   Future<void> clearSessionAfterWithdrawal() async {
-    await _tokenRefreshSub?.cancel();
-    _tokenRefreshSub = null;
+    _push.stop();
     try {
       await _limitOnAndroid(_deletePushToken());
     } catch (_) {}
-    _registeredPushToken = null;
+    _push.forget();
     await TokenStorage.deleteAll();
     state = const AuthState();
   }
@@ -208,7 +220,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final user = UserInfo.fromJson(response['data']);
       state = state.copyWith(user: user);
       _lastUserRefresh = _uptime();
-      unawaited(_registerFcmToken());
+      unawaited(_push.start());
     } on DioException catch (e) {
       final status = e.response?.statusCode;
       if (status != null && status >= 400 && status < 500) {
@@ -234,7 +246,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await TokenStorage.saveRefreshToken(auth.refreshToken);
 
       state = state.copyWith(user: auth.user, isLoading: false);
-      await _registerFcmToken();
+      await _push.start();
     } on DioException catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -281,7 +293,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await TokenStorage.saveRefreshToken(auth.refreshToken);
 
       state = state.copyWith(user: auth.user, isLoading: false);
-      await _registerFcmToken(); // 실패해도 내부에서 처리되어 로그인은 유지됨
+      await _push.start(); // 실패해도 내부에서 처리되어 로그인은 유지됨
     } on DioException catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -331,60 +343,41 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> _doLogout() async {
     state = state.copyWith(loggingOut: true);
-    await _tokenRefreshSub?.cancel(); // 로그아웃 후 갱신 이벤트가 401을 내지 않도록
-    _tokenRefreshSub = null;
+    _push.stop(); // 로그아웃하는 동안이나 그 뒤에 다시 등록되지 않도록 먼저 멈춘다
     try {
       // FCM 삭제가 실패해도 서버 로그아웃(refresh token 폐기)은 반드시 진행
       try {
         // 등록할 때 쓴 토큰을 알면 그것을 지운다 (알림 서비스가 응답하지 않아도 서버에 토큰이 남지 않는다)
-        final token =
-            _registeredPushToken ?? await _limitOnAndroid(_pushToken());
+        final token = _push.sentToken ?? await _limitOnAndroid(_pushToken());
         // 토큰을 모르면 보내지 않는다: 토큰 없이 보내면 이 계정의 다른 기기 알림까지 끊긴다
         if (token != null && token.isNotEmpty) await FcmApi.deleteToken(token);
       } catch (_) {}
       await AuthApi.logout();
     } finally {
-      _registeredPushToken = null;
+      _push.forget();
       await TokenStorage.deleteAll();
       state = const AuthState();
     }
   }
 
-  // FCM 토큰 등록 + 갱신 감시. 로그인, 회원가입, 자동 로그인에서 공통 사용
-  Future<void> _registerFcmToken() async {
-    try {
-      if (Platform.isIOS) {
-        final fcm = FirebaseMessaging.instance;
-        for (var i = 0; i < 10; i++) {
-          if (await fcm.getAPNSToken() != null) break;
-          await Future.delayed(const Duration(milliseconds: 500));
-        }
+  /// 등록할 토큰. iPhone은 애플의 토큰(APNs)이 먼저 와야 해서 잠시 기다린다
+  Future<String?> _pushTokenForRegister() async {
+    if (Platform.isIOS) {
+      final fcm = FirebaseMessaging.instance;
+      for (var i = 0; i < 10; i++) {
+        if (await fcm.getAPNSToken() != null) break;
+        await Future.delayed(const Duration(milliseconds: 500));
       }
-
-      final token = await _pushToken();
-      if (token != null) await _sendFcmToken(token);
-
-      // 토큰이 갱신되면 서버에 다시 등록 (리스너는 한 번만 등록)
-      _tokenRefreshSub ??= FirebaseMessaging.instance.onTokenRefresh.listen((
-        newToken,
-      ) {
-        _sendFcmToken(newToken).catchError((_) {});
-      });
-    } catch (_) {
-      // FCM 등록 실패가 로그인을 막으면 안 됨
     }
-  }
-
-  Future<void> _sendFcmToken(String token) {
-    // 응답을 받지 못했어도 서버에는 저장됐을 수 있어서 보내기 전에 기억한다
-    _registeredPushToken = token;
-    final deviceType = Platform.isIOS ? 'IOS' : 'ANDROID';
-    return FcmApi.saveToken(token, deviceType);
+    return _pushToken();
   }
 
   @override
   void dispose() {
-    _tokenRefreshSub?.cancel();
+    _push.stop();
+    if (ApiClient.onConnection == _push.connectionChanged) {
+      ApiClient.onConnection = null;
+    }
     if (ApiClient.onSessionExpired == expireSession) {
       ApiClient.onSessionExpired = null;
     }

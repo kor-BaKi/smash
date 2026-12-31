@@ -307,7 +307,7 @@ void main() {
     expect(source.contains('AppColors'), isFalse, reason: '옛 팔레트를 쓰지 않는다');
     expect(source.contains('SmashScaffold'), isFalse, reason: '앱바는 셸이 그린다');
     expect(
-      'Navigator'.allMatches(source).length,
+      'MaterialPageRoute'.allMatches(source).length,
       3,
       reason: '쌓는 화면은 조 편성표, 회비 내역, 오픈소스 라이선스 셋뿐이다 (시트는 별도 파일)',
     );

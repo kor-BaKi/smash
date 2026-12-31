@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/design/smash_theme.dart';
 import '../../features/auth/model/auth_model.dart';
+import '../../features/auth/password_change.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/profile_sheets.dart';
 import '../../features/home/provider/activity_provider.dart';
@@ -21,6 +24,9 @@ enum _OpenDialog {
   changePassword,
   changePasswordMismatch,
   changePasswordRule,
+  changePasswordWrong,
+  changePasswordOffline,
+  changePasswordSubmitting,
   licenses,
   withdraw,
   withdrawError,
@@ -39,6 +45,22 @@ class _Opener extends ConsumerStatefulWidget {
 }
 
 class _OpenerState extends ConsumerState<_Opener> {
+  static Future<PasswordChangeResult> _done(ChangePasswordInput _) async =>
+      PasswordChangeResult.done;
+
+  /// 규칙에 맞게 입력하고 "변경"을 누른 모습. 결과는 [result]가 정한다
+  Future<void> _submitted(Future<PasswordChangeResult> Function() result) =>
+      showChangePasswordSheet(
+        context,
+        onSubmit: (_) => result(),
+        prefill: const ChangePasswordInput(
+          current: 'old-password',
+          next: 'new-password1!',
+          confirm: 'new-password1!',
+        ),
+        submitOnOpen: true,
+      );
+
   @override
   void initState() {
     super.initState();
@@ -48,10 +70,11 @@ class _OpenerState extends ConsumerState<_Opener> {
       if (!mounted) return;
       switch (which) {
         case _OpenDialog.changePassword:
-          await showChangePasswordSheet(context);
+          await showChangePasswordSheet(context, onSubmit: _done);
         case _OpenDialog.changePasswordMismatch:
           await showChangePasswordSheet(
             context,
+            onSubmit: _done,
             prefill: const ChangePasswordInput(
               current: 'old-password',
               next: 'new-password1!',
@@ -62,6 +85,7 @@ class _OpenerState extends ConsumerState<_Opener> {
         case _OpenDialog.changePasswordRule:
           await showChangePasswordSheet(
             context,
+            onSubmit: _done,
             prefill: const ChangePasswordInput(
               current: 'old-password',
               next: 'abcdefg',
@@ -69,6 +93,12 @@ class _OpenerState extends ConsumerState<_Opener> {
             ),
             submitOnOpen: true,
           );
+        case _OpenDialog.changePasswordWrong:
+          await _submitted(() async => PasswordChangeResult.wrongPassword);
+        case _OpenDialog.changePasswordOffline:
+          await _submitted(() async => PasswordChangeResult.offline);
+        case _OpenDialog.changePasswordSubmitting:
+          await _submitted(() => Completer<PasswordChangeResult>().future);
         case _OpenDialog.licenses:
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -197,6 +227,21 @@ final profileTabScreenEntry = ScreenEntry(
     ScreenState(
       '비밀번호 변경 시트 (새 비밀번호가 규칙에 안 맞음: 규칙 문구)',
       overrides: _overrides(_user(), open: _OpenDialog.changePasswordRule),
+    ),
+    ScreenState(
+      '비밀번호 변경 시트 (현재 비밀번호가 틀림: 입력창 아래 문구)',
+      overrides: _overrides(_user(), open: _OpenDialog.changePasswordWrong),
+    ),
+    ScreenState(
+      '비밀번호 변경 시트 (연결 끊김: 이유와 남은 입력)',
+      overrides: _overrides(_user(), open: _OpenDialog.changePasswordOffline),
+    ),
+    ScreenState(
+      '비밀번호 변경 시트 (처리하는 중: 닫을 수 없음)',
+      overrides: _overrides(
+        _user(),
+        open: _OpenDialog.changePasswordSubmitting,
+      ),
     ),
     ScreenState(
       '오픈소스 라이선스 화면',

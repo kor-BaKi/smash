@@ -11,6 +11,7 @@ import 'package:app/dev/screens/home_tab_states.dart';
 import 'package:app/core/licenses/font_licenses.dart';
 import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
+import 'package:app/features/auth/password_change.dart';
 import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -434,17 +435,119 @@ void main() {
       expect(find.text('비밀번호를 변경했어요.'), findsOneWidget);
     });
 
-    testWidgets('서버가 거절하면 실패 알림이 뜬다 (옛 화면은 이 알림이 시트와 함께 사라져 보이지 않았다)', (
-      tester,
-    ) async {
+    for (final (result, message) in [
+      (PasswordChangeResult.wrongPassword, '현재 비밀번호가 올바르지 않아요.'),
+      (PasswordChangeResult.offline, '인터넷에 연결되지 않았어요. 연결을 확인해 주세요.'),
+      (PasswordChangeResult.concurrent, '다른 요청과 겹쳤어요. 잠시 후 다시 시도해 주세요.'),
+      (
+        PasswordChangeResult.unknown,
+        '응답을 받지 못해서 바뀌었는지 알 수 없어요. 다시 시도했을 때 현재 비밀번호가 올바르지 않다고 나오면 이미 바뀐 거예요.',
+      ),
+      (PasswordChangeResult.failed, '비밀번호를 변경하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+    ]) {
+      testWidgets(
+        '실패(${result.name}): 시트와 입력이 남고 이유가 그 자리에 보이며, 고쳐서 다시 보낼 수 있다',
+        (tester) async {
+          await open(tester);
+          auth.onChangePassword = () async => result;
+          await openSheet(tester);
+          await fill(tester, 'old', 'new-pw-1!', 'new-pw-1!');
+          await tester.tap(find.widgetWithText(SmashButton, '변경'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(SmashSheetFrame),
+              matching: find.text(message),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            [
+              for (final f in tester.widgetList<TextField>(
+                find.byType(TextField),
+              ))
+                f.controller!.text,
+            ],
+            ['old', 'new-pw-1!', 'new-pw-1!'],
+          );
+          final wrong = tester
+              .widget<SmashPasswordField>(find.byType(SmashPasswordField).first)
+              .errorText;
+          expect(
+            wrong,
+            result == PasswordChangeResult.wrongPassword ? message : isNull,
+            reason: '틀린 비밀번호만 그 입력창의 오류이다',
+          );
+
+          await tester.enterText(find.byType(TextField).first, 'old2');
+          await tester.pump();
+          expect(find.text(message), findsNothing);
+          auth.onChangePassword = null;
+          await tester.tap(find.widgetWithText(SmashButton, '변경'));
+          await tester.pumpAndSettle();
+          expect(auth.changePasswordCalls, hasLength(2));
+          expect(find.byType(SmashSheetFrame), findsNothing);
+          expect(find.text('비밀번호를 변경했어요.'), findsOneWidget);
+        },
+      );
+    }
+
+    testWidgets('처리하는 동안은 다시 누르거나, 취소나 뒤로 가기로 닫을 수 없다', (tester) async {
       await open(tester);
-      auth.onChangePassword = () async => false;
+      final gate = Completer<PasswordChangeResult>();
+      auth.onChangePassword = () => gate.future;
       await openSheet(tester);
       await fill(tester, 'old', 'new-pw-1!', 'new-pw-1!');
       await tester.tap(find.widgetWithText(SmashButton, '변경'));
+      await tester.pump();
+      final buttons = tester.widgetList<SmashButton>(
+        find.descendant(
+          of: find.byType(SmashSheetFrame),
+          matching: find.byType(SmashButton),
+        ),
+      );
+      expect(buttons, hasLength(2));
+      expect(buttons.every((b) => b.onPressed == null), isTrue);
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .every((f) => f.enabled == false),
+        isTrue,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SmashSheetFrame), findsOneWidget);
+      expect(find.textContaining('비밀번호를 변경하는 중이에요'), findsOneWidget);
+      expect(auth.changePasswordCalls, hasLength(1));
+      gate.complete(PasswordChangeResult.done);
       await tester.pumpAndSettle();
-      expect(find.text('비밀번호를 변경하지 못했어요.'), findsOneWidget);
+      expect(find.byType(SmashSheetFrame), findsNothing);
     });
+
+    for (final (result, message) in [
+      (PasswordChangeResult.done, '비밀번호를 변경했어요.'),
+      (PasswordChangeResult.wrongPassword, '현재 비밀번호가 올바르지 않아요.'),
+    ]) {
+      testWidgets('처리하는 동안 알림으로 이동해 시트가 사라졌으면 결과를 화면에 알린다 (${result.name})', (
+        tester,
+      ) async {
+        await open(tester);
+        final gate = Completer<PasswordChangeResult>();
+        auth.onChangePassword = () => gate.future;
+        await openSheet(tester);
+        await fill(tester, 'old', 'new-pw-1!', 'new-pw-1!');
+        await tester.tap(find.widgetWithText(SmashButton, '변경'));
+        await tester.pump();
+        Navigator.of(
+          tester.element(find.byType(ProfilePage)),
+        ).popUntil((r) => r.isFirst);
+        await tester.pumpAndSettle();
+        gate.complete(result);
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+      });
+    }
 
     testWidgets('취소하면 서버를 부르지 않는다', (tester) async {
       await open(tester);

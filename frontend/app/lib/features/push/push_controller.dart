@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app.dart';
@@ -39,9 +40,14 @@ class PushController {
   int _noticeSeq = 0;
   int _bannerSeq = 0;
   bool _disposed = false;
+  _OnResume? _onResume;
 
   /// 받기를 시작한다 (프로바이더가 만들어질 때 한 번)
   void start() {
+    final onResume = _onResume = _OnResume(
+      () => _ref.read(authProvider.notifier).retryPushRegistration(),
+    );
+    WidgetsBinding.instance.addObserver(onResume);
     _openedSub = _source.opened.listen(handleOpened);
     _foregroundSub = _source.foreground.listen(handleForeground);
     _source
@@ -65,6 +71,8 @@ class PushController {
 
   void dispose() {
     _disposed = true;
+    final onResume = _onResume;
+    if (onResume != null) WidgetsBinding.instance.removeObserver(onResume);
     _openedSub?.cancel();
     _foregroundSub?.cancel();
   }
@@ -218,3 +226,15 @@ final pushControllerProvider = Provider<PushController>((ref) {
   ref.onDispose(controller.dispose);
   return controller;
 });
+
+/// 앱이 화면으로 돌아올 때마다 [action]을 부른다
+class _OnResume with WidgetsBindingObserver {
+  _OnResume(this.action);
+
+  final VoidCallback action;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) action();
+  }
+}
