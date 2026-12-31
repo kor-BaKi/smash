@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
@@ -8,7 +7,7 @@ import '../../../core/design/typography.dart';
 import '../../auth/auth_messages.dart';
 import '../../auth/password_change.dart';
 import '../../auth/password_rule.dart';
-import '../provider/auth_provider.dart';
+import '../../auth/withdraw_result.dart';
 
 /// 비밀번호 변경 입력 (현재, 새, 새 확인)
 class ChangePasswordInput {
@@ -228,17 +227,16 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 }
 
-/// 탈퇴 시트: 비밀번호를 다시 확인한다. 성공하면 true, 취소하면 false를 돌려준다. 입력이 있어서 비밀번호 변경처럼 시트다.
+/// 탈퇴 시트: 안내와 비밀번호 확인.
+/// - "탈퇴"를 누르면 시트가 열린 채 [onSubmit]으로 서버에 요청한다. 처리하는 동안은 닫을 수 없고, 탈퇴했을 때만 닫히며 true를 돌려준다
+/// - 실패하면 입력을 그대로 두고 이유를 보인다 (틀린 비밀번호는 입력창 아래에)
+/// - 이 기기의 로그인 정보를 정리하는 일(`clearSessionAfterWithdrawal`)은 화면이 시트가 닫힌 뒤에 한다
 ///
-/// 바깥을 눌러도, 끌어도 닫히지 않고, 비밀번호가 비었으면 앱이 막고("비밀번호를 입력해 주세요."),
-/// 요청하는 동안은 버튼이 눌러지지 않고 진행 표시가 보이며, 실패하면 서버(앱)가 돌려준 문구를 입력창 아래에 보인다.
-/// 성공했을 때 이 기기의 로그인 정보를 정리하는 일(`clearSessionAfterWithdrawal`)은 화면이 대화상자가 닫힌 뒤에 한다.
-///
-/// [initialError]는 갤러리와 테스트가 오류 문구가 보이는 모습을 서버 없이 보려는 것이다.
+/// [initialFailure]는 갤러리와 테스트가 오류가 보이는 모습을 서버 없이 보려는 것이다.
 Future<bool> showWithdrawSheet(
-  BuildContext context,
-  WidgetRef ref, {
-  String? initialError,
+  BuildContext context, {
+  required Future<WithdrawResult> Function(String password) onSubmit,
+  WithdrawResult? initialFailure,
 }) async {
   final result = await showSmashSheet<bool>(
     context: context,
@@ -246,15 +244,16 @@ Future<bool> showWithdrawSheet(
     isDismissible: false,
     enableDrag: false,
     showCloseButton: false,
-    builder: (_) => _WithdrawSheet(ref: ref, initialError: initialError),
+    builder: (_) =>
+        _WithdrawSheet(onSubmit: onSubmit, initialFailure: initialFailure),
   );
   return result == true;
 }
 
 class _WithdrawSheet extends StatefulWidget {
-  const _WithdrawSheet({required this.ref, this.initialError});
-  final WidgetRef ref;
-  final String? initialError;
+  const _WithdrawSheet({required this.onSubmit, this.initialFailure});
+  final Future<WithdrawResult> Function(String password) onSubmit;
+  final WithdrawResult? initialFailure;
 
   @override
   State<_WithdrawSheet> createState() => _WithdrawSheetState();
@@ -263,7 +262,8 @@ class _WithdrawSheet extends StatefulWidget {
 class _WithdrawSheetState extends State<_WithdrawSheet> {
   final _password = TextEditingController();
   bool _submitting = false;
-  late String? _error = widget.initialError;
+  bool _empty = false;
+  late WithdrawResult? _failure = widget.initialFailure;
 
   @override
   void dispose() {
@@ -272,69 +272,98 @@ class _WithdrawSheetState extends State<_WithdrawSheet> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     if (_password.text.isEmpty) {
-      setState(() => _error = '비밀번호를 입력해 주세요.');
+      setState(() {
+        _empty = true;
+        _failure = null;
+      });
       return;
     }
     setState(() {
       _submitting = true;
-      _error = null;
+      _empty = false;
+      _failure = null;
     });
-    final error = await widget.ref
-        .read(authProvider.notifier)
-        .withdraw(_password.text);
+    final result = await widget.onSubmit(_password.text);
     if (!mounted) return;
-    if (error == null) {
+    if (result == WithdrawResult.done) {
       Navigator.of(context).pop(true);
     } else {
       setState(() {
         _submitting = false;
-        _error = error;
+        _failure = result;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(
-        top: SmashSpacing.sm,
-        bottom: SmashSpacing.lg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SmashLabel(
-            '탈퇴하면 계정 정보와 알림 설정이 삭제되고 되돌릴 수 없어요.\n'
-            '활동과 정산 기록은 이름 없이 남아요.\n\n'
-            '계속하려면 비밀번호를 입력해 주세요.',
-            style: SmashText.body,
-          ),
-          const SizedBox(height: SmashSpacing.md),
-          SmashPasswordField(
-            label: '비밀번호',
-            controller: _password,
-            errorText: _error,
-            enabled: !_submitting,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-          ),
-          const SizedBox(height: SmashSpacing.lg),
-          SmashButton(
-            label: '탈퇴',
-            variant: SmashButtonVariant.danger,
-            isLoading: _submitting,
-            onPressed: _submit,
-          ),
-          const SizedBox(height: SmashSpacing.sm),
-          SmashButton(
-            label: '취소',
-            variant: SmashButtonVariant.secondary,
-            onPressed: _submitting
-                ? null
-                : () => Navigator.of(context).pop(false),
-          ),
-        ],
+    final wrongPassword = _failure == WithdrawResult.wrongPassword;
+    return SmashLeaveGuard(
+      isDirty: () => false, // 처리하는 동안만 막는다
+      busy: _submitting,
+      busyMessage: '탈퇴하는 중이에요. 잠시만 기다려 주세요.',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(
+          top: SmashSpacing.sm,
+          bottom: SmashSpacing.lg,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SmashLabel(
+              '탈퇴하면 계정 정보와 알림 설정이 삭제되고 되돌릴 수 없어요.\n'
+              '활동과 정산 기록은 이름 없이 남아요.\n\n'
+              '계속하려면 비밀번호를 입력해 주세요.',
+              style: SmashText.body,
+            ),
+            const SizedBox(height: SmashSpacing.md),
+            SmashPasswordField(
+              label: '비밀번호',
+              controller: _password,
+              errorText: _empty
+                  ? '비밀번호를 입력해 주세요.'
+                  : wrongPassword
+                  ? _failure!.message
+                  : null,
+              enabled: !_submitting,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) {
+                if (_empty || _failure != null) {
+                  setState(() {
+                    _empty = false;
+                    _failure = null;
+                  });
+                }
+              },
+              onSubmitted: (_) => _submit(),
+            ),
+            if (_failure != null && !wrongPassword)
+              Padding(
+                padding: const EdgeInsets.only(top: SmashSpacing.sm),
+                child: SmashInlineNotice(
+                  message: _failure!.message!,
+                  tone: SmashNoticeTone.danger,
+                ),
+              ),
+            const SizedBox(height: SmashSpacing.lg),
+            SmashButton(
+              label: '탈퇴',
+              variant: SmashButtonVariant.danger,
+              isLoading: _submitting,
+              onPressed: _submitting ? null : _submit,
+            ),
+            const SizedBox(height: SmashSpacing.sm),
+            SmashButton(
+              label: '취소',
+              variant: SmashButtonVariant.secondary,
+              onPressed: _submitting
+                  ? null
+                  : () => Navigator.of(context).pop(false),
+            ),
+          ],
+        ),
       ),
     );
   }

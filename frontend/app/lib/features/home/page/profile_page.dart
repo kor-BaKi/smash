@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/model/auth_model.dart';
 import '../../auth/password_change.dart';
+import '../../auth/withdraw_result.dart';
 import '../../../core/design/colors.dart';
 import '../../../core/design/components/components.dart';
 import '../../../core/design/spacing.dart';
@@ -199,11 +200,29 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> _withdraw() async {
-    final withdrawn = await showWithdrawSheet(context, ref);
-    // 대화상자가 닫힌 뒤에 로그인 정보를 정리해야 화면 전환과 충돌하지 않는다
-    if (withdrawn) {
-      await ref.read(authProvider.notifier).clearSessionAfterWithdrawal();
-    }
+    final auth = ref.read(authProvider.notifier);
+    final navigator = Navigator.of(context);
+    var open = true;
+    final withdrawn = await showWithdrawSheet(
+      context,
+      onSubmit: (password) async {
+        final result = await auth.withdraw(password);
+        // 처리하는 동안 알림을 눌러 시트가 사라졌어도 마무리하거나 이유를 알린다
+        if (!open && result == WithdrawResult.done) {
+          await auth.clearSessionAfterWithdrawal();
+        } else if (!open && navigator.mounted) {
+          showSmashSnackBar(
+            navigator.context,
+            result.message!,
+            tone: SmashSnackTone.error,
+          );
+        }
+        return result;
+      },
+    );
+    open = false;
+    // 시트가 닫힌 뒤에 로그인 정보를 정리해야 화면 전환과 충돌하지 않는다
+    if (withdrawn) await auth.clearSessionAfterWithdrawal();
   }
 
   Widget _divider() => const Padding(

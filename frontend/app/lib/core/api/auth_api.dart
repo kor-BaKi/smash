@@ -31,8 +31,8 @@ class AuthApi {
   }
 
   // 로그아웃
-  static Future<void> logout() async {
-    await _dio.post('/auth/logout');
+  static Future<void> logout({Options? options}) async {
+    await _dio.post('/auth/logout', options: options);
   }
 
   // 내 정보 조회

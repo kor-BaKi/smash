@@ -1,5 +1,6 @@
 import '../../features/auth/model/auth_model.dart';
 import '../../features/auth/password_change.dart';
+import '../../features/auth/withdraw_result.dart';
 import '../../features/home/provider/auth_provider.dart';
 
 /// 갤러리와 테스트가 쓰는 가짜 인증 상태. 서버, 토큰 저장소, Firebase를 건드리지 않는다.
@@ -67,12 +68,12 @@ class FakeAuthNotifier extends AuthNotifier {
 
   /// 탈퇴 호출 기록과, 결과(성공 null, 실패는 보여 줄 문구)를 정하는 방법 (없으면 성공)
   final List<String> withdrawCalls = [];
-  Future<String?> Function(String password)? onWithdraw;
+  Future<WithdrawResult> Function(String password)? onWithdraw;
 
   @override
-  Future<String?> withdraw(String password) async {
+  Future<WithdrawResult> withdraw(String password) async {
     withdrawCalls.add(password);
-    return onWithdraw?.call(password);
+    return await onWithdraw?.call(password) ?? WithdrawResult.done;
   }
 
   /// 탈퇴가 끝난 뒤 기기의 로그인 정보를 정리한 횟수 (실제처럼 로그인 정보가 사라진다)
@@ -81,6 +82,24 @@ class FakeAuthNotifier extends AuthNotifier {
   @override
   Future<void> clearSessionAfterWithdrawal() async {
     clearSessionCalls++;
+    state = const AuthState();
+  }
+
+  /// 시작 화면의 다시 확인. [onCheckToken]이 상태를 바꾼다 (진짜처럼 서버를 부르지 않는다)
+  void Function()? onCheckToken;
+  int checkTokenCalls = 0;
+
+  @override
+  Future<void> checkToken() async {
+    checkTokenCalls++;
+    onCheckToken?.call();
+  }
+
+  int logoutFromStartupCalls = 0;
+
+  @override
+  Future<void> logoutFromStartup() async {
+    logoutFromStartupCalls++;
     state = const AuthState();
   }
 

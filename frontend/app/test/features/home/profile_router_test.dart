@@ -4,6 +4,7 @@ import 'package:app/dev/screens/fake_activity.dart';
 import 'package:app/dev/screens/fake_auth.dart';
 import 'package:app/dev/screens/fake_profile.dart';
 import 'package:app/dev/screens/home_tab_states.dart';
+import 'package:app/features/auth/withdraw_result.dart';
 import 'package:app/features/auth/page/login_page.dart';
 import 'package:app/features/home/page/home_page.dart';
 import 'package:app/features/home/page/profile_page.dart';
@@ -133,7 +134,7 @@ void main() {
 
   testWidgets('탈퇴가 실패하면 내 정보에 머물고 로그인 정보가 남는다', (tester) async {
     await start(tester);
-    auth.onWithdraw = (_) async => '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
+    auth.onWithdraw = (_) async => WithdrawResult.failed;
     await tester.scrollUntilVisible(
       find.text('탈퇴하기'),
       200,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/design/smash_theme.dart';
 import '../../features/auth/model/auth_model.dart';
 import '../../features/auth/password_change.dart';
+import '../../features/auth/withdraw_result.dart';
 import '../../features/home/page/home_page.dart';
 import '../../features/home/page/profile_sheets.dart';
 import '../../features/home/provider/activity_provider.dart';
@@ -30,6 +31,7 @@ enum _OpenDialog {
   licenses,
   withdraw,
   withdrawError,
+  withdrawLastAdmin,
 }
 
 final _openDialogProvider = Provider<_OpenDialog>((ref) => _OpenDialog.none);
@@ -47,6 +49,9 @@ class _Opener extends ConsumerStatefulWidget {
 class _OpenerState extends ConsumerState<_Opener> {
   static Future<PasswordChangeResult> _done(ChangePasswordInput _) async =>
       PasswordChangeResult.done;
+
+  static Future<WithdrawResult> _withdrawn(String _) async =>
+      WithdrawResult.done;
 
   /// 규칙에 맞게 입력하고 "변경"을 누른 모습. 결과는 [result]가 정한다
   Future<void> _submitted(Future<PasswordChangeResult> Function() result) =>
@@ -109,12 +114,18 @@ class _OpenerState extends ConsumerState<_Opener> {
             ),
           );
         case _OpenDialog.withdraw:
-          await showWithdrawSheet(context, ref);
+          await showWithdrawSheet(context, onSubmit: _withdrawn);
         case _OpenDialog.withdrawError:
           await showWithdrawSheet(
             context,
-            ref,
-            initialError: '비밀번호가 올바르지 않아요.',
+            onSubmit: _withdrawn,
+            initialFailure: WithdrawResult.wrongPassword,
+          );
+        case _OpenDialog.withdrawLastAdmin:
+          await showWithdrawSheet(
+            context,
+            onSubmit: _withdrawn,
+            initialFailure: WithdrawResult.lastAdmin,
           );
         case _OpenDialog.none:
           break;
@@ -254,6 +265,10 @@ final profileTabScreenEntry = ScreenEntry(
     ScreenState(
       '탈퇴 확인 시트 (비밀번호가 틀림: 오류 문구)',
       overrides: _overrides(_user(), open: _OpenDialog.withdrawError),
+    ),
+    ScreenState(
+      '탈퇴 확인 시트 (마지막 임원: 이유)',
+      overrides: _overrides(_user(), open: _OpenDialog.withdrawLastAdmin),
     ),
     ScreenState(
       '직접 눌러 보기 (알림 켜고 끄기, 비밀번호 변경, 로그아웃, 탈퇴)',

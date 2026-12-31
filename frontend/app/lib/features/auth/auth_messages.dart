@@ -78,3 +78,12 @@ abstract final class AuthMessages {
   /// 서버가 거절했다 (가입코드나 학번이 맞지 않거나 이미 가입한 학번 등. 어느 쪽인지는 알리지 않는다)
   static const signupRejected = '가입하지 못했어요. 가입코드와 학번을 확인해 주세요.';
 }
+
+/// 앱을 켤 때 로그인을 확인하는 화면의 문구
+abstract final class StartupMessages {
+  static const checking = '불러오고 있어요';
+  static const offlineTitle = '연결을 확인해 주세요';
+  static const offlineMessage = '인터넷에 연결되지 않았어요. 연결되면 저절로 들어가요.';
+  static const serverTitle = '서버가 응답하지 않아요';
+  static const serverMessage = '잠시 후 저절로 다시 시도할게요. 로그인은 그대로 남아 있어요.';
+}

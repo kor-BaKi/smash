@@ -9,6 +9,8 @@ import 'package:app/core/storage/token_storage.dart';
 import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/auth/password_change.dart';
+import 'package:app/features/auth/startup_check.dart';
+import 'package:app/features/auth/withdraw_result.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -30,11 +32,19 @@ class AuthState {
   /// 로그아웃하는 중 (끝나면 로그인 정보가 사라진다)
   final bool loggingOut;
 
+  /// 앱을 켤 때의 로그인 확인. 끝나기 전에는 시작 화면에 머문다
+  final StartupCheck startup;
+
+  /// 확인에 실패한 뒤 다시 확인하는 중
+  final bool startupRetrying;
+
   const AuthState({
     this.user,
     this.isLoading = false,
     this.errorMessage,
     this.loggingOut = false,
+    this.startup = StartupCheck.done,
+    this.startupRetrying = false,
   });
 
   bool get isLoggedIn => user != null;
@@ -44,6 +54,7 @@ class AuthState {
     bool? isLoading,
     String? errorMessage,
     bool? loggingOut,
+    bool? startupRetrying,
   }) {
     return AuthState(
       // ?? :  null 이면 오른쪽 값 사용
@@ -51,6 +62,8 @@ class AuthState {
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage ?? this.errorMessage,
       loggingOut: loggingOut ?? this.loggingOut,
+      startup: startup,
+      startupRetrying: startupRetrying ?? this.startupRetrying,
     );
   }
 }
@@ -170,18 +183,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  // 회원 탈퇴 요청. 성공하면 null, 실패하면 사용자에게 보여 줄 메시지를 돌려준다.
-  // 로컬 세션 정리는 화면이 다이얼로그를 닫은 뒤 clearSessionAfterWithdrawal()로 한다.
-  Future<String?> withdraw(String password) async {
+  // 회원 탈퇴 요청. 로컬 세션 정리는 화면이 시트를 닫은 뒤 clearSessionAfterWithdrawal()로 한다.
+  Future<WithdrawResult> withdraw(String password) async {
+    WithdrawResult result;
     try {
       await AuthApi.withdraw(password: password);
-      _push.stop(); // 없어진 계정으로 등록을 다시 시도하지 않는다
-      return null;
-    } on DioException catch (e) {
-      return _withdrawErrorMessage(e);
-    } catch (_) {
-      return '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      result = WithdrawResult.done;
+    } catch (e) {
+      result = withdrawFailure(e);
     }
+    // 없어진 계정으로 등록을 다시 시도하지 않는다
+    if (result == WithdrawResult.done) _push.stop();
+    return result;
   }
 
   // 탈퇴가 서버에서 끝난 뒤 이 기기의 로그인 정보를 정리한다.
@@ -195,38 +208,82 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = const AuthState();
   }
 
-  String _withdrawErrorMessage(DioException e) {
-    final response = e.response;
-    if (response == null) return '네트워크 연결을 확인해 주세요.';
+  Future<void>? _checking;
+  int _checkRun = 0;
 
-    final data = response.data;
-    if (data is Map && data['error'] is Map) {
-      final message = data['error']['message'];
-      if (message is String && message.isNotEmpty) return message;
-    }
-    if (response.statusCode == 429) {
-      return '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.';
-    }
-    return '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  /// 저장된 로그인 정보를 서버에서 확인한다 (앱을 켤 때와 시작 화면의 다시 시도). 확인하는 중에 또 부르면 함께 기다린다.
+  /// 로그인 정보가 없거나 서버가 거절하면(401) 로그인 화면으로, 연결이 안 되거나 서버 오류면 지우지 않고 시작 화면에 머문다.
+  /// 부르는 즉시 [AuthState.startup]이 바뀌므로 첫 화면을 그리기 전에 부르면 로그인 화면이 잠깐 보이지 않는다
+  Future<void> checkToken() {
+    if (state.isLoggedIn) return Future.value();
+    return _checking ??= _checkToken(
+      ++_checkRun,
+    ).whenComplete(() => _checking = null);
   }
 
-  // 앱 시작 시 토큰 확인
-  Future<void> checkToken() async {
-    final token = await TokenStorage.getAccessToken();
-    if (token == null) return;
+  Future<void> _checkToken(int run) async {
+    state = state.startup.failed
+        ? state.copyWith(startupRetrying: true)
+        : const AuthState(startup: StartupCheck.checking);
+    // 확인하는 사이에 로그아웃했으면 늦게 온 답은 버린다
+    bool stale() => !mounted || run != _checkRun;
 
+    try {
+      if (await TokenStorage.getAccessToken() == null) {
+        if (!stale()) state = const AuthState();
+        return;
+      }
+    } catch (_) {
+      // 기기의 보관함을 읽지 못하면 저장된 로그인을 쓸 수 없다
+      if (!stale()) state = const AuthState();
+      return;
+    }
     try {
       final response = await AuthApi.getMe();
       final user = UserInfo.fromJson(response['data']);
-      state = state.copyWith(user: user);
+      if (stale()) return;
+      state = AuthState(user: user);
       _lastUserRefresh = _uptime();
       unawaited(_push.start());
-    } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      if (status != null && status >= 400 && status < 500) {
+    } catch (e) {
+      if (stale()) return;
+      final failure = StartupCheck.ofFailure(e);
+      if (failure == StartupCheck.done) {
         await TokenStorage.deleteAll();
+        if (stale()) return;
+        state = const AuthState(errorMessage: sessionExpiredMessage);
+      } else {
+        state = AuthState(startup: failure);
       }
     }
+  }
+
+  /// 시작 화면에서의 로그아웃. 서버에 닿지 않아도 되도록 **이 기기의 로그인 정보부터 지우고** 로그인 화면으로 보낸다.
+  /// 서버의 로그인과 알림 토큰은 할 수 있으면 지운다
+  Future<void> logoutFromStartup() async {
+    _checkRun++;
+    _checking = null;
+    String? accessToken;
+    try {
+      accessToken = await TokenStorage.getAccessToken();
+    } catch (_) {}
+    await TokenStorage.deleteAll();
+    if (!mounted) return;
+    state = const AuthState();
+    if (accessToken != null) unawaited(_forgetOnServer(accessToken));
+  }
+
+  Future<void> _forgetOnServer(String accessToken) async {
+    final options = ApiClient.withToken(accessToken);
+    try {
+      final token = await _pushToken().timeout(pushTokenTimeout);
+      if (token != null && token.isNotEmpty) {
+        await FcmApi.deleteToken(token, options: options);
+      }
+    } catch (_) {}
+    try {
+      await AuthApi.logout(options: options);
+    } catch (_) {}
   }
 
   // 회원가입

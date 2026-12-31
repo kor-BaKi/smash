@@ -19,6 +19,14 @@ class ApiClient {
   /// 서버의 응답을 받았거나(true, 오류 응답 포함) 연결이 되지 않았다(false). 끊겼던 연결이 돌아온 것을 알아내려는 것이다
   static void Function(bool connected)? onConnection;
 
+  static const ownToken = 'ownToken';
+
+  /// 저장된 로그인 정보 대신 [accessToken]으로 보낸다 (갱신하지 않는다)
+  static Options withToken(String accessToken) => Options(
+    headers: {'Authorization': 'Bearer $accessToken'},
+    extra: {ownToken: true},
+  );
+
   /// 테스트에서 토큰 갱신 요청을 가짜로 바꾼다 (갱신은 따로 만든 Dio로 보내기 때문)
   @visibleForTesting
   static HttpClientAdapter? refreshAdapterForTest;
@@ -42,6 +50,8 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
+          // 이미 지운 로그인의 정리 요청은 자기 토큰을 갖고 온다. 그 사이 로그인한 사람의 토큰으로 바꾸지 않는다
+          if (options.extra[ownToken] == true) return handler.next(options);
           final token = await TokenStorage.getAccessToken();
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
@@ -67,12 +77,16 @@ class ApiClient {
             return handler.next(error);
           }
 
-          if (error.requestOptions.extra['retried'] == true) {
+          if (error.requestOptions.extra['retried'] == true ||
+              error.requestOptions.extra[ownToken] == true) {
             return handler.next(error);
           }
 
           final newAccessToken = await _refreshAccessToken();
-          if (newAccessToken == null) return handler.next(error);
+          if (newAccessToken == null) {
+            error.requestOptions.extra[_refreshFailure] = _lastRefreshFailure;
+            return handler.next(error);
+          }
 
           final retryOptions = error.requestOptions
             ..headers['Authorization'] = 'Bearer $newAccessToken'
@@ -89,6 +103,16 @@ class ApiClient {
     return dio;
   }
 
+  static const _refreshFailure = 'refreshFailure';
+
+  /// 마지막 갱신이 서버에 거절된 것이 아니라 실패했다면(연결 끊김, 시간 초과, 5xx) 그 오류
+  static DioException? _lastRefreshFailure;
+
+  /// 401로 끝난 [error]가, 로그인이 거절된 것이 아니라 갱신 요청이 실패해서 생긴 것이면 그 까닭.
+  /// 이때 저장된 로그인 정보는 아직 쓸 수 있다
+  static DioException? refreshFailureOf(DioException error) =>
+      error.requestOptions.extra[_refreshFailure] as DioException?;
+
   static Future<String?> _refreshAccessToken() {
     return _refreshing ??= _doRefresh().whenComplete(
       () => _refreshing = null,
@@ -96,6 +120,7 @@ class ApiClient {
   }
 
   static Future<String?> _doRefresh() async {
+    _lastRefreshFailure = null;
     final refreshToken = await TokenStorage.getRefreshToken();
     if (refreshToken == null) return null;
 
@@ -135,6 +160,8 @@ class ApiClient {
         await TokenStorage.deleteAll();
         // 서버가 갱신을 거부했다 = 세션이 끝났다. 화면이 로그인 상태로 남지 않도록 알린다
         onSessionExpired?.call();
+      } else if (status == null || status >= 500) {
+        _lastRefreshFailure = e;
       }
       return null;
     }

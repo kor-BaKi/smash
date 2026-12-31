@@ -12,6 +12,7 @@ import 'package:app/core/licenses/font_licenses.dart';
 import 'package:app/features/auth/auth_messages.dart';
 import 'package:app/features/auth/model/auth_model.dart';
 import 'package:app/features/auth/password_change.dart';
+import 'package:app/features/auth/withdraw_result.dart';
 import 'package:app/features/home/page/profile_page.dart';
 import 'package:app/features/home/provider/activity_provider.dart';
 import 'package:app/features/home/provider/auth_provider.dart';
@@ -698,7 +699,7 @@ void main() {
 
     testWidgets('서버가 거절하면 돌려준 문구가 입력창 아래에 보이고 시트가 남는다', (tester) async {
       await open(tester);
-      auth.onWithdraw = (_) async => '비밀번호가 올바르지 않아요.';
+      auth.onWithdraw = (_) async => WithdrawResult.wrongPassword;
       await openSheet(tester);
       await tester.enterText(find.byType(TextField), 'wrong');
       await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
@@ -711,7 +712,7 @@ void main() {
 
     testWidgets('요청하는 동안은 버튼에 진행 표시가 보이고 취소는 눌러지지 않는다', (tester) async {
       await open(tester);
-      final completer = Completer<String?>();
+      final completer = Completer<WithdrawResult>();
       auth.onWithdraw = (_) => completer.future;
       await openSheet(tester);
       await tester.enterText(find.byType(TextField), 'pw');
@@ -722,9 +723,90 @@ void main() {
         find.widgetWithText(SmashButton, '취소'),
       );
       expect(cancel.onPressed, isNull);
-      completer.complete(null);
+      completer.complete(WithdrawResult.done);
       await tester.pumpAndSettle();
     });
+
+    for (final result in WithdrawResult.values) {
+      if (result == WithdrawResult.done) continue;
+      testWidgets('실패(${result.name}): 시트와 입력이 남고 이유가 그 자리에 보이며, 고치면 사라진다', (
+        tester,
+      ) async {
+        await open(tester);
+        auth.onWithdraw = (_) async => result;
+        await openSheet(tester);
+        await tester.enterText(find.byType(TextField), 'pw');
+        await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+        await tester.pumpAndSettle();
+        final message = find.descendant(
+          of: find.byType(SmashSheetFrame),
+          matching: find.text(result.message!),
+        );
+        expect(message, findsOneWidget);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          'pw',
+        );
+        expect(
+          tester
+              .widget<SmashPasswordField>(find.byType(SmashPasswordField))
+              .errorText,
+          result == WithdrawResult.wrongPassword ? result.message : isNull,
+        );
+        expect(auth.clearSessionCalls, 0);
+        await tester.enterText(find.byType(TextField), 'pw2');
+        await tester.pump();
+        expect(message, findsNothing);
+        auth.onWithdraw = null;
+        await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+        await tester.pumpAndSettle();
+        expect(auth.withdrawCalls, ['pw', 'pw2']);
+        expect(auth.clearSessionCalls, 1);
+      });
+    }
+
+    testWidgets('처리하는 동안은 뒤로 가기로도 닫히지 않는다', (tester) async {
+      await open(tester);
+      final gate = Completer<WithdrawResult>();
+      auth.onWithdraw = (_) => gate.future;
+      await openSheet(tester);
+      await tester.enterText(find.byType(TextField), 'pw');
+      await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(SmashSheetFrame), findsOneWidget);
+      expect(find.textContaining('탈퇴하는 중이에요'), findsOneWidget);
+      expect(auth.withdrawCalls, hasLength(1));
+      gate.complete(WithdrawResult.done);
+      await tester.pumpAndSettle();
+      expect(auth.clearSessionCalls, 1);
+    });
+
+    for (final done in [true, false]) {
+      testWidgets('처리하는 동안 시트가 사라져도 마무리한다 (${done ? '탈퇴됨' : '실패'})', (
+        tester,
+      ) async {
+        await open(tester);
+        final gate = Completer<WithdrawResult>();
+        auth.onWithdraw = (_) => gate.future;
+        await openSheet(tester);
+        await tester.enterText(find.byType(TextField), 'pw');
+        await tester.tap(find.widgetWithText(SmashButton, '탈퇴'));
+        await tester.pump();
+        Navigator.of(
+          tester.element(find.byType(ProfilePage)),
+        ).popUntil((r) => r.isFirst);
+        await tester.pumpAndSettle();
+        gate.complete(done ? WithdrawResult.done : WithdrawResult.lastAdmin);
+        await tester.pumpAndSettle();
+        expect(auth.clearSessionCalls, done ? 1 : 0);
+        expect(
+          find.text(WithdrawResult.lastAdmin.message!),
+          done ? findsNothing : findsOneWidget,
+        );
+      });
+    }
 
     testWidgets('성공하면 시트가 닫힌 뒤에 기기의 로그인 정보를 정리한다', (tester) async {
       await open(tester);
